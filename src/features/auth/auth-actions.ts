@@ -1,5 +1,6 @@
 "use server";
 
+import { relinkPushToken } from "@/lib/push/link";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -39,6 +40,8 @@ async function getAnonymousIdFromCookie(): Promise<string | undefined> {
 
 /** 로그인/회원가입 성공 직후 공통 마무리 작업: anonymous 데이터 병합 + last_active_at 갱신은 profile UPDATE 트리거에 위임. */
 async function afterAuthSuccess(userId: string): Promise<void> {
+  // 앱이면 이 기기의 푸시 알림을 방금 로그인한 회원으로 잇는다.
+  await relinkPushToken(userId);
   const anonymousId = await getAnonymousIdFromCookie();
   if (anonymousId) {
     await linkAnonymousCareraDataToUserSafe(anonymousId, userId);
@@ -268,6 +271,8 @@ export async function signOutAction(): Promise<void> {
       await logActivityEvent({ userId: data.user.id, eventType: "logout", entityType: "career_profile", metadata: {} });
     }
     await supabase.auth.signOut();
+    // 앱이면 이 기기를 회원에서 떼어, 로그아웃한 사람의 개인 알림이 더 오지 않게 한다.
+    await relinkPushToken(null);
   }
   redirect("/");
 }

@@ -2,6 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowRight } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  attachPushListeners,
+  getPushPermission,
+  isPushAvailable,
+  requestPushPermission,
+  syncPushToken,
+} from "./app-push";
 
 /*
   앱(TestFlight · 스토어 앱)에서만 보이는 시작 화면 + 첫 실행 온보딩.
@@ -73,7 +81,7 @@ function setStatusBarStyle(style: "LIGHT" | "DARK") {
   }
 }
 
-const SLIDES = [
+const BASE_SLIDES = [
   {
     icon: "jobs",
     title: ["흩어진 일자리를", "한곳에서 찾아요"],
@@ -90,6 +98,13 @@ const SLIDES = [
     body: "나이 · 지역 · 상황에 맞는 정부 지원제도를 찾아 드려요.",
   },
 ];
+
+/** 알림 허용을 권하는 마지막 장. 앱이고 아직 허용 전일 때만 붙는다(아이폰은 묻는 기회가 사실상 한 번이라 설명 뒤에 묻는다). */
+const PUSH_SLIDE = {
+  icon: "push",
+  title: ["새 공고 · 마감 소식을", "알림으로 받아 보세요"],
+  body: "맞춤 공고와 지원 마감, 놓치기 쉬운 지원금 소식을 알려 드려요.",
+};
 
 const DEEP = "var(--icon-deep, var(--atomic-blue-600))";
 const MID = "var(--icon-mid)";
@@ -120,6 +135,16 @@ const ART: Record<string, React.ReactNode> = {
         <path d="M37 37l5.5 5.5" stroke={DEEP} strokeWidth="4.5" strokeLinecap="round" />
       </g>
       <path d="M27.5 31l2.5 2.5 4.5-5" pathLength={1} stroke={ACCENT} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="li-anim li-draw" style={after(1300)} />
+    </>
+  ),
+  // 종이 흔들리고 → 빨간 점이 반짝.
+  push: (
+    <>
+      <g className="li-anim li-swing">
+        <path d="M24 6a12 12 0 0 0-12 12v8.5L8.5 32a1.5 1.5 0 0 0 1.3 2.3h28.4a1.5 1.5 0 0 0 1.3-2.3L36 26.5V18A12 12 0 0 0 24 6z" fill={MID} />
+        <path d="M19 36.5a5 5 0 0 0 10 0" stroke={DEEP} strokeWidth="3.5" strokeLinecap="round" />
+      </g>
+      <circle cx="35" cy="11" r="5.5" fill="#FF5A4F" stroke="white" strokeWidth="2" className="li-anim li-twinkle" style={after(600)} />
     </>
   ),
   // 뒤 동전 → 앞 동전이 차례로 떨어져 튕기고 → 원화 표시가 그어진다.
@@ -175,6 +200,15 @@ export function AppLaunch() {
     };
   }, [splashLeft]);
 
+  // 푸시: 알림을 눌러 앱이 열리면 그 화면으로, 이미 허용된 기기는 켤 때마다 토큰을 보낸다(회원 연결 · 갱신).
+  const router = useRouter();
+  useEffect(() => {
+    if (!isPushAvailable()) return;
+    void attachPushListeners((url) => router.push(url));
+    void syncPushToken();
+  }, [router]);
+  // 회원 연결은 로그인 · 로그아웃 처리(서버)가 쿠키로 바로 바꾼다(src/lib/push/link.ts). 여기서는 켤 때 한 번만 보낸다.
+
   const finishOnboarding = useCallback(() => {
     try {
       localStorage.setItem(ONBOARD_KEY, "1");
@@ -213,8 +247,21 @@ export function AppLaunch() {
   );
 }
 
-/** 온보딩 세 장. 끝내거나 건너뛰면 사라지고 아래의 실제 화면이 드러난다. */
+/** 온보딩 세 장(+ 앱에서 알림을 아직 허용하지 않았으면 "알림 받기" 한 장). 끝내거나 건너뛰면 사라지고 아래의 실제 화면이 드러난다. */
 function Onboarding({ startDelay, onDone }: { startDelay: number; onDone: () => void }) {
+  // 앱 안이고 푸시를 아직 허용하지 않았으면 마지막에 "알림 받기" 장을 붙인다. 온보딩은 깨어난 뒤에만 그려져 서버와 어긋나지 않는다.
+  const [slides, setSlides] = useState(() => (isPushAvailable() ? [...BASE_SLIDES, PUSH_SLIDE] : BASE_SLIDES));
+  useEffect(() => {
+    if (!isPushAvailable()) return;
+    let alive = true;
+    // 아직 묻지 않은 기기에만 묻는다. 이미 허용했거나 거절했으면(허용 창이 다시 안 뜬다) 이 장을 뺀다.
+    void getPushPermission().then((p) => {
+      if (alive && p !== "prompt" && p !== "prompt-with-rationale") setSlides(BASE_SLIDES);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [index, setIndex] = useState(0);
   const [closing, setClosing] = useState(false);
   // 그림을 통째로 다시 그려 움직임을 처음부터 되풀이한다(조각들의 차례 · 쉼까지 그대로).
@@ -236,7 +283,7 @@ function Onboarding({ startDelay, onDone }: { startDelay: number; onDone: () => 
   // 이전 장으로 갈 때는 그림이 왼쪽에서 들어오게(방향이 손짓과 맞게).
   const [back, setBack] = useState(false);
   const goTo = (next: number) => {
-    if (next < 0 || next >= SLIDES.length || next === index) return;
+    if (next < 0 || next >= slides.length || next === index) return;
     setBack(next < index);
     setIndex(next);
     setLoop(0);
@@ -277,8 +324,9 @@ function Onboarding({ startDelay, onDone }: { startDelay: number; onDone: () => 
     };
   }, [index, startDelay, closing]);
 
-  const slide = SLIDES[index];
-  const last = index === SLIDES.length - 1;
+  const slide = slides[index] ?? slides[slides.length - 1];
+  const last = index >= slides.length - 1;
+  const isPushSlide = slide.icon === "push";
   const slideDelay = index === 0 ? startDelay : 0;
 
   return (
@@ -315,8 +363,8 @@ function Onboarding({ startDelay, onDone }: { startDelay: number; onDone: () => 
         <p className="mt-4 max-w-[17rem] text-body-1 leading-[1.6] font-medium break-keep text-slate-600">{slide.body}</p>
       </div>
 
-      <div className="flex justify-center gap-2" aria-label={`${SLIDES.length}장 중 ${index + 1}번째`}>
-        {SLIDES.map((s, i) => (
+      <div className="flex justify-center gap-2" aria-label={`${slides.length}장 중 ${index + 1}번째`}>
+        {slides.map((s, i) => (
           <span key={s.icon} className={`h-2 rounded-full transition-all duration-300 ${i === index ? "w-6 bg-slate-500" : "w-2 bg-slate-200"}`} />
         ))}
       </div>
@@ -324,14 +372,22 @@ function Onboarding({ startDelay, onDone }: { startDelay: number; onDone: () => 
       <button
         type="button"
         onClick={() => {
-          if (last) close();
+          if (isPushSlide) {
+            // 허용하든 거절하든 온보딩은 끝낸다. 나중에 마이페이지 > 내 정보에서 다시 켤 수 있다.
+            void requestPushPermission().finally(close);
+          } else if (last) close();
           else goTo(index + 1);
         }}
         className="mt-8 flex h-14 w-full items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white"
       >
-        {last ? "시작하기" : "다음"}
-        <ArrowRight aria-hidden className="size-5" />
+        {isPushSlide ? "알림 받기" : last ? "시작하기" : "다음"}
+        {!isPushSlide && <ArrowRight aria-hidden className="size-5" />}
       </button>
+      {isPushSlide && (
+        <button type="button" onClick={close} className="mt-2 h-12 w-full text-body-2 font-medium text-slate-500">
+          나중에 할게요
+        </button>
+      )}
     </div>
   );
 }

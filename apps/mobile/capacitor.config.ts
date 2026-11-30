@@ -31,6 +31,16 @@ const config: CapacitorConfig = {
       "idmsa.apple.com",
     ],
   },
+  // 푸시 플러그인(SPM) 패키지 이름 충돌 방지 — 플러그인 안내서대로.
+  experimental: {
+    ios: {
+      spm: {
+        packageOptions: {
+          "@capacitor-firebase/messaging": { symlink: true },
+        },
+      },
+    },
+  },
   android: {
     allowMixedContent: false,
   },
@@ -53,6 +63,10 @@ const config: CapacitorConfig = {
       showSpinner: false,
       // 웹 스플래시(object-fit: cover)와 같은 방식으로 채워야 로고 자리가 맞는다. 기본값 FIT_XY 는 그림을 늘린다.
       androidScaleType: "CENTER_CROP",
+    },
+    // 푸시 알림(FCM). 앱을 보고 있을 때 온 알림도 휴대폰 알림으로 띄운다.
+    FirebaseMessaging: {
+      presentationOptions: ["badge", "sound", "alert"],
     },
     SystemBars: {
       // 안드로이드도 사이트가 상태바 밑으로 깔리지 않게 웹뷰에 여백을 준다 (viewport-fit 이 cover 가 아니면).
