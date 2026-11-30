@@ -65,34 +65,46 @@ export function SituationTabs() {
   const [switched, setSwitched] = useState(false);
   const active = SITUATIONS.find((s) => s.key === activeKey) ?? SITUATIONS[0];
   const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   /*
     구역이 처음 화면에 들어올 때 제목 → 카드가 차례로 아래에서 떠오른다(한 번만).
     넓은 화면은 이 구역이 처음부터 화면 안에 들어와 있어 전에는 아무 움직임이 없었다 - 그때도 숨겼다가 바로 떠오르게 한다.
     움직임 줄이기면 건드리지 않는다. 숨김은 data-reveal 로만 걸어 스크립트가 없어도 내용은 보인다.
+    제목 · 알약과 카드는 따로 본다. 넓은 화면은 각각 윗부분이 살짝만 보여도 떠오른다 - 한 선(85%)으로 같이 보던 때는
+    화면 아래에 제목만 걸치면 스크롤하기 전까지 빈 띠로 남았다. 좁은 화면은 아래 메뉴에 가려지니 85% 선을 그대로 쓴다.
     위치로 판단해 End 키 등으로 건너뛴 경우에도 보이게 된다.
   */
   useEffect(() => {
     const el = rootRef.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const list = listRef.current;
+    if (!el || !list || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     /* 숨길 때는 움직이지 않고 바로 숨긴다 - 이미 보이던 것이 스르르 사라졌다 다시 떠오르면 깜빡임으로 보인다.
        transition-property 만 잠깐 끄고 되돌린다(카드마다 건 transitionDelay 는 그대로 둔다). */
     const movers = [...el.querySelectorAll<HTMLElement>("[class*='transition-']")];
     movers.forEach((m) => (m.style.transitionProperty = "none"));
-    el.dataset.reveal = "hidden";
+    el.dataset.head = "hidden";
+    el.dataset.cards = "hidden";
     void el.offsetHeight;
     movers.forEach((m) => (m.style.transitionProperty = ""));
     const check = () => {
-      if (el.getBoundingClientRect().top > window.innerHeight * 0.85) return;
-      el.dataset.reveal = "shown";
+      const line = window.innerWidth >= 1024 ? window.innerHeight - 24 : window.innerHeight * 0.85;
+      if (el.getBoundingClientRect().top <= line) el.dataset.head = "shown";
+      if (list.getBoundingClientRect().top <= line) el.dataset.cards = "shown";
+      if (el.dataset.cards === "shown") stop();
+    };
+    const stop = () => {
       window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
     };
     window.addEventListener("scroll", check, { passive: true });
+    /* 창을 키워서 구역이 들어온 때도. */
+    window.addEventListener("resize", check);
     /* 숨긴 모습이 한 번 그려진 뒤 확인해야 떠오르는 움직임이 보인다(처음부터 보이는 위치일 때). */
     const frame = requestAnimationFrame(() => requestAnimationFrame(check));
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", check);
+      stop();
     };
   }, []);
 
@@ -102,12 +114,13 @@ export function SituationTabs() {
     setSwitched(true);
   }
 
-  const rise =
-    "transition-[opacity,translate] duration-500 ease-out group-data-[reveal=hidden]:translate-y-6 group-data-[reveal=hidden]:opacity-0";
+  const rise = "transition-[opacity,translate] duration-500 ease-out";
+  const riseHead = `${rise} group-data-[head=hidden]:translate-y-6 group-data-[head=hidden]:opacity-0`;
+  const riseCard = `${rise} group-data-[cards=hidden]:translate-y-6 group-data-[cards=hidden]:opacity-0`;
 
   return (
     <div ref={rootRef} className="group">
-      <div className={cn("flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between", rise)}>
+      <div className={cn("flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between", riseHead)}>
         <div>
           <p className="text-body-3 font-semibold text-slate-600">상황별 서비스</p>
           <h2 className="mt-1.5 text-title-3 font-bold tracking-[-0.02em] break-keep text-slate-900 sm:text-title-2">
@@ -138,17 +151,19 @@ export function SituationTabs() {
         </div>
       </div>
 
+      {/* 알약을 누르면 ul 이 새로 그려져서, 위치는 늘 남아 있는 이 칸으로 잰다. */}
+      <div ref={listRef} className="mt-7">
       <ul
         key={active.key}
         id="situation-panel"
         role="tabpanel"
         aria-labelledby={`situation-tab-${active.key}`}
-        className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-3"
+        className="grid grid-cols-1 gap-4 md:grid-cols-3"
       >
         {active.cards.map((c, i) => (
           <li
             key={c.title}
-            className={cn(rise, switched && "motion-safe:animate-[situation-in_400ms_ease-out_backwards]")}
+            className={cn(riseCard, switched && "motion-safe:animate-[situation-in_400ms_ease-out_backwards]")}
             style={{ transitionDelay: `${(i + 1) * STAGGER_MS}ms`, animationDelay: `${i * 60}ms` }}
           >
             <Link href={c.href} className="flex h-full items-center gap-5 rounded-card bg-white p-6 transition-shadow duration-200 hover:shadow-hover sm:gap-7 sm:p-8">
@@ -165,6 +180,7 @@ export function SituationTabs() {
           </li>
         ))}
       </ul>
+      </div>
     </div>
   );
 }
