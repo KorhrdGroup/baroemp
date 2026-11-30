@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // 앱 껍데기(Capacitor)는 별도 프로젝트다. 네이티브 빌드 산출물까지 검사하지 않는다.
+    "apps/**",
   ]),
 ]);
 
