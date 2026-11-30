@@ -51,4 +51,15 @@ npx cap open android  # Android Studio 가 열리면 기기 · 에뮬레이터�
 ## 저장소에 올리지 않는 것 (.gitignore)
 
 - 안드로이드 서명 키(`*.keystore`, `*.jks`) — 잃으면 앱 업데이트가 영영 막힌다. 회사 금고에 따로 보관.
-- `google-services.json`, `GoogleService-Info.plist` — Firebase(푸시) 계정 확정 뒤 넣는다.
+- Firebase 서비스 계정 JSON(`*firebase-adminsdk*.json`) — 서버 발송용 비밀키. 저장소에 두지 않고 Vercel 환경변수로만.
+
+Firebase 앱 설정 파일(`android/app/google-services.json`, `ios/App/App/GoogleService-Info.plist`)은 앱 안에 그대로 들어가는
+공개 값이라 저장소에 둔다(Firebase 공식 안내). 아이폰 빌드는 이 파일이 없으면 실패한다.
+
+## 푸시 알림
+
+- 앱: `@capacitor-firebase/messaging`. 사이트 쪽 코드는 `src/features/app-shell/app-push.ts`(토큰 등록 · 알림 눌러 이동), 온보딩 마지막 장 "알림 받기".
+- 서버: `src/lib/push/fcm.ts` (`sendPushToUsers`, `sendPushToTokens`). 환경변수 `FIREBASE_SERVICE_ACCOUNT`(서비스 계정 JSON 한 줄).
+- 기기 목록: Supabase `push_tokens` (마이그레이션 0078).
+- 아이폰은 Firebase 콘솔 → 클라우드 메시징에 APNs 키(AuthKey_7UD2Q9MM9K.p8, Team F64432HH9A)를 올려 둬야 간다.
+- 시험 발송: `node --env-file=.env.local scripts/send-test-push.mjs [대수] [열 경로]`

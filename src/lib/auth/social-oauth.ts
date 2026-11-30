@@ -5,6 +5,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { ensureUserProfile } from "@/services/auth-identity.service";
 import { logActivityEvent } from "@/lib/activity/event-logger";
 import { normalizePhone } from "@/lib/utils/phone";
+import { relinkPushToken } from "@/lib/push/link";
 
 /**
  * 네이버·카카오·애플 소셜 로그인 (자체 OAuth 구현).
@@ -396,6 +397,9 @@ export async function signInWithSocialProfile(
   } else if (!profile.email && isSyntheticEmail(currentEmail)) {
     await admin.from("profiles").update({ email: null }).eq("id", userId);
   }
+
+  // 앱이면 이 기기의 푸시 알림을 방금 로그인한 회원으로 잇는다.
+  await relinkPushToken(userId);
 
   await logActivityEvent({
     userId,

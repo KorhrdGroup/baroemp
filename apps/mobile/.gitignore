@@ -3,6 +3,9 @@ node_modules/
 *.keystore
 *.jks
 keystore.properties
-# 푸시 설정 파일은 계정 확정 뒤 넣는다
-google-services.json
-GoogleService-Info.plist
+# Firebase 앱 설정 파일(google-services.json, GoogleService-Info.plist)은 앱 안에 그대로 들어가 배포되는
+# 공개 값이라 저장소에 둔다(없으면 아이폰 빌드가 깨진다). 진짜 비밀은 서버의 FIREBASE_SERVICE_ACCOUNT 뿐 — 여기 두지 않는다.
+*firebase-adminsdk*.json
+
+# cap sync 가 만드는 SPM 링크(절대 경로라 PC마다 다름)
+ios/App/CapApp-SPM/symlinks/
