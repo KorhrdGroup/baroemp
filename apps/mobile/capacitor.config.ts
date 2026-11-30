@@ -16,8 +16,9 @@ const config: CapacitorConfig = {
   appendUserAgent: "BaroJobApp/0.1",
   backgroundColor: "#ffffff",
   server: {
-    url: "https://www.job24.co.kr",
-    cleartext: false,
+    // 로컬 개발 서버로 시험할 때만: BARO_APP_URL=http://localhost:3001 npx cap copy ios (평소에는 운영 주소)
+    url: process.env.BARO_APP_URL ?? "https://www.job24.co.kr",
+    cleartext: Boolean(process.env.BARO_APP_URL?.startsWith("http://")),
     errorPath: "offline.html",
     allowNavigation: [
       "job24.co.kr",
@@ -34,23 +35,28 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
   },
   ios: {
-    // 사이트는 viewport-fit=cover 를 쓰지 않는다. 상태바 · 홈 표시줄 아래로 화면이 들어가지 않게 iOS 가 여백을 잡게 둔다.
-    contentInset: "automatic",
+    // 사이트가 viewport-fit=cover 로 상태바 · 홈 표시줄 아래까지 그리고 env(safe-area-inset-*) 로 직접 비운다.
+    // (automatic 이면 iOS 가 위아래를 따로 비워, 남색 시작 화면 위에 흰 띠가 남고 마크 자리도 어긋났다.)
+    contentInset: "never",
     preferredContentMode: "mobile",
   },
   plugins: {
-    // 시작 화면: 흰 바탕에 바로취업 로고 → 사이트가 뜰 시간(1.5초) 동안 보였다가 0.4초에 걸쳐 사라진다.
+    // 네이티브 정지 화면: 남색(#000A24) 바탕 가운데 마크. 사이트가 첫 그림을 그리자마자 스스로 걷고
+    // (src/features/app-shell/app-launch.tsx 의 APP_LAUNCH_SCRIPT) 같은 모습의 웹 스플래시 애니메이션으로 이어진다.
+    // 사이트가 늦게 뜨거나 못 뜨면 4초 뒤 저절로 걷힌다.
     // 그림은 resources/splash.png · icon-only.png 를 고친 뒤 `npm run assets` 로 다시 만든다.
     SplashScreen: {
-      launchShowDuration: 1500,
+      launchShowDuration: 4000,
       launchAutoHide: true,
-      launchFadeOutDuration: 400,
-      backgroundColor: "#ffffff",
+      launchFadeOutDuration: 0,
+      backgroundColor: "#000A24",
       showSpinner: false,
     },
     SystemBars: {
       // 안드로이드도 사이트가 상태바 밑으로 깔리지 않게 웹뷰에 여백을 준다 (viewport-fit 이 cover 가 아니면).
       insetsHandling: "native",
+      // 사이트가 viewport-fit=cover 라 처음부터 상태바 밑까지 채운다고 알려 둔다(첫 그림 직후 화면이 툭 밀리지 않게).
+      initialViewportFitValueHint: "cover",
       style: "LIGHT",
     },
   },

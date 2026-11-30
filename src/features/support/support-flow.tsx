@@ -884,7 +884,7 @@ export function SupportFlow({
     <div data-wizard="true" className="min-h-[calc(100vh-4rem)] bg-white pb-32">
       {/* 진행 바 - 대분류 3칸 */}
       {/* 넓은 화면은 머리글(80px)이 붙어 따라오므로 그 아래에, 휴대폰은 머리글이 붙지 않아 맨 위에 붙인다. */}
-      <div className="sticky top-0 z-30 lg:top-20">
+      <div className="sticky top-[env(safe-area-inset-top)] z-30 lg:top-20">
         <div className="flex gap-1.5 bg-white px-4 pt-3 sm:px-[max(1rem,calc((100%-36rem)/2+1rem))]">
           {GROUPS.map((g, i) => (
             <div key={g.key} className="h-1.5 flex-1 overflow-hidden rounded-full bg-atomic-mono-200">

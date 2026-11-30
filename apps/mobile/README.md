@@ -21,8 +21,10 @@ npm install
 ## 설정을 바꾼 뒤 (capacitor.config.ts, www/)
 
 ```bash
-npx cap sync
+npm run sync   # cap sync + iCloud 가 만든 "이름 2" 사본 지우기(남아 있으면 안드로이드 빌드가 깨진다)
 ```
+
+로컬 개발 서버로 앱을 시험할 때: `BARO_APP_URL=http://localhost:3001 npx cap copy` (안드로이드 에뮬레이터는 `adb reverse tcp:3001 tcp:3001` 먼저). 시험이 끝나면 꼭 `npm run sync` 로 운영 주소로 되돌린다.
 
 ## 아이폰 (맥 + Xcode)
 
