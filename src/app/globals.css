@@ -683,27 +683,13 @@ html.app-launch .app-launch-splash {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  animation: splash-out 400ms ease-in 1900ms forwards;
-}
-html.app-launch .app-launch-splash .splash-clip {
-  animation: splash-open 600ms cubic-bezier(0.65, 0, 0.35, 1) 550ms forwards;
-}
-html.app-launch .app-launch-splash .splash-slogan {
-  animation: splash-up 400ms ease-out 1050ms both;
+  animation: splash-out 400ms ease-in 1100ms forwards;
 }
 /* 띠는 옆으로 흐르며 나타난 뒤, 끝없이 천천히 오간다. */
 html.app-launch .app-launch-splash .splash-wave {
   animation:
-    splash-wave 1600ms ease-out both,
-    splash-drift 3200ms ease-in-out 1600ms infinite alternate;
-}
-@keyframes splash-open {
-  from { width: var(--mark-w); }
-  to { width: var(--logo-w); }
-}
-@keyframes splash-up {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+    splash-wave 900ms ease-out both,
+    splash-drift 3200ms ease-in-out 900ms infinite alternate;
 }
 @keyframes splash-wave {
   from { opacity: 0; transform: translateX(-6%) scale(1.15); }
@@ -735,19 +721,21 @@ html.app-onboard .app-onboard-cover {
 .onboard-slide {
   animation: onboard-in 350ms ease-out both;
 }
+.onboard-slide.onboard-back {
+  animation-name: onboard-in-back;
+}
+@keyframes onboard-in-back {
+  from { opacity: 0; transform: translateX(-24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
 @keyframes onboard-in {
   from { opacity: 0; transform: translateX(24px); }
   to { opacity: 1; transform: translateX(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  html.app-launch .app-launch-splash .splash-clip,
-  html.app-launch .app-launch-splash .splash-slogan,
   html.app-launch .app-launch-splash .splash-wave,
   .onboard-slide {
     animation: none !important;
     opacity: 1;
-  }
-  html.app-launch .app-launch-splash .splash-clip {
-    width: var(--logo-w) !important;
   }
 }

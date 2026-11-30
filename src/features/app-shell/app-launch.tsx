@@ -1,14 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowRight } from "lucide-react";
 
 /*
   앱(TestFlight · 스토어 앱)에서만 보이는 시작 화면 + 첫 실행 온보딩.
   웹 브라우저에서는 아무것도 보이지 않는다. 앱은 User-Agent 끝에 BaroJobApp 을 붙여 온다(apps/mobile/capacitor.config.ts).
 
-  스플래시(남색, 약 2.3초): 마크가 정가운데 → 왼쪽으로 밀리며 글자가 펼쳐짐 → 슬로건이 올라옴 → 옅어짐.
-    네이티브 정지 화면(같은 남색 · 같은 자리의 마크)에서 그대로 이어지도록 맞췄다.
+  스플래시(남색, 약 1.5초): 로고 · 슬로건 그림 위로 물결이 나타나 흐르다 옅어짐.
+    네이티브 정지 화면(같은 그림)에서 그대로 이어지도록 맞췄다.
     앱을 켤 때마다 한 번(sessionStorage). 같은 실행 안에서 화면을 옮겨 다녀도 다시 나오지 않는다.
     서버가 그린 마크업을 <body> 맨 앞에서 도는 짧은 스크립트(APP_LAUNCH_SCRIPT)가 켜서, React 가 깨어나기 전 첫 화면부터 보인다.
   온보딩(처음 설치했을 때 한 번만, localStorage): 세 장. 그림의 움직임은 끝없이 되풀이한다.
@@ -16,18 +16,16 @@ import { ArrowRight } from "lucide-react";
   원래 시안: 동료 시안 페이지 /zz-splash (2026-11-30).
 */
 
-// 원본 로고(0 0 343.36 42.34)는 마크가 왼쪽 · 아래 끝에 붙어 있어 사방에 여백 4를 두르고 마크 중심을 칸 가운데로.
-const PAD = 4;
-const SCALE = 34 / 42.34;
-const VIEW_W = 343.36 + PAD * 2;
-const VIEW_H = (22.5 + PAD) * 2;
-const LOGO_W = VIEW_W * SCALE;
-const LOGO_H = VIEW_H * SCALE;
-const LOGO_SRC = `/logo/logo-on-dark.svg#svgView(viewBox(${-PAD},${-PAD},${VIEW_W},${VIEW_H}))`;
-const MARK_W = (39.7 + PAD * 2) * SCALE;
+/** 네이티브 정지 화면과 같은 그림. 고칠 때는 apps/mobile/resources/splash.png 와 함께 바꾸고 `npm run assets` 를 다시 돌린다. */
+const SPLASH_STILL_SRC = "/app/splash.png";
 /** 스플래시 바탕. 네이티브 정지 화면도 같은 색(apps/mobile/capacitor.config.ts). */
 export const SPLASH_BG = "#000A24";
-const SPLASH_MS = 2300;
+/*
+  앱 첫 실행은 웹뷰가 뜨고 HTML 을 받는 데만 2초 남짓 걸려, 그동안 네이티브 정지 화면(마크만)이 이미 떠 있다.
+  그 기다림이 "마크 혼자"로 보이지 않게 네이티브 화면부터 로고 · 슬로건을 다 보여 주고(시안의 마지막 장면),
+  웹 스플래시는 같은 그림 위에 물결만 흘려 보낸 뒤 옅어진다. 전체 1.5초. globals.css 의 splash-* 와 맞춰야 한다.
+*/
+const SPLASH_MS = 1500;
 /** 그림 한 바퀴. 가장 늦게 끝나는 조각(약 1.8초) 뒤에 잠깐 쉬었다가 처음부터 다시. */
 const ART_LOOP_MS = 2600;
 
@@ -39,7 +37,7 @@ const ONBOARD_KEY = "baro_app_onboarded";
  *  - in-app: 앱 안
  *  - app-launch: 이번 실행에서 처음 → 스플래시를 보인다(sessionStorage)
  *  - app-onboard: 처음 설치 → 온보딩이 뜰 때까지 흰 덮개로 홈을 가린다(localStorage). 저장소를 못 쓰면 온보딩은 건너뛴다.
- * 스플래시 동안은 상태바 글자를 밝게(남색 바탕용). 스플래시가 시작된 시각을 남겨 온보딩이 남은 시간만 기다리게 한다.
+ * 스플래시 동안은 상태바 글자를 밝게(남색 바탕용). 4초 뒤에는 JS 가 못 깨어났어도 어둡게 되돌린다(흰 페이지 대비). 스플래시가 시작된 시각을 남겨 온보딩이 남은 시간만 기다리게 한다.
  */
 export const APP_LAUNCH_SCRIPT = `(function(){try{
 if(!/BaroJobApp/.test(navigator.userAgent))return;
@@ -50,17 +48,19 @@ try{onboarded=localStorage.getItem('${ONBOARD_KEY}');}catch(e){onboarded='1';}
 if(!shown){d.classList.add('app-launch');window.__baroSplashAt=performance.now();}
 if(!onboarded)d.classList.add('app-onboard');
 var p=window.Capacitor&&window.Capacitor.Plugins;
-if(!shown&&p&&p.SystemBars){p.SystemBars.setStyle({style:'DARK'}).catch(function(){});setTimeout(function(){try{p.SystemBars.setStyle({style:'LIGHT'}).catch(function(){});}catch(e){}},1900);}
+if(!shown&&p&&p.SystemBars){p.SystemBars.setStyle({style:'DARK'}).catch(function(){});setTimeout(function(){try{p.SystemBars.setStyle({style:'LIGHT'}).catch(function(){});}catch(e){}},4000);}
 }catch(e){}})();`;
 
 /**
  * 스플래시 마크업 바로 뒤에서 도는 스크립트. 웹 스플래시가 그려진 다음 프레임에 네이티브 정지 화면을 걷는다(같은 모습이라 이어져 보인다).
- * 스플래시보다 먼저 걷으면 그 사이 페이지가 한 번 비친다.
+ * 스플래시보다 먼저 걷으면 그 사이 페이지가 한 번 비친다. 같은 그림(splash-still)이 다 받아진 뒤에 걷어 로고가 깜빡이지 않게 한다(최대 1.5초).
  */
 export const APP_HIDE_NATIVE_SPLASH_SCRIPT = `(function(){try{
 if(!/BaroJobApp/.test(navigator.userAgent))return;
-var hide=function(){try{var p=window.Capacitor&&window.Capacitor.Plugins;if(p&&p.SplashScreen){p.SplashScreen.hide({fadeOutDuration:0}).catch(function(){});}}catch(e){}};
-requestAnimationFrame(function(){requestAnimationFrame(hide);});
+var done=false;var hide=function(){if(done)return;done=true;try{var p=window.Capacitor&&window.Capacitor.Plugins;if(p&&p.SplashScreen){p.SplashScreen.hide({fadeOutDuration:0}).catch(function(){});}}catch(e){}};
+var later=function(){requestAnimationFrame(function(){requestAnimationFrame(hide);});};
+var img=document.querySelector('.app-launch-splash .splash-still');
+if(!img||img.complete){later();}else{img.addEventListener('load',later);img.addEventListener('error',later);setTimeout(later,1500);}
 }catch(e){}})();`;
 
 function setStatusBarStyle(style: "LIGHT" | "DARK") {
@@ -194,6 +194,11 @@ export function AppLaunch() {
       )}
       {splash && (
         <div aria-hidden className="app-launch-splash" style={{ backgroundColor: SPLASH_BG }}>
+          {/* 네이티브 정지 화면과 똑같은 그림(public/app/splash.png = apps/mobile/resources/splash.png).
+              둘 다 화면 높이에 맞춰 가운데를 채우므로(aspect fill), 어떤 휴대폰에서도 넘어가는 순간 로고 자리가 그대로다.
+              웹에서는 숨겨진 칸이라 lazy 로 두어 내려받지 않는다. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={SPLASH_STILL_SRC} alt="" loading="lazy" className="splash-still pointer-events-none absolute inset-0 h-full w-full object-cover object-center" />
           {/* 메인 첫 화면과 같은 바탕 그림(흐린 비단 띠). 나타난 뒤에는 끝없이 천천히 흐른다. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -202,15 +207,6 @@ export function AppLaunch() {
             loading="lazy"
             className="splash-wave pointer-events-none absolute inset-x-0 bottom-[6%] h-[46%] w-full object-cover object-center mix-blend-screen blur-[3px] [mask-image:linear-gradient(to_bottom,transparent,black_30%,black_70%,transparent)]"
           />
-          <div className="relative">
-            <div className="splash-clip overflow-hidden" style={{ width: MARK_W, height: LOGO_H, ["--logo-w" as string]: `${LOGO_W}px`, ["--mark-w" as string]: `${MARK_W}px` }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={LOGO_SRC} alt="" style={{ height: LOGO_H, width: LOGO_W, maxWidth: "none" }} />
-            </div>
-          </div>
-          <p className="splash-slogan absolute inset-x-0 top-1/2 mt-8 text-center text-body-2 font-semibold text-baro-blue-100">
-            중장년의 새로운 시작
-          </p>
         </div>
       )}
     </>
@@ -237,6 +233,35 @@ function Onboarding({ startDelay, onDone }: { startDelay: number; onDone: () => 
     setClosing(true);
   };
 
+  // 이전 장으로 갈 때는 그림이 왼쪽에서 들어오게(방향이 손짓과 맞게).
+  const [back, setBack] = useState(false);
+  const goTo = (next: number) => {
+    if (next < 0 || next >= SLIDES.length || next === index) return;
+    setBack(next < index);
+    setIndex(next);
+    setLoop(0);
+  };
+
+  /*
+    좌우로 밀어 넘기기. 왼쪽으로 밀면 다음 장, 오른쪽으로 밀면 이전 장. 마지막 장에서는 밀어도 닫히지 않는다
+    ("시작하기"를 눌러야 끝난다 — 실수로 밀다 놓치지 않게). 세로로 더 많이 움직였으면 넘기지 않는다.
+  */
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    touchStart.current = { x: t.clientX, y: t.clientY };
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start || closing) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return;
+    goTo(dx < 0 ? index + 1 : index - 1);
+  };
+
   // 첫 장은 스플래시가 걷힌 뒤에 움직이기 시작하고, 그 뒤로는 ART_LOOP_MS 마다 되풀이한다.
   const firstDelay = index === 0 && loop === 0 ? startDelay : 0;
   useEffect(() => {
@@ -258,8 +283,10 @@ function Onboarding({ startDelay, onDone }: { startDelay: number; onDone: () => 
 
   return (
     <div
-      className="draft3-theme fixed inset-0 z-[200] flex flex-col bg-white px-6 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))] transition-opacity duration-300"
+      className="draft3-theme fixed inset-0 z-[200] flex touch-none flex-col bg-white px-6 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))] transition-opacity duration-300"
       style={{ opacity: closing ? 0 : 1 }}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
     >
       <div className="flex h-11 items-center justify-end">
         {!last && (
@@ -269,7 +296,7 @@ function Onboarding({ startDelay, onDone }: { startDelay: number; onDone: () => 
         )}
       </div>
 
-      <div key={index} className="onboard-slide flex flex-1 flex-col items-center justify-center text-center" style={{ animationDelay: `${slideDelay}ms` }}>
+      <div key={index} className={`onboard-slide ${back ? "onboard-back" : ""} flex flex-1 flex-col items-center justify-center text-center`} style={{ animationDelay: `${slideDelay}ms` }}>
         <span
           key={loop}
           data-play="on"
@@ -297,12 +324,8 @@ function Onboarding({ startDelay, onDone }: { startDelay: number; onDone: () => 
       <button
         type="button"
         onClick={() => {
-          if (last) {
-            close();
-          } else {
-            setIndex(index + 1);
-            setLoop(0);
-          }
+          if (last) close();
+          else goTo(index + 1);
         }}
         className="mt-8 flex h-14 w-full items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white"
       >

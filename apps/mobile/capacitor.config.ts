@@ -41,7 +41,7 @@ const config: CapacitorConfig = {
     preferredContentMode: "mobile",
   },
   plugins: {
-    // 네이티브 정지 화면: 남색(#000A24) 바탕 가운데 마크. 사이트가 첫 그림을 그리자마자 스스로 걷고
+    // 네이티브 정지 화면: 남색(#000A24) 바탕에 로고 · 슬로건(resources/splash.png = public/app/splash.png). 사이트가 첫 그림을 그리자마자 스스로 걷고
     // (src/features/app-shell/app-launch.tsx 의 APP_LAUNCH_SCRIPT) 같은 모습의 웹 스플래시 애니메이션으로 이어진다.
     // 사이트가 늦게 뜨거나 못 뜨면 4초 뒤 저절로 걷힌다.
     // 그림은 resources/splash.png · icon-only.png 를 고친 뒤 `npm run assets` 로 다시 만든다.
@@ -51,6 +51,8 @@ const config: CapacitorConfig = {
       launchFadeOutDuration: 0,
       backgroundColor: "#000A24",
       showSpinner: false,
+      // 웹 스플래시(object-fit: cover)와 같은 방식으로 채워야 로고 자리가 맞는다. 기본값 FIT_XY 는 그림을 늘린다.
+      androidScaleType: "CENTER_CROP",
     },
     SystemBars: {
       // 안드로이드도 사이트가 상태바 밑으로 깔리지 않게 웹뷰에 여백을 준다 (viewport-fit 이 cover 가 아니면).
