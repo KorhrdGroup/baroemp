@@ -230,10 +230,24 @@ function appleClientSecret(): string {
     sub: process.env.APPLE_SERVICES_ID!,
   };
   const input = `${base64url(JSON.stringify(header))}.${base64url(JSON.stringify(payload))}`;
-  // 환경변수에는 줄바꿈이 \n 글자로 들어 있다.
-  const key = process.env.APPLE_PRIVATE_KEY!.replace(/\\n/g, "\n");
+  const key = normalizeApplePrivateKey(process.env.APPLE_PRIVATE_KEY!);
   const signature = cryptoSign("sha256", Buffer.from(input), { key, dsaEncoding: "ieee-p1363" });
   return `${input}.${signature.toString("base64url")}`;
+}
+
+/**
+ * .p8 키를 어떤 모양으로 붙여 넣었든 올바른 PEM 으로 다시 만든다.
+ * Vercel 에 넣을 때 줄바꿈이 공백으로 바뀌거나 \n 글자로 들어가거나, 따옴표 · 머리줄이 붙거나 빠지면
+ * crypto 가 "DECODER routines::unsupported" 로 읽지 못한다(2026-11-30 운영에서 실제로 겪음).
+ * 머리 · 꼬리줄과 따옴표 · 공백을 걷어 내고 본문(base64)만 남긴 뒤 64자씩 다시 접는다.
+ */
+function normalizeApplePrivateKey(raw: string): string {
+  const body = raw
+    .replace(/\\n/g, "\n")
+    .replace(/-----(BEGIN|END) [A-Z ]*PRIVATE KEY-----/g, "")
+    .replace(/["'\s]/g, "");
+  const lines = body.match(/.{1,64}/g) ?? [];
+  return `-----BEGIN PRIVATE KEY-----\n${lines.join("\n")}\n-----END PRIVATE KEY-----\n`;
 }
 
 function base64url(value: string): string {
