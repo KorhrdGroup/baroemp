@@ -4,12 +4,13 @@
   "version": "0.1.0",
   "description": "한평생 바로취업 앱 껍데기 (Capacitor). job24.co.kr 을 그대로 띄운다.",
   "scripts": {
-    "sync": "cap sync",
+    "sync": "cap sync && npm run clean:dupes",
     "ios": "cap open ios",
     "android": "cap open android",
     "run:ios": "cap run ios",
     "run:android": "cap run android",
-    "assets": "capacitor-assets generate --iconBackgroundColor \"#ffffff\" --splashBackgroundColor \"#ffffff\" --splashBackgroundColorDark \"#ffffff\""
+    "assets": "capacitor-assets generate --iconBackgroundColor \"#ffffff\" --splashBackgroundColor \"#000A24\" --splashBackgroundColorDark \"#000A24\"",
+    "clean:dupes": "find android ios www resources -name '* 2*' -not -path '*/node_modules/*' -delete"
   },
   "dependencies": {
     "@capacitor/android": "8.6.3",

@@ -1542,7 +1542,7 @@ export function ResumeEditor({
         채우는지도, 다른 항목으로 건너갈 길도 없었다. 좁은 화면은 헤더가 따라오지 않아 화면 맨 위에 붙여 두고
         스크롤 위치에 따라 지금 항목을 짚어 준다. 넓은 화면은 왼쪽 목록이 그 일을 한다.
       */}
-      <div className="sticky top-0 z-30 flex items-center border-b border-border bg-white/95 py-2 pl-4.5 backdrop-blur print:hidden lg:hidden">
+      <div className="sticky top-[env(safe-area-inset-top)] z-30 flex items-center border-b border-border bg-white/95 py-2 pl-4.5 backdrop-blur print:hidden lg:hidden">
         {/*
           항목을 다루는 동작이라 항목 이름들 옆이 제자리다. 누르면 편집 시트가 올라온다.
           띠와 함께 밀리면 지금 항목을 짚어 줄 때 왼쪽으로 잘려 나가서, 단추는 붙박고 항목 이름만 옆으로 민다.
@@ -1588,7 +1588,7 @@ export function ResumeEditor({
             className="fixed inset-0 z-40 cursor-default bg-slate-900/30"
             onClick={() => setSectionSheetOpen(false)}
           />
-          <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-white pb-4 shadow-[0_-8px_32px_rgba(15,40,90,0.18)]">
+          <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-white pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-8px_32px_rgba(15,40,90,0.18)]">
             <div className="flex items-center justify-between px-5 pt-5">
               <span className="text-body-2 font-semibold text-slate-900">이력서 항목</span>
               <button
@@ -1906,7 +1906,7 @@ export function ResumeEditor({
         (미리보기 → 저장)을 모아 확정 동작인 저장 하나만 채운다. 삭제는 여기 두지 않는다 -
         편집 화면에서 되돌릴 수 없는 동작은 목록으로 나가서 하게 한다.
       */}
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-white/95 backdrop-blur print:hidden lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur print:hidden lg:hidden">
         {/* 좁은 화면에서는 셋이 한 줄에 안 들어가 왼쪽 버튼이 잘렸다. 남는 자리를 가운데가 먹게 둔다. */}
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4.5 py-3 lg:px-8">
           <Button variant="outline" size="sm" className="shrink-0 border-slate-300 bg-white font-semibold text-slate-800" asChild>

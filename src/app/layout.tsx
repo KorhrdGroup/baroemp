@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AppLaunch, APP_HIDE_NATIVE_SPLASH_SCRIPT, APP_LAUNCH_SCRIPT } from "@/features/app-shell/app-launch";
 import "./globals.css";
 
 /*
@@ -36,10 +37,26 @@ export const metadata: Metadata = {
   },
 };
 
+/*
+  viewport-fit=cover: 앱(아이폰 · 안드로이드)에서 화면을 상태바 · 홈 표시줄 아래까지 채운다.
+  가려지는 자리는 env(safe-area-inset-*) 만큼 비워 둔다(머리글 · 붙박이 띠 · 아래 탭). 웹 브라우저 세로 화면에서는 위 여백이 0 이라 그대로다.
+*/
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" className="h-full antialiased">
-      <body className="min-h-full flex flex-col bg-white text-foreground">
+    // 앱 안이면 첫 그림 전에 스크립트가 <html> 에 in-app · app-launch 를 붙인다(서버 HTML 과 달라지는 것이 정상).
+    <html lang="ko" className="h-full antialiased" suppressHydrationWarning>
+      <body className="min-h-full flex flex-col bg-white text-foreground pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+        {/* 앱 시작 화면을 첫 그림부터 켜는 짧은 스크립트. 웹 브라우저에서는 아무것도 하지 않는다. */}
+        <script dangerouslySetInnerHTML={{ __html: APP_LAUNCH_SCRIPT }} />
+        {/* 스플래시 · 온보딩은 페이지 본문보다 먼저 읽혀야 첫 그림부터 덮는다(fixed 라 자리는 상관없다). */}
+        <AppLaunch />
+        <script dangerouslySetInnerHTML={{ __html: APP_HIDE_NATIVE_SPLASH_SCRIPT }} />
         <link
           rel="preconnect"
           href="https://cdn.jsdelivr.net"
@@ -51,6 +68,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
           precedence="default"
         />
+        {/* 앱에서 화면이 상태바 밑까지 차므로, 내려간 내용이 시계 · 배터리 글자와 겹치지 않게 그 자리만 흰 판으로 덮는다. 웹에서는 높이 0.
+            z-45: 붙박이 띠(z-30)보다 위, 다이얼로그 · 시트의 어두운 덮개(z-50)보다 아래. */}
+        <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[45] h-[env(safe-area-inset-top)] bg-white" />
         <TooltipProvider delayDuration={150}>{children}</TooltipProvider>
       </body>
     </html>
