@@ -12,6 +12,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!isSocialProviderConfigured(provider)) {
     const url = new URL("/login", request.url);
     url.searchParams.set("error", "social_not_configured");
+    url.searchParams.set("provider", provider);
     return NextResponse.redirect(url);
   }
 

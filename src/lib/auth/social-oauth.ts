@@ -1,4 +1,5 @@
 import "server-only";
+import { sign as cryptoSign } from "node:crypto";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { ensureUserProfile } from "@/services/auth-identity.service";
@@ -6,17 +7,24 @@ import { logActivityEvent } from "@/lib/activity/event-logger";
 import { normalizePhone } from "@/lib/utils/phone";
 
 /**
- * 네이버·카카오 소셜 로그인 (자체 OAuth 구현).
+ * 네이버·카카오·애플 소셜 로그인 (자체 OAuth 구현).
  *
- * Supabase의 기본 provider 목록에 네이버가 없어 두 provider 모두 동일한 자체 흐름을 쓴다:
+ * Supabase의 기본 provider 목록에 네이버가 없어 모든 provider 가 동일한 자체 흐름을 쓴다:
  *  1) /auth/login/{provider}  → state 쿠키 발급 후 provider 인증 페이지로 리다이렉트
  *  2) /auth/callback/{provider} → code 교환 → 프로필 조회 → 계정 확보 → 세션 발급
  *
  * 계정 식별: provider 고유 ID 기반 합성 이메일(nv{id}@social.baroemp.app 등).
  * 수집 항목은 이름·휴대전화번호만 사용한다 (2026-08 확정 정책).
+ *
+ * 애플(2026-11 추가): 앱스토어 심사가 카카오·네이버 로그인을 쓰는 앱에 애플 로그인을 함께 요구한다.
+ *  - scope 를 비워 요청한다. 애플은 휴대폰 번호를 주지 않고, 이름·이메일을 받으려면 form_post(교차 사이트 POST)로
+ *    돌아와 SameSite=Lax 인 state 쿠키가 실리지 않는다. 비워 두면 다른 provider 처럼 GET 콜백 그대로 쓸 수 있고,
+ *    이름·휴대폰은 가입 직후 온보딩에서 받는다.
+ *  - 애플 콘솔의 Return URL 에는 https://www.job24.co.kr/auth/callback/apple 만 등록돼 있다.
+ *    애플은 localhost 를 받지 않으므로 로컬에서는 끝까지 시험할 수 없다.
  */
 
-export type SocialProvider = "naver" | "kakao";
+export type SocialProvider = "naver" | "kakao" | "apple";
 
 export interface SocialProfile {
   provider: SocialProvider;
@@ -28,11 +36,19 @@ export interface SocialProfile {
 }
 
 export function isSocialProvider(value: string): value is SocialProvider {
-  return value === "naver" || value === "kakao";
+  return value === "naver" || value === "kakao" || value === "apple";
 }
 
 export function isSocialProviderConfigured(provider: SocialProvider): boolean {
   if (provider === "naver") return Boolean(process.env.NAVER_CLIENT_ID && process.env.NAVER_CLIENT_SECRET);
+  if (provider === "apple") {
+    return Boolean(
+      process.env.APPLE_SERVICES_ID &&
+        process.env.APPLE_TEAM_ID &&
+        process.env.APPLE_KEY_ID &&
+        process.env.APPLE_PRIVATE_KEY,
+    );
+  }
   return Boolean(process.env.KAKAO_REST_API_KEY);
 }
 
@@ -41,6 +57,16 @@ export function buildAuthorizeUrl(provider: SocialProvider, redirectUri: string,
     const url = new URL("https://nid.naver.com/oauth2.0/authorize");
     url.searchParams.set("response_type", "code");
     url.searchParams.set("client_id", process.env.NAVER_CLIENT_ID!);
+    url.searchParams.set("redirect_uri", redirectUri);
+    url.searchParams.set("state", state);
+    return url.toString();
+  }
+  if (provider === "apple") {
+    // scope 없음 → response_mode=query 가 허용돼 GET 콜백으로 돌아온다 (위 설명 참고).
+    const url = new URL("https://appleid.apple.com/auth/authorize");
+    url.searchParams.set("response_type", "code");
+    url.searchParams.set("response_mode", "query");
+    url.searchParams.set("client_id", process.env.APPLE_SERVICES_ID!);
     url.searchParams.set("redirect_uri", redirectUri);
     url.searchParams.set("state", state);
     return url.toString();
@@ -83,6 +109,27 @@ async function exchangeCodeForToken(
     }
     return { token: json.access_token ?? null, reason: json.error };
   }
+  if (provider === "apple") {
+    const res = await fetch("https://appleid.apple.com/auth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: process.env.APPLE_SERVICES_ID!,
+        client_secret: appleClientSecret(),
+        code,
+        redirect_uri: redirectUri,
+      }),
+      cache: "no-store",
+    });
+    const json = (await res.json()) as { id_token?: string; error?: string };
+    if (!json.id_token) {
+      // invalid_client: 키 · Key ID · Team ID · Services ID 중 하나가 틀림. invalid_grant: code 만료 · 재사용 · redirect_uri 불일치.
+      console.error("[social-oauth] apple token exchange failed", { status: res.status, error: json.error });
+    }
+    // 애플은 프로필 조회 API 가 없다. 회원 식별값(sub)은 id_token 안에 들어 있어 그것을 "토큰"으로 넘긴다.
+    return { token: json.id_token ?? null, reason: json.error };
+  }
   const body = new URLSearchParams({
     grant_type: "authorization_code",
     client_id: process.env.KAKAO_REST_API_KEY!,
@@ -120,6 +167,7 @@ async function exchangeCodeForToken(
 }
 
 async function fetchSocialProfile(provider: SocialProvider, accessToken: string): Promise<SocialProfile | null> {
+  if (provider === "apple") return appleProfileFromIdToken(accessToken);
   if (provider === "naver") {
     const res = await fetch("https://openapi.naver.com/v1/nid/me", {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -167,6 +215,65 @@ async function fetchSocialProfile(provider: SocialProvider, accessToken: string)
   };
 }
 
+/**
+ * 애플 토큰 교환에 쓰는 client_secret. 애플이 준 .p8 키로 서명한 ES256 JWT 이다.
+ * 매 요청마다 새로 만들고 5분만 유효하게 둔다 (애플 상한은 6개월).
+ */
+function appleClientSecret(): string {
+  const now = Math.floor(Date.now() / 1000);
+  const header = { alg: "ES256", kid: process.env.APPLE_KEY_ID! };
+  const payload = {
+    iss: process.env.APPLE_TEAM_ID!,
+    iat: now,
+    exp: now + 300,
+    aud: "https://appleid.apple.com",
+    sub: process.env.APPLE_SERVICES_ID!,
+  };
+  const input = `${base64url(JSON.stringify(header))}.${base64url(JSON.stringify(payload))}`;
+  // 환경변수에는 줄바꿈이 \n 글자로 들어 있다.
+  const key = process.env.APPLE_PRIVATE_KEY!.replace(/\\n/g, "\n");
+  const signature = cryptoSign("sha256", Buffer.from(input), { key, dsaEncoding: "ieee-p1363" });
+  return `${input}.${signature.toString("base64url")}`;
+}
+
+function base64url(value: string): string {
+  return Buffer.from(value).toString("base64url");
+}
+
+/**
+ * 애플 id_token 에서 회원 식별값을 꺼낸다.
+ * 이 토큰은 애플 토큰 엔드포인트에서 우리 client_secret 으로 TLS 직접 받은 것이라 서명 검증은 생략하고(OIDC 3.1.3.7),
+ * 발급자 · 대상 · 만료만 확인한다.
+ */
+function appleProfileFromIdToken(idToken: string): SocialProfile | null {
+  try {
+    const part = idToken.split(".")[1];
+    const claims = JSON.parse(Buffer.from(part, "base64url").toString("utf8")) as {
+      iss?: string;
+      aud?: string | string[];
+      exp?: number;
+      sub?: string;
+    };
+    const valid =
+      claims.iss === "https://appleid.apple.com" &&
+      // 애플은 aud 를 문자열로 주지만 OIDC 규격상 배열도 허용된다.
+      (Array.isArray(claims.aud)
+        ? claims.aud.includes(process.env.APPLE_SERVICES_ID!)
+        : claims.aud === process.env.APPLE_SERVICES_ID) &&
+      typeof claims.exp === "number" &&
+      claims.exp * 1000 > Date.now() &&
+      Boolean(claims.sub);
+    if (!valid) {
+      console.error("[social-oauth] apple id_token claims rejected", { iss: claims.iss, aud: claims.aud });
+      return null;
+    }
+    // 이메일 · 이름은 받지 않는다(scope 없음). 이름 · 휴대폰은 온보딩에서 받는다.
+    return { provider: "apple", providerId: claims.sub! };
+  } catch {
+    return null;
+  }
+}
+
 function normalizeEmail(value: string | undefined): string | undefined {
   const v = value?.trim().toLowerCase();
   return v && v.includes("@") ? v : undefined;
@@ -189,14 +296,26 @@ export async function resolveSocialProfile(
   redirectUri: string,
   state: string,
 ): Promise<SocialProfileResolution> {
-  const { token, reason } = await exchangeCodeForToken(provider, code, redirectUri, state);
-  if (!token) return { profile: null, reason: reason ?? "token" };
-  const profile = await fetchSocialProfile(provider, token);
-  return { profile, reason: profile ? undefined : "profile" };
+  /*
+    키 모양이 틀렸거나(애플 .p8 을 Vercel 에 잘못 붙여 넣은 경우 crypto.sign 이 던진다), 제공자가 JSON 이 아닌
+    오류 화면을 주거나, 네트워크가 끊기면 예외가 난다. 그대로 두면 콜백이 빈 500 화면이 되므로
+    "로그인 실패, 다시 시도" 안내로 돌린다.
+  */
+  try {
+    const { token, reason } = await exchangeCodeForToken(provider, code, redirectUri, state);
+    if (!token) return { profile: null, reason: reason ?? "token" };
+    const profile = await fetchSocialProfile(provider, token);
+    return { profile, reason: profile ? undefined : "profile" };
+  } catch (error) {
+    console.error(`[social-oauth] ${provider} profile resolution threw`, {
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return { profile: null, reason: "exception" };
+  }
 }
 
 function socialAccountEmail(profile: SocialProfile): string {
-  const prefix = profile.provider === "naver" ? "nv" : "kk";
+  const prefix = profile.provider === "naver" ? "nv" : profile.provider === "apple" ? "ap" : "kk";
   return `${prefix}${profile.providerId.toLowerCase().replace(/[^a-z0-9]/g, "")}@social.baroemp.app`;
 }
 

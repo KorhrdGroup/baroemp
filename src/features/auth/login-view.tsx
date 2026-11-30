@@ -17,7 +17,16 @@ import { signInAction, type AuthFormState } from "./auth-actions";
 
 const initialState: AuthFormState = {};
 
-export function LoginView({ next, notice }: { next: string; notice?: string | null }) {
+export function LoginView({
+  next,
+  notice,
+  appleEnabled = false,
+}: {
+  next: string;
+  notice?: string | null;
+  /** 서버에 애플 로그인 키가 있을 때만 true. 클라이언트에서는 환경변수를 볼 수 없어 페이지가 넘겨준다. */
+  appleEnabled?: boolean;
+}) {
   const [state, formAction, pending] = useActionState(signInAction, initialState);
   const [id, setId] = React.useState("");
   const [pw, setPw] = React.useState("");
@@ -75,7 +84,7 @@ export function LoginView({ next, notice }: { next: string; notice?: string | nu
         </div>
       </form>
 
-      <SocialButtons next={next} />
+      <SocialButtons next={next} apple={appleEnabled} />
 
       <BottomLinks
         items={[
