@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { LayoutDashboard, BarChart3, Coins, ClipboardList, Briefcase, FileText, Users, Target, MessageSquare, BellRing, Smartphone } from "lucide-react";
+import { LayoutDashboard, BarChart3, Network, Coins, ClipboardList, Briefcase, FileText, Users, Target, MessageSquare, BellRing, Smartphone } from "lucide-react";
 
 export interface AdminNavItem {
   label: string;
@@ -24,6 +24,8 @@ export const adminNavItems: AdminNavItem[] = [
   // 각 서비스 관리 메뉴를 다 지난 뒤에 둔다. 앞의 메뉴들을 가로질러 보는 화면이라 순서상 마지막이다.
   { label: "영업 리드", href: "/admin/sales-leads", icon: Target },
   { label: "통계", href: "/admin/stats", icon: BarChart3 },
+  // 숫자 표 대신 그림으로 보는 화면(회원 여정 트리 · 키워드 버블 …). 통계와 나눠 둔다.
+  { label: "시각화", href: "/admin/visual", icon: Network },
 ];
 
 export const adminTopNavItems = [
@@ -37,4 +39,5 @@ export const adminTopNavItems = [
   { label: "앱 푸시", href: "/admin/push" },
   { label: "영업 리드", href: "/admin/sales-leads" },
   { label: "통계", href: "/admin/stats" },
+  { label: "시각화", href: "/admin/visual" },
 ];

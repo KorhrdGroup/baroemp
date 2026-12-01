@@ -34,6 +34,8 @@ export interface SocialProfile {
   phone?: string;
   /** 제공자가 이메일 동의항목을 켜 둔 경우에만 온다. 없으면 합성 주소로 계정을 만들고 프로필 이메일은 비워 둔다. */
   email?: string;
+  /** 애플만: 탈퇴 때 연결 해제(토큰 철회)에 쓸 refresh_token 과 그 토큰을 받은 client_id(웹/앱이 다름). */
+  appleRevoke?: { clientId: string; refreshToken: string };
 }
 
 export function isSocialProvider(value: string): value is SocialProvider {
@@ -84,6 +86,8 @@ export function buildAuthorizeUrl(provider: SocialProvider, redirectUri: string,
 interface TokenExchange {
   token: string | null;
   reason?: string;
+  /** 애플만: 탈퇴 때 연결 해제용. */
+  appleRefreshToken?: string;
 }
 
 async function exchangeCodeForToken(
@@ -123,13 +127,13 @@ async function exchangeCodeForToken(
       }),
       cache: "no-store",
     });
-    const json = (await res.json()) as { id_token?: string; error?: string };
+    const json = (await res.json()) as { id_token?: string; refresh_token?: string; error?: string };
     if (!json.id_token) {
       // invalid_client: 키 · Key ID · Team ID · Services ID 중 하나가 틀림. invalid_grant: code 만료 · 재사용 · redirect_uri 불일치.
       console.error("[social-oauth] apple token exchange failed", { status: res.status, error: json.error });
     }
     // 애플은 프로필 조회 API 가 없다. 회원 식별값(sub)은 id_token 안에 들어 있어 그것을 "토큰"으로 넘긴다.
-    return { token: json.id_token ?? null, reason: json.error };
+    return { token: json.id_token ?? null, reason: json.error, appleRefreshToken: json.refresh_token };
   }
   const body = new URLSearchParams({
     grant_type: "authorization_code",
@@ -315,9 +319,13 @@ export async function resolveSocialProfile(
     "로그인 실패, 다시 시도" 안내로 돌린다.
   */
   try {
-    const { token, reason } = await exchangeCodeForToken(provider, code, redirectUri, state);
+    const { token, reason, appleRefreshToken } = await exchangeCodeForToken(provider, code, redirectUri, state);
     if (!token) return { profile: null, reason: reason ?? "token" };
-    const profile = await fetchSocialProfile(provider, token);
+    const fetched = await fetchSocialProfile(provider, token);
+    const profile =
+      fetched && provider === "apple" && appleRefreshToken
+        ? { ...fetched, appleRevoke: { clientId: process.env.APPLE_SERVICES_ID!, refreshToken: appleRefreshToken } }
+        : fetched;
     return { profile, reason: profile ? undefined : "profile" };
   } catch (error) {
     console.error(`[social-oauth] ${provider} profile resolution threw`, {
@@ -423,19 +431,75 @@ export async function resolveAppleNativeProfile(authorizationCode: string): Prom
       }),
       cache: "no-store",
     });
-    const json = (await res.json()) as { id_token?: string; error?: string };
+    const json = (await res.json()) as { id_token?: string; refresh_token?: string; error?: string };
     if (!json.id_token) {
       console.error("[social-oauth] apple native token exchange failed", { status: res.status, error: json.error });
       return { profile: null, reason: json.error ?? "token" };
     }
     const profile = appleProfileFromIdToken(json.id_token, APPLE_APP_BUNDLE_ID);
-    return profile ? { profile } : { profile: null, reason: "profile" };
+    if (!profile) return { profile: null, reason: "profile" };
+    return {
+      profile: json.refresh_token
+        ? { ...profile, appleRevoke: { clientId: APPLE_APP_BUNDLE_ID, refreshToken: json.refresh_token } }
+        : profile,
+    };
   } catch (error) {
     console.error("[social-oauth] apple native profile resolution threw", {
       message: error instanceof Error ? error.message : String(error),
     });
     return { profile: null, reason: "exception" };
   }
+}
+
+/**
+ * 회원 탈퇴 때 애플 연결 해제(앱스토어 심사 5.1.1(v)). 저장해 둔 refresh_token 을 그 토큰을 받은 client_id 로 철회한다.
+ * 저장된 토큰이 없으면(애플 회원이 아니거나, 이 기능 전에 가입) 아무것도 하지 않는다. 실패해도 탈퇴는 막지 않는다.
+ * @returns "revoked" | "none"(애플 회원 아님) | "missing"(애플 회원인데 저장된 토큰 없음) | "failed"
+ */
+export async function revokeAppleTokenForUser(userId: string): Promise<"revoked" | "none" | "missing" | "failed"> {
+  const admin = createAdminSupabaseClient();
+  if (!admin) return "failed";
+  const { data, error } = await admin.from("apple_auth_tokens").select("client_id, refresh_token").eq("user_id", userId);
+  // 읽기 실패를 "없음"으로 보면 철회 없이 탈퇴가 진행되고 토큰 행도 같이 지워져 다시 할 길이 없다 — 실패로 알린다.
+  if (error) return "failed";
+  const rows = (data ?? []) as { client_id: string; refresh_token: string }[];
+  if (rows.length === 0) {
+    // 애플 회원인데 토큰이 없으면(이 기능 전에 가입 · 그 뒤로 다시 로그인 안 함) 따로 알린다(몇 명인지 파악용).
+    const { data: authUser } = await admin.auth.admin.getUserById(userId);
+    const email = authUser?.user?.email ?? "";
+    return email.startsWith("ap") && email.endsWith("@social.baroemp.app") ? "missing" : "none";
+  }
+  if (!process.env.APPLE_TEAM_ID || !process.env.APPLE_KEY_ID || !process.env.APPLE_PRIVATE_KEY) return "failed";
+
+  // 웹 · 앱 토큰이 둘 다 있으면 둘 다 철회한다. 하나라도 실패하면 "failed".
+  const results = await Promise.all(
+    rows.map(async (row) => {
+      try {
+        const res = await fetch("https://appleid.apple.com/auth/revoke", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            client_id: row.client_id,
+            client_secret: appleClientSecret(row.client_id),
+            token: row.refresh_token,
+            token_type_hint: "refresh_token",
+          }),
+          cache: "no-store",
+          // 애플이 늦어도 탈퇴가 서버 제한 시간에 걸려 통째로 실패하지 않게 짧게 끊는다.
+          signal: AbortSignal.timeout(5000),
+        });
+        if (!res.ok) {
+          console.error("[social-oauth] apple revoke failed", { status: res.status, clientId: row.client_id });
+          return false;
+        }
+        return true;
+      } catch (err) {
+        console.error("[social-oauth] apple revoke threw", { message: err instanceof Error ? err.message : String(err) });
+        return false;
+      }
+    }),
+  );
+  return results.every(Boolean) ? "revoked" : "failed";
 }
 
 function socialAccountEmail(profile: SocialProfile): string {
@@ -505,6 +569,20 @@ export async function signInWithSocialProfile(
     await admin.from("profiles").update({ email: profile.email }).eq("id", userId);
   } else if (!profile.email && isSyntheticEmail(currentEmail)) {
     await admin.from("profiles").update({ email: null }).eq("id", userId);
+  }
+
+  // 애플: 탈퇴 때 연결 해제에 쓸 refresh_token 을 저장(웹 · 앱 따로, 같은 쪽은 최근 것으로 덮는다). 실패해도 로그인은 계속.
+  if (profile.appleRevoke) {
+    const { error: tokenError } = await admin.from("apple_auth_tokens").upsert(
+      {
+        user_id: userId,
+        client_id: profile.appleRevoke.clientId,
+        refresh_token: profile.appleRevoke.refreshToken,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id,client_id" },
+    );
+    if (tokenError) console.error("[social-oauth] apple refresh_token save failed", { message: tokenError.message });
   }
 
   // 앱이면 이 기기의 푸시 알림을 방금 로그인한 회원으로 잇는다.

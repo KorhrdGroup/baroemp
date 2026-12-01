@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
+
 import * as React from "react";
 import { useActionState } from "react";
 import {
@@ -47,6 +50,21 @@ export function LoginView({
         }
       />
 
+      {/*
+        회원가입 · 계정 찾기는 화면 맨 아래에 두면 휴대폰(아이폰 15 Pro 등)에서 아래 탭 줄 밑으로 숨어
+        스크롤하지 않으면 안 보인다(어르신은 찾지 못함). 가입은 제목 바로 아래, 계정 찾기는 로그인 단추 바로 아래로 올린다.
+      */}
+      <Link
+        href={signupHref}
+        className="-mt-3 mb-6 flex items-center justify-between rounded-xl bg-baro-blue-50 px-4 py-3.5 text-body-2 font-semibold text-slate-800 no-underline active:bg-baro-blue-100"
+      >
+        <span>처음 오셨나요?</span>
+        <span className="inline-flex items-center gap-1 font-bold text-baro-blue-600">
+          회원가입
+          <ChevronRight className="size-5" aria-hidden />
+        </span>
+      </Link>
+
       <form action={formAction}>
         <input type="hidden" name="next" value={next} />
         {state.error ? <HelpText tone="error">{state.error}</HelpText> : null}
@@ -84,15 +102,20 @@ export function LoginView({
         </div>
       </form>
 
-      <SocialButtons next={next} apple={appleEnabled} />
-
       <BottomLinks
+        className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-body-2"
         items={[
           { label: "아이디 찾기", href: "/find-id" },
           { label: "비밀번호 찾기", href: "/find-password" },
-          { label: "회원가입", href: signupHref, strong: true },
         ]}
       />
+
+      <div className="mt-5 flex items-center gap-3 text-body-3 font-medium text-slate-500">
+        <span className="h-px flex-1 bg-slate-200" />
+        간편하게 로그인 · 가입
+        <span className="h-px flex-1 bg-slate-200" />
+      </div>
+      <SocialButtons next={next} apple={appleEnabled} />
     </AuthShell>
   );
 }
