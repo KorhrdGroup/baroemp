@@ -9,3 +9,6 @@ keystore.properties
 
 # cap sync 가 만드는 SPM 링크(절대 경로라 PC마다 다름)
 ios/App/CapApp-SPM/symlinks/
+
+# 로컬 플러그인 빌드 결과물
+plugins/*/android/build/

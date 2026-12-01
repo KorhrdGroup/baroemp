@@ -49,13 +49,21 @@ export async function sendAdminPushAction(input: SendPushInput): Promise<{ ok: b
     if (!q) return { ok: false, message: "회원 이메일이나 휴대폰 번호를 입력하세요." };
     const phone = normalizePhone(q);
     const query = admin.from("profiles").select("id, name");
+    /*
+      한 사람이 카카오 · 네이버 · 애플로 따로 가입하면 같은 이메일 · 번호의 계정이 여럿 생긴다(소셜 계정은 따로 만들어진다).
+      같은 사람으로 보고 모두에게 보낸다. 다만 너무 많으면(번호를 잘못 넣었거나 공용 값) 막는다.
+    */
     const { data: found } = q.includes("@")
-      ? await query.eq("email", q.toLowerCase()).limit(2)
-      : await query.eq("phone", phone ?? "").limit(2);
+      ? await query.ilike("email", q.replace(/[\\%_]/g, "\\$&")).limit(6) // 대소문자 무시, % · _ 는 글자 그대로
+      : await query.eq("phone", phone ?? "").limit(6);
     if (!found || found.length === 0) return { ok: false, message: "그 이메일 · 번호로 가입한 회원을 찾지 못했어요." };
-    if (found.length > 1) return { ok: false, message: "같은 값으로 찾은 회원이 여러 명이에요. 이메일로 찾아 주세요." };
-    result = await sendPushToUsers([found[0].id as string], msg);
-    who = `${(found[0].name as string | null) ?? "회원"}님 기기`;
+    if (found.length > 5) return { ok: false, message: "같은 값으로 찾은 계정이 너무 많아요. 이메일을 정확히 넣어 주세요." };
+    result = await sendPushToUsers(
+      found.map((f) => f.id as string),
+      msg,
+    );
+    const name = found.map((f) => f.name as string | null).find(Boolean) ?? "회원";
+    who = found.length > 1 ? `${name}님 계정 ${found.length}개의 기기` : `${name}님 기기`;
   } else {
     const tokens: string[] = [];
     for (let from = 0; ; from += 1000) {

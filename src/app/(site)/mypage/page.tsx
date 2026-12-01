@@ -21,6 +21,8 @@ import { formatPhone } from "@/lib/utils/phone";
 import type { JobApplication } from "@/types";
 import { JobApplicationStatusControl } from "@/features/jobs/job-application-status-control";
 import { getJobAlertSettings, listMyJobAlerts } from "@/services/job-alert.service";
+import { signOutAction } from "@/features/auth/auth-actions";
+import { isAppRequest } from "@/lib/app-shell/is-app";
 
 interface MyPageSupportData {
   latestSessionId?: string;
@@ -196,7 +198,11 @@ function MenuRow({
  */
 export default async function MyPage() {
   const user = await requireUser("/mypage");
-  const [jobAlertSettings, myJobAlerts] = await Promise.all([getJobAlertSettings(user.id), listMyJobAlerts(user.id)]);
+  const [jobAlertSettings, myJobAlerts, inApp] = await Promise.all([
+    getJobAlertSettings(user.id),
+    listMyJobAlerts(user.id),
+    isAppRequest(),
+  ]);
   // 프로필 행이 아직 없어도(가입 직후, Mock 로그인 등) 인증 정보로 최소 프로필을 만들어 화면을 연다.
   const detail = await getMyPageDetail(user.id, {
     id: user.id,
@@ -573,6 +579,21 @@ export default async function MyPage() {
             </JobAlertPanel>
           </div>
         </section>
+
+        {/*
+          앱에는 웹 머리글(로그아웃 단추가 있는 곳)이 없어서, 앱에서만 마이 맨 아래에 로그아웃을 둔다.
+          웹은 머리글에 그대로 있으므로 그리지 않는다.
+        */}
+        {inApp && (
+          <form action={signOutAction} className="mt-6">
+            <button
+              type="submit"
+              className="flex h-14 w-full items-center justify-center rounded-card bg-white text-body-1 font-semibold text-slate-600 active:bg-slate-50"
+            >
+              로그아웃
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );
