@@ -114,9 +114,11 @@ export interface ActivityEvent {
   entityId?: string;
   metadata?: Record<string, unknown>;
   occurredAt: string;
+  /** 어디서 온 기록인지: web · app_ios · app_android · server (기록기가 채운다, 조회 때만 쓴다). */
+  source?: string;
 }
 
 /** 이벤트 기록 시 id/occurredAt은 로거가 채워주므로 생략 가능하게 한다. */
-export type ActivityEventInput = Omit<ActivityEvent, "id" | "occurredAt"> & {
+export type ActivityEventInput = Omit<ActivityEvent, "id" | "occurredAt" | "source"> & {
   occurredAt?: string;
 };

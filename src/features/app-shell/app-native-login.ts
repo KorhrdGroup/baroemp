@@ -1,0 +1,88 @@
+"use client";
+
+/*
+  앱 소셜 로그인 — 카카오톡 · 네이버 앱으로 바로 로그인한다(아이디 · 비밀번호를 다시 넣지 않는다).
+  앱(apps/mobile/plugins/kakao-login · naver-login)이 웹 화면에 넣어 주는
+  window.Capacitor.Plugins.BaroKakaoLogin · BaroNaverLogin 을 부른다.
+  웹 브라우저나 그 플러그인이 없는 옛 앱 빌드에서는 쓰지 않고, 원래 웹 로그인(/auth/login/{provider})으로 간다.
+*/
+
+export type NativeLoginProvider = "kakao" | "naver";
+
+interface NativeLoginPlugin {
+  login: () => Promise<{ accessToken?: string; refreshToken?: string }>;
+}
+
+const PLUGIN_NAME: Record<NativeLoginProvider, string> = {
+  kakao: "BaroKakaoLogin",
+  naver: "BaroNaverLogin",
+};
+
+function plugin(provider: NativeLoginProvider): NativeLoginPlugin | undefined {
+  if (typeof window === "undefined") return undefined;
+  const cap = (window as unknown as { Capacitor?: { Plugins?: Record<string, NativeLoginPlugin | undefined> } }).Capacitor;
+  return cap?.Plugins?.[PLUGIN_NAME[provider]];
+}
+
+/** 앱 안이고 그 로그인 플러그인이 든 빌드면 true. */
+export function isNativeLoginAvailable(provider: NativeLoginProvider): boolean {
+  return Boolean(plugin(provider));
+}
+
+export type NativeLoginOutcome =
+  /** 로그인 성공 — 이 주소로 이동한다. */
+  | { kind: "done"; redirect: string }
+  /** 사용자가 앱에서 취소함 — 아무것도 하지 않는다. */
+  | { kind: "cancelled" }
+  /** 앱 쪽 로그인이 안 됨 — 웹 로그인으로 대신한다. */
+  | { kind: "fallback" }
+  /** 로그인은 됐는데 서버 확인 · 가입이 실패함. */
+  | { kind: "failed"; reason: string };
+
+/**
+ * 서버로 보낼 값. 카카오는 액세스 토큰(서버가 app_id 로 우리 앱 토큰인지 확인),
+ * 네이버는 리프레시 토큰(서버가 우리 키로 갱신해 보아 우리 앱 토큰인지 확인)을 보낸다.
+ */
+function serverBody(
+  provider: NativeLoginProvider,
+  r: { accessToken?: string; refreshToken?: string },
+): Record<string, string> | null {
+  if (provider === "kakao") return r.accessToken ? { accessToken: r.accessToken } : null;
+  return r.refreshToken ? { refreshToken: r.refreshToken } : null;
+}
+
+/** onTokenReceived: 토큰을 받아 서버 확인을 시작할 때 부른다(그 뒤로는 화면이 단추를 다시 풀지 않게). */
+export async function loginWithNative(
+  provider: NativeLoginProvider,
+  onTokenReceived?: () => void,
+): Promise<NativeLoginOutcome> {
+  const p = plugin(provider);
+  if (!p) return { kind: "fallback" };
+
+  let body: Record<string, string> | null;
+  try {
+    body = serverBody(provider, await p.login());
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code;
+    return code === "CANCELLED" ? { kind: "cancelled" } : { kind: "fallback" };
+  }
+  if (!body) return { kind: "fallback" };
+  onTokenReceived?.();
+
+  try {
+    const res = await fetch(`/api/auth/${provider}/native`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      credentials: "same-origin",
+    });
+    const json = (await res.json()) as { ok?: boolean; redirect?: string; reason?: string };
+    const redirect = json.redirect;
+    if (json.ok && typeof redirect === "string" && redirect.startsWith("/") && !redirect.startsWith("//")) {
+      return { kind: "done", redirect };
+    }
+    return { kind: "failed", reason: json.reason ?? "profile" };
+  } catch {
+    return { kind: "failed", reason: "exception" };
+  }
+}

@@ -366,6 +366,40 @@ export async function resolveKakaoNativeProfile(accessToken: string): Promise<So
   }
 }
 
+/**
+ * 앱 네이버 로그인(네이버 앱으로 바로 로그인): 앱의 BaroNaverLogin 플러그인이 받은 리프레시 토큰으로 회원 프로필을 얻는다.
+ * 네이버 액세스 토큰에는 "어느 앱이 받은 토큰인지" 알려 주는 확인 API 가 없어서, 리프레시 토큰을 우리 client_id · client_secret 으로
+ * 갱신해 본다 — 우리 애플리케이션이 발급한 토큰이 아니면 네이버가 거절한다(남의 앱이 받은 토큰으로 들어오지 못하게).
+ * 갱신으로 받은 새 액세스 토큰으로만 프로필을 읽는다.
+ */
+export async function resolveNaverNativeProfile(refreshToken: string): Promise<SocialProfileResolution> {
+  if (!process.env.NAVER_CLIENT_ID || !process.env.NAVER_CLIENT_SECRET) return { profile: null, reason: "config" };
+  try {
+    const url = new URL("https://nid.naver.com/oauth2.0/token");
+    url.searchParams.set("grant_type", "refresh_token");
+    url.searchParams.set("client_id", process.env.NAVER_CLIENT_ID);
+    url.searchParams.set("client_secret", process.env.NAVER_CLIENT_SECRET);
+    url.searchParams.set("refresh_token", refreshToken);
+    const res = await fetch(url, { method: "POST", cache: "no-store" });
+    const json = (await res.json()) as { access_token?: string; error?: string; error_description?: string };
+    if (!json.access_token) {
+      console.error("[social-oauth] naver native token refresh failed", {
+        status: res.status,
+        error: json.error,
+        description: json.error_description,
+      });
+      return { profile: null, reason: "token" };
+    }
+    const profile = await fetchSocialProfile("naver", json.access_token);
+    return profile ? { profile } : { profile: null, reason: "profile" };
+  } catch (error) {
+    console.error("[social-oauth] naver native profile resolution threw", {
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return { profile: null, reason: "exception" };
+  }
+}
+
 function socialAccountEmail(profile: SocialProfile): string {
   const prefix = profile.provider === "naver" ? "nv" : profile.provider === "apple" ? "ap" : "kk";
   return `${prefix}${profile.providerId.toLowerCase().replace(/[^a-z0-9]/g, "")}@social.baroemp.app`;

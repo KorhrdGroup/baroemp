@@ -1,3 +1,4 @@
+import type { UiEvent } from "./ui-event";
 import type { ActivityEvent } from "./activity-event";
 import type { AssessmentResult } from "./assessment";
 import type { CareerGapSummary } from "./career-gap";
@@ -106,6 +107,10 @@ export interface UserCrmDetail {
   interestedQualifications: InterestItem[];
   interestedContents: InterestItem[];
   activities: ActivityEvent[];
+  /** 어드민 "활동 기록" 화면용: 최근 주요 행동 기록(최대 200건). */
+  activityLog: ActivityEvent[];
+  /** 어드민 "활동 기록" 화면용: 최근 화면 이동 · 누름 · 알림 열기(최대 500건). */
+  uiEvents: UiEvent[];
   recommendedContents: RecommendedItem[];
   recommendedJobs: RecommendedItem[];
   recommendedSupports: RecommendedItem[];

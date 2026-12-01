@@ -1,5 +1,6 @@
 "use client";
 
+import { trackPushOpened } from "@/features/activity/ui-event-tracker";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -204,7 +205,7 @@ export function AppLaunch() {
   const router = useRouter();
   useEffect(() => {
     if (!isPushAvailable()) return;
-    void attachPushListeners((url) => router.push(url));
+    void attachPushListeners((url) => router.push(url), trackPushOpened);
     void syncPushToken();
   }, [router]);
   // 회원 연결은 로그인 · 로그아웃 처리(서버)가 쿠키로 바로 바꾼다(src/lib/push/link.ts). 여기서는 켤 때 한 번만 보낸다.
@@ -373,7 +374,7 @@ function Onboarding({ startDelay, onDone }: { startDelay: number; onDone: () => 
         type="button"
         onClick={() => {
           if (isPushSlide) {
-            // 허용하든 거절하든 온보딩은 끝낸다. 나중에 마이페이지 > 내 정보에서 다시 켤 수 있다.
+            // 허용하든 거절하든 온보딩은 끝낸다. 나중에 마이 > 알림(휴대폰 알림)이나 앱 홈 위 안내 줄에서 다시 켤 수 있다.
             void requestPushPermission().finally(close);
           } else if (last) close();
           else goTo(index + 1);

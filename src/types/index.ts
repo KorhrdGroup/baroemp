@@ -20,6 +20,7 @@ export * from "./experience-bank";
 export * from "./ai-resume";
 export * from "./consultation";
 export * from "./activity-event";
+export * from "./ui-event";
 export * from "./match-result";
 export * from "./lead";
 export * from "./profile";

@@ -1,3 +1,4 @@
+import { listUiEventsForUser } from "./ui-events.service";
 import { activityEventLogger } from "@/lib/activity/event-logger";
 import { isSupabaseMode } from "@/lib/data/mode";
 import { matchingEngine } from "@/lib/matching/engine";
@@ -232,6 +233,8 @@ export async function getUserCrmDetail(
       source: "AI_RECOMMENDATION",
     })),
     activities,
+    activityLog: allActivities.slice(0, 200),
+    uiEvents: await listUiEventsForUser(userId),
     recommendedContents: contentMatches.map((m) => ({
       id: m.targetId,
       title: titleByContent.get(m.targetId) ?? m.targetId,

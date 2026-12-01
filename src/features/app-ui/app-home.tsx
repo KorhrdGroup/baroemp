@@ -10,6 +10,7 @@ import {
   Search,
   SearchCheck,
 } from "lucide-react";
+import { AppPushNudge } from "@/features/app-shell/app-push-setting";
 import { daysLeft, deadlineLabel, shortLocation } from "@/features/jobs/job-card";
 import { loadActiveJobCount, loadFeaturedTabs, loadMidlifeSupportPrograms } from "@/features/home-draft/load-home-data";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -45,6 +46,9 @@ export async function AppHome() {
 
   return (
     <div className="page-gray min-h-full bg-baro-page px-4 pt-1 pb-8">
+      {/* 휴대폰 알림을 아직 허용하지 않은 사람에게만 보이는 한 줄 */}
+      <AppPushNudge />
+
       {/* 첫 카드: 파랑 판 위 인사 · 공고 수 · 검색 */}
       <section className="rounded-[22px] bg-baro-blue px-5 pt-5 pb-5 text-white">
         <p className="text-body-3 font-medium text-baro-blue-100">

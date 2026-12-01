@@ -19,6 +19,7 @@ import {
 } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import { RecalculateLeadButton } from "./recalculate-lead-button";
+import { UserActivityTimeline } from "./user-activity-timeline";
 
 function gradeClass(grade: string): string {
   if (grade === "A") return "bg-red-50 text-red-600";
@@ -427,27 +428,8 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
         </SectionCard>
       )}
 
-      <SectionCard title="E. 행동 (Activity Timeline)">
-        <div className="space-y-2">
-          {detail.activities.slice(0, 15).map((event) => (
-            <div
-              key={event.id}
-              className="flex items-start justify-between gap-3 border-b border-slate-50 pb-2 text-label-1 last:border-0"
-            >
-              <div>
-                <p className="font-medium text-slate-800">
-                  {String(event.metadata?.label ?? event.eventType)}
-                </p>
-                <p className="text-label-2 text-slate-400">
-                  {event.entityType ?? "-"} {event.entityId ?? ""}
-                </p>
-              </div>
-              <time className="shrink-0 text-label-2 text-slate-400">
-                {event.occurredAt.replace("T", " ").slice(0, 16)}
-              </time>
-            </div>
-          ))}
-        </div>
+      <SectionCard title="E. 활동 기록 (무엇을 보고 · 무엇을 눌렀나)">
+        <UserActivityTimeline actions={detail.activityLog} uiEvents={detail.uiEvents} />
       </SectionCard>
 
       <div className="grid gap-4 xl:grid-cols-3">
