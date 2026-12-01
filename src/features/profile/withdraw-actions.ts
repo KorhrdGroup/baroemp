@@ -5,6 +5,7 @@ import { requireSessionUser } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { logActivityEvent } from "@/lib/activity/event-logger";
+import { revokeAppleTokenForUser } from "@/lib/auth/social-oauth";
 
 export interface WithdrawState {
   error?: string;
@@ -39,6 +40,11 @@ export async function withdrawAction(input?: { reason?: string; detail?: string 
       ...(input?.detail ? { detail: input.detail.slice(0, 300) } : {}),
     },
   }).catch(() => {});
+
+  // 애플로 가입한 회원이면 애플 쪽 연결도 끊는다(앱스토어 심사 요구). 실패해도 탈퇴는 계속한다.
+  const appleRevoke = await revokeAppleTokenForUser(user.id).catch(() => "failed" as const);
+  if (appleRevoke === "failed") console.error("[withdraw] apple token revoke failed", { userId: user.id });
+  if (appleRevoke === "missing") console.warn("[withdraw] apple member without stored token — not revoked", { userId: user.id });
 
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) return { error: "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해주세요." };

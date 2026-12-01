@@ -394,11 +394,14 @@ export function Checkbox({
 
 export function BottomLinks({
   items,
+  className,
 }: {
   items: { label: string; href: string; strong?: boolean }[];
+  /** 기본(mt-6 · text-body-3) 대신 쓸 여백 · 글자 크기. */
+  className?: string;
 }) {
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-center gap-x-[14px] gap-y-1.5 text-body-3">
+    <div className={className ?? "mt-6 flex flex-wrap items-center justify-center gap-x-[14px] gap-y-1.5 text-body-3"}>
       {items.map((it, i) => (
         <React.Fragment key={it.href + it.label}>
           {i > 0 ? <span className="text-slate-300">·</span> : null}
