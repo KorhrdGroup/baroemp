@@ -272,8 +272,9 @@ export function SocialButtons({ next, apple = false }: { next?: string; apple?: 
   const q = next ? `?next=${encodeURIComponent(next)}` : "";
   const kakaoLogin = useNativeLogin("kakao", q);
   const naverLogin = useNativeLogin("naver", q);
+  const appleLogin = useNativeLogin("apple", q);
   // 한쪽 로그인이 진행 중이면 다른 쪽 단추도 막는다(둘이 겹쳐 나중 결과로 엉뚱하게 이동하지 않게).
-  const anyBusy = kakaoLogin.busy || naverLogin.busy;
+  const anyBusy = kakaoLogin.busy || naverLogin.busy || appleLogin.busy;
   const guard =
     (onClick: (e: React.MouseEvent<HTMLAnchorElement>) => void) => (e: React.MouseEvent<HTMLAnchorElement>) => {
       if (anyBusy) {
@@ -284,6 +285,7 @@ export function SocialButtons({ next, apple = false }: { next?: string; apple?: 
     };
   const kakao = { busy: kakaoLogin.busy, onClick: guard(kakaoLogin.onClick) };
   const naver = { busy: naverLogin.busy, onClick: guard(naverLogin.onClick) };
+  const appleBtn = { busy: appleLogin.busy, onClick: guard(appleLogin.onClick) };
 
   return (
     // OAuth 시작은 서버 라우트로 이동하는 전체 페이지 네비게이션이라 <a>가 맞다.
@@ -327,7 +329,12 @@ export function SocialButtons({ next, apple = false }: { next?: string; apple?: 
       {apple && (
         <a
           href={`/auth/login/apple${q}`}
-          className="flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-black text-body-3 font-semibold text-white transition-colors hover:bg-slate-800"
+          onClick={appleBtn.onClick}
+          aria-busy={appleBtn.busy}
+          className={cn(
+            "flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-black text-body-3 font-semibold text-white transition-colors hover:bg-slate-800",
+            appleBtn.busy && "pointer-events-none opacity-60",
+          )}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true" className="size-[18px] -translate-y-[1px]" fill="currentColor">
             <path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.18-1.73-1.35-.14-2.64.8-3.33.8-.69 0-1.74-.78-2.86-.76-1.47.02-2.83.86-3.59 2.17-1.53 2.66-.39 6.6 1.1 8.76.73 1.06 1.6 2.24 2.73 2.2 1.1-.04 1.51-.71 2.84-.71 1.32 0 1.7.71 2.86.69 1.18-.02 1.93-1.07 2.65-2.13.84-1.22 1.18-2.41 1.2-2.47-.03-.01-2.3-.88-2.32-3.51zM14.2 6.13c.6-.73 1.01-1.75.9-2.76-.87.04-1.92.58-2.54 1.31-.56.65-1.05 1.68-.92 2.67.97.08 1.96-.49 2.56-1.22z" />

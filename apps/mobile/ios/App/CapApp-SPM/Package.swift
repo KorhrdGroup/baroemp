@@ -15,6 +15,7 @@ let package = Package(
         .package(name: "CapacitorFirebaseMessaging", path: "symlinks/CapacitorFirebaseMessaging"),
         .package(name: "CapacitorApp", path: "../../../node_modules/@capacitor/app"),
         .package(name: "CapacitorSplashScreen", path: "../../../node_modules/@capacitor/splash-screen"),
+        .package(name: "BaroAppleLogin", path: "../../../plugins/apple-login"),
         .package(name: "BaroKakaoLogin", path: "../../../plugins/kakao-login"),
         .package(name: "BaroNaverLogin", path: "../../../plugins/naver-login")
     ],
@@ -27,6 +28,7 @@ let package = Package(
                 .product(name: "CapacitorFirebaseMessaging", package: "CapacitorFirebaseMessaging"),
                 .product(name: "CapacitorApp", package: "CapacitorApp"),
                 .product(name: "CapacitorSplashScreen", package: "CapacitorSplashScreen"),
+                .product(name: "BaroAppleLogin", package: "BaroAppleLogin"),
                 .product(name: "BaroKakaoLogin", package: "BaroKakaoLogin"),
                 .product(name: "BaroNaverLogin", package: "BaroNaverLogin")
             ]

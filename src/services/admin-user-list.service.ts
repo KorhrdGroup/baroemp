@@ -5,6 +5,7 @@ import { mockAdminUsers } from "@/mocks/users.mock";
 import { getLeadRepository } from "@/lib/repositories";
 import { labelAgeGroup, labelEmploymentStatus, labelRegion, EMPLOYMENT_STATUS_LABELS, REGION_LABELS } from "@/lib/labels";
 import type { AdminUserListItem, AgeGroup, EmploymentStatus, LeadGrade, Region } from "@/types";
+import { NOT_AI_TEST_RESULT } from "@/lib/assessment/ai-test";
 
 export interface AdminUserListFilter {
   page?: number;
@@ -94,7 +95,7 @@ export async function listAdminUsersPaged(filter: AdminUserListFilter = {}): Pro
   if (filter.assessmentCompleted) {
     restrictionQueries.push(
       (async () => {
-        const res = await client.from("assessment_results").select("user_id").not("user_id", "is", null);
+        const res = await client.from("assessment_results").select("user_id").not("user_id", "is", null).or(NOT_AI_TEST_RESULT);
         if (res.error) throwDataSourceError("listAdminUsersPaged.assessmentCompleted", res.error);
         return [...new Set((res.data ?? []).map((r) => String((r as { user_id: string }).user_id)))];
       })(),

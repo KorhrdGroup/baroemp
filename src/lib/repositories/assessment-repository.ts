@@ -16,6 +16,7 @@ import { createSupabaseAssessmentRepository } from "./supabase/assessment.supaba
 import { createSupabaseAssessmentSessionRepository } from "./supabase/assessment-session.supabase-repository";
 import { createSupabaseAssessmentAnswerRepository } from "./supabase/assessment-answer.supabase-repository";
 import { createSupabaseAssessmentResultRepository } from "./supabase/assessment-result.supabase-repository";
+import { AI_TEST_ENGINE_VERSION } from "@/lib/assessment/ai-test";
 
 export type AssessmentInput = Partial<Omit<Assessment, "id" | "createdAt" | "updatedAt">> & {
   title: string;
@@ -217,6 +218,8 @@ export interface AssessmentResultFilter {
   anonymousId?: string;
   assessmentId?: string;
   sessionId?: string;
+  /** AI 맞춤 진단(내부 테스트) 결과도 포함할지. 기본은 빼서 마이 · 추천 · 리드 점수 · 통계에 섞이지 않게 한다. */
+  includeAiTest?: boolean;
 }
 
 export interface AssessmentResultRepository {
@@ -235,6 +238,7 @@ function createMockAssessmentResultRepository(): AssessmentResultRepository {
         if (filter?.userId && result.userId !== filter.userId) return false;
         if (filter?.anonymousId && result.anonymousId !== filter.anonymousId) return false;
         if (filter?.assessmentId && result.assessmentId !== filter.assessmentId) return false;
+        if (!filter?.includeAiTest && result.engineVersion === AI_TEST_ENGINE_VERSION) return false;
         if (filter?.sessionId && result.sessionId !== filter.sessionId) return false;
         return true;
       });

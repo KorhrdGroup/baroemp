@@ -162,7 +162,7 @@ export async function submitAssessmentAnswer(params: SubmitAnswerParams): Promis
   return updated ?? session;
 }
 
-async function loadOccupationContext(): Promise<{
+export async function loadOccupationContext(): Promise<{
   occupations: Awaited<ReturnType<typeof listActiveOccupations>>;
   rulesByOccupation: Map<string, OccupationMatchingRule[]>;
   contents: CareerContent[];

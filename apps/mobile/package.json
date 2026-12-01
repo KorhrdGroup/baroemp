@@ -19,6 +19,7 @@
     "@capacitor/core": "8.6.3",
     "@capacitor/ios": "8.6.3",
     "@capacitor/splash-screen": "^8.0.2",
+    "baro-apple-login": "file:plugins/apple-login",
     "baro-kakao-login": "file:./plugins/kakao-login",
     "baro-naver-login": "file:plugins/naver-login",
     "firebase": "^12.19.0"

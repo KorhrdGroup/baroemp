@@ -3,19 +3,20 @@
 /*
   앱 소셜 로그인 — 카카오톡 · 네이버 앱으로 바로 로그인한다(아이디 · 비밀번호를 다시 넣지 않는다).
   앱(apps/mobile/plugins/kakao-login · naver-login)이 웹 화면에 넣어 주는
-  window.Capacitor.Plugins.BaroKakaoLogin · BaroNaverLogin 을 부른다.
+  window.Capacitor.Plugins.BaroKakaoLogin · BaroNaverLogin · BaroAppleLogin(아이폰만) 을 부른다.
   웹 브라우저나 그 플러그인이 없는 옛 앱 빌드에서는 쓰지 않고, 원래 웹 로그인(/auth/login/{provider})으로 간다.
 */
 
-export type NativeLoginProvider = "kakao" | "naver";
+export type NativeLoginProvider = "kakao" | "naver" | "apple";
 
 interface NativeLoginPlugin {
-  login: () => Promise<{ accessToken?: string; refreshToken?: string }>;
+  login: () => Promise<{ accessToken?: string; refreshToken?: string; authorizationCode?: string }>;
 }
 
 const PLUGIN_NAME: Record<NativeLoginProvider, string> = {
   kakao: "BaroKakaoLogin",
   naver: "BaroNaverLogin",
+  apple: "BaroAppleLogin",
 };
 
 function plugin(provider: NativeLoginProvider): NativeLoginPlugin | undefined {
@@ -45,11 +46,16 @@ export type NativeLoginOutcome =
  */
 function serverBody(
   provider: NativeLoginProvider,
-  r: { accessToken?: string; refreshToken?: string },
+  r: { accessToken?: string; refreshToken?: string; authorizationCode?: string },
 ): Record<string, string> | null {
   if (provider === "kakao") return r.accessToken ? { accessToken: r.accessToken } : null;
+  // 애플은 authorizationCode(서버가 우리 키로 바꿔 받아 확인).
+  if (provider === "apple") return r.authorizationCode ? { authorizationCode: r.authorizationCode } : null;
   return r.refreshToken ? { refreshToken: r.refreshToken } : null;
 }
+
+/** 서버가 이렇게 답하면 앱 로그인 설정 문제라 웹 로그인으로 넘긴다(회원 쪽 문제가 아님). */
+const SETUP_FAILURES = new Set(["config", "invalid_client", "unauthorized_client"]);
 
 /** onTokenReceived: 토큰을 받아 서버 확인을 시작할 때 부른다(그 뒤로는 화면이 단추를 다시 풀지 않게). */
 export async function loginWithNative(
@@ -81,6 +87,8 @@ export async function loginWithNative(
     if (json.ok && typeof redirect === "string" && redirect.startsWith("/") && !redirect.startsWith("//")) {
       return { kind: "done", redirect };
     }
+    // 앱 쪽 설정 문제(애플 콘솔 설정 누락 등)로 서버 확인이 안 되면, 막지 말고 웹 로그인으로 대신한다.
+    if (json.reason && SETUP_FAILURES.has(json.reason)) return { kind: "fallback" };
     return { kind: "failed", reason: json.reason ?? "profile" };
   } catch {
     return { kind: "failed", reason: "exception" };
