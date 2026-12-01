@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { formatPhoneInput } from "@/lib/utils/phone";
 import { sendPhoneCodeAction, verifyPhoneCodeAction } from "./phone-verification-actions";
 import type { PhoneVerificationPurpose } from "@/types";
+import { isNativeKakaoLoginAvailable, loginWithNativeKakao } from "@/features/app-shell/app-kakao-login";
 
 /* 인증 화면 공통 UI. 모바일: 카드가 화면 폭에 맞춰 늘어나고 좌우 여백만 유지 */
 
@@ -199,6 +200,64 @@ export function PrimaryButton({
 
 export function SocialButtons({ next, apple = false }: { next?: string; apple?: boolean }) {
   const q = next ? `?next=${encodeURIComponent(next)}` : "";
+  const [kakaoBusy, setKakaoBusy] = React.useState(false);
+  // 카카오 토큰을 받아 서버 확인 중이면 true. 이때는 아래 타이머가 단추를 풀지 않는다(두 번 로그인 방지).
+  const kakaoServerStep = React.useRef(false);
+
+  /*
+    카카오톡으로 넘어갔다가 "동의"도 "취소"도 없이 그냥 돌아오면 카카오 SDK 가 결과를 주지 않을 수 있다.
+    그러면 버튼이 계속 잠기므로, 화면으로 돌아오고 2초가 지나도 결과가 없으면 잠금을 푼다.
+  */
+  React.useEffect(() => {
+    if (!kakaoBusy) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!kakaoServerStep.current) setKakaoBusy(false);
+      }, 2000);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      clearTimeout(timer);
+    };
+  }, [kakaoBusy]);
+
+  /*
+    앱 안이면 카카오톡 앱으로 바로 로그인한다(다른 앱들처럼 "동의" 한 번). 웹 브라우저이거나 카카오 로그인이 든
+    앱 빌드가 아니면 아무것도 하지 않아 링크(웹 로그인)가 그대로 열린다.
+  */
+  const onKakaoClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!isNativeKakaoLoginAvailable()) return;
+    e.preventDefault();
+    if (kakaoBusy) return;
+    setKakaoBusy(true);
+    kakaoServerStep.current = false;
+    void loginWithNativeKakao(() => {
+      kakaoServerStep.current = true;
+    }).then((outcome) => {
+      kakaoServerStep.current = false;
+      if (outcome.kind === "done") {
+        window.location.assign(outcome.redirect);
+        return;
+      }
+      if (outcome.kind === "fallback") {
+        window.location.assign(`/auth/login/kakao${q}`);
+        return;
+      }
+      setKakaoBusy(false);
+      if (outcome.kind === "failed") {
+        window.location.assign(
+          outcome.reason === "signin"
+            ? "/login?error=social_signin_failed&provider=kakao"
+            : `/login?error=social_profile_failed&provider=kakao&reason=${encodeURIComponent(outcome.reason)}`,
+        );
+      }
+    });
+  };
+
   return (
     // OAuth 시작은 서버 라우트로 이동하는 전체 페이지 네비게이션이라 <a>가 맞다.
     <div className="mt-4 flex flex-col gap-2">
@@ -213,7 +272,12 @@ export function SocialButtons({ next, apple = false }: { next?: string; apple?: 
       </a>
       <a
         href={`/auth/login/kakao${q}`}
-        className="flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#FEE500] text-body-3 font-semibold text-[#191600] transition-colors hover:bg-[#F2DA00]"
+        onClick={onKakaoClick}
+        aria-busy={kakaoBusy}
+        className={cn(
+          "flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#FEE500] text-body-3 font-semibold text-[#191600] transition-colors hover:bg-[#F2DA00]",
+          kakaoBusy && "pointer-events-none opacity-60",
+        )}
       >
         {/*
           네이버 N 은 상자를 꽉 채우고 카카오 말풍선은 위쪽에 몰려 있어, 같은 크기로 두면

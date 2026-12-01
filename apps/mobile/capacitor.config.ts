@@ -64,6 +64,12 @@ const config: CapacitorConfig = {
       // 웹 스플래시(object-fit: cover)와 같은 방식으로 채워야 로고 자리가 맞는다. 기본값 FIT_XY 는 그림을 늘린다.
       androidScaleType: "CENTER_CROP",
     },
+    // 카카오 로그인(plugins/kakao-login): 카카오톡 앱으로 바로 로그인. 카카오 개발자 콘솔 "한평생바로취업"(ID 1558261)의
+    // 네이티브 앱 키 — 앱 안에 그대로 들어가는 공개용 키다. 바꾸면 ios Info.plist 의 kakao{키} URL 스킴과
+    // android AndroidManifest 의 AuthCodeHandlerActivity 스킴도 함께 바꾼다.
+    BaroKakaoLogin: {
+      appKey: "d7476c24ef10e5718285730f04cebcc3",
+    },
     // 푸시 알림(FCM). 앱을 보고 있을 때 온 알림도 휴대폰 알림으로 띄운다.
     FirebaseMessaging: {
       presentationOptions: ["badge", "sound", "alert"],

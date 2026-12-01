@@ -10,7 +10,7 @@
     "run:ios": "cap run ios",
     "run:android": "cap run android",
     "assets": "capacitor-assets generate --iconBackgroundColor \"#ffffff\" --splashBackgroundColor \"#000A24\" --splashBackgroundColorDark \"#000A24\"",
-    "clean:dupes": "find android ios www resources -name '* 2*' -not -path '*/node_modules/*' -delete"
+    "clean:dupes": "find android ios www resources plugins -name '* [2-9]*' -not -path '*/node_modules/*' -delete"
   },
   "dependencies": {
     "@capacitor-firebase/messaging": "^8.6.0",
@@ -19,6 +19,7 @@
     "@capacitor/core": "8.6.3",
     "@capacitor/ios": "8.6.3",
     "@capacitor/splash-screen": "^8.0.2",
+    "baro-kakao-login": "file:./plugins/kakao-login",
     "firebase": "^12.19.0"
   },
   "devDependencies": {

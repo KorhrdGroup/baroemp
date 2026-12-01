@@ -25,6 +25,18 @@
             </intent-filter>
         </activity>
 
+        <!-- 카카오 로그인: 카카오 계정 화면(브라우저)에서 로그인한 뒤 앱으로 돌아오는 주소. kakao{네이티브 앱 키}://oauth -->
+        <activity
+            android:name="com.kakao.sdk.auth.AuthCodeHandlerActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:host="oauth" android:scheme="kakaod7476c24ef10e5718285730f04cebcc3" />
+            </intent-filter>
+        </activity>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

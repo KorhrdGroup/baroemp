@@ -329,6 +329,43 @@ export async function resolveSocialProfile(
   }
 }
 
+/**
+ * 카카오 개발자 콘솔 "한평생바로취업" 앱 ID. 공개 값이다(콘솔 상단에 그대로 보인다).
+ * 앱에서 넘어온 토큰이 이 앱이 발급한 것인지 확인할 때 쓴다.
+ */
+const KAKAO_APP_ID = Number(process.env.KAKAO_APP_ID || 1558261);
+
+/**
+ * 앱(카카오톡으로 바로 로그인)이 넘겨준 카카오 액세스 토큰으로 프로필을 확인한다.
+ *
+ * 웹 흐름과 달리 code 교환을 서버가 하지 않으므로, 토큰을 그대로 믿으면 안 된다:
+ * 다른 카카오 앱에서 받은 토큰을 가져와도 /v2/user/me 는 통과하기 때문에(그 앱 기준 회원 번호가 나온다)
+ * 반드시 access_token_info 로 "우리 앱이 발급한 토큰인지"를 먼저 본다.
+ * 같은 카카오 앱이라 회원 번호도 웹 로그인과 같다 — 기존 카카오 회원이 그대로 이어진다.
+ */
+export async function resolveKakaoNativeProfile(accessToken: string): Promise<SocialProfileResolution> {
+  try {
+    const infoRes = await fetch("https://kapi.kakao.com/v1/user/access_token_info", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    });
+    const info = (await infoRes.json()) as { id?: number; app_id?: number; code?: number };
+    if (!infoRes.ok || !info.id) return { profile: null, reason: "token" };
+    if (info.app_id !== KAKAO_APP_ID) {
+      console.error("[social-oauth] kakao native token from another app", { appId: info.app_id });
+      return { profile: null, reason: "token" };
+    }
+    const profile = await fetchSocialProfile("kakao", accessToken);
+    if (!profile || profile.providerId !== String(info.id)) return { profile: null, reason: "profile" };
+    return { profile };
+  } catch (error) {
+    console.error("[social-oauth] kakao native profile resolution threw", {
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return { profile: null, reason: "exception" };
+  }
+}
+
 function socialAccountEmail(profile: SocialProfile): string {
   const prefix = profile.provider === "naver" ? "nv" : profile.provider === "apple" ? "ap" : "kk";
   return `${prefix}${profile.providerId.toLowerCase().replace(/[^a-z0-9]/g, "")}@social.baroemp.app`;

@@ -4,10 +4,12 @@ import { SiteBottomTabs } from "@/components/layout/site-bottom-tabs";
 import { BookmarkMergeOnLogin } from "@/features/auth/bookmark-merge-on-login";
 import { SessionSync } from "@/features/auth/session-sync";
 import { SiteHeaderDraft } from "@/features/home-draft/site-header-draft";
+import { AppTopBar } from "@/features/app-ui/app-top-bar";
 import { getCurrentUser } from "@/lib/auth/session";
+import { isAppRequest } from "@/lib/app-shell/is-app";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const user = await getCurrentUser();
+  const [user, inApp] = await Promise.all([getCurrentUser(), isAppRequest()]);
   return (
     /*
       디자인 리뉴얼: 세부 화면도 두 홈 시안(/draft · /draft2)과 같은 머리글 · 쿨그레이를 쓴다 -
@@ -15,7 +17,12 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     */
     <div className="draft-cool-grey flex min-h-screen flex-col bg-white">
       {/* /draft3 머리글(시안 D)로 맞춘다 - 홈 시안에서 세부 화면으로 넘어가도 머리글이 바뀌지 않게. */}
-      <SiteHeaderDraft look="draft3" user={user ? { name: user.name, email: user.email, role: user.role } : null} />
+      {/* 앱 안에서는 웹 머리글 대신 앱 전용 위쪽 줄(로고 · 제목 · 뒤로). 모바일웹은 그대로. */}
+      {inApp ? (
+        <AppTopBar />
+      ) : (
+        <SiteHeaderDraft look="draft3" user={user ? { name: user.name, email: user.email, role: user.role } : null} />
+      )}
       {/* 세션이 끊기거나 다른 탭에서 바뀌어도 헤더가 서버 상태 그대로 남지 않게 한다. */}
       <SessionSync serverHasUser={Boolean(user)} />
       {user && <BookmarkMergeOnLogin />}
@@ -25,9 +32,12 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         흰 바탕이 드러나서, 그 화면에서는 main 바탕을 같은 회색으로 깐다. 화면 배치는 건드리지 않는다.
       */}
       <main className="flex-1 has-[.page-gray]:bg-baro-page has-[>.page-fill]:flex has-[>.page-fill]:flex-col">{children}</main>
-      <SiteFooterGate>
-        <SiteFooter />
-      </SiteFooterGate>
+      {/* 앱에는 회사 정보 푸터를 두지 않는다(약관 · 회사 정보는 앱 홈 아래와 마이에서). */}
+      {!inApp && (
+        <SiteFooterGate>
+          <SiteFooter />
+        </SiteFooterGate>
+      )}
       <SiteBottomTabs />
     </div>
   );
