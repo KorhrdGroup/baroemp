@@ -14,6 +14,7 @@ import { getUserSupportBookmarkIdsAction } from "@/features/support/support-acti
 import { splitRecommendationTracks } from "@/features/assessment/recommendation-tracks";
 import { JourneyProgress, JourneySteps, type JourneyStep } from "@/features/mypage/journey-steps";
 import { JobAlertPanel } from "@/features/mypage/job-alert-panel";
+import { AppPushSetting } from "@/features/app-shell/app-push-setting";
 import { getMyPageDetail } from "@/services/user-crm.service";
 import { requireUser } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
@@ -523,7 +524,7 @@ export default async function MyPage() {
           </h2>
           <ul className="overflow-hidden rounded-card bg-white">
             <li>
-              <Link href="/mypage/account" className="flex items-center gap-4 px-5 py-5 sm:px-7">
+              <Link href="/mypage/account" data-track="내 정보" className="flex items-center gap-4 px-5 py-5 sm:px-7">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
                   <UserRound className="size-5" />
                 </span>
@@ -544,7 +545,9 @@ export default async function MyPage() {
           <h2 id="mypage-alert" className="mb-3.5 text-title-3 font-bold text-slate-900">
             알림
           </h2>
-          <div>
+          {/* 휴대폰 알림(앱 푸시)은 앱 안에서만 그려진다. 카카오톡 알림톡과 한곳에 나란히 둔다. */}
+          <div className="space-y-3">
+            <AppPushSetting />
             <JobAlertPanel
               settings={jobAlertSettings}
               phone={profile.phone ? formatPhone(profile.phone) : undefined}

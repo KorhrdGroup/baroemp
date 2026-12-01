@@ -90,12 +90,17 @@ export async function syncPushToken(): Promise<void> {
   }
 }
 
+/** 허용 창에 답한 뒤 window 에 보내는 이벤트 이름. */
+export const PUSH_PERMISSION_EVENT = "baro:push-permission";
+
 /** "알림 받기"를 눌렀을 때. 허용 창을 띄우고, 허용하면 토큰을 보낸다. 결과 상태를 돌려준다. */
 export async function requestPushPermission(): Promise<PermissionState | null> {
   const m = messaging();
   if (!m) return null;
   try {
     const { receive } = await m.requestPermissions();
+    // 홈 안내 줄 · 마이 알림 칸이 상태를 다시 읽게 알린다(온보딩에서 허용한 경우 등).
+    window.dispatchEvent(new Event(PUSH_PERMISSION_EVENT));
     if (receive === "granted") {
       // 아이폰은 애플 기기 토큰을 받은 뒤에야 FCM 토큰이 나온다. 허용 직후 바로 실패하면 잠깐 뒤 한 번 더.
       // (그래도 실패하면 tokenReceived 리스너가 나중에 받아 보낸다.)
@@ -118,7 +123,11 @@ let listenersReady = false;
  * 토큰이 바뀌면 다시 보내고, 알림을 눌러 앱이 열리면 알림에 담긴 url 로 간다.
  * 한 번만 붙인다(루트 레이아웃에서 부른다).
  */
-export async function attachPushListeners(navigate: (url: string) => void): Promise<void> {
+export async function attachPushListeners(
+  navigate: (url: string) => void,
+  /** 알림을 눌러 열었을 때(활동 기록용). */
+  onPushOpened?: (url: string) => void,
+): Promise<void> {
   const m = messaging();
   if (!m || listenersReady) return;
   listenersReady = true;
@@ -129,7 +138,10 @@ export async function attachPushListeners(navigate: (url: string) => void): Prom
     await m.addListener("notificationActionPerformed", (e) => {
       const url = e.notification?.data?.url;
       // 우리 사이트 안 경로만 따른다(알림 데이터로 엉뚱한 곳에 보내지 못하게).
-      if (typeof url === "string" && url.startsWith("/") && !url.startsWith("//")) navigate(url);
+      if (typeof url === "string" && url.startsWith("/") && !url.startsWith("//")) {
+        onPushOpened?.(url);
+        navigate(url);
+      }
     });
   } catch {
     listenersReady = false;

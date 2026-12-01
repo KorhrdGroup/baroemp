@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { formatPhoneInput } from "@/lib/utils/phone";
 import { sendPhoneCodeAction, verifyPhoneCodeAction } from "./phone-verification-actions";
 import type { PhoneVerificationPurpose } from "@/types";
-import { isNativeKakaoLoginAvailable, loginWithNativeKakao } from "@/features/app-shell/app-kakao-login";
+import { isNativeLoginAvailable, loginWithNative, type NativeLoginProvider } from "@/features/app-shell/app-native-login";
 
 /* 인증 화면 공통 UI. 모바일: 카드가 화면 폭에 맞춰 늘어나고 좌우 여백만 유지 */
 
@@ -198,24 +198,32 @@ export function PrimaryButton({
   );
 }
 
-export function SocialButtons({ next, apple = false }: { next?: string; apple?: boolean }) {
-  const q = next ? `?next=${encodeURIComponent(next)}` : "";
-  const [kakaoBusy, setKakaoBusy] = React.useState(false);
-  // 카카오 토큰을 받아 서버 확인 중이면 true. 이때는 아래 타이머가 단추를 풀지 않는다(두 번 로그인 방지).
-  const kakaoServerStep = React.useRef(false);
+/**
+ * 앱 안이면 카카오톡 · 네이버 앱으로 바로 로그인한다(다른 앱들처럼 "동의" 한 번). 웹 브라우저이거나 그 로그인이 든
+ * 앱 빌드가 아니면 onClick 이 아무것도 하지 않아 링크(웹 로그인)가 그대로 열린다.
+ */
+function useNativeLogin(provider: NativeLoginProvider, q: string) {
+  const [busy, setBusy] = React.useState(false);
+  // 토큰을 받아 서버 확인 중이면 true. 이때는 아래 타이머가 단추를 풀지 않는다(두 번 로그인 방지).
+  const serverStep = React.useRef(false);
+  // 누를 때마다 번호를 올린다. 잠금이 타이머로 풀린 뒤 늦게 돌아온 이전 요청의 실패 · 대체 결과는 무시한다.
+  const attempt = React.useRef(0);
 
   /*
-    카카오톡으로 넘어갔다가 "동의"도 "취소"도 없이 그냥 돌아오면 카카오 SDK 가 결과를 주지 않을 수 있다.
+    카카오톡 · 네이버 앱으로 넘어갔다가 "동의"도 "취소"도 없이 그냥 돌아오면 SDK 가 결과를 주지 않을 수 있다.
     그러면 버튼이 계속 잠기므로, 화면으로 돌아오고 2초가 지나도 결과가 없으면 잠금을 푼다.
   */
   React.useEffect(() => {
-    if (!kakaoBusy) return;
+    if (!busy) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
       clearTimeout(timer);
       timer = setTimeout(() => {
-        if (!kakaoServerStep.current) setKakaoBusy(false);
+        if (!serverStep.current) {
+          attempt.current += 1;
+          setBusy(false);
+        }
       }, 2000);
     };
     document.addEventListener("visibilitychange", onVisible);
@@ -223,47 +231,71 @@ export function SocialButtons({ next, apple = false }: { next?: string; apple?: 
       document.removeEventListener("visibilitychange", onVisible);
       clearTimeout(timer);
     };
-  }, [kakaoBusy]);
+  }, [busy]);
 
-  /*
-    앱 안이면 카카오톡 앱으로 바로 로그인한다(다른 앱들처럼 "동의" 한 번). 웹 브라우저이거나 카카오 로그인이 든
-    앱 빌드가 아니면 아무것도 하지 않아 링크(웹 로그인)가 그대로 열린다.
-  */
-  const onKakaoClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!isNativeKakaoLoginAvailable()) return;
+  const onClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!isNativeLoginAvailable(provider)) return;
     e.preventDefault();
-    if (kakaoBusy) return;
-    setKakaoBusy(true);
-    kakaoServerStep.current = false;
-    void loginWithNativeKakao(() => {
-      kakaoServerStep.current = true;
+    if (busy) return;
+    setBusy(true);
+    serverStep.current = false;
+    const mine = ++attempt.current;
+    void loginWithNative(provider, () => {
+      serverStep.current = true;
     }).then((outcome) => {
-      kakaoServerStep.current = false;
+      serverStep.current = false;
+      // 로그인이 실제로 됐으면(세션 쿠키가 생김) 늦게 왔어도 이동한다. 그 밖의 늦은 결과는 버린다.
       if (outcome.kind === "done") {
         window.location.assign(outcome.redirect);
         return;
       }
+      if (mine !== attempt.current) return;
       if (outcome.kind === "fallback") {
-        window.location.assign(`/auth/login/kakao${q}`);
+        window.location.assign(`/auth/login/${provider}${q}`);
         return;
       }
-      setKakaoBusy(false);
+      setBusy(false);
       if (outcome.kind === "failed") {
         window.location.assign(
           outcome.reason === "signin"
-            ? "/login?error=social_signin_failed&provider=kakao"
-            : `/login?error=social_profile_failed&provider=kakao&reason=${encodeURIComponent(outcome.reason)}`,
+            ? `/login?error=social_signin_failed&provider=${provider}`
+            : `/login?error=social_profile_failed&provider=${provider}&reason=${encodeURIComponent(outcome.reason)}`,
         );
       }
     });
   };
+
+  return { busy, onClick };
+}
+
+export function SocialButtons({ next, apple = false }: { next?: string; apple?: boolean }) {
+  const q = next ? `?next=${encodeURIComponent(next)}` : "";
+  const kakaoLogin = useNativeLogin("kakao", q);
+  const naverLogin = useNativeLogin("naver", q);
+  // 한쪽 로그인이 진행 중이면 다른 쪽 단추도 막는다(둘이 겹쳐 나중 결과로 엉뚱하게 이동하지 않게).
+  const anyBusy = kakaoLogin.busy || naverLogin.busy;
+  const guard =
+    (onClick: (e: React.MouseEvent<HTMLAnchorElement>) => void) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+      if (anyBusy) {
+        e.preventDefault();
+        return;
+      }
+      onClick(e);
+    };
+  const kakao = { busy: kakaoLogin.busy, onClick: guard(kakaoLogin.onClick) };
+  const naver = { busy: naverLogin.busy, onClick: guard(naverLogin.onClick) };
 
   return (
     // OAuth 시작은 서버 라우트로 이동하는 전체 페이지 네비게이션이라 <a>가 맞다.
     <div className="mt-4 flex flex-col gap-2">
       <a
         href={`/auth/login/naver${q}`}
-        className="flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#03C75A] text-body-3 font-semibold text-white transition-colors hover:bg-[#02B351]"
+        onClick={naver.onClick}
+        aria-busy={naver.busy}
+        className={cn(
+          "flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#03C75A] text-body-3 font-semibold text-white transition-colors hover:bg-[#02B351]",
+          naver.busy && "pointer-events-none opacity-60",
+        )}
       >
         <svg viewBox="0 0 20 20" aria-hidden="true" className="size-3.5" fill="currentColor">
           <path d="M13.5 10.7 6.2 0H0v20h6.5V9.3L13.8 20H20V0h-6.5z" />
@@ -272,11 +304,11 @@ export function SocialButtons({ next, apple = false }: { next?: string; apple?: 
       </a>
       <a
         href={`/auth/login/kakao${q}`}
-        onClick={onKakaoClick}
-        aria-busy={kakaoBusy}
+        onClick={kakao.onClick}
+        aria-busy={kakao.busy}
         className={cn(
           "flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#FEE500] text-body-3 font-semibold text-[#191600] transition-colors hover:bg-[#F2DA00]",
-          kakaoBusy && "pointer-events-none opacity-60",
+          kakao.busy && "pointer-events-none opacity-60",
         )}
       >
         {/*

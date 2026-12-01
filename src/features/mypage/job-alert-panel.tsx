@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { BellRing, Loader2, X } from "lucide-react";
+import { Loader2, MessageCircle, X } from "lucide-react";
 import { REGION_LABELS } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import { JobAlertSettingsForm, jobAlertSummary } from "./job-alert-settings-form";
@@ -9,7 +9,7 @@ import { saveJobAlertSettingsAction } from "./job-alert-actions";
 import type { JobAlertSettings } from "@/services/job-alert.service";
 
 /**
- * 마이페이지 "공고 알림" 카드.
+ * 마이페이지 "카카오톡 공고 알림" 카드(알림톡). 앱 푸시("휴대폰 알림", AppPushSetting)와 헷갈리지 않게 이름에 카카오톡을 붙인다.
  * - 꺼진 회원: 희망 조건 지역이 있으면 "충남 공고 받기" 단추 한 번에 켠다. 다른 지역은 "지역 바꾸기"로 판을 연다.
  * - 켜진 회원: 무엇을 받는지 한 줄로 보이고, 스위치로 바로 끈다. 고칠 땐 "바꾸기".
  * 판(JobAlertSettingsForm)은 카드 안에서 열리고, 저장하면 닫힌다.
@@ -50,11 +50,11 @@ export function JobAlertPanel({
     <div className="rounded-card bg-white">
       <div className="flex flex-wrap items-center gap-4 p-5 sm:flex-nowrap sm:px-7 sm:py-6">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
-          <BellRing className="size-5" />
+          <MessageCircle className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-body-1 font-semibold text-slate-900">
-            {open ? "어떤 공고를 받을까요?" : settings.enabled ? "공고 알림 · 받는 중" : "공고 알림 · 꺼져 있어요"}
+            {open ? "어떤 공고를 받을까요?" : settings.enabled ? "카카오톡 공고 알림 · 받는 중" : "카카오톡 공고 알림 · 꺼져 있어요"}
           </p>
           <p className="mt-0.5 text-body-2 font-medium break-keep text-slate-600">
             {open

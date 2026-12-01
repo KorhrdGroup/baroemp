@@ -140,6 +140,7 @@ export async function runDailyJobAlerts(options: { dryRun?: boolean } = {}): Pro
   }
 
   const since = new Date(Date.now() - NEW_JOB_WINDOW_HOURS * 3600 * 1000).toISOString();
+  const postedSince = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
   // 지역별로 한 번만 조회해 회원들끼리 나눠 쓴다.
   const jobsByRegion = new Map<string, JobRow[]>();
   async function jobsFor(region: string): Promise<JobRow[]> {
@@ -153,6 +154,11 @@ export async function runDailyJobAlerts(options: { dryRun?: boolean } = {}): Pro
     if (region !== "all") q = q.eq("region", region);
     const { data } = await q
       .gte("created_at", since)
+      // 우리 DB 에 새로 들어왔어도 오래전에 올라온 공고(예: 사회복지시설 공고를 처음 받는 날의 상시 모집)는 "새 공고"가 아니다.
+      .gte("posted_at", postedSince)
+      // 들어온 시각이 아니라 올라온 시각 순 — 늦게 동기화되는 출처가 늘 앞자리를 차지하지 않게.
+      .order("posted_at", { ascending: false })
+      // posted_at 은 날짜만 있어 같은 날 공고끼리는 순서가 매번 달라진다 — 들어온 순으로 한 번 더 정렬.
       .order("created_at", { ascending: false })
       .limit(300);
     const rows = (data ?? []) as JobRow[];

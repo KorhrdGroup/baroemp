@@ -5,7 +5,6 @@ import { AccountForm } from "@/features/profile/account-form";
 import { MarketingConsentSwitch } from "@/features/profile/marketing-consent-switch";
 import { WithdrawButton } from "@/features/profile/withdraw-button";
 import { PageHead } from "@/components/layout/page-head";
-import { AppPushSetting } from "@/features/app-shell/app-push-setting";
 
 export const metadata: Metadata = { title: "내 정보 | 한평생 바로취업" };
 
@@ -49,9 +48,6 @@ export default async function MyPageAccountPage() {
             </div>
             <MarketingConsentSwitch initial={profile.marketingConsent} labelledBy="account-marketing" />
           </div>
-
-          {/* 앱 안에서만 보인다(웹 브라우저에서는 그리지 않음). */}
-          <AppPushSetting />
 
           {/* 되돌릴 수 없는 일이라 카드 밖 오른쪽 아래에 작게 떨어뜨려 둔다. */}
           <div className="flex justify-end pt-2">

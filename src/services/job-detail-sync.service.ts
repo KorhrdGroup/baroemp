@@ -50,6 +50,8 @@ export async function syncJobDetails(
     .select("id, external_id, raw_payload")
     .is("detail_fetched_at", null)
     .eq("is_active", true)
+    // 상세 API 는 그 Provider(고용24) 공고에만 있다. 사회복지시설 공고 등 다른 출처는 묻지 않는다.
+    .eq("external_source", provider.getProviderName())
     .not("external_id", "is", null)
     .order("posted_at", { ascending: false })
     .limit(limit);
@@ -121,6 +123,8 @@ export async function countPendingJobDetails(): Promise<number> {
     .from("jobs")
     .select("id", { count: "exact", head: true })
     .is("detail_fetched_at", null)
-    .eq("is_active", true);
+    .eq("is_active", true)
+    // 상세 API 는 그 Provider(고용24) 공고에만 있다. 사회복지시설 공고 등 다른 출처는 묻지 않는다.
+    .eq("external_source", getJobProvider().getProviderName());
   return count ?? 0;
 }

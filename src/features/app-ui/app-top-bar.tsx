@@ -38,7 +38,7 @@ export function AppTopBar() {
 
   if (pathname === "/") {
     return (
-      <header className="bg-baro-page pt-[env(safe-area-inset-top)]">
+      <header data-track-zone="상단바" className="bg-baro-page pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center justify-between px-4.5">
           <Link href="/" aria-label="홈">
             <Logo height={24} priority />
@@ -68,7 +68,7 @@ export function AppTopBar() {
     else router.push("/");
   };
   return (
-    <header className="border-b border-slate-100 bg-white pt-[env(safe-area-inset-top)]">
+    <header data-track-zone="상단바" className="border-b border-slate-100 bg-white pt-[env(safe-area-inset-top)]">
       <div className="relative flex h-14 items-center justify-center px-14">
         <button
           type="button"

@@ -115,6 +115,13 @@ function Section({ title, description, children }: { title: string; description?
   );
 }
 
+/** 공고 출처 이름. */
+function jobSourceLabel(source?: string): string {
+  if (source === "work24") return "고용24";
+  if (source === "ssis_welfare") return "한국사회보장정보원(사회복지시설)";
+  return "외부";
+}
+
 export function JobDetailView({
   job,
   match,
@@ -158,7 +165,7 @@ export function JobDetailView({
   const tags = [
     job.isBeginnerFriendly ? "신입가능" : null,
     isMidlifeRecommended(job) ? "중장년 추천" : null,
-    job.externalSource ? `출처 · ${job.externalSource === "work24" ? "고용24" : job.externalSource}` : null,
+    job.externalSource ? `출처 · ${jobSourceLabel(job.externalSource)}` : null,
   ].filter((t): t is string => Boolean(t));
 
   return (
@@ -351,7 +358,8 @@ export function JobDetailView({
 
       {job.sourceUrl && (
         <p className="mt-6 text-center text-body-3 font-medium text-slate-600">
-          이 공고는 {job.externalSource === "work24" ? "고용24" : "외부"}에서 제공한 정보입니다. 지원 시 원본 페이지로 이동합니다.
+          이 공고는 {jobSourceLabel(job.externalSource)}에서 제공한 정보입니다.{" "}
+          {job.sourceUrl.startsWith("tel:") ? "지원 방법은 위 내용을 보시고 시설에 전화로 문의해 주세요." : "지원 시 원본 페이지로 이동합니다."}
         </p>
       )}
 

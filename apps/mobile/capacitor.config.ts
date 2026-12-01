@@ -1,4 +1,21 @@
 import type { CapacitorConfig } from "@capacitor/cli";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * 사이트 저장소 맨 위 .env.local 에서 값 하나를 읽는다(cap sync 할 때만 돈다).
+ * 네이버 로그인 SDK 는 client_secret 을 앱 안에 넣어야 해서(네이버 방식), 값은 git 에 두지 않고 여기서 읽어
+ * cap sync 가 만드는 capacitor.config.json(ios · android 모두 .gitignore)에만 들어가게 한다.
+ */
+function siteEnv(name: string): string {
+  if (process.env[name]) return process.env[name] as string;
+  const file = join(__dirname, "..", "..", ".env.local");
+  if (!existsSync(file)) return "";
+  const line = readFileSync(file, "utf8")
+    .split(/\r?\n/)
+    .find((l) => l.startsWith(`${name}=`));
+  return line ? line.slice(name.length + 1).trim().replace(/^["']|["']$/g, "") : "";
+}
 
 /**
  * 바로취업 앱 껍데기.
@@ -69,6 +86,15 @@ const config: CapacitorConfig = {
     // android AndroidManifest 의 AuthCodeHandlerActivity 스킴도 함께 바꾼다.
     BaroKakaoLogin: {
       appKey: "d7476c24ef10e5718285730f04cebcc3",
+    },
+    // 네이버 로그인(plugins/naver-login): 네이버 앱으로 바로 로그인. 네이버 개발자센터의 웹 로그인과 같은 애플리케이션
+    // (같은 Client ID)에 iOS · 안드로이드 환경을 추가해 쓴다. urlScheme 을 바꾸면 ios Info.plist 의 URL 스킴과
+    // 네이버 개발자센터 iOS 설정의 "URL Scheme" 도 함께 바꾼다. 값이 비어 있으면 앱은 웹 네이버 로그인으로 돌아간다.
+    BaroNaverLogin: {
+      clientId: siteEnv("NAVER_CLIENT_ID"),
+      clientSecret: siteEnv("NAVER_CLIENT_SECRET"),
+      urlScheme: "barojobnaverlogin",
+      appName: "한평생 바로취업",
     },
     // 푸시 알림(FCM). 앱을 보고 있을 때 온 알림도 휴대폰 알림으로 띄운다.
     FirebaseMessaging: {

@@ -5,6 +5,7 @@ import { BookmarkMergeOnLogin } from "@/features/auth/bookmark-merge-on-login";
 import { SessionSync } from "@/features/auth/session-sync";
 import { SiteHeaderDraft } from "@/features/home-draft/site-header-draft";
 import { AppTopBar } from "@/features/app-ui/app-top-bar";
+import { UiEventTracker } from "@/features/activity/ui-event-tracker";
 import { getCurrentUser } from "@/lib/auth/session";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 
@@ -39,6 +40,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         </SiteFooterGate>
       )}
       <SiteBottomTabs />
+      {/* 화면 이동 · 버튼 누름 기록(웹 · 앱 모두). 앱인지는 서버가 User-Agent 로 붙인다. */}
+      <UiEventTracker />
     </div>
   );
 }
