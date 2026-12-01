@@ -220,7 +220,7 @@ async function fetchSocialProfile(provider: SocialProvider, accessToken: string)
  * 애플 토큰 교환에 쓰는 client_secret. 애플이 준 .p8 키로 서명한 ES256 JWT 이다.
  * 매 요청마다 새로 만들고 5분만 유효하게 둔다 (애플 상한은 6개월).
  */
-function appleClientSecret(): string {
+function appleClientSecret(clientId: string = process.env.APPLE_SERVICES_ID!): string {
   const now = Math.floor(Date.now() / 1000);
   const header = { alg: "ES256", kid: process.env.APPLE_KEY_ID! };
   const payload = {
@@ -228,7 +228,7 @@ function appleClientSecret(): string {
     iat: now,
     exp: now + 300,
     aud: "https://appleid.apple.com",
-    sub: process.env.APPLE_SERVICES_ID!,
+    sub: clientId,
   };
   const input = `${base64url(JSON.stringify(header))}.${base64url(JSON.stringify(payload))}`;
   const key = normalizeApplePrivateKey(process.env.APPLE_PRIVATE_KEY!);
@@ -260,7 +260,7 @@ function base64url(value: string): string {
  * 이 토큰은 애플 토큰 엔드포인트에서 우리 client_secret 으로 TLS 직접 받은 것이라 서명 검증은 생략하고(OIDC 3.1.3.7),
  * 발급자 · 대상 · 만료만 확인한다.
  */
-function appleProfileFromIdToken(idToken: string): SocialProfile | null {
+function appleProfileFromIdToken(idToken: string, audience: string = process.env.APPLE_SERVICES_ID!): SocialProfile | null {
   try {
     const part = idToken.split(".")[1];
     const claims = JSON.parse(Buffer.from(part, "base64url").toString("utf8")) as {
@@ -272,9 +272,7 @@ function appleProfileFromIdToken(idToken: string): SocialProfile | null {
     const valid =
       claims.iss === "https://appleid.apple.com" &&
       // 애플은 aud 를 문자열로 주지만 OIDC 규격상 배열도 허용된다.
-      (Array.isArray(claims.aud)
-        ? claims.aud.includes(process.env.APPLE_SERVICES_ID!)
-        : claims.aud === process.env.APPLE_SERVICES_ID) &&
+      (Array.isArray(claims.aud) ? claims.aud.includes(audience) : claims.aud === audience) &&
       typeof claims.exp === "number" &&
       claims.exp * 1000 > Date.now() &&
       Boolean(claims.sub);
@@ -394,6 +392,46 @@ export async function resolveNaverNativeProfile(refreshToken: string): Promise<S
     return profile ? { profile } : { profile: null, reason: "profile" };
   } catch (error) {
     console.error("[social-oauth] naver native profile resolution threw", {
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return { profile: null, reason: "exception" };
+  }
+}
+
+/** 앱(아이폰)의 번들 ID. 앱 애플 로그인의 client_id 이자 id_token 의 aud 다(웹은 Services ID). */
+const APPLE_APP_BUNDLE_ID = process.env.APPLE_APP_BUNDLE_ID || "kr.co.job24.baro";
+
+/**
+ * 앱 애플 로그인(아이폰 시스템 창): 앱의 BaroAppleLogin 플러그인이 받은 authorizationCode 를
+ * 번들 ID 를 client_id 로, 같은 .p8 키로 만든 client_secret 으로 애플에 바꿔 받는다(앱 코드는 redirect_uri 없음).
+ * 우리 키로 받은 id_token 이라 서명 검증 대신 발급자 · 대상(번들 ID) · 만료만 본다. 회원 식별값(sub)은
+ * 같은 팀의 Services ID(웹)와 같아서 웹 애플 로그인과 같은 회원으로 잡힌다.
+ */
+export async function resolveAppleNativeProfile(authorizationCode: string): Promise<SocialProfileResolution> {
+  if (!process.env.APPLE_TEAM_ID || !process.env.APPLE_KEY_ID || !process.env.APPLE_PRIVATE_KEY) {
+    return { profile: null, reason: "config" };
+  }
+  try {
+    const res = await fetch("https://appleid.apple.com/auth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: APPLE_APP_BUNDLE_ID,
+        client_secret: appleClientSecret(APPLE_APP_BUNDLE_ID),
+        code: authorizationCode,
+      }),
+      cache: "no-store",
+    });
+    const json = (await res.json()) as { id_token?: string; error?: string };
+    if (!json.id_token) {
+      console.error("[social-oauth] apple native token exchange failed", { status: res.status, error: json.error });
+      return { profile: null, reason: json.error ?? "token" };
+    }
+    const profile = appleProfileFromIdToken(json.id_token, APPLE_APP_BUNDLE_ID);
+    return profile ? { profile } : { profile: null, reason: "profile" };
+  } catch (error) {
+    console.error("[social-oauth] apple native profile resolution threw", {
       message: error instanceof Error ? error.message : String(error),
     });
     return { profile: null, reason: "exception" };

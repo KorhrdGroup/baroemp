@@ -1,6 +1,7 @@
 import type { AssessmentResult } from "@/types";
 import type { AssessmentResultFilter, AssessmentResultRepository } from "../assessment-repository";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { NOT_AI_TEST_RESULT } from "@/lib/assessment/ai-test";
 import { throwDataSourceError } from "@/lib/data/errors";
 import { unwrapList, unwrapMaybe } from "./query-helpers";
 
@@ -39,6 +40,8 @@ export function createSupabaseAssessmentResultRepository(): AssessmentResultRepo
       if (filter?.anonymousId) query = query.eq("anonymous_id", filter.anonymousId);
       if (filter?.assessmentId) query = query.eq("assessment_id", filter.assessmentId);
       if (filter?.sessionId) query = query.eq("session_id", filter.sessionId);
+      // AI 맞춤 진단(내부 테스트) 결과는 기본으로 뺀다(예전 행은 engine_version 이 비어 있을 수 있어 null 도 남긴다).
+      if (!filter?.includeAiTest) query = query.or(NOT_AI_TEST_RESULT);
       const result = await query;
       const rows = unwrapList("AssessmentResultRepository.findAll", result);
       return rows.map((row) => mapRow(row as Record<string, unknown>));

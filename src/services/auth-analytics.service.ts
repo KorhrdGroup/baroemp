@@ -1,6 +1,7 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { throwDataSourceError } from "@/lib/data/errors";
 import { isSupabaseMode } from "@/lib/data/mode";
+import { NOT_AI_TEST_RESULT } from "@/lib/assessment/ai-test";
 
 export interface AuthAnalyticsSnapshot {
   /** 전체 가입 회원 수 (profiles 전체) */
@@ -131,7 +132,7 @@ export async function getAuthAnalyticsSnapshot(): Promise<AuthAnalyticsSnapshot>
   const [assessmentSessionsRes, assessmentResultsRes, jobInterestsRes, supportSessionsRes, supportCompletedRes] =
     await Promise.all([
       client.from("assessment_sessions").select("user_id").not("user_id", "is", null),
-      client.from("assessment_results").select("user_id").not("user_id", "is", null),
+      client.from("assessment_results").select("user_id").not("user_id", "is", null).or(NOT_AI_TEST_RESULT),
       client.from("user_job_interests").select("user_id").not("user_id", "is", null),
       client.from("support_assessment_sessions").select("user_id").not("user_id", "is", null),
       client
