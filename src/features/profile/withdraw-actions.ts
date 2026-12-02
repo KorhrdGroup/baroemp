@@ -31,6 +31,13 @@ export async function withdrawAction(input?: { reason?: string; detail?: string 
     떠나는 이유는 계정과 함께 사라지면 안 된다 - 무엇을 고쳐야 하는지가 여기서만 나온다.
     활동 로그는 회원 열이 비워진 채(SET NULL) 남으므로, 누구인지는 지워지고 이유만 통계로 남는다.
   */
+  // 애플로 가입한 회원이면 애플 쪽 연결도 끊는다(앱스토어 심사 요구). 실패해도 탈퇴는 계속한다.
+  const appleRevoke = await revokeAppleTokenForUser(user.id).catch(() => "failed" as const);
+  if (appleRevoke === "failed") console.error("[withdraw] apple token revoke failed", { userId: user.id });
+  if (appleRevoke === "missing") console.warn("[withdraw] apple member without stored token — not revoked", { userId: user.id });
+
+  // 애플 연결 해제 결과(revoked · failed · missing)도 함께 남긴다 — 서버 로그를 뒤지지 않고 관리자 화면 · DB 에서 바로 확인하게.
+  // 애플과 상관없는 회원("none")은 남기지 않는다.
   await logActivityEvent({
     userId: user.id,
     eventType: "account_withdrawn",
@@ -38,13 +45,9 @@ export async function withdrawAction(input?: { reason?: string; detail?: string 
     metadata: {
       ...(input?.reason ? { reason: input.reason } : {}),
       ...(input?.detail ? { detail: input.detail.slice(0, 300) } : {}),
+      ...(appleRevoke !== "none" ? { appleRevoke } : {}),
     },
   }).catch(() => {});
-
-  // 애플로 가입한 회원이면 애플 쪽 연결도 끊는다(앱스토어 심사 요구). 실패해도 탈퇴는 계속한다.
-  const appleRevoke = await revokeAppleTokenForUser(user.id).catch(() => "failed" as const);
-  if (appleRevoke === "failed") console.error("[withdraw] apple token revoke failed", { userId: user.id });
-  if (appleRevoke === "missing") console.warn("[withdraw] apple member without stored token — not revoked", { userId: user.id });
 
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) return { error: "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해주세요." };

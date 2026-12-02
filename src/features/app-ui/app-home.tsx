@@ -94,7 +94,7 @@ export async function AppHome() {
           <br />
           나에게 맞는 직업 찾기
         </h2>
-        <p className="mt-1.5 text-body-3 font-medium text-slate-600">10분이면 끝나요. 결과에 맞는 공고도 골라 드려요.</p>
+        <p className="mt-1.5 text-body-3 font-medium text-slate-600">3~5분이면 끝나요. 결과에 맞는 공고도 골라 드려요.</p>
         <Link
           href="/assessment"
           className="mt-4 flex h-13 items-center justify-center rounded-2xl bg-baro-blue text-body-1 font-bold text-white active:bg-baro-blue-600"

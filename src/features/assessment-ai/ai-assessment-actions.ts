@@ -7,11 +7,12 @@ import { getSelectedOption, getSelectedOptions } from "@/features/assessment-eng
 import { buildAssessmentResult } from "@/features/assessment-engine/result-builder";
 import { activityEventLogger } from "@/lib/activity/event-logger";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getAssessmentResultRepository, getAssessmentSessionRepository } from "@/lib/repositories";
+import { getAssessmentAnswerRepository, getAssessmentResultRepository, getAssessmentSessionRepository } from "@/lib/repositories";
 import { REGION_LABELS } from "@/lib/labels";
-import { AI_TEST_ENGINE_VERSION } from "@/lib/assessment/ai-test";
-import { hasPreviewAccess } from "./preview-access";
-import type { AssessmentAnswerRecord, AssessmentQuestion, AssessmentSession } from "@/types";
+import { AI_ENGINE_VERSION } from "@/lib/assessment/ai-test";
+import { finalizeAssessmentResult } from "@/features/assessment-engine/assessment-service";
+import { findCareerProfileByUserId } from "@/lib/repositories/career-profile-repository";
+import type { AssessmentAnswerRecord, AssessmentQuestion } from "@/types";
 import {
   AI_FOLLOWUP_COUNT,
   FIXED_ORDER_INDEXES,
@@ -25,28 +26,82 @@ import {
   requiredClassificationQuestions,
 } from "./ai-assessment.server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { syncOneTimePoints } from "@/services/points.service";
 
 /*
-  AI 맞춤 직업진단(내부 테스트) 서버 동작. 로그인한 사람만. 회원 프로필 · 추천 · 알림에는 반영하지 않는다(테스트라서).
-  예외: 업셀링 분류용 필수 2문항 답은 career_profiles 의 별도 칸(training_intent · start_timing_intent)에만 남긴다.
-  회원이 직접 고른 프로필 값(희망 시기 · 교육 의향)은 덮어쓰지 않는다.
+  직업진단(2026-12-02 정식 전환) 서버 동작. 로그인한 사람만. 결과는 일반 진단과 같이 회원 프로필 · 추천 · 통계에 반영한다.
+  업셀링 분류용 필수 2문항 답은 career_profiles 의 별도 칸(training_intent · start_timing_intent)에만 남긴다
+  (회원이 직접 고른 프로필 값인 희망 시기 · 교육 의향은 덮어쓰지 않는다).
 */
 
 
 export interface AiAssessmentSetup {
+  /** 이번에 끝까지 하면 받을 직업진단 포인트(이미 받았거나 규칙이 꺼져 있으면 0). */
+  assessmentPoints: number;
   assessmentId: string;
   fixedQuestions: AssessmentQuestion[];
   aiAvailable: boolean;
   followupCount: number;
 }
 
-/** 내부 테스트라 관리자 또는 숨은 링크로 들어온 사람만(AI 비용 · 결과 저장). */
+/** 로그인한 회원만(맞춤 질문 비용 · 결과 저장). 2026-12-02 정식 전환으로 숨은 링크 제한은 뺐다. */
 async function requireLogin() {
   const user = await getCurrentUser();
   if (!user) throw new Error("로그인이 필요합니다.");
-  if (!(await hasPreviewAccess(user.role))) throw new Error("시험 중인 기능입니다.");
   return user;
+}
+
+const AI_FOLLOWUPS_PER_DAY = 5;
+/** 하루 완료 한도: 넘으면 결과를 만들지 않는다(반복 호출로 결과 · 매칭 기록 · AI 요약 비용이 쌓이지 않게). */
+const COMPLETIONS_PER_DAY = 10;
+/** AI 결과 요약은 하루 5번까지만. 넘으면 기본 요약을 쓴다. */
+const AI_SUMMARIES_PER_DAY = 5;
+
+/** 최근 24시간 이 회원의 활동 기록 수(조회 실패면 0 — 진단을 막지 않는다). occurred_at 에 인덱스가 있다. */
+async function countRecent(userId: string, eventType: string): Promise<number> {
+  try {
+    const admin = createAdminSupabaseClient();
+    if (!admin) return 0;
+    const since = new Date(Date.now() - 86_400_000).toISOString();
+    const { count, error } = await admin
+      .from("activity_events")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("event_type", eventType)
+      .gte("occurred_at", since);
+    return error ? 0 : (count ?? 0);
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * AI 를 부르기 전에 먼저 기록을 남겨 자리를 잡고, 남긴 뒤의 수로 한도를 본다.
+ * (생성이 끝난 뒤 남기면 동시에 여러 요청이 모두 "0회"로 보고 통과한다.)
+ */
+async function reserveAiCall(userId: string, eventType: string, limit: number): Promise<boolean> {
+  try {
+    await activityEventLogger.log({ userId, eventType: eventType as never, entityType: "assessment", metadata: {} });
+  } catch {
+    return true;
+  }
+  return (await countRecent(userId, eventType)) <= limit;
+}
+
+/** 직업진단 포인트를 아직 안 받았으면 규칙 금액, 받았으면 0(진단 첫 화면 안내용). */
+async function pendingAssessmentPoints(userId: string): Promise<number> {
+  try {
+    const admin = createAdminSupabaseClient();
+    if (!admin) return 0;
+    const [rule, got] = await Promise.all([
+      admin.from("point_rules").select("amount, enabled").eq("reason", "assessment").maybeSingle(),
+      admin.from("point_ledger").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("reason", "assessment"),
+    ]);
+    const r = rule.data as { amount?: number; enabled?: boolean } | null;
+    if (!r?.enabled || (got.count ?? 0) > 0) return 0;
+    return Number(r.amount ?? 0);
+  } catch {
+    return 0;
+  }
 }
 
 async function loadActive() {
@@ -105,7 +160,7 @@ function describeAnswers(questions: AssessmentQuestion[], records: AssessmentAns
 
 export async function getAiAssessmentSetupAction(): Promise<AiAssessmentSetup> {
   const user = await requireLogin();
-  const loaded = await loadActive();
+  const [loaded, assessmentPoints] = await Promise.all([loadActive(), pendingAssessmentPoints(user.id)]);
   void activityEventLogger
     .log({ userId: user.id, eventType: "assessment_ai_started", entityType: "assessment", entityId: loaded.assessment.id })
     .catch(() => {});
@@ -115,6 +170,7 @@ export async function getAiAssessmentSetupAction(): Promise<AiAssessmentSetup> {
     aiAvailable: isAiAvailable(),
     // AI 후속 문항 + 업셀링 분류 필수 2문항(교육 의향 · 취업 시기).
     followupCount: AI_FOLLOWUP_COUNT + 2,
+    assessmentPoints,
   };
 }
 
@@ -130,7 +186,8 @@ export async function generateAiFollowupsAction(
 
   let questions: AssessmentQuestion[] = [];
   let source: "ai" | "fallback" | "mixed" = "ai";
-  if (isAiAvailable()) {
+  // 정식 전환 뒤 모든 회원이 쓰므로 맞춤 질문(AI 비용)은 회원당 하루 횟수를 제한한다. 넘으면 기본 질문으로 진행.
+  if (isAiAvailable() && (await reserveAiCall(user.id, "assessment_ai_followups_requested", AI_FOLLOWUPS_PER_DAY))) {
     try {
       questions = await generateFollowupQuestions({
         answersSummary: describeAnswers(fixed, records),
@@ -180,8 +237,13 @@ export async function completeAiAssessmentAction(input: {
   fixedAnswers: RawAnswerInput[];
   followupQuestions: AssessmentQuestion[];
   followupAnswers: RawAnswerInput[];
+  /** 화면이 첫 문항을 띄운 시각(ms). 관리자 통계의 평균 소요 시간용 — 2시간 안의 과거 값만 믿는다. */
+  startedAt?: number;
 }): Promise<{ sessionId: string }> {
   const user = await requireLogin();
+  if ((await countRecent(user.id, "assessment_ai_completed")) >= COMPLETIONS_PER_DAY) {
+    throw new Error("오늘은 진단을 더 할 수 없어요. 내일 다시 해 주세요.");
+  }
   const loaded = await loadActive();
   const fixed = fixedQuestionsOf(loaded.orderedQuestions);
 
@@ -230,10 +292,31 @@ export async function completeAiAssessmentAction(input: {
     currentSection: "ai",
   });
 
+  // 통계의 평균 소요 시간이 0분으로 내려앉지 않게, 화면이 시작한 시각을 세션 시작으로 쓴다.
+  const startedAt = Number(input.startedAt);
+  if (Number.isFinite(startedAt) && startedAt < Date.now() && Date.now() - startedAt < 2 * 3_600_000) {
+    await createAdminSupabaseClient()
+      ?.from("assessment_sessions")
+      .update({ started_at: new Date(startedAt).toISOString() })
+      .eq("id", session.id);
+  }
+
   const allQuestions = [...fixed, ...followups];
   const answers = toRecords(allQuestions, [...input.fixedAnswers, ...input.followupAnswers], session.id);
+  // 문항별 응답 분포(관리자)가 계속 쌓이게, DB 에 있는 문항(고정 5문항 · 기본 대체 문항)의 답은 저장한다.
+  const answerRepo = getAssessmentAnswerRepository();
+  await Promise.all(
+    answers
+      .filter((a) => loaded.questionsById.has(a.questionId))
+      .map((a) =>
+        answerRepo
+          .upsert({ sessionId: a.sessionId, questionId: a.questionId, optionId: a.optionId, optionIds: a.optionIds, rawValue: a.rawValue })
+          .catch(() => null),
+      ),
+  );
   const { occupations, rulesByOccupation, contents } = await loadOccupationContext();
 
+  const existingProfile = await findCareerProfileByUserId(user.id).catch(() => null);
   const built = buildAssessmentResult({
     sessionId: session.id,
     assessmentId: loaded.assessment.id,
@@ -243,23 +326,39 @@ export async function completeAiAssessmentAction(input: {
     occupations,
     rulesByOccupation,
     contents,
+    existingProfile: existingProfile ?? undefined,
   });
 
-  const aiSummary = isAiAvailable()
+  const aiSummary =
+    isAiAvailable() && (await reserveAiCall(user.id, "assessment_ai_summary_requested", AI_SUMMARIES_PER_DAY))
     ? await writeAiSummary({ answersSummary: describeAnswers(allQuestions, answers), recommendations: built.recommendations })
     : null;
 
   const result = await getAssessmentResultRepository().create({
     ...built,
     summary: aiSummary ?? built.summary,
-    engineVersion: AI_TEST_ENGINE_VERSION,
+    engineVersion: AI_ENGINE_VERSION,
   });
-  // "completed" 가 아니라 따로 둔다 — 완료 세션 수 · 평균 시간 · 홈 진행 현황 같은 일반 진단 집계에 섞이지 않게.
-  await sessionRepo.update(session.id, { status: "ai_test" as AssessmentSession["status"], completedAt: result.completedAt });
+  // 2026-12-02 정식 전환: 일반 진단과 똑같이 "완료"로 두고, 관심 직업 · 매칭 · 프로필 · 자격 · 리드 점수 · 포인트까지 반영한다.
+  await sessionRepo.update(session.id, { status: "completed", completedAt: result.completedAt });
+  // 결과는 이미 저장됐다. 후처리 하나가 실패해도 결과 화면으로 보낸다(다시 누르면 결과가 두 벌 생기지 않게).
+  try {
+    await finalizeAssessmentResult(
+      { id: session.id, userId: user.id, anonymousId: undefined, assessmentId: loaded.assessment.id },
+      result,
+    );
+  } catch (error) {
+    console.error("[ai-assessment] 결과 후처리 실패", error instanceof Error ? error.message : error);
+  }
+  // 예전 28문항 진단을 하다 말았으면 그만둔 것으로 닫는다(진행 중으로 계속 남지 않게).
+  await createAdminSupabaseClient()
+    ?.from("assessment_sessions")
+    .update({ status: "abandoned", updated_at: new Date().toISOString() })
+    .eq("user_id", user.id)
+    .in("status", ["started", "in_progress"])
+    .neq("id", session.id);
   // 업셀링 분류: 교육 의향 · 취업 시기를 프로필에 남긴다(관리자 > 업셀링 분류가 읽는다).
-  await saveRequiredClassification(user.id, input.followupAnswers);
-  // 교육포인트: 직업진단 완료(1회, 일반 진단과 같은 항목).
-  await syncOneTimePoints(user.id);
+  await saveRequiredClassification(user.id, input.followupAnswers).catch(() => undefined);
 
   void activityEventLogger
     .log({

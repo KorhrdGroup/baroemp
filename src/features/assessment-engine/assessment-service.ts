@@ -217,6 +217,20 @@ export async function completeAssessmentSession(sessionId: string): Promise<Asse
 
   await sessionRepo.update(sessionId, { status: "completed", completedAt: result.completedAt });
 
+  await finalizeAssessmentResult(session, result);
+
+  return result;
+}
+
+/**
+ * 진단 결과가 저장된 뒤 공통 후처리(예전 28문항 진단 · 새 직업진단 둘 다).
+ * 관심 직업 · 매칭 결과 기록, 회원 프로필 · 보유 자격 반영, 완료 이벤트, 리드 점수, 교육포인트.
+ */
+export async function finalizeAssessmentResult(
+  session: Pick<AssessmentSession, "id" | "userId" | "anonymousId" | "assessmentId">,
+  result: AssessmentResult,
+): Promise<void> {
+  const sessionId = session.id;
   const ownerId = session.userId ?? session.anonymousId;
   const jobInterestRepo = getJobInterestRepository();
   const matchResultRepo = getMatchResultRepository();
@@ -274,7 +288,6 @@ export async function completeAssessmentSession(sessionId: string): Promise<Asse
     await syncOneTimePoints(session.userId);
   }
 
-  return result;
 }
 
 export async function getAssessmentResultBySession(
