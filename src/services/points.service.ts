@@ -5,7 +5,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
   한평생 교육포인트 (설계안 v2.2, DB 0084_points).
   - 휴대폰 문자 인증을 마친 회원만 적립한다(point_phones). 인증 전 활동은 "받을 수 있는 포인트"로 보여 주고,
     인증하는 순간 syncOneTimePoints 가 한꺼번에 지급한다.
-  - 지급은 DB 함수 grant_points 하나로만 한다(중복 · 상한 · 1회성 · 하루/월 한도를 DB 안에서 한 번에 확인).
+  - 지급은 DB 함수 grant_points 하나로만 한다(중복 · 1회성 · 하루/월 한도를 DB 안에서 한 번에 확인. 보유 상한은 0089 에서 없앰).
   - 포인트 적립 실패가 본래 기능(진단 · 이력서 · 지원 표시)을 막으면 안 되므로, 훅에서 부르는 함수는 오류를 삼킨다.
 */
 

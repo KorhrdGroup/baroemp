@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
-import { hasPreviewAccess } from "@/features/assessment-ai/preview-access";
 import { AiAssessmentFlow } from "@/features/assessment-ai/ai-assessment-flow";
 import { getAiAssessmentSetupAction } from "@/features/assessment-ai/ai-assessment-actions";
 
 /*
-  AI 맞춤 직업진단(내부 테스트). 메뉴에 걸지 않는다 — 관리자 또는 숨은 링크로 들어온 사람만.
+  직업진단(기본 5문항 + 답에 맞춘 후속 문항 + 마무리 2문항). 2026-12-02 부터 모든 회원의 직업진단 입구가 이 화면이다.
+  예전 28문항 진단의 지난 결과는 그대로 볼 수 있고, 하다 만 예전 진단은 새 진단을 끝내면 "그만둠"으로 닫는다.
   설계: docs/superpowers/specs/2026-12-01-ai-assessment-design.md
 */
 export const metadata: Metadata = {
@@ -15,9 +14,8 @@ export const metadata: Metadata = {
 };
 
 export default async function AiAssessmentPage() {
-  const user = await requireUser("/assessment/ai");
-  // 내부 테스트라 관리자 또는 숨은 링크(/assessment/ai/enter?key=…)로 들어온 사람만. 그 밖에는 없는 화면으로 보인다.
-  if (!(await hasPreviewAccess(user.role))) notFound();
+  // 결과를 계정에 남기고 맞춤 질문에 비용이 들어 로그인한 회원만. 로그인 뒤 이 화면으로 돌아온다.
+  await requireUser("/assessment/ai");
   const setup = await getAiAssessmentSetupAction();
   return (
     <div className="draft3-theme bg-white">

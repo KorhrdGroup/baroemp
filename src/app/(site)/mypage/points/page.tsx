@@ -84,7 +84,7 @@ export default async function MyPointsPage() {
                     <b>{(nextGoal.amount - summary.balance).toLocaleString("ko-KR")}P</b> 더 모으면 {nextGoal.label}을 받을 수 있어요.
                   </>
                 ) : (
-                  <>10만 포인트를 모두 모았어요. 학점은행제 · 자격증 할인을 받을 수 있어요.</>
+                  <>10만 포인트를 넘게 모았어요. 학점은행제 · 자격증 할인을 받을 수 있고, 포인트는 계속 쌓여요.</>
                 )}
               </p>
             </div>
@@ -131,7 +131,7 @@ export default async function MyPointsPage() {
                 ))}
             </ul>
             <p className="mt-3 text-label-1 leading-relaxed text-slate-500">
-              포인트는 적립한 날부터 1년(휴대폰 인증 축하 포인트는 90일) 동안 쓸 수 있어요. 현금으로 바꾸거나 다른 사람에게 줄 수 없어요. 한 번에 가질 수 있는 포인트는 최대 10만이에요.
+              포인트는 적립한 날부터 1년(휴대폰 인증 축하 포인트는 90일) 동안 쓸 수 있어요. 현금으로 바꾸거나 다른 사람에게 줄 수 없어요.
             </p>
           </section>
 

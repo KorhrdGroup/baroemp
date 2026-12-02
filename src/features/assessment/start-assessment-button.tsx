@@ -8,6 +8,9 @@ import { ResumeSessionDialog } from "@/components/common/resume-session-dialog";
 import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
 import { getResumableAssessmentAction, startAssessmentSessionAction } from "./assessment-actions";
 
+/** true 면 예전 28문항 진단으로 시작한다(되돌릴 때만). */
+export const USE_LEGACY_ASSESSMENT = false;
+
 interface Resumable {
   sessionId: string;
   currentStep: number;
@@ -48,6 +51,15 @@ export function useStartAssessment(isLoggedIn = true) {
       // 로그인 후에는 소개 화면으로 되돌린다. start=1 을 실어 보내면 로그인만
       // 끝냈을 뿐인데 곧바로 문항이 떠서 무엇을 시작한 건지 확인할 틈이 없다.
       router.push(`/login?next=${encodeURIComponent("/assessment")}`);
+      return;
+    }
+
+    // 2026-12-02: 직업진단은 새 진단(기본 5문항 + 맞춤 질문, /assessment/ai)으로 시작한다.
+    // 새 진단은 한 화면에서 끝나 이어하기가 없다. 예전 28문항 진단으로 되돌리려면
+    // 아래 USE_LEGACY_ASSESSMENT 를 true 로 바꾼다(이어하기 팝업 · startNew 가 그대로 살아 있다).
+    if (!USE_LEGACY_ASSESSMENT) {
+      setLoading(true);
+      router.push("/assessment/ai");
       return;
     }
 

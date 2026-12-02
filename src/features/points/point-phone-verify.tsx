@@ -42,7 +42,7 @@ export function PointPhoneVerify({ pending, defaultPhone = "" }: { pending: numb
         if ((res.granted ?? 0) > 0) {
           announcePoints(res.granted ?? 0, "휴대폰 인증 완료");
         } else {
-          // 같은 번호로 이미 가입 혜택을 받았거나(재가입) 보유 상한에 닿은 경우.
+          // 같은 번호로 이미 가입 혜택을 받은 경우(탈퇴 후 재가입).
           setMessage({ tone: "info", text: "인증됐어요. 이 번호로는 이미 시작 혜택을 받아서 이번엔 적립된 포인트가 없어요." });
         }
         router.refresh();
