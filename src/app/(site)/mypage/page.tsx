@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Briefcase, ChevronRight, Coins, Compass, FileText, Gift, UserRound, type LucideIcon } from "lucide-react";
 import { getPointsBadge } from "@/services/points.service";
+import { pointsVisible } from "@/lib/app-shell/points-visible";
 import { EmptyState } from "@/components/common/empty-state";
 import { labelJobCategory, labelRegion, labelWorkType } from "@/lib/labels";
 import {
@@ -200,12 +201,13 @@ function MenuRow({
  */
 export default async function MyPage() {
   const user = await requireUser("/mypage");
-  const [jobAlertSettings, myJobAlerts, inApp, points] = await Promise.all([
+  const [jobAlertSettings, myJobAlerts, inApp, showPoints] = await Promise.all([
     getJobAlertSettings(user.id),
     listMyJobAlerts(user.id),
     isAppRequest(),
-    getPointsBadge(user.id),
+    pointsVisible(),
   ]);
+  const points = showPoints ? await getPointsBadge(user.id) : null;
   // 프로필 행이 아직 없어도(가입 직후, Mock 로그인 등) 인증 정보로 최소 프로필을 만들어 화면을 연다.
   const detail = await getMyPageDetail(user.id, {
     id: user.id,
@@ -387,7 +389,8 @@ export default async function MyPage() {
         </div>
       </div>
       <div className="mx-auto max-w-7xl px-4.5 pt-10 pb-24 lg:px-8">
-        {/* 한평생 교육포인트 바로가기. 휴대폰 인증 전이면 인증을 권한다(인증해야 적립). */}
+        {/* 한평생 교육포인트 바로가기. 휴대폰 인증 전이면 인증을 권한다(인증해야 적립). 지금은 앱에서만. */}
+        {showPoints && (
         <Link
           href="/mypage/points"
           className="mp-rise mb-8 flex items-center justify-between gap-3 rounded-card bg-white px-5 py-4 hover:bg-slate-50"
@@ -408,6 +411,7 @@ export default async function MyPage() {
             {points?.verified ? `${points.balance.toLocaleString("ko-KR")}P` : "인증하기 ›"}
           </span>
         </Link>
+        )}
 
         {/*
           진행 막대와 같은 다섯 단계를 같은 순서로. 다 한 줄은 파랑으로 채운 동그라미라 몇 개 했는지 바로 센다.
