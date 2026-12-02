@@ -10,9 +10,10 @@ import { PointsCheckIn } from "@/features/points/points-checkin";
 import { PointsToast } from "@/features/points/points-toast";
 import { getCurrentUser } from "@/lib/auth/session";
 import { isAppRequest } from "@/lib/app-shell/is-app";
+import { pointsVisible } from "@/lib/app-shell/points-visible";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [user, inApp] = await Promise.all([getCurrentUser(), isAppRequest()]);
+  const [user, inApp, showPoints] = await Promise.all([getCurrentUser(), isAppRequest(), pointsVisible()]);
   return (
     /*
       디자인 리뉴얼: 세부 화면도 두 홈 시안(/draft · /draft2)과 같은 머리글 · 쿨그레이를 쓴다 -
@@ -44,9 +45,13 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <SiteBottomTabs />
       {/* 화면 이동 · 버튼 누름 기록(웹 · 앱 모두). 앱인지는 서버가 User-Agent 로 붙인다. */}
       <UiEventTracker />
-      {/* 교육포인트: 하루 한 번 출석 자동 처리 + 적립 알림(웹 · 앱 공통). */}
-      <PointsCheckIn userId={user?.id ?? null} />
-      <PointsToast />
+      {/* 교육포인트: 하루 한 번 출석 자동 처리 + 적립 알림. 지금은 앱에서만(pointsVisible). */}
+      {showPoints && (
+        <>
+          <PointsCheckIn userId={user?.id ?? null} />
+          <PointsToast />
+        </>
+      )}
     </div>
   );
 }

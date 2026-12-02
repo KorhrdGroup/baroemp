@@ -8,6 +8,8 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getPointsSummary, POINT_GOALS } from "@/services/points.service";
 import { PointPhoneVerify } from "@/features/points/point-phone-verify";
 import { formatPhone } from "@/lib/utils/phone";
+import { redirect } from "next/navigation";
+import { pointsVisible } from "@/lib/app-shell/points-visible";
 
 export const metadata: Metadata = {
   title: "내 포인트 | 한평생 바로취업",
@@ -22,6 +24,8 @@ const DATE = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "n
  */
 export default async function MyPointsPage() {
   const user = await requireUser("/mypage/points");
+  // 지금은 앱에서만 보여 준다(웹은 마이페이지로).
+  if (!(await pointsVisible())) redirect("/mypage");
   const summary = await getPointsSummary(user.id).catch(() => null);
   if (!summary) {
     return (

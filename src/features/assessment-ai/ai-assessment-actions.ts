@@ -26,6 +26,7 @@ import {
   requiredClassificationQuestions,
 } from "./ai-assessment.server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { pointsVisible } from "@/lib/app-shell/points-visible";
 
 /*
   직업진단(2026-12-02 정식 전환) 서버 동작. 로그인한 사람만. 결과는 일반 진단과 같이 회원 프로필 · 추천 · 통계에 반영한다.
@@ -160,7 +161,11 @@ function describeAnswers(questions: AssessmentQuestion[], records: AssessmentAns
 
 export async function getAiAssessmentSetupAction(): Promise<AiAssessmentSetup> {
   const user = await requireLogin();
-  const [loaded, assessmentPoints] = await Promise.all([loadActive(), pendingAssessmentPoints(user.id)]);
+  const [loaded, assessmentPoints] = await Promise.all([
+    loadActive(),
+    // 포인트 안내는 지금 앱에서만.
+    pointsVisible().then((show) => (show ? pendingAssessmentPoints(user.id) : 0)),
+  ]);
   void activityEventLogger
     .log({ userId: user.id, eventType: "assessment_ai_started", entityType: "assessment", entityId: loaded.assessment.id })
     .catch(() => {});
