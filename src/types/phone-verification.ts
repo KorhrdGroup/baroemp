@@ -1,4 +1,4 @@
-export type PhoneVerificationPurpose = "signup" | "find_id" | "find_password";
+export type PhoneVerificationPurpose = "signup" | "find_id" | "find_password" | "points";
 
 /** 휴대폰 인증번호 발급 1건. code는 절대 저장하지 않고 codeHash만 보관한다. */
 export interface PhoneVerification {

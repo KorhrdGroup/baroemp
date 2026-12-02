@@ -1,0 +1,177 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Coins } from "lucide-react";
+import { PageHead } from "@/components/layout/page-head";
+import { EmptyState } from "@/components/common/empty-state";
+import { requireUser } from "@/lib/auth/session";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { getPointsSummary, POINT_GOALS } from "@/services/points.service";
+import { PointPhoneVerify } from "@/features/points/point-phone-verify";
+import { formatPhone } from "@/lib/utils/phone";
+
+export const metadata: Metadata = {
+  title: "내 포인트 | 한평생 바로취업",
+};
+
+const DATE = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" });
+
+/**
+ * 마이페이지 › 내 포인트 (웹 · 앱 공통). 한평생 교육포인트 설계안 v2.2.
+ * - 휴대폰 인증 전: 인증 카드가 맨 위, "인증하면 받을 포인트"를 보여 준다.
+ * - 인증 후: 잔액, 할인 단계까지 남은 포인트, 적립 내역, 30일 안 소멸 예정.
+ */
+export default async function MyPointsPage() {
+  const user = await requireUser("/mypage/points");
+  const summary = await getPointsSummary(user.id).catch(() => null);
+  if (!summary) {
+    return (
+      <div className="mx-auto max-w-3xl px-4.5 pt-10 pb-20 lg:px-8">
+        <EmptyState icon={Coins} title="포인트를 불러오지 못했어요" description="잠시 후 다시 시도해주세요." />
+      </div>
+    );
+  }
+
+  // 인증 카드에 가입 때 받은 번호를 미리 채운다(본인 것만).
+  let defaultPhone = "";
+  if (!summary.verified) {
+    const { data } = (await createAdminSupabaseClient()?.from("profiles").select("phone").eq("id", user.id).maybeSingle()) ?? {
+      data: null,
+    };
+    const phone = (data as { phone?: string | null } | null)?.phone;
+    defaultPhone = phone ? formatPhone(phone) : "";
+  }
+
+  const nextGoal = POINT_GOALS.find((g) => summary.balance < g.amount);
+  const goalMax = POINT_GOALS[POINT_GOALS.length - 1].amount;
+  const pct = Math.min(100, Math.round((summary.balance / goalMax) * 100));
+
+  return (
+    <div className="draft3-theme page-fill flex flex-1 flex-col">
+      <PageHead
+        crumbs={[{ label: "마이페이지", href: "/mypage" }, { label: "내 포인트" }]}
+        title="내 포인트"
+        description="활동하면 쌓이고, 자격증 · 교육 과정을 할인받을 때 써요. 1포인트 = 1원"
+      />
+      <div className="flex-1 bg-baro-page">
+        <div className="mx-auto max-w-3xl space-y-5 px-4.5 pt-8 pb-20 lg:px-8">
+          {!summary.verified && <PointPhoneVerify pending={summary.pendingIfVerified} defaultPhone={defaultPhone} />}
+
+          <section className="rounded-2xl bg-white p-5 lg:p-6" aria-labelledby="point-balance">
+            <div className="flex items-center gap-2 text-body-2 font-semibold text-slate-600">
+              <Coins className="size-5 text-amber-500" aria-hidden />
+              <span id="point-balance">지금 쓸 수 있는 포인트</span>
+            </div>
+            <p className="mt-2 text-[2.25rem] leading-tight font-extrabold text-slate-900">
+              {summary.balance.toLocaleString("ko-KR")}
+              <span className="ml-1 text-title-3 font-bold text-slate-500">P</span>
+            </p>
+            {summary.verified && summary.phoneTail && (
+              <p className="mt-1 text-label-1 text-slate-500">인증 번호 끝자리 {summary.phoneTail}</p>
+            )}
+
+            <div className="mt-5">
+              <div className="h-3 overflow-hidden rounded-full bg-slate-100">
+                <div className="h-full rounded-full bg-baro-blue-600" style={{ width: `${pct}%` }} />
+              </div>
+              <div className="mt-2 flex justify-between text-label-1 text-slate-500">
+                <span>0</span>
+                <span>5만 · 자격증 절반 할인</span>
+                <span>10만</span>
+              </div>
+              <p className="mt-3 text-body-2 text-slate-700">
+                {nextGoal ? (
+                  <>
+                    <b>{(nextGoal.amount - summary.balance).toLocaleString("ko-KR")}P</b> 더 모으면 {nextGoal.label}을 받을 수 있어요.
+                  </>
+                ) : (
+                  <>10만 포인트를 모두 모았어요. 학점은행제 · 자격증 할인을 받을 수 있어요.</>
+                )}
+              </p>
+            </div>
+
+            {summary.expiringSoon > 0 && (
+              <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-body-3 font-semibold text-amber-800">
+                30일 안에 {summary.expiringSoon.toLocaleString("ko-KR")}P가 사라져요.
+              </p>
+            )}
+          </section>
+
+          {!summary.verified && summary.pendingItems.length > 0 && (
+            <section className="rounded-2xl bg-white p-5 lg:p-6" aria-labelledby="point-pending">
+              <h2 id="point-pending" className="text-body-1 font-bold text-slate-900">
+                인증하면 바로 받는 포인트
+              </h2>
+              <ul className="mt-3 divide-y divide-slate-100">
+                {summary.pendingItems.map((item) => (
+                  <li key={item.label} className="flex justify-between py-2.5 text-body-2">
+                    <span className="text-slate-700">{item.label}</span>
+                    <span className="font-bold text-baro-blue-600">+{item.amount.toLocaleString("ko-KR")}P</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section className="rounded-2xl bg-white p-5 lg:p-6" aria-labelledby="point-how">
+            <h2 id="point-how" className="text-body-1 font-bold text-slate-900">
+              포인트 받는 방법
+            </h2>
+            <ul className="mt-3 divide-y divide-slate-100">
+              {summary.rules
+                .filter((r) => r.enabled && r.reason !== "attendance_first_week")
+                .map((r) => (
+                  <li key={r.reason} className="flex justify-between gap-3 py-2.5 text-body-2">
+                    <span className="text-slate-700">
+                      {r.label}
+                      {r.reason === "attendance" && <span className="ml-1 text-label-1 text-slate-500">(인증 후 첫 7일은 하루 1,000P)</span>}
+                      {r.reason === "apply" && <span className="ml-1 text-label-1 text-slate-500">(하루 3건 · 한 달 40건)</span>}
+                    </span>
+                    <span className="shrink-0 font-semibold text-slate-900">{r.amount.toLocaleString("ko-KR")}P</span>
+                  </li>
+                ))}
+            </ul>
+            <p className="mt-3 text-label-1 leading-relaxed text-slate-500">
+              포인트는 적립한 날부터 1년(휴대폰 인증 축하 포인트는 90일) 동안 쓸 수 있어요. 현금으로 바꾸거나 다른 사람에게 줄 수 없어요. 한 번에 가질 수 있는 포인트는 최대 10만이에요.
+            </p>
+          </section>
+
+          <section className="rounded-2xl bg-white p-5 lg:p-6" aria-labelledby="point-history">
+            <h2 id="point-history" className="text-body-1 font-bold text-slate-900">
+              적립 내역
+            </h2>
+            {summary.history.length === 0 ? (
+              <p className="mt-3 text-body-2 text-slate-500">
+                아직 적립 내역이 없어요.{" "}
+                <Link href="/assessment" className="font-semibold text-baro-blue-600 underline-offset-2 hover:underline">
+                  직업진단부터 해볼까요?
+                </Link>
+              </p>
+            ) : (
+              <ul className="mt-3 divide-y divide-slate-100">
+                {summary.history.map((row) => (
+                  <li key={row.id} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-body-2 font-semibold text-slate-800">{row.label}</p>
+                      <p className="text-label-1 text-slate-500">
+                        {DATE.format(new Date(row.createdAt))}
+                        {row.amount > 0 && row.expiresAt ? ` · ${DATE.format(new Date(row.expiresAt))}까지` : ""}
+                      </p>
+                    </div>
+                    <span className={row.amount > 0 ? "shrink-0 font-bold text-baro-blue-600" : "shrink-0 font-bold text-slate-500"}>
+                      {row.amount > 0 ? "+" : ""}
+                      {row.amount.toLocaleString("ko-KR")}P
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <p className="text-center text-label-1 text-slate-500">
+            할인권으로 쓰는 기능은 곧 열려요. 지금 모은 포인트는 그대로 쌓여 있어요.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

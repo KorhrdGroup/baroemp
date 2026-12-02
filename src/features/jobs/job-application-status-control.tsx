@@ -11,6 +11,7 @@ import {
   type JobApplicationStatus,
 } from "@/types";
 import { clearJobApplicationAction, reportJobApplicationAction } from "./job-application-actions";
+import { announcePoints } from "@/features/points/points-toast";
 
 /**
  * 공고 한 줄 옆의 "지원했어요 → 면접 진행 → 취업 성공" 표시 컨트롤.
@@ -39,7 +40,8 @@ export function JobApplicationStatusControl({
     setStatus(next);
     startTransition(async () => {
       try {
-        await reportJobApplicationAction({ jobId, status: next });
+        const { pointsGranted } = await reportJobApplicationAction({ jobId, status: next });
+        if (pointsGranted) announcePoints(pointsGranted, "지원 기록");
         router.refresh(); // 절차 띠의 완료 표시까지 서버에서 다시 그린다.
       } catch {
         setStatus(previous);

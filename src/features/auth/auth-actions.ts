@@ -184,6 +184,12 @@ export async function signUpAction(_prev: SignUpFormState, formData: FormData): 
     privacyConsentAt,
   });
 
+  // 가입 때 휴대폰 문자 인증을 통과했으면 그 번호를 포인트 계정에도 등록한다(가입 축하 포인트 지급).
+  if (smsEnabled && phone) {
+    const { registerPointPhone } = await import("@/services/points.service");
+    await registerPointPhone(user.id, phone).catch(() => undefined);
+  }
+
   const cookieStore = await cookies();
   const { firstTouch, lastTouch } = readAcquisitionCookiesServer((n) => cookieStore.get(n)?.value);
   await applyAcquisitionTouch({ userId: user.id, firstTouch, lastTouch });

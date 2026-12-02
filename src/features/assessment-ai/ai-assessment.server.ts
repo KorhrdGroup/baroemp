@@ -172,3 +172,86 @@ export async function writeAiSummary(params: {
     return null;
   }
 }
+
+/*
+  업셀링 분류용 필수 2문항. AI 후속 문항 뒤에 모두에게 똑같이 붙인다(AI 가 빠뜨려도 항상 값이 생기게).
+  - 교육 · 자격 준비 의향 → career_profiles.education_willingness + 성향 점수(education_willingness)
+  - 취업 희망 시기 → career_profiles.desired_start_timing
+  관리자 > 업셀링 분류 화면이 이 두 값과 추천 직업 · 보유 자격으로 회원을 나눈다.
+*/
+export const REQUIRED_TRAINING_QID = "req-training";
+export const REQUIRED_START_QID = "req-start";
+
+const TRAINING_OPTIONS: { value: "high" | "short" | "none"; text: string; score: number }[] = [
+  { value: "high", text: "자격증 · 교육을 받아서라도 원하는 일을 하고 싶어요", score: 5 },
+  { value: "short", text: "짧은 교육이라면 받을 수 있어요", score: 3 },
+  { value: "none", text: "교육 없이 바로 일하고 싶어요", score: 1 },
+];
+
+const START_OPTIONS: { value: "immediately" | "within_1_month" | "within_3_months" | "within_6_months" | "undecided"; text: string }[] = [
+  { value: "immediately", text: "바로 일하고 싶어요" },
+  { value: "within_1_month", text: "1개월 안에" },
+  { value: "within_3_months", text: "3개월 안에" },
+  { value: "within_6_months", text: "6개월 안에" },
+  { value: "undecided", text: "아직 정하지 않았어요" },
+];
+
+export function requiredClassificationQuestions(assessmentId: string, startOrder: number): AssessmentQuestion[] {
+  return [
+    {
+      id: REQUIRED_TRAINING_QID,
+      assessmentId,
+      section: "required",
+      questionText: "원하는 일을 하려면 교육이나 자격증이 필요할 수 있어요. 어떻게 생각하세요?",
+      description: undefined,
+      answerType: "SINGLE",
+      orderIndex: startOrder,
+      required: true,
+      options: TRAINING_OPTIONS.map((o, i) => ({
+        id: `${REQUIRED_TRAINING_QID}-${o.value}`,
+        questionId: REQUIRED_TRAINING_QID,
+        optionText: o.text,
+        value: o.value,
+        scoreMap: { education_willingness: o.score },
+        sortOrder: i,
+      })),
+      metadata: { source: "required" },
+    },
+    {
+      id: REQUIRED_START_QID,
+      assessmentId,
+      section: "required",
+      questionText: "언제부터 일하고 싶으세요?",
+      description: undefined,
+      answerType: "SINGLE",
+      orderIndex: startOrder + 1,
+      required: true,
+      options: START_OPTIONS.map((o, i) => ({
+        id: `${REQUIRED_START_QID}-${o.value}`,
+        questionId: REQUIRED_START_QID,
+        optionText: o.text,
+        value: o.value,
+        scoreMap: {},
+        sortOrder: i,
+      })),
+      metadata: { source: "required" },
+    },
+  ];
+}
+
+/**
+ * 필수 2문항의 답 → 프로필 값. 서버 원본 선택지 id 와 정확히 같을 때만 인정하고,
+ * 같은 문항 답이 여러 개면 채점 엔진처럼 마지막 답을 쓴다(프로필 값과 성향 점수가 어긋나지 않게).
+ */
+export function readRequiredClassification(answers: { questionId: string; optionId?: string }[]): {
+  training?: "high" | "short" | "none";
+  startTiming?: (typeof START_OPTIONS)[number]["value"];
+} {
+  const last = (qid: string) => [...answers].reverse().find((a) => a.questionId === qid)?.optionId;
+  const trainingId = last(REQUIRED_TRAINING_QID);
+  const startId = last(REQUIRED_START_QID);
+  return {
+    training: TRAINING_OPTIONS.find((o) => `${REQUIRED_TRAINING_QID}-${o.value}` === trainingId)?.value,
+    startTiming: START_OPTIONS.find((o) => `${REQUIRED_START_QID}-${o.value}` === startId)?.value,
+  };
+}

@@ -72,6 +72,7 @@ export function ConsultingRequestForm({ defaultName = "", defaultPhone = "" }: {
           <Input
             id="name"
             required
+            maxLength={50}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="홍길동"
@@ -83,6 +84,8 @@ export function ConsultingRequestForm({ defaultName = "", defaultPhone = "" }: {
           <Input
             id="phone"
             required
+            maxLength={20}
+            inputMode="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="010-0000-0000"
@@ -106,6 +109,7 @@ export function ConsultingRequestForm({ defaultName = "", defaultPhone = "" }: {
         <Textarea
           id="topic"
           required
+          maxLength={2000}
           value={topic}
           onChange={(e) => setTopic(e.target.value)}
           placeholder="관심 직종, 경력, 취업 희망 시기 등을 자유롭게 적어주세요."
