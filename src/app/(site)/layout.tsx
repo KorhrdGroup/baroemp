@@ -6,6 +6,8 @@ import { SessionSync } from "@/features/auth/session-sync";
 import { SiteHeaderDraft } from "@/features/home-draft/site-header-draft";
 import { AppTopBar } from "@/features/app-ui/app-top-bar";
 import { UiEventTracker } from "@/features/activity/ui-event-tracker";
+import { PointsCheckIn } from "@/features/points/points-checkin";
+import { PointsToast } from "@/features/points/points-toast";
 import { getCurrentUser } from "@/lib/auth/session";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 
@@ -42,6 +44,9 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <SiteBottomTabs />
       {/* 화면 이동 · 버튼 누름 기록(웹 · 앱 모두). 앱인지는 서버가 User-Agent 로 붙인다. */}
       <UiEventTracker />
+      {/* 교육포인트: 하루 한 번 출석 자동 처리 + 적립 알림(웹 · 앱 공통). */}
+      <PointsCheckIn userId={user?.id ?? null} />
+      <PointsToast />
     </div>
   );
 }

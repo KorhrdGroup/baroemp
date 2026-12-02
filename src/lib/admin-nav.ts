@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { LayoutDashboard, BarChart3, Network, Coins, ClipboardList, Briefcase, FileText, Users, Target, MessageSquare, BellRing, Smartphone } from "lucide-react";
+import { LayoutDashboard, BarChart3, Network, Coins, ClipboardList, Briefcase, FileText, Users, Target, MessageSquare, BellRing, Smartphone, Layers } from "lucide-react";
 
 export interface AdminNavItem {
   label: string;
@@ -23,6 +23,8 @@ export const adminNavItems: AdminNavItem[] = [
   { label: "앱 푸시", href: "/admin/push", icon: Smartphone },
   // 각 서비스 관리 메뉴를 다 지난 뒤에 둔다. 앞의 메뉴들을 가로질러 보는 화면이라 순서상 마지막이다.
   { label: "영업 리드", href: "/admin/sales-leads", icon: Target },
+  // 직업진단 필수 문항(교육 의향 · 취업 시기)으로 회원을 제안 묶음별로 나눈 화면.
+  { label: "업셀링 분류", href: "/admin/upsell", icon: Layers },
   { label: "통계", href: "/admin/stats", icon: BarChart3 },
   // 숫자 표 대신 그림으로 보는 화면(회원 여정 트리 · 키워드 버블 …). 통계와 나눠 둔다.
   { label: "시각화", href: "/admin/visual", icon: Network },
@@ -38,6 +40,7 @@ export const adminTopNavItems = [
   { label: "공고 알림", href: "/admin/job-alerts" },
   { label: "앱 푸시", href: "/admin/push" },
   { label: "영업 리드", href: "/admin/sales-leads" },
+  { label: "업셀링", href: "/admin/upsell" },
   { label: "통계", href: "/admin/stats" },
   { label: "시각화", href: "/admin/visual" },
 ];

@@ -19,10 +19,18 @@ import {
   isAiAvailable,
   toAssessmentQuestions,
   writeAiSummary,
+  REQUIRED_START_QID,
+  REQUIRED_TRAINING_QID,
+  readRequiredClassification,
+  requiredClassificationQuestions,
 } from "./ai-assessment.server";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { syncOneTimePoints } from "@/services/points.service";
 
 /*
   AI 맞춤 직업진단(내부 테스트) 서버 동작. 로그인한 사람만. 회원 프로필 · 추천 · 알림에는 반영하지 않는다(테스트라서).
+  예외: 업셀링 분류용 필수 2문항 답은 career_profiles 의 별도 칸(training_intent · start_timing_intent)에만 남긴다.
+  회원이 직접 고른 프로필 값(희망 시기 · 교육 의향)은 덮어쓰지 않는다.
 */
 
 
@@ -105,7 +113,8 @@ export async function getAiAssessmentSetupAction(): Promise<AiAssessmentSetup> {
     assessmentId: loaded.assessment.id,
     fixedQuestions: fixedQuestionsOf(loaded.orderedQuestions),
     aiAvailable: isAiAvailable(),
-    followupCount: AI_FOLLOWUP_COUNT,
+    // AI 후속 문항 + 업셀링 분류 필수 2문항(교육 의향 · 취업 시기).
+    followupCount: AI_FOLLOWUP_COUNT + 2,
   };
 }
 
@@ -147,6 +156,8 @@ export async function generateAiFollowupsAction(
     questions = [...questions, ...fill].slice(0, AI_FOLLOWUP_COUNT);
   }
   questions = questions.slice(0, AI_FOLLOWUP_COUNT);
+  // 업셀링 분류용 필수 2문항은 AI 가 무엇을 만들든 모두에게 마지막에 똑같이 묻는다.
+  questions = [...questions, ...requiredClassificationQuestions(loaded.assessment.id, 100 + AI_FOLLOWUP_COUNT)];
 
   void activityEventLogger
     .log({
@@ -174,7 +185,9 @@ export async function completeAiAssessmentAction(input: {
   const loaded = await loadActive();
   const fixed = fixedQuestionsOf(loaded.orderedQuestions);
 
+  const REQUIRED_IDS = new Set([REQUIRED_TRAINING_QID, REQUIRED_START_QID]);
   const followups: AssessmentQuestion[] = input.followupQuestions
+    .filter((q) => !REQUIRED_IDS.has(q.id))
     .slice(0, AI_FOLLOWUP_COUNT)
     .map((q, i) => {
       const original = loaded.questionsById.get(q.id);
@@ -203,6 +216,11 @@ export async function completeAiAssessmentAction(input: {
         : null;
     })
     .filter((q): q is AssessmentQuestion => Boolean(q));
+  // 필수 2문항은 브라우저가 보낸 것을 믿지 않고 서버 원본을 쓴다(답한 경우에만).
+  const answeredIds = new Set(input.followupAnswers.map((a) => a.questionId));
+  for (const req of requiredClassificationQuestions(loaded.assessment.id, 100 + AI_FOLLOWUP_COUNT)) {
+    if (answeredIds.has(req.id)) followups.push(req);
+  }
 
   const sessionRepo = getAssessmentSessionRepository();
   const session = await sessionRepo.create({
@@ -238,6 +256,10 @@ export async function completeAiAssessmentAction(input: {
   });
   // "completed" 가 아니라 따로 둔다 — 완료 세션 수 · 평균 시간 · 홈 진행 현황 같은 일반 진단 집계에 섞이지 않게.
   await sessionRepo.update(session.id, { status: "ai_test" as AssessmentSession["status"], completedAt: result.completedAt });
+  // 업셀링 분류: 교육 의향 · 취업 시기를 프로필에 남긴다(관리자 > 업셀링 분류가 읽는다).
+  await saveRequiredClassification(user.id, input.followupAnswers);
+  // 교육포인트: 직업진단 완료(1회, 일반 진단과 같은 항목).
+  await syncOneTimePoints(user.id);
 
   void activityEventLogger
     .log({
@@ -251,7 +273,7 @@ export async function completeAiAssessmentAction(input: {
         resultId: result.id,
         topOccupationId: result.recommendations[0]?.occupationId,
         topScore: result.recommendations[0]?.totalScore,
-        followupSource: followups.every((q) => q.section === "ai")
+        followupSource: followups.filter((q) => q.section !== "required").every((q) => q.section === "ai")
           ? "ai"
           : followups.some((q) => q.section === "ai")
             ? "mixed"
@@ -262,4 +284,21 @@ export async function completeAiAssessmentAction(input: {
     .catch(() => {});
 
   return { sessionId: session.id };
+}
+
+/** 필수 2문항 답 → career_profiles 의 분류 전용 칸. 회원이 고른 프로필 값은 건드리지 않는다. 실패해도 진단은 끝낸다. */
+async function saveRequiredClassification(userId: string, answers: RawAnswerInput[]): Promise<void> {
+  try {
+    const { training, startTiming } = readRequiredClassification(answers);
+    if (!training && !startTiming) return;
+    const admin = createAdminSupabaseClient();
+    if (!admin) return;
+    const patch: Record<string, unknown> = { user_id: userId, updated_at: new Date().toISOString() };
+    if (training) patch.training_intent = training;
+    if (startTiming) patch.start_timing_intent = startTiming;
+    const { error } = await admin.from("career_profiles").upsert(patch, { onConflict: "user_id" });
+    if (error) console.error("[ai-assessment] 분류 저장 실패", error.message);
+  } catch (error) {
+    console.error("[ai-assessment] 분류 저장 실패", error);
+  }
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Briefcase, ChevronRight, Compass, FileText, Gift, UserRound, type LucideIcon } from "lucide-react";
+import { Briefcase, ChevronRight, Coins, Compass, FileText, Gift, UserRound, type LucideIcon } from "lucide-react";
+import { getPointsBadge } from "@/services/points.service";
 import { EmptyState } from "@/components/common/empty-state";
 import { labelJobCategory, labelRegion, labelWorkType } from "@/lib/labels";
 import {
@@ -199,10 +200,11 @@ function MenuRow({
  */
 export default async function MyPage() {
   const user = await requireUser("/mypage");
-  const [jobAlertSettings, myJobAlerts, inApp] = await Promise.all([
+  const [jobAlertSettings, myJobAlerts, inApp, points] = await Promise.all([
     getJobAlertSettings(user.id),
     listMyJobAlerts(user.id),
     isAppRequest(),
+    getPointsBadge(user.id),
   ]);
   // 프로필 행이 아직 없어도(가입 직후, Mock 로그인 등) 인증 정보로 최소 프로필을 만들어 화면을 연다.
   const detail = await getMyPageDetail(user.id, {
@@ -385,6 +387,27 @@ export default async function MyPage() {
         </div>
       </div>
       <div className="mx-auto max-w-7xl px-4.5 pt-10 pb-24 lg:px-8">
+        {/* 한평생 교육포인트 바로가기. 휴대폰 인증 전이면 인증을 권한다(인증해야 적립). */}
+        <Link
+          href="/mypage/points"
+          className="mp-rise mb-8 flex items-center justify-between gap-3 rounded-card bg-white px-5 py-4 hover:bg-slate-50"
+          style={{ ["--mp-d" as string]: "120ms" }}
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-500">
+              <Coins className="size-5" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-body-1 font-bold text-slate-900">내 포인트</span>
+              <span className="block truncate text-body-3 text-slate-600">
+                {points && !points.verified ? "휴대폰 인증하면 포인트가 쌓여요" : "자격증 · 교육 과정 할인에 써요"}
+              </span>
+            </span>
+          </span>
+          <span className="shrink-0 text-title-3 font-extrabold text-baro-blue-600">
+            {points?.verified ? `${points.balance.toLocaleString("ko-KR")}P` : "인증하기 ›"}
+          </span>
+        </Link>
 
         {/*
           진행 막대와 같은 다섯 단계를 같은 순서로. 다 한 줄은 파랑으로 채운 동그라미라 몇 개 했는지 바로 센다.

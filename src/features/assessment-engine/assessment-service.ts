@@ -24,6 +24,7 @@ import type {
 import { getActiveDefaultAssessment, loadAssessment, type LoadedAssessment } from "./question-loader";
 import { normalizeAnswer, type RawAnswerInput } from "./answer-normalizer";
 import { buildAssessmentResult, ENGINE_VERSION } from "./result-builder";
+import { syncOneTimePoints } from "@/services/points.service";
 
 function toGrade(score: number): "A" | "B" | "C" | "D" {
   if (score >= 60) return "A";
@@ -269,6 +270,8 @@ export async function completeAssessmentSession(sessionId: string): Promise<Asse
 
   if (session.userId) {
     await recalculateLeadScore(session.userId);
+    // 교육포인트: 직업진단 완료(1회). 휴대폰 인증 전이면 적립 안 됨 — 인증할 때 한꺼번에 준다.
+    await syncOneTimePoints(session.userId);
   }
 
   return result;

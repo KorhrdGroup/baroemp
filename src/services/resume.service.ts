@@ -22,6 +22,7 @@ import { recalculateLeadScore } from "./lead-score.service";
 import { mergeResumeToCareerProfile } from "./resume-career-merge.service";
 import { labelJobCategory, labelRegion } from "@/lib/labels";
 import { resolveOccupationForJobCategory } from "@/lib/jobs/job-occupation-resolver";
+import { syncOneTimePoints } from "@/services/points.service";
 
 /**
  * 이력서 목록 (본인 소유). 대표 이력서를 맨 위에 두고, 나머지는 최근 수정순으로 정렬한다.
@@ -266,6 +267,8 @@ export async function saveResumeDetail(
       entityId: resumeId,
       metadata: { completeness: completenessResult.score },
     });
+    // 교육포인트: 이력서 등록(필수 항목이 채워져 "완성"된 첫 이력서, 1회).
+    await syncOneTimePoints(detail.resume.userId);
   }
 
   await mergeResumeToCareerProfile(resumeId);
