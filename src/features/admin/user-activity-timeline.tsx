@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { CONSULTATION_CHANNEL_LABELS } from "@/lib/consultation/constants";
 import { cn } from "@/lib/utils";
 import type { ActivityEvent, UiEvent } from "@/types";
 
@@ -142,6 +143,10 @@ function toChannel(source?: string): Channel {
 
 function actionDetail(e: ActivityEvent): string | undefined {
   const m = e.metadata ?? {};
+  // 상담 신청: 활동 기록에는 채널만 남는다(이름 · 연락처는 상담 신청 표에만).
+  if (e.eventType === "consultation_requested" && typeof m.channel === "string") {
+    return `${CONSULTATION_CHANNEL_LABELS[m.channel] ?? m.channel} 상담`;
+  }
   const pick = ["title", "jobTitle", "programName", "name", "label", "keyword", "tab", "status"]
     .map((k) => m[k])
     .find((v) => typeof v === "string" && v.trim());

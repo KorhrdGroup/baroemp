@@ -1,11 +1,13 @@
 import "server-only";
 import { sign as cryptoSign } from "node:crypto";
+import { cookies } from "next/headers";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { ensureUserProfile } from "@/services/auth-identity.service";
 import { logActivityEvent } from "@/lib/activity/event-logger";
 import { normalizePhone } from "@/lib/utils/phone";
 import { relinkPushToken } from "@/lib/push/link";
+import { linkAnonymousCareraDataToUserSafe } from "@/features/auth/anonymous-merge";
 
 /**
  * 네이버·카카오·애플 소셜 로그인 (자체 OAuth 구현).
@@ -587,6 +589,14 @@ export async function signInWithSocialProfile(
 
   // 앱이면 이 기기의 푸시 알림을 방금 로그인한 회원으로 잇는다.
   await relinkPushToken(userId);
+
+  /*
+    비회원으로 남긴 기록(진단 · 상담 신청 등)을 회원 것으로 옮긴다. 이메일 가입 · 로그인(auth-actions.ts)과 같은 처리.
+    예전에는 소셜 로그인에서 빠져 있어, 비회원 상담 신청이 회원과 이어지지 않아 탈퇴해도 지워지지 않았다.
+    보조 기능이라 실패해도 로그인은 계속한다(Safe 래퍼).
+  */
+  const anonymousId = (await cookies()).get("baro_anonymous_id")?.value;
+  if (anonymousId) await linkAnonymousCareraDataToUserSafe(anonymousId, userId);
 
   await logActivityEvent({
     userId,
