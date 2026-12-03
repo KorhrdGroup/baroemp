@@ -38,7 +38,7 @@ async function getAnonymousIdFromCookie(): Promise<string | undefined> {
   return store.get("baro_anonymous_id")?.value || undefined;
 }
 
-/** 로그인/회원가입 성공 직후 공통 마무리 작업: anonymous 데이터 병합 + last_active_at 갱신은 profile UPDATE 트리거에 위임. */
+/** 로그인/회원가입 성공 직후 공통 마무리 작업: anonymous 데이터 병합. last_active_at 은 활동 기록이 쌓일 때 DB 트리거(0103)가 채운다. */
 async function afterAuthSuccess(userId: string): Promise<void> {
   // 앱이면 이 기기의 푸시 알림을 방금 로그인한 회원으로 잇는다.
   await relinkPushToken(userId);

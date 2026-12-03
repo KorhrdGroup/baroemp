@@ -26,10 +26,16 @@ export const SERVICE_SUBTABS: readonly { key: ServiceSubKey; label: string; subt
   { key: "resume", label: "이력서", subtitle: "쓰다 마는지, 첨삭까지 가는지", usesPeriod: true },
 ];
 
-/** 탭 안 카드 순서. 줄을 옮기면 화면 순서가 바뀌고, 지우면 카드가 숨는다. */
-export const MEMBERS_CARDS = ["summary", "kpis", "funnel", "retention", "details"] as const;
-export const SALES_CARDS = ["summary", "opportunities", "speed", "grades", "channels", "fill"] as const;
-export const PATTERNS_CARDS = ["summary", "heatmap", "visits", "paths", "converters", "exits", "details"] as const;
+/**
+ * 탭 안 카드 순서. 줄을 옮기면 화면 순서가 바뀌고, 지우면 카드가 숨는다.
+ * [a, b] 처럼 묶으면 넓은 화면에서 두 카드가 나란히 놓인다.
+ */
+export const MEMBERS_CARDS = ["summary", "kpis", ["funnel", "retention"], "details"] as const;
+export const SALES_CARDS = ["summary", ["grades", "speed"], "opportunities", ["channels", "fill"]] as const;
+export const PATTERNS_CARDS = ["summary", "heatmap", "visits", "paths", ["converters", "exits"], "details"] as const;
+
+/** 카드 순서 목록의 카드 이름들 */
+export type CardKey<T extends readonly unknown[]> = T[number] extends infer U ? (U extends readonly (infer K)[] ? K : U) : never;
 
 /** 이용 패턴 탭의 [전체 · 웹 · 앱] 버튼 순서 */
 export const USAGE_SOURCES: readonly { key: UsageSource; label: string }[] = (["all", "web", "app"] as const).map((key) => ({

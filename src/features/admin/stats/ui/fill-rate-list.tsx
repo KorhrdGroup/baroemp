@@ -1,29 +1,34 @@
 import type { FillRateMetric } from "@/lib/stats/metrics";
-import { fillTone, percentOf } from "@/lib/stats/judge";
-import { cn } from "@/lib/utils";
-import { TONE_BAR, TONE_TEXT } from "./tone";
+import { fillTone, percentOf, type RateTone } from "@/lib/stats/judge";
 
-/** 영업 정보 채움률. 낮은 항목은 "무엇을 하면 올라가는지"를 같이 보인다. */
+const RING: Record<RateTone, string> = { good: "#12B76A", warn: "#F59E0B", bad: "#F04452", neutral: "#C9CFD8" };
+
+/** 영업 정보 채움률. 항목마다 도넛 하나, 낮은 항목은 "무엇을 하면 올라가는지"를 같이 보인다. */
 export function FillRateList({ data }: { data: FillRateMetric }) {
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="grid gap-3.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))]">
       {data.items.map((item) => {
-        const pct = percentOf(item.filled, item.total);
-        const tone = fillTone(pct);
+        const p = percentOf(item.filled, item.total);
+        const tone = fillTone(p);
+        const color = RING[tone];
+        const r = Math.max(p, 1);
         return (
-          <div key={item.label}>
-            <div className="mb-1.5 flex items-baseline justify-between gap-3 text-label-1">
-              <span className="text-slate-700">
-                {item.label}
-                {item.hint && tone !== "good" && <span className="ml-1.5 text-label-2 text-slate-400">· {item.hint}</span>}
-              </span>
-              <span className={cn("shrink-0 font-bold tabular-nums", TONE_TEXT[tone])}>
-                {pct}% <span className="font-normal text-slate-400">({item.filled}/{item.total})</span>
-              </span>
+          <div key={item.label} className="flex items-center gap-3.5">
+            <div
+              className="grid size-[72px] shrink-0 place-items-center rounded-full"
+              style={{ background: `conic-gradient(${color} 0 ${r}%, #F2F4F6 ${r}% 100%)` }}
+            >
+              <div className="grid size-14 place-items-center rounded-full bg-white text-[15px] font-bold" style={{ color }}>
+                {p}%
+              </div>
             </div>
-            <span className="block h-2 overflow-hidden rounded-full bg-slate-100">
-              <span className="block h-full rounded-full" style={{ width: `${Math.max(pct, 1)}%`, background: TONE_BAR[tone] }} />
-            </span>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-sm font-semibold text-[#191F28]">{item.label}</span>
+              <span className="text-xs text-[#8B95A1]">
+                {item.filled} / {item.total}명
+              </span>
+              {item.hint && tone !== "good" && <span className="text-[11px] break-keep text-[#6B7684]">{item.hint}</span>}
+            </div>
           </div>
         );
       })}

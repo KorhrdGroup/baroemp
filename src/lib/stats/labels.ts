@@ -83,7 +83,7 @@ const SCREEN_LABELS: Record<string, string> = {
   "/consulting": "취업 상담",
   "/mypage": "마이페이지",
   "/mypage/account": "계정",
-  "/mypage/points": "포인트",
+  "/mypage/points": "교육포인트",
 };
 
 export function screenLabel(path: string): string {

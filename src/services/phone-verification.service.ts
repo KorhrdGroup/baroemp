@@ -32,7 +32,7 @@ export const PURPOSE_LABELS: Record<PhoneVerificationPurpose, string> = {
   signup: "가입",
   find_id: "아이디 찾기",
   find_password: "비밀번호 찾기",
-  points: "포인트",
+  points: "교육포인트",
 };
 
 /** 코드 원문은 저장하지 않는다. 번호를 섞어 같은 코드라도 번호가 다르면 해시가 달라지게 한다. */

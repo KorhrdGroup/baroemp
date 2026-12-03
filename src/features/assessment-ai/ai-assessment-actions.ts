@@ -163,7 +163,7 @@ export async function getAiAssessmentSetupAction(): Promise<AiAssessmentSetup> {
   const user = await requireLogin();
   const [loaded, assessmentPoints] = await Promise.all([
     loadActive(),
-    // 포인트 안내는 지금 앱에서만.
+    // 포인트 안내(웹 · 앱 공통, 꺼 두면 0).
     pointsVisible().then((show) => (show ? pendingAssessmentPoints(user.id) : 0)),
   ]);
   void activityEventLogger

@@ -11,15 +11,17 @@ import { LoadError } from "./ui/section";
 /** 서비스별: 직업진단 · 채용공고 · 지원금 · 이력서를 하위 버튼으로 하나씩 본다(내용은 예전 탭 그대로). */
 export function ServicesTab({ sub, days }: { sub: ServiceSubKey; days: number }) {
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 sm:w-fit">
+    <div className="flex flex-col gap-5">
+      <div className="flex w-fit flex-wrap rounded-[10px] bg-[#EEF0F3] p-[3px] text-[13px]">
         {SERVICE_SUBTABS.map((s) => (
           <Link
             key={s.key}
             href={statsHref("services", days, s.key)}
             className={cn(
-              "rounded-md px-3.5 py-1.5 text-label-1 font-medium transition-colors",
-              s.key === sub ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700",
+              "rounded-lg px-3.5 py-[7px] transition-colors",
+              s.key === sub
+                ? "bg-white font-semibold text-[#191F28] shadow-[0_1px_2px_rgba(0,0,0,.08)]"
+                : "text-[#6B7684] hover:text-[#191F28]",
             )}
           >
             {s.label}

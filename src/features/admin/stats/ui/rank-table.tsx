@@ -13,9 +13,9 @@ export function RankTable({ data, empty, dimKey }: { data: RankTableMetric; empt
   const cols = data.columns;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[28rem] text-label-1">
+      <table className="w-full min-w-[28rem] text-[13px]">
         <thead>
-          <tr className="text-label-2 text-slate-400">
+          <tr className="text-[11px] text-[#8B95A1]">
             {cols.map((c) => (
               <th key={c.key} className={cn("pb-2 font-medium", c.align === "right" ? "text-right" : "text-left")}>
                 {c.label}
@@ -29,25 +29,25 @@ export function RankTable({ data, empty, dimKey }: { data: RankTableMetric; empt
             const dim = dimKey !== undefined && Number(row[dimKey]) === 0;
             const href = data.link ? String(row[data.link.hrefKey] ?? "") : "";
             return (
-              <tr key={`${String(row[cols[0].key])}-${i}`} className={cn("border-t border-slate-100", dim && "text-slate-400")}>
+              <tr key={`${String(row[cols[0].key])}-${i}`} className={cn("border-t border-[#F2F4F6]", dim && "text-[#B0B8C1]")}>
                 {cols.map((c, ci) => (
                   <td
                     key={c.key}
                     className={cn(
-                      "py-2.5 tabular-nums",
+                      "py-3 tabular-nums",
                       c.align === "right" ? "text-right" : "text-left",
-                      !dim && ci === 0 && "font-medium text-slate-900",
-                      !dim && ci > 0 && "text-slate-700",
-                      !dim && c.emphasis && "font-bold text-brand-blue-600",
+                      !dim && ci === 0 && "font-semibold text-[#191F28]",
+                      !dim && ci > 0 && "text-[#4E5968]",
+                      !dim && c.emphasis && "font-bold text-[#2563EB]",
                     )}
                   >
                     {row[c.key]}
                   </td>
                 ))}
                 {data.link && (
-                  <td className="py-2.5 text-right">
+                  <td className="py-3 text-right">
                     {href && !dim && (
-                      <Link href={href} className="inline-flex items-center gap-0.5 text-label-2 font-medium text-brand-blue-600 hover:underline">
+                      <Link href={href} className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#2563EB] hover:underline">
                         {data.link.label}
                         <ArrowRight className="size-3.5" />
                       </Link>

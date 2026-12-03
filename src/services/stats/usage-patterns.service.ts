@@ -62,7 +62,7 @@ const EXIT_LIMIT = 5;
 const WEEKDAY_FULL = ["월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"];
 
 /** 14 → "오후 2시" */
-function hourLabel(h: number): string {
+export function hourLabel(h: number): string {
   if (h === 0) return "밤 12시";
   if (h < 12) return `오전 ${h}시`;
   if (h === 12) return "낮 12시";

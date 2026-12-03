@@ -71,7 +71,7 @@ export async function getMemberJourney(): Promise<MemberJourney> {
   const admin = createAdminSupabaseClient();
   if (!admin) throw new Error("관리자 DB 연결이 없습니다.");
 
-  // 회원별 집계는 DB 함수(0081 admin_member_journey)가 한 번에 한다. 1000줄씩 나눠 받는다.
+  // 회원별 집계는 DB 함수(0102 admin_member_journey)가 한 번에 한다. 1000줄씩 나눠 받는다.
   const rows: JourneyRow[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await admin.rpc("admin_member_journey").range(from, from + PAGE - 1);
@@ -110,8 +110,9 @@ export async function getMemberJourney(): Promise<MemberJourney> {
       did,
       login: loginOf(r.email ?? undefined),
       channel,
-      joinedAt: r.created_at,
-      lastActiveAt: r.last_active_at ?? undefined,
+      // DB 시각(소수점 6자리 · +00:00)을 어느 브라우저든 읽는 모양으로 바꿔 넘긴다.
+      joinedAt: new Date(r.created_at).toISOString(),
+      lastActiveAt: r.last_active_at ? new Date(r.last_active_at).toISOString() : undefined,
     };
   });
 

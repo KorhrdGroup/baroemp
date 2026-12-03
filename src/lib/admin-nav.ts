@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { LayoutDashboard, BarChart3, Network, Coins, ClipboardList, Briefcase, FileText, Users, Target, MessageSquare, BellRing, Smartphone, Layers } from "lucide-react";
+import { LayoutDashboard, BarChart3, Network, FileText, Users, Target, MessageSquare, BellRing, Smartphone, Layers } from "lucide-react";
 
 export interface AdminNavItem {
   label: string;
@@ -14,9 +14,6 @@ export interface AdminNavItem {
 export const adminNavItems: AdminNavItem[] = [
   { label: "대시보드", href: "/admin", icon: LayoutDashboard },
   { label: "회원 관리", href: "/admin/users", icon: Users },
-  { label: "내게 맞는 직업찾기", href: "/admin/assessments", icon: ClipboardList },
-  { label: "전국 채용공고", href: "/admin/jobs", icon: Briefcase },
-  { label: "지원금찾기", href: "/admin/support", icon: Coins },
   { label: "이력서·자소서 첨삭", href: "/admin/resumes", icon: FileText },
   { label: "취업 컨설팅", href: "/admin/consultations", icon: MessageSquare },
   { label: "공고 알림", href: "/admin/job-alerts", icon: BellRing },
@@ -28,19 +25,4 @@ export const adminNavItems: AdminNavItem[] = [
   { label: "통계", href: "/admin/stats", icon: BarChart3 },
   // 숫자 표 대신 그림으로 보는 화면(회원 여정 트리 · 키워드 버블 …). 통계와 나눠 둔다.
   { label: "시각화", href: "/admin/visual", icon: Network },
-];
-
-export const adminTopNavItems = [
-  { label: "회원", href: "/admin/users" },
-  { label: "직업찾기", href: "/admin/assessments" },
-  { label: "채용공고", href: "/admin/jobs" },
-  { label: "지원금", href: "/admin/support" },
-  { label: "이력서", href: "/admin/resumes" },
-  { label: "컨설팅", href: "/admin/consultations" },
-  { label: "공고 알림", href: "/admin/job-alerts" },
-  { label: "앱 푸시", href: "/admin/push" },
-  { label: "영업 리드", href: "/admin/sales-leads" },
-  { label: "업셀링", href: "/admin/upsell" },
-  { label: "통계", href: "/admin/stats" },
-  { label: "시각화", href: "/admin/visual" },
 ];
