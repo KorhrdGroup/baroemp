@@ -19,8 +19,11 @@ export interface SalesLeadRow {
   ageLabel?: string;
   regionLabel?: string;
   employmentLabel?: string;
-  /** 직업진단 1위 직업명 (점수) */
+  /** 직업진단 1위 직업명 (점수) — 엑셀 · 통계용 한 줄 */
   topOccupation?: string;
+  /** 같은 1위 직업을 이름 · 점수로 나눈 것(화면용) */
+  topOccupationName?: string;
+  topOccupationScore?: number;
   /** 영업 제안 과정 = 1위 직업의 필요 자격 중 미보유 자격 */
   proposedCourse?: string;
   /** 1위 직업의 필요 자격 전부("(우대)" 표시 뺀 이름) */
@@ -204,6 +207,8 @@ export async function getSalesLeads(limit = SALES_LEADS_LIMIT): Promise<SalesLea
       regionLabel: career?.preferred_region ? labelRegion(career.preferred_region as Region) : undefined,
       employmentLabel: career?.employment_status ? labelEmploymentStatus(career.employment_status as EmploymentStatus) : undefined,
       topOccupation: occ ? `${occ.name} (${top!.score}점)` : undefined,
+      topOccupationName: occ?.name,
+      topOccupationScore: occ ? top!.score : undefined,
       proposedCourse: missingQuals[0],
       requiredQualifications: requiredQuals,
       missingQualifications: missingQuals,
