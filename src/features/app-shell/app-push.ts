@@ -10,6 +10,8 @@
   - 알림 데이터에 url 이 있으면, 알림을 눌렀을 때 그 화면으로 간다(예: { url: "/jobs/123" }).
 */
 
+import { sanitizeNextPath } from "@/lib/auth/redirect";
+
 type PermissionState = "granted" | "denied" | "prompt" | "prompt-with-rationale";
 
 interface ListenerHandle {
@@ -138,7 +140,7 @@ export async function attachPushListeners(
     await m.addListener("notificationActionPerformed", (e) => {
       const url = e.notification?.data?.url;
       // 우리 사이트 안 경로만 따른다(알림 데이터로 엉뚱한 곳에 보내지 못하게).
-      if (typeof url === "string" && url.startsWith("/") && !url.startsWith("//")) {
+      if (typeof url === "string" && url && sanitizeNextPath(url, "") === url) {
         onPushOpened?.(url);
         navigate(url);
       }

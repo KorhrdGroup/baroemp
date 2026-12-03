@@ -3,6 +3,7 @@ import { AdminPageShell } from "@/features/admin/admin-page-shell";
 import { PushSendForm } from "@/features/admin/push-send-form";
 import { isPushConfigured } from "@/lib/push/fcm";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 /** 기기 수만 센다(행을 다 읽지 않는다). */
 async function countDevices() {
@@ -19,6 +20,7 @@ async function countDevices() {
 }
 
 export default async function AdminPushPage() {
+  await assertAdminPage();
   const devices = await countDevices();
 
   return (

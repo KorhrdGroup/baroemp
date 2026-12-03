@@ -14,6 +14,7 @@ import { JobStatsView } from "@/features/admin/job-stats-view";
 import { ResumeStatsView, SupportStatsView } from "@/features/admin/support-resume-stats-view";
 import { CardHead, CountBreakdown, EmptyLine, StatsCard } from "@/features/admin/stats-primitives";
 import { cn } from "@/lib/utils";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 export const metadata: Metadata = {
   title: "통계 | 관리자",
@@ -187,6 +188,7 @@ export default async function AdminStatsPage({
 }: {
   searchParams: Promise<{ period?: string; tab?: string }>;
 }) {
+  await assertAdminPage();
   const { period, tab } = await searchParams;
   const days = parsePeriod(period);
   const active = parseTab(tab);

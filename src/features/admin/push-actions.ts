@@ -4,6 +4,7 @@ import { requireSessionUser, isAdminRole } from "@/lib/auth/session";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { isPushConfigured, sendPushToTokens, sendPushToUsers } from "@/lib/push/fcm";
 import { normalizePhone } from "@/lib/utils/phone";
+import { sanitizeNextPath } from "@/lib/auth/redirect";
 
 /**
  * 어드민 > 앱 푸시 발송.
@@ -31,8 +32,11 @@ export async function sendAdminPushAction(input: SendPushInput): Promise<{ ok: b
   const body = input.body.trim().slice(0, 200);
   if (!title || !body) return { ok: false, message: "제목과 내용을 입력하세요." };
   const urlRaw = (input.url ?? "").trim();
-  // 우리 사이트 안 경로만(앱도 "/" 로 시작하는 경로만 따라간다).
-  const url = urlRaw && urlRaw.startsWith("/") && !urlRaw.startsWith("//") ? urlRaw : "/";
+  // 우리 사이트 안 경로만 된다(앱도 같은 검사로 따라간다). 틀린 주소를 홈으로 몰래 바꾸지 않고 알려 준다.
+  if (urlRaw && sanitizeNextPath(urlRaw, "") !== urlRaw) {
+    return { ok: false, message: "이동할 주소는 /jobs 처럼 / 로 시작하는 사이트 안 경로만 넣을 수 있습니다(따옴표 · 꺾쇠 · 역슬래시는 쓸 수 없습니다)." };
+  }
+  const url = urlRaw || "/";
 
   const admin = createAdminSupabaseClient();
   if (!admin) return { ok: false, message: "저장소 설정이 없습니다." };

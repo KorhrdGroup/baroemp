@@ -4,8 +4,10 @@ import { RecentLeadsTable } from "@/features/admin/recent-leads-table";
 import { mockLeads } from "@/mocks/leads.mock";
 import { LEAD_SCORING_RULES, LEAD_GRADE_THRESHOLDS } from "@/lib/leads/scoring-rules";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
-export default function AdminLeadsPage() {
+export default async function AdminLeadsPage() {
+  await assertAdminPage();
   return (
     <AdminPageShell
       title="리드관리"

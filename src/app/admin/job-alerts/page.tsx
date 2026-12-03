@@ -13,6 +13,7 @@ import { isAlimtalkConfigured } from "@/lib/alimtalk";
 import { JobAlertTestForm } from "@/features/admin/job-alert-test-form";
 import { formatPhone } from "@/lib/utils/phone";
 import { cn } from "@/lib/utils";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 const STATUS_CLASS: Record<string, string> = {
   sent: "bg-emerald-50 text-emerald-700",
@@ -23,6 +24,7 @@ const STATUS_LABEL: Record<string, string> = { sent: "발송", failed: "실패",
 const CHANNEL_LABEL: Record<string, string> = { console: "기록만(알리고 미연결)", aligo_alimtalk: "알림톡", "-": "-" };
 
 export default async function AdminJobAlertsPage() {
+  await assertAdminPage();
   const [subscribers, logs] = await Promise.all([countJobAlertSubscribers(), listRecentJobAlertLogs()]);
   const today = new Date().toISOString().slice(0, 10);
   const todayLogs = logs.filter((l) => l.createdAt.startsWith(today));

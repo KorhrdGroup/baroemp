@@ -5,6 +5,7 @@ import { getSupportAnalyticsSnapshot } from "@/services/support-analytics.servic
 import { getJobAnalyticsSnapshot } from "@/services/job-analytics.service";
 import { activityEventLogger } from "@/lib/activity/event-logger";
 import { getSmsUsageLast24h } from "@/services/sms-usage.service";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 const EVENT_LABELS: Record<string, string> = {
   login_completed: "로그인",
@@ -31,6 +32,7 @@ function timeAgo(iso: string): string {
 }
 
 export default async function AdminDashboardPage() {
+  await assertAdminPage();
   const [auth, support, job, recentEvents, smsUsage] = await Promise.all([
     getAuthAnalyticsSnapshot(),
     getSupportAnalyticsSnapshot(),
@@ -69,7 +71,7 @@ export default async function AdminDashboardPage() {
             ))}
           </ul>
           <p className="mt-1 text-red-700">
-            자동 공격일 수 있습니다. 24시간이 지나면 저절로 다시 보내집니다. 한도를 바꾸려면 Vercel 환경변수 SMS_DAILY_CAP 을 고치고 다시 배포합니다.
+            자동 공격일 수 있습니다. 공격이 멈추면 길어도 24시간 안에 저절로 다시 보내집니다. 한도를 바꾸려면 Vercel 환경변수 SMS_DAILY_CAP 을 고치고 다시 배포합니다.
           </p>
         </div>
       )}

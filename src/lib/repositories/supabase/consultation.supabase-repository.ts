@@ -41,6 +41,7 @@ function toConsultation(row: Row): Consultation {
     userId: row.user_id ?? "",
     channel: row.channel,
     status,
+    requestStatus: row.status,
     requestedTopic: row.topic,
     completedAt: status === "completed" ? (row.handled_at ?? undefined) : undefined,
     createdAt: row.created_at,

@@ -8,8 +8,10 @@ import {
   listCoverLetterTemplatesAdminAction,
   listResumeTemplatesAdminAction,
 } from "@/features/admin/resume-admin-actions";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 export default async function AdminResumesPage() {
+  await assertAdminPage();
   const [resumeTemplates, coverLetterTemplates, usageStats, salesLeads] = await Promise.all([
     listResumeTemplatesAdminAction(),
     listCoverLetterTemplatesAdminAction(),

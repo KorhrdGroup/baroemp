@@ -9,9 +9,12 @@ import { RecommendedJobsSection } from "@/features/home-draft/recommended-jobs-s
 import { getUserJobBookmarkIdsAction } from "@/features/jobs/job-actions";
 import { loadFeaturedTabs, loadHomeJobs } from "@/features/home-draft/load-home-data";
 import { getCurrentUser } from "@/lib/auth/session";
+import { notFound } from "next/navigation";
 
 /* 디자인 리뉴얼 시안의 홈. 공고 읽기(10분 기억)는 /draft2 와 함께 load-home-data.ts 에 둔다. */
 export default async function DraftHomePage() {
+  // layout 이 막아도 page 는 따로 실행돼 데이터를 읽는다(Next 16). 운영에서는 page 에서도 바로 멈춘다.
+  if (process.env.VERCEL_ENV === "production") notFound();
   const [{ items: jobs }, featuredTabs, user] = await Promise.all([
     loadHomeJobs(),
     loadFeaturedTabs(),

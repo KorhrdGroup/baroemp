@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 import { ContentForm } from "@/features/admin/content-form";
 import { PotentialCustomersPanel } from "@/features/admin/potential-customers-panel";
 import { analyzePotentialCustomers, getContentById, listContentRules } from "@/services/content.service";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 export default async function AdminContentDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await assertAdminPage();
   const { id } = await params;
   const content = await getContentById(id);
   if (!content) notFound();

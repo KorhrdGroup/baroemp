@@ -1,8 +1,10 @@
 import { AdminPageShell } from "@/features/admin/admin-page-shell";
 import { ContentForm } from "@/features/admin/content-form";
 import { BookOpen } from "lucide-react";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
-export default function AdminContentNewPage() {
+export default async function AdminContentNewPage() {
+  await assertAdminPage();
   return (
     <AdminPageShell
       title="콘텐츠 신규 등록"

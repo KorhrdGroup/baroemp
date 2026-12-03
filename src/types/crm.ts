@@ -115,6 +115,8 @@ export interface UserCrmDetail {
   recommendedJobs: RecommendedItem[];
   recommendedSupports: RecommendedItem[];
   consultations: Consultation[];
+  /** 상담 이력 조회가 실패했으면 true("상담 이력 없음"과 구분해 보여 준다). */
+  consultationsError?: boolean;
   matchResults: MatchResult[];
   assessmentResults: AssessmentResult[];
   jobBehavior: UserJobBehaviorSummary;

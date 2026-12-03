@@ -18,6 +18,7 @@ import { listAdminJobsWithStats, getJobSyncOverview } from "@/services/admin-job
 import { getSegmentAnalyticsSnapshot } from "@/services/segment-analytics.service";
 import type { SegmentActivityRow, SegmentTopList } from "@/services/segment-analytics.service";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 function SegmentCard({ title, rows }: { title: string; rows: SegmentActivityRow[] }) {
   return (
@@ -89,6 +90,7 @@ export default async function AdminJobsPage({
 }: {
   searchParams: Promise<AdminJobsSearchParams>;
 }) {
+  await assertAdminPage();
   const sp = await searchParams;
   const [jobs, syncOverview, segment] = await Promise.all([
     listAdminJobsWithStats(),

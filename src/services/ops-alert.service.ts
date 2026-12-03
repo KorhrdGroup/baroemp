@@ -2,6 +2,9 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getSmsProvider } from "@/lib/sms";
 import { isValidKoreanPhone, normalizePhone } from "@/lib/utils/phone";
 
+// 알림 문자를 한 통도 못 보냈을 때 다시 보내 보기까지 기다리는 시간.
+const RETRY_AFTER_MS = 10 * 60 * 1000;
+
 /**
  * 운영자 알림 문자.
  * 받을 번호는 Vercel 환경변수 OPS_ALERT_PHONE (여럿이면 쉼표로: 01012345678,01098765432).
@@ -32,12 +35,27 @@ export async function notifyOps(key: string, message: string, cooldownHours = 6)
     if (!claimed) return; // 최근에 이미 보냄
 
     const provider = getSmsProvider();
-    if (!provider) return;
-    await Promise.all(
-      phones.map((phone) =>
-        provider.sendText(phone, message).catch((e) => console.error("[ops-alert] send failed", e)),
-      ),
-    );
+    const sent = provider
+      ? await Promise.all(
+          phones.map((phone) =>
+            provider.sendText(phone, message).then(
+              () => true,
+              (e) => {
+                console.error("[ops-alert] send failed", e);
+                return false;
+              },
+            ),
+          ),
+        )
+      : [];
+    // 한 통도 못 보냈으면 10분 뒤에 한 번 더 보내 보게 시각을 당겨 둔다.
+    // (지우면 공격 중 요청마다 다시 보내려 하고, 그대로 두면 6시간 동안 알림이 끊긴다.)
+    if (!sent.some(Boolean)) {
+      const cooldownMs = cooldownHours * 3_600_000;
+      const retryAt = new Date(Date.now() - cooldownMs + Math.min(RETRY_AFTER_MS, cooldownMs)).toISOString();
+      const { error: releaseError } = await admin.from("ops_alerts").update({ last_sent_at: retryAt }).eq("key", key);
+      if (releaseError) console.error("[ops-alert] release failed", releaseError);
+    }
   } catch (e) {
     console.error("[ops-alert] failed", e);
   }

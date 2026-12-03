@@ -23,6 +23,9 @@ export interface Consultation {
   scheduledAt?: ISODateString;
   completedAt?: ISODateString;
 
+  /** 상담 신청 표(consultation_requests)의 처리 상태 원래 값(new · contacted …). 화면 표시용. */
+  requestStatus?: string;
+
   assignedConsultantName?: string;
   memo?: string;
 
