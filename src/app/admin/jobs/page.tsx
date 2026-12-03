@@ -13,7 +13,7 @@ import { AdminPageShell } from "@/features/admin/admin-page-shell";
 import { AdminFilterBar } from "@/features/admin/admin-filter-bar";
 import { JobSyncButton } from "@/features/admin/job-sync-button";
 import { JobActiveToggleButton } from "@/features/admin/job-active-toggle-button";
-import { labelRegion } from "@/lib/labels";
+import { labelDataSource, labelRegion, labelSyncRunStatus } from "@/lib/labels";
 import { listAdminJobsWithStats, getJobSyncOverview } from "@/services/admin-job.service";
 import { getSegmentAnalyticsSnapshot } from "@/services/segment-analytics.service";
 import type { SegmentActivityRow, SegmentTopList } from "@/services/segment-analytics.service";
@@ -132,7 +132,7 @@ export default async function AdminJobsPage({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
           <div className="text-label-1 text-slate-600">
             <p>
-              가져오는 곳 · <span className="font-semibold text-slate-800">{syncOverview.providerName}</span>
+              가져오는 곳 · <span className="font-semibold text-slate-800">{labelDataSource(syncOverview.providerName)}</span>
               {syncOverview.isMock && <span className="ml-1.5 text-rose-600">(시험용 가짜 데이터 · WORK24_API_KEY 없음)</span>}
             </p>
             {/* 아래 "최근 동기화"는 그 회차의 실적일 뿐이라, 실제 보유 건수를 먼저 보여준다. */}
@@ -143,7 +143,7 @@ export default async function AdminJobsPage({
             {syncOverview.latestRun ? (
               <p className="mt-1 text-slate-500">
                 최근 동기화 · {(syncOverview.latestRun.completedAt ? kstDateTime(syncOverview.latestRun.completedAt) : "진행중")} ·{" "}
-                {syncOverview.latestRun.status} · 신규 {syncOverview.latestRun.newCount} / 업데이트{" "}
+                {labelSyncRunStatus(syncOverview.latestRun.status)} · 신규 {syncOverview.latestRun.newCount} / 업데이트{" "}
                 {syncOverview.latestRun.updatedCount} / 비활성 {syncOverview.latestRun.deactivatedCount} / 실패{" "}
                 {syncOverview.latestRun.errorCount}
               </p>
@@ -164,11 +164,11 @@ export default async function AdminJobsPage({
         <AdminFilterBar
           groups={[
             {
-              label: "Provider",
+              label: "출처",
               options: [
                 { label: "전체", href: buildHref({ provider: "all" }), selected: !sp.provider },
                 ...providers.map((p) => ({
-                  label: p,
+                  label: labelDataSource(p),
                   href: buildHref({ provider: p }),
                   selected: sp.provider === p,
                 })),
@@ -229,7 +229,7 @@ export default async function AdminJobsPage({
                       </Link>
                     </TableCell>
                     <TableCell>{job.companyName}</TableCell>
-                    <TableCell>{job.externalSource ?? "direct"}</TableCell>
+                    <TableCell>{labelDataSource(job.externalSource ?? "direct")}</TableCell>
                     <TableCell>{labelRegion(job.region)}</TableCell>
                     <TableCell>{job.jobCategory}</TableCell>
                     <TableCell>{job.salaryText ?? "-"}</TableCell>
