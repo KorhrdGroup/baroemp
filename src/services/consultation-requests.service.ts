@@ -1,12 +1,14 @@
 import "server-only";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { isConsultationStatus, type ConsultationRequestStatus } from "@/lib/consultation/constants";
 
 /**
  * 취업 컨설팅 신청 조회 (어드민 전용).
- * 신청 폼은 아직 별도 테이블 없이 activity_events(consultation_requested)의 metadata로 쌓이므로
- * 여기서 이벤트를 영업/상담 담당자가 읽을 수 있는 행으로 풀어준다.
- * 전용 테이블로 옮기게 되면 이 서비스의 조회부만 바꾸면 된다.
+ * 신청서는 consultation_requests 표에 있다(0091). 서버(service_role)만 읽는다.
  */
+export { CONSULTATION_STATUSES, CONSULTATION_STATUS_LABELS, CONSULTATION_CHANNEL_LABELS } from "@/lib/consultation/constants";
+export type { ConsultationRequestStatus } from "@/lib/consultation/constants";
+
 export interface ConsultationRequestRow {
   id: string;
   requestedAt: string;
@@ -14,59 +16,70 @@ export interface ConsultationRequestRow {
   phone?: string;
   topic?: string;
   channel?: string;
+  status: ConsultationRequestStatus;
   /** 로그인 상태로 신청했으면 회원 이름 (비회원 신청은 undefined) */
   memberName?: string;
   userId?: string;
 }
 
-export const CONSULTATION_CHANNEL_LABELS: Record<string, string> = {
-  phone: "전화",
-  video: "화상",
-  in_person: "대면",
-  chat: "채팅",
-};
-
-interface EventRow {
+interface RequestRow {
   id: string;
   user_id: string | null;
-  occurred_at: string;
-  metadata: Record<string, unknown> | null;
+  name: string;
+  phone: string;
+  channel: string;
+  topic: string;
+  status: string;
+  created_at: string;
 }
 
-function metaText(metadata: Record<string, unknown> | null, key: string): string | undefined {
-  const value = metadata?.[key];
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
-}
-
+/** 목록을 못 불러오면 던진다 — 빈 목록을 돌려주면 관리자에게 "신청 없음"으로 잘못 보인다. */
 export async function getConsultationRequests(limit = 300): Promise<ConsultationRequestRow[]> {
   const admin = createAdminSupabaseClient();
-  if (!admin) return [];
+  if (!admin) throw new Error("상담 신청 목록을 불러올 수 없습니다(서버 설정).");
 
-  const { data } = await admin
-    .from("activity_events")
-    .select("id, user_id, occurred_at, metadata")
-    .eq("event_type", "consultation_requested")
-    .order("occurred_at", { ascending: false })
+  const { data, error } = await admin
+    .from("consultation_requests")
+    .select("id, user_id, name, phone, channel, topic, status, created_at")
+    .order("created_at", { ascending: false })
     .limit(limit);
+  if (error) {
+    console.error("[consultation-requests] load failed", error);
+    throw new Error("상담 신청 목록을 불러오지 못했습니다.");
+  }
 
-  const events = (data ?? []) as EventRow[];
+  const rows = (data ?? []) as RequestRow[];
 
   // 회원 신청 건은 프로필 이름을 같이 보여준다 (폼 이름과 계정 이름이 다를 수 있다).
-  const userIds = [...new Set(events.map((e) => e.user_id).filter(Boolean))] as string[];
+  const userIds = [...new Set(rows.map((r) => r.user_id).filter(Boolean))] as string[];
   const memberNames = new Map<string, string>();
   if (userIds.length > 0) {
     const { data: profiles } = await admin.from("profiles").select("id, name").in("id", userIds);
     for (const p of profiles ?? []) memberNames.set(String(p.id), String(p.name ?? ""));
   }
 
-  return events.map((e) => ({
-    id: e.id,
-    requestedAt: e.occurred_at,
-    name: metaText(e.metadata, "name") ?? "이름 미입력",
-    phone: metaText(e.metadata, "phone"),
-    topic: metaText(e.metadata, "topic"),
-    channel: metaText(e.metadata, "channel"),
-    memberName: e.user_id ? memberNames.get(e.user_id) : undefined,
-    userId: e.user_id ?? undefined,
+  return rows.map((r) => ({
+    id: r.id,
+    requestedAt: r.created_at,
+    name: r.name,
+    phone: r.phone,
+    topic: r.topic,
+    channel: r.channel,
+    status: isConsultationStatus(r.status) ? r.status : "new",
+    memberName: r.user_id ? memberNames.get(r.user_id) : undefined,
+    userId: r.user_id ?? undefined,
   }));
+}
+
+/** 처리 상태 바꾸기. 누가 · 언제 바꿨는지 함께 남긴다. 권한 확인은 호출하는 Server Action 이 한다. */
+export async function updateConsultationRequestStatus(id: string, status: ConsultationRequestStatus, adminUserId: string): Promise<boolean> {
+  const admin = createAdminSupabaseClient();
+  if (!admin) return false;
+  const { data, error } = await admin
+    .from("consultation_requests")
+    .update({ status, handled_by: adminUserId, handled_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("id");
+  if (error) console.error("[consultation-requests] status update failed", error);
+  return !error && (data?.length ?? 0) > 0;
 }
