@@ -16,6 +16,7 @@ import { getAuthAnalyticsSnapshot } from "@/services/auth-analytics.service";
 import { getResumeAnalyticsSnapshot } from "@/services/resume-analytics.service";
 import { getCareerGapAnalyticsSnapshot } from "@/services/career-gap-analytics.service";
 import { getSegmentAnalyticsSnapshot } from "@/services/segment-analytics.service";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 /* ---------------------------------------------------------------- */
 /* 화면 구성 요소 (이 페이지 전용)                                     */
@@ -154,6 +155,7 @@ function SegmentRankCard({
 /* ---------------------------------------------------------------- */
 
 export default async function AdminAnalyticsPage() {
+  await assertAdminPage();
   const [jobSnapshot, supportSnapshot, authSnapshot, resumeSnapshot, careerGapSnapshot, segmentSnapshot] =
     await Promise.all([
       getJobAnalyticsSnapshot(),

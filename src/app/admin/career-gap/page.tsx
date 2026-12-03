@@ -16,6 +16,7 @@ import { getEmploymentDestinationRepository, getOccupationRepository, getCareerR
 import { getOrComputeMarketSnapshot } from "@/services/market-requirement.service";
 import { findContentOpportunities } from "@/services/career-gap-analytics.service";
 import type { EmploymentDestination, Occupation, RequirementCategory } from "@/types";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 const CATEGORY_LABELS: Record<string, string> = {
   QUALIFICATION: "자격",
@@ -65,6 +66,7 @@ export default async function AdminCareerGapMarketPage({
 }: {
   searchParams: Promise<AdminCareerGapSearchParams>;
 }) {
+  await assertAdminPage();
   const sp = await searchParams;
   const [occupations, destinations, requirements] = await Promise.all([
     getOccupationRepository().findAll(),

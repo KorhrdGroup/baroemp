@@ -244,9 +244,9 @@ export async function getMemberComposition(days: number): Promise<MemberComposit
     },
     {
       label: "상담 신청",
-      value: String(consultations.count ?? 0),
+      value: consultations.error ? "-" : String(consultations.count ?? 0),
       unit: "건",
-      caption: `최근 ${days}일 기준`,
+      caption: consultations.error ? "집계 실패" : `최근 ${days}일 기준`,
       captionTone: "muted",
     },
     {

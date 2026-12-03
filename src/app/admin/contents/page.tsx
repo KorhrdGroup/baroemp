@@ -13,8 +13,10 @@ import {
 import { AdminPageShell } from "@/features/admin/admin-page-shell";
 import { listContents } from "@/services/content.service";
 import { getDataSourceMode } from "@/lib/data/mode";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 export default async function AdminContentsPage() {
+  await assertAdminPage();
   const contents = await listContents();
   const mode = getDataSourceMode();
 

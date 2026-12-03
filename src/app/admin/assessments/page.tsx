@@ -13,6 +13,7 @@ import { AdminPageShell } from "@/features/admin/admin-page-shell";
 import { getAssessmentAnalytics } from "@/services/assessment-analytics.service";
 import { getAssessmentResponseAnalytics } from "@/services/assessment-response-analytics.service";
 import { getAssessmentRepository } from "@/lib/repositories";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 const SECTION_LABELS: Record<string, string> = {
   basic: "기본 취업조건",
@@ -27,6 +28,7 @@ export default async function AdminAssessmentsPage({
 }: {
   searchParams: Promise<{ section?: string }>;
 }) {
+  await assertAdminPage();
   const { section: sectionParam } = await searchParams;
   const assessments = await getAssessmentRepository().findAll();
   // "내게 맞는 직업 찾기"(활성 검사)만 노출한다. 비활성 legacy 검사는 관리 화면에서 숨긴다.

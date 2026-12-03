@@ -36,8 +36,8 @@ export class NcpSensSmsProvider implements SmsProvider {
       .update(`POST ${uri}\n${timestamp}\n${this.config.accessKey}`)
       .digest("base64");
 
-    // 단문(SMS)은 90바이트(한글 45자)까지. 넘으면 장문(LMS)으로 보낸다.
-    const type = smsBytes(content) > 90 ? "LMS" : "SMS";
+    // SENS 단문(SMS)은 80바이트(한글 40자)까지. 넘으면 장문(LMS)으로 보낸다.
+    const type = smsBytes(content) > 80 ? "LMS" : "SMS";
 
     const response = await fetch(`${SENS_HOST}${uri}`, {
       method: "POST",
@@ -55,6 +55,8 @@ export class NcpSensSmsProvider implements SmsProvider {
         content,
         messages: [{ to: phone }],
       }),
+      // SENS 가 답이 없을 때 요청이 오래 붙잡히지 않게.
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {

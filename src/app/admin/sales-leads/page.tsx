@@ -11,6 +11,7 @@ import { AdminPageShell } from "@/features/admin/admin-page-shell";
 import { getSalesLeads, labelIncomeBand, labelInsurance, PRIORITY_LABELS } from "@/services/sales-leads.service";
 import { cn } from "@/lib/utils";
 import { formatPhone } from "@/lib/utils/phone";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 const PRIORITY_CLASS: Record<1 | 2 | 3, string> = {
   1: "bg-rose-50 text-rose-600",
@@ -27,6 +28,7 @@ const TAG_CLASS: Record<string, string> = {
 };
 
 export default async function AdminSalesLeadsPage() {
+  await assertAdminPage();
   const leads = await getSalesLeads();
 
   return (

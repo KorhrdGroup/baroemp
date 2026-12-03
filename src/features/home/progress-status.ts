@@ -28,7 +28,13 @@ async function loadStatus(userId: string): Promise<ProgressStatus> {
     getAssessmentSessionRepository().findAll({ userId, status: "completed" }),
     getSupportAssessmentSessionRepository().findAll({ userId, status: "completed" }),
     getResumeRepository().findAll({ userId }),
-    getConsultationRepository().findAll({ userId }),
+    // 상담 조회가 실패해도 다른 단계 표시는 살린다(면접 단계는 지금 숨겨져 있음).
+    getConsultationRepository()
+      .findAll({ userId })
+      .catch((e) => {
+        console.error("[progress] consultations failed", e);
+        return [];
+      }),
     activityEventLogger.getEventsByUser(userId),
   ]);
 

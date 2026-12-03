@@ -19,6 +19,7 @@ import type { Region } from "@/types";
 import { listAdminSupportProgramsWithStats, getSupportSyncOverview } from "@/services/admin-support.service";
 import { getSupportResponseAnalytics } from "@/services/support-response-analytics.service";
 import { CAREER_RELEVANCE_THRESHOLD } from "@/lib/support/career-relevance";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 interface AdminSupportSearchParams {
   provider?: string;
@@ -33,6 +34,7 @@ export default async function AdminSupportPage({
 }: {
   searchParams: Promise<AdminSupportSearchParams>;
 }) {
+  await assertAdminPage();
   const sp = await searchParams;
   const [programs, syncOverview, responses] = await Promise.all([
     listAdminSupportProgramsWithStats(),

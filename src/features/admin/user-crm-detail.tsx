@@ -18,17 +18,27 @@ import {
   labelRegion,
 } from "@/lib/labels";
 import { cn } from "@/lib/utils";
-import { CONSULTATION_CHANNEL_LABELS } from "@/lib/consultation/constants";
+import {
+  CONSULTATION_CHANNEL_LABELS,
+  CONSULTATION_STATUS_LABELS,
+  isConsultationStatus,
+} from "@/lib/consultation/constants";
 import { RecalculateLeadButton } from "./recalculate-lead-button";
 import { UserActivityTimeline } from "./user-activity-timeline";
 
-const CONSULTATION_STATE_LABELS: Record<string, string> = {
-  requested: "신청",
+// 상담관리 화면과 같은 이름(신청 표의 원래 상태)을 쓴다. 원래 상태가 없는 예전(mock) 데이터만 아래 이름으로.
+const CONSULTATION_FALLBACK_LABELS: Record<string, string> = {
+  requested: "새 신청",
   scheduled: "일정 잡음",
   completed: "상담 완료",
   cancelled: "취소",
   no_show: "불참",
 };
+
+function consultationStatusLabel(c: { status: string; requestStatus?: string }): string {
+  if (c.requestStatus && isConsultationStatus(c.requestStatus)) return CONSULTATION_STATUS_LABELS[c.requestStatus];
+  return CONSULTATION_FALLBACK_LABELS[c.status] ?? c.status;
+}
 
 function gradeClass(grade: string): string {
   if (grade === "A") return "bg-red-50 text-red-600";
@@ -481,7 +491,9 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
           </Button>
         }
       >
-        {detail.consultations.length === 0 ? (
+        {detail.consultationsError ? (
+          <p className="text-label-1 text-red-600">상담 이력을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</p>
+        ) : detail.consultations.length === 0 ? (
           <p className="text-label-1 text-slate-500">상담 이력 없음</p>
         ) : (
           <Table>
@@ -497,7 +509,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
               {detail.consultations.map((c) => (
                 <TableRow key={c.id} className="text-label-1">
                   <TableCell>{CONSULTATION_CHANNEL_LABELS[c.channel] ?? c.channel}</TableCell>
-                  <TableCell>{CONSULTATION_STATE_LABELS[c.status] ?? c.status}</TableCell>
+                  <TableCell>{consultationStatusLabel(c)}</TableCell>
                   <TableCell className="max-w-md whitespace-pre-wrap break-words">{c.requestedTopic ?? "-"}</TableCell>
                   <TableCell>
                     {new Date(c.createdAt).toLocaleString("ko-KR", {

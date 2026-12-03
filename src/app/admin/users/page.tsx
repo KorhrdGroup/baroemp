@@ -16,6 +16,7 @@ import { getDataSourceMode } from "@/lib/data/mode";
 import { EMPLOYMENT_STATUS_LABELS, REGION_LABELS } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import type { EmploymentStatus, LeadGrade, Region } from "@/types";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 function gradeClass(grade: string): string {
   if (grade === "A") return "bg-red-50 text-red-600";
@@ -61,6 +62,7 @@ export default async function AdminUsersPage({
 }: {
   searchParams: Promise<AdminUsersSearchParams>;
 }) {
+  await assertAdminPage();
   const sp = await searchParams;
   const segment = (sp.supportSegment as SupportSegment) ?? "all";
   const page = Math.max(1, Number(sp.page ?? "1") || 1);

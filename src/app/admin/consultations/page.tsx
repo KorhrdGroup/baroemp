@@ -14,6 +14,7 @@ import {
   getConsultationRequests,
 } from "@/services/consultation-requests.service";
 import { formatPhone } from "@/lib/utils/phone";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 function formatRequestedAt(iso: string): string {
   // "2026-09-01 14:03" 꼴. 신청 순서 파악이 목적이라 초 단위까지는 필요 없다.
@@ -21,6 +22,7 @@ function formatRequestedAt(iso: string): string {
 }
 
 export default async function AdminConsultationsPage() {
+  await assertAdminPage();
   const requests = await getConsultationRequests();
 
   return (

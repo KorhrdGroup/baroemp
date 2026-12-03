@@ -6,12 +6,14 @@ import { getAssessmentAnalytics } from "@/services/assessment-analytics.service"
 import { getAssessmentRepository, getAssessmentResultRepository, getLeadRepository } from "@/lib/repositories";
 import { mockAdminUsers } from "@/mocks/users.mock";
 import { labelDesiredStartTiming, labelRegion } from "@/lib/labels";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 export default async function AdminAssessmentDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await assertAdminPage();
   const { id } = await params;
   const assessment = await getAssessmentRepository().findById(id);
   if (!assessment) notFound();
