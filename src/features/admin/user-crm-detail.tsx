@@ -25,6 +25,8 @@ import {
 } from "@/lib/consultation/constants";
 import { RecalculateLeadButton } from "./recalculate-lead-button";
 import { UserActivityTimeline } from "./user-activity-timeline";
+import { kstDate, kstDateTime } from "@/lib/utils/kst-time";
+import { labelActivityEvent } from "@/lib/activity/event-labels";
 
 // 상담관리 화면과 같은 이름(신청 표의 원래 상태)을 쓴다. 원래 상태가 없는 예전(mock) 데이터만 아래 이름으로.
 const CONSULTATION_FALLBACK_LABELS: Record<string, string> = {
@@ -118,11 +120,11 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
             </div>
             <div>
               <dt className="text-slate-400">가입일</dt>
-              <dd className="font-semibold">{profile.createdAt.slice(0, 10)}</dd>
+              <dd className="font-semibold">{kstDate(profile.createdAt)}</dd>
             </div>
             <div>
               <dt className="text-slate-400">최근활동</dt>
-              <dd className="font-semibold">{profile.lastActiveAt?.slice(0, 16) ?? "-"}</dd>
+              <dd className="font-semibold">{profile.lastActiveAt ? kstDateTime(profile.lastActiveAt) : "-"}</dd>
             </div>
             <div className="col-span-2">
               <dt className="text-slate-400">유입</dt>
@@ -143,7 +145,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
                 <span className="text-title-2 font-bold text-slate-900">{lead.score.totalScore}</span>
                 <span className="text-slate-500">{labelLeadStatus(lead.status)}</span>
               </div>
-              <p className="text-slate-600">최근행동: {lead.recentActionLabel}</p>
+              <p className="text-slate-600">최근행동: {labelActivityEvent(lead.recentActionLabel)}</p>
               <div className="space-y-1 rounded-lg bg-slate-50 p-3">
                 <p className="text-label-2 font-semibold text-slate-500">점수 상세 이유</p>
                 {lead.score.signals
@@ -395,7 +397,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
           <span className="text-slate-400">신청클릭 · {detail.supportBehavior.applyClickCount}회</span>
           {detail.supportBehavior.lastAssessmentCompletedAt && (
             <span className="text-slate-400">
-              최근 검사 · {detail.supportBehavior.lastAssessmentCompletedAt.slice(0, 10)}
+              최근 검사 · {kstDate(detail.supportBehavior.lastAssessmentCompletedAt)}
             </span>
           )}
           {detail.supportBehavior.trainingInterest && (
@@ -418,7 +420,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
               <div key={result.id} className={cn("rounded-xl p-4", idx === 0 ? "bg-brand-blue-50/60" : "bg-slate-50")}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-label-1 font-semibold text-slate-500">
-                    {idx === 0 ? "최근 검사" : "이전 검사"} · {result.completedAt.slice(0, 16).replace("T", " ")}
+                    {idx === 0 ? "최근 검사" : "이전 검사"} · {kstDateTime(result.completedAt)}
                   </p>
                   <div className="flex flex-wrap gap-1">
                     {result.generatedTags.slice(0, 6).map((tag) => (
@@ -551,7 +553,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
           <div>
             <p className="text-label-2 text-slate-400">최근 AI 첨삭일</p>
             <p className="mt-1 text-title-3 font-bold text-slate-800">
-              {detail.resumeSummary.lastAiReviewedAt ? detail.resumeSummary.lastAiReviewedAt.slice(0, 10) : "-"}
+              {detail.resumeSummary.lastAiReviewedAt ? kstDate(detail.resumeSummary.lastAiReviewedAt) : "-"}
             </p>
           </div>
         </div>
@@ -560,7 +562,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
             <p className="font-semibold text-slate-800">{detail.resumeSummary.primaryResume.title}</p>
             <p className="mt-1 text-slate-500">
               희망직무 {detail.resumeSummary.primaryResume.desiredJobTitle ?? "-"} · 최근수정{" "}
-              {detail.resumeSummary.primaryResume.updatedAt.slice(0, 10)}
+              {kstDate(detail.resumeSummary.primaryResume.updatedAt)}
             </p>
             {detail.resumeSummary.targetJobIds.length > 0 && (
               <p className="mt-1 text-slate-400">지원대상 Job 연결 {detail.resumeSummary.targetJobIds.length}건</p>
@@ -587,7 +589,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
                 </div>
                 <p className="mt-1 text-slate-500">
                   TOP 부족조건 · {summary.topGapName ?? "-"} · 현재 지원가능공고 {summary.currentEligibleJobCount}건 · 분석일{" "}
-                  {summary.createdAt.slice(0, 10)}
+                  {kstDate(summary.createdAt)}
                 </p>
               </div>
             ))}

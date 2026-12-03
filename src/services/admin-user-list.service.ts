@@ -6,6 +6,7 @@ import { getLeadRepository } from "@/lib/repositories";
 import { labelAgeGroup, labelEmploymentStatus, labelRegion, EMPLOYMENT_STATUS_LABELS, REGION_LABELS } from "@/lib/labels";
 import type { AdminUserListItem, AgeGroup, EmploymentStatus, LeadGrade, Region } from "@/types";
 import { NOT_AI_TEST_RESULT } from "@/lib/assessment/ai-test";
+import { kstDate } from "@/lib/utils/kst-time";
 
 export interface AdminUserListFilter {
   page?: number;
@@ -186,7 +187,7 @@ export async function listAdminUsersPaged(filter: AdminUserListFilter = {}): Pro
       region: labelRegion(career?.preferred_region),
       employmentStatus: labelEmploymentStatus(career?.employment_status),
       signupChannel: acquisition?.utm_source ?? "-",
-      joinedAt: String(row.created_at).slice(0, 10),
+      joinedAt: kstDate(String(row.created_at)),
       leadGrade: lead?.grade ?? "D",
       leadScore: lead?.score,
       primaryInterest: lead?.primary_interest ?? undefined,

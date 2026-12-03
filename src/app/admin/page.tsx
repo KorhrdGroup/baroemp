@@ -5,22 +5,8 @@ import { getSupportAnalyticsSnapshot } from "@/services/support-analytics.servic
 import { getJobAnalyticsSnapshot } from "@/services/job-analytics.service";
 import { activityEventLogger } from "@/lib/activity/event-logger";
 import { getSmsUsageLast24h } from "@/services/sms-usage.service";
+import { labelActivityEvent } from "@/lib/activity/event-labels";
 import { assertAdminPage } from "@/lib/auth/admin-page-guard";
-
-const EVENT_LABELS: Record<string, string> = {
-  login_completed: "로그인",
-  signup_completed: "회원가입",
-  assessment_started: "직업진단 시작",
-  assessment_completed: "직업진단 완료",
-  job_detail_viewed: "채용공고 조회",
-  job_apply_clicked: "채용공고 지원 클릭",
-  job_bookmarked: "채용공고 찜",
-  support_viewed: "지원금 조회",
-  support_apply_clicked: "지원금 신청 클릭",
-  support_search_completed: "지원금진단 완료",
-  resume_created: "이력서 작성 시작",
-  resume_completed: "이력서 완성",
-};
 
 function timeAgo(iso: string): string {
   const diffMin = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -101,7 +87,7 @@ export default async function AdminDashboardPage() {
               <ul className="divide-y divide-slate-100">
                 {recentEvents.map((e) => (
                   <li key={e.id} className="flex items-center justify-between py-2 text-label-1">
-                    <span className="text-slate-700">{EVENT_LABELS[e.eventType] ?? e.eventType}</span>
+                    <span className="text-slate-700">{labelActivityEvent(e.eventType)}</span>
                     <span className="text-label-2 text-slate-400">{timeAgo(e.occurredAt)}</span>
                   </li>
                 ))}

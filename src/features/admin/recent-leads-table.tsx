@@ -15,6 +15,7 @@ import {
   labelRegion,
 } from "@/lib/labels";
 import { cn } from "@/lib/utils";
+import { labelActivityEvent } from "@/lib/activity/event-labels";
 
 interface RecentLeadsTableProps {
   leads: Lead[];
@@ -69,7 +70,7 @@ export function RecentLeadsTable({ leads, title = "최근 고관심 Lead" }: Rec
                   {labelDesiredStartTiming(lead.desiredStartTiming)}
                 </TableCell>
                 <TableCell className="max-w-[180px] truncate text-slate-600">
-                  {lead.recentActionLabel}
+                  {labelActivityEvent(lead.recentActionLabel)}
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2">

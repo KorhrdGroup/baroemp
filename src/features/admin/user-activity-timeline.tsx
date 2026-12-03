@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { CONSULTATION_CHANNEL_LABELS } from "@/lib/consultation/constants";
+import { ACTIVITY_EVENT_LABELS as ACTION_LABEL } from "@/lib/activity/event-labels";
 import { cn } from "@/lib/utils";
 import type { ActivityEvent, UiEvent } from "@/types";
 
@@ -45,67 +46,6 @@ const KIND_STYLE: Record<Kind, string> = {
   screen: "bg-slate-200 text-slate-700",
   click: "bg-violet-100 text-violet-700",
   push: "bg-orange-100 text-orange-700",
-};
-
-const ACTION_LABEL: Record<string, string> = {
-  signup_started: "회원가입 시작",
-  signup_completed: "회원가입 완료",
-  login_completed: "로그인",
-  logout: "로그아웃",
-  account_withdrawn: "탈퇴",
-  profile_updated: "내 정보 · 희망 조건 수정",
-  marketing_consent_changed: "마케팅 수신 동의 변경",
-  anonymous_identity_linked: "비회원 기록 연결",
-  find_id_completed: "아이디 찾기",
-  password_reset_requested: "비밀번호 재설정 요청",
-  password_reset_completed: "비밀번호 재설정",
-  job_detail_viewed: "공고 상세 보기",
-  job_search_performed: "공고 검색",
-  job_filter_changed: "공고 필터 변경",
-  job_bookmarked: "공고 찜",
-  job_unbookmarked: "공고 찜 해제",
-  job_apply_clicked: "공고 지원하기 누름",
-  job_application_reported: "지원 상태 표시",
-  job_recommendation_viewed: "추천 공고 보기",
-  job_recommendation_clicked: "추천 공고 누름",
-  curation_tab_viewed: "홈 추천 탭 보기",
-  curation_job_clicked: "홈 추천 공고 누름",
-  support_viewed: "지원금 보기",
-  support_program_detail_viewed: "지원금 상세 보기",
-  support_search_started: "지원금 찾기 시작",
-  support_search_completed: "지원금 찾기 완료",
-  support_match_viewed: "지원금 결과 보기",
-  support_filter_changed: "지원금 필터 변경",
-  support_bookmarked: "지원금 찜",
-  support_unbookmarked: "지원금 찜 해제",
-  support_apply_clicked: "지원금 신청하기 누름",
-  assessment_started: "직업진단 시작",
-  assessment_answered: "직업진단 문항 답변",
-  assessment_section_completed: "직업진단 단계 완료",
-  assessment_completed: "직업진단 완료",
-  assessment_result_viewed: "직업진단 결과 보기",
-  occupation_result_clicked: "결과 직업 누름",
-  resume_created: "이력서 만들기",
-  resume_updated: "이력서 수정",
-  resume_completed: "이력서 완성",
-  resume_template_selected: "이력서 양식 선택",
-  resume_ai_reviewed: "이력서 AI 첨삭",
-  resume_section_ai_rewritten: "이력서 문장 AI 다듬기",
-  resume_exported: "이력서 내려받기",
-  resume_uploaded: "이력서 올리기",
-  resume_review_requested: "이력서 첨삭 요청",
-  cover_letter_created: "자기소개서 만들기",
-  cover_letter_updated: "자기소개서 수정",
-  cover_letter_ai_generated: "자기소개서 AI 작성",
-  cover_letter_ai_reviewed: "자기소개서 AI 첨삭",
-  cover_letter_review_requested: "자기소개서 첨삭 요청",
-  consultation_requested: "취업 상담 신청",
-  consultation_completed: "취업 상담 완료",
-  content_viewed: "콘텐츠 보기",
-  content_recommendation_clicked: "추천 콘텐츠 누름",
-  target_job_selected: "목표 직무 선택",
-  career_gap_analysis_started: "취업 준비도 분석 시작",
-  career_gap_analysis_completed: "취업 준비도 분석 완료",
 };
 
 const SCREEN_NAMES: [RegExp, string][] = [

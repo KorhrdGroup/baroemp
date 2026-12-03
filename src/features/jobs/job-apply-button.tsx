@@ -2,20 +2,15 @@
 
 import { ExternalLink, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
 import { trackJobApplyClickAction } from "@/features/jobs/job-actions";
+import { formatTelUrl } from "@/lib/utils/phone";
 
 /**
  * [지원하러 가기] 버튼. sourceUrl로 이동하기 전에 반드시 Activity Event를 기록한다.
  * sourceUrl이 없는(직접등록/Mock) 공고는 이동 없이 안내만 표시한다.
  */
-/** "tel:0438380168" → "043-838-0168" (컴퓨터에서는 전화가 안 걸려 번호를 보여 준다). */
-function formatTel(url: string): string {
-  const d = url.replace(/\D/g, "");
-  if (d.startsWith("02")) return d.replace(/^(02)(\d{3,4})(\d{4})$/, "$1-$2-$3");
-  return d.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3");
-}
-
 export function JobApplyButton({
   jobId,
   sourceUrl,
@@ -26,6 +21,7 @@ export function JobApplyButton({
   className?: string;
 }) {
   const isPhone = Boolean(sourceUrl?.startsWith("tel:"));
+  const tel = isPhone ? formatTelUrl(sourceUrl ?? "") : "";
   const handleClick = async () => {
     await trackJobApplyClickAction({ jobId, anonymousId: getOrCreateAnonymousId() });
     if (sourceUrl?.startsWith("tel:")) {
@@ -40,11 +36,21 @@ export function JobApplyButton({
     <Button
       type="button"
       size="lg"
-      className={className ?? "w-full bg-brand-blue-400 hover:bg-brand-blue-600"}
+      // 글이 길어도(전화번호) 버튼이 옆 찜하기 버튼을 화면 밖으로 밀지 않게 줄어들 수 있게 한다.
+      className={cn("min-w-0", className ?? "w-full bg-brand-blue-400 hover:bg-brand-blue-600")}
       onClick={() => void handleClick()}
     >
-      {isPhone ? <Phone className="size-4" /> : <ExternalLink className="size-4" />}
-      {isPhone ? `전화로 지원 문의 · ${formatTel(sourceUrl ?? "")}` : "지원하러 가기"}
+      {isPhone ? <Phone className="size-4 shrink-0" /> : <ExternalLink className="size-4 shrink-0" />}
+      {isPhone ? (
+        // 좁은 화면(휴대폰)은 누르면 바로 전화가 걸리고 번호는 본문 안내에 있어 번호를 뺀다.
+        // 넓은 화면(컴퓨터)은 전화가 안 걸리니 버튼에 번호를 같이 보여 준다.
+        <span className="min-w-0 truncate">
+          전화로 지원
+          {tel && <span className="hidden sm:inline"> · {tel}</span>}
+        </span>
+      ) : (
+        <span className="min-w-0 truncate">지원하러 가기</span>
+      )}
     </Button>
   );
 }

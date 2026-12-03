@@ -20,6 +20,7 @@ import { listAdminSupportProgramsWithStats, getSupportSyncOverview } from "@/ser
 import { getSupportResponseAnalytics } from "@/services/support-response-analytics.service";
 import { CAREER_RELEVANCE_THRESHOLD } from "@/lib/support/career-relevance";
 import { assertAdminPage } from "@/lib/auth/admin-page-guard";
+import { kstDateTime } from "@/lib/utils/kst-time";
 
 interface AdminSupportSearchParams {
   provider?: string;
@@ -86,7 +87,7 @@ export default async function AdminSupportPage({
             </p>
             {syncOverview.latestRun ? (
               <p className="mt-1 text-slate-500">
-                최근 동기화 · {syncOverview.latestRun.completedAt?.slice(0, 16).replace("T", " ") ?? "진행중"} ·{" "}
+                최근 동기화 · {(syncOverview.latestRun.completedAt ? kstDateTime(syncOverview.latestRun.completedAt) : "진행중")} ·{" "}
                 {syncOverview.latestRun.status} · 신규 {syncOverview.latestRun.newCount} / 업데이트{" "}
                 {syncOverview.latestRun.updatedCount} / 비활성 {syncOverview.latestRun.deactivatedCount} / 실패{" "}
                 {syncOverview.latestRun.errorCount}

@@ -1,4 +1,5 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { DAY_MS, kstDate, kstMidnightDaysAgo } from "@/lib/utils/kst-time";
 
 /**
  * 관리자 통계 페이지(/admin/stats)의 "얼마나 쓰나" 구역용 기간별 추이.
@@ -53,11 +54,10 @@ function metricKeyOf(eventType: string): TrendMetricKey | null {
  */
 function fillMissingDays(counted: Map<string, DailyTrendRow>, days: number): DailyTrendRow[] {
   const rows: DailyTrendRow[] = [];
-  const today = new Date();
+  const now = Date.now();
   for (let i = days - 1; i >= 0; i -= 1) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
+    // DB 가 한국 날짜로 묶으므로 칸 이름도 한국 날짜로 만든다.
+    const key = kstDate(new Date(now - i * DAY_MS).toISOString());
     rows.push(counted.get(key) ?? emptyRow(key));
   }
   return rows;
@@ -67,9 +67,7 @@ export async function getAdminStatsTrend(days: number): Promise<AdminStatsTrend>
   const client = createAdminSupabaseClient();
   if (!client) return { ...EMPTY_TREND, error: "Supabase 관리자 키가 설정되지 않았습니다." };
 
-  const since = new Date();
-  since.setDate(since.getDate() - (days - 1));
-  since.setHours(0, 0, 0, 0);
+  const since = kstMidnightDaysAgo(days - 1);
 
   const { data, error } = await client.rpc("admin_event_daily_counts", {
     p_since: since.toISOString(),

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatPhone } from "@/lib/utils/phone";
 import type { ResumeSalesLead, ResumeSalesLeads } from "@/services/resume-sales-lead.service";
+import { kstDate } from "@/lib/utils/kst-time";
 
 function LeadList({
   title,
@@ -43,7 +44,7 @@ function LeadList({
                 >
                   {lead.name ?? "이름 없음"}
                 </Link>
-                <span className="shrink-0 text-label-2 text-slate-400">{lead.occurredAt.slice(0, 10)}</span>
+                <span className="shrink-0 text-label-2 text-slate-400">{kstDate(lead.occurredAt)}</span>
               </div>
               <p className="mt-0.5 text-label-2 text-slate-600">
                 {lead.reason}
