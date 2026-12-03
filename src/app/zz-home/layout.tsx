@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
+import { OutsideNoticeHost } from "./outside";
 import { PointToastHost } from "./toast";
 
 /*
@@ -60,6 +61,7 @@ export default function ZzHomeLayout({ children }: { children: React.ReactNode }
       `}</style>
       {children}
       <PointToastHost />
+      <OutsideNoticeHost />
     </div>
   );
 }
