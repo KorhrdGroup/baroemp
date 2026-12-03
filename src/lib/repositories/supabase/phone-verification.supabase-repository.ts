@@ -23,24 +23,24 @@ export function createSupabasePhoneVerificationRepository(): PhoneVerificationRe
   if (!client) return null;
 
   return {
-    async create(input: PhoneVerificationCreateInput) {
-      const now = new Date().toISOString();
-      const { data, error } = await client
-        .from("phone_verifications")
-        .insert({
-          phone: input.phone,
-          purpose: input.purpose,
-          code_hash: input.codeHash,
-          expires_at: input.expiresAt,
-          attempt_count: 0,
-          created_at: now,
-        })
-        .select("*")
-        .single();
-      if (error || !data) {
-        throwDataSourceError("PhoneVerificationRepository.create", error ?? new Error("no data returned"));
+    async createWithinLimits(input: PhoneVerificationCreateInput, dailyCap: number) {
+      // 제한 확인과 저장을 DB 함수 하나로(0092). 따로 세고 넣으면 동시 요청이 제한을 넘는다.
+      const { data, error } = await client.rpc("create_phone_verification", {
+        p_phone: input.phone,
+        p_purpose: input.purpose,
+        p_code_hash: input.codeHash,
+        p_expires_at: input.expiresAt,
+        p_ip_hash: input.ipHash ?? null,
+        p_daily_cap: dailyCap,
+      });
+      if (error) throwDataSourceError("PhoneVerificationRepository.createWithinLimits", error);
+      const row = (Array.isArray(data) ? data[0] : data) as { result?: string; out_id?: string | null } | null;
+      if (row?.result === "ok" && row.out_id) return { ok: true as const, id: String(row.out_id) };
+      const reason = row?.result;
+      if (reason === "phone_hour" || reason === "phone_day" || reason === "ip_hour" || reason === "ip_day" || reason === "global") {
+        return { ok: false as const, reason };
       }
-      return mapRow(data as Record<string, unknown>);
+      throwDataSourceError("PhoneVerificationRepository.createWithinLimits", new Error(`unexpected result: ${String(reason)}`));
     },
     async findById(id) {
       const result = await client.from("phone_verifications").select("*").eq("id", id).maybeSingle();
@@ -61,17 +61,6 @@ export function createSupabasePhoneVerificationRepository(): PhoneVerificationRe
         .maybeSingle();
       const row = unwrapMaybe("PhoneVerificationRepository.findLatestActive", result);
       return row ? mapRow(row as Record<string, unknown>) : null;
-    },
-    async countSendsSince(phone, since) {
-      const result = await client
-        .from("phone_verifications")
-        .select("id", { count: "exact", head: true })
-        .eq("phone", phone)
-        .gte("created_at", since);
-      if (result.error) {
-        throwDataSourceError("PhoneVerificationRepository.countSendsSince", result.error);
-      }
-      return result.count ?? 0;
     },
     async incrementAttempt(id) {
       const { data, error } = await client.rpc("increment_phone_verification_attempt", { p_id: id });

@@ -18,4 +18,6 @@ export interface PhoneVerificationCreateInput {
   purpose: PhoneVerificationPurpose;
   codeHash: string;
   expiresAt: string;
+  /** 보낸 곳(IP) HMAC. 모르면 비움 */
+  ipHash?: string | null;
 }
