@@ -1,0 +1,217 @@
+"use client";
+
+import { useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { Bell, ChevronRight, Search } from "lucide-react";
+import { Logo } from "@/components/layout/logo";
+import { ServiceIcon } from "@/features/home-draft/service-icons";
+import { SUPPORT_HIGHLIGHTS } from "@/features/home-draft/support-highlights-data";
+import { cn } from "@/lib/utils";
+import { ActivityStrip, POINTS, STEPS, STREAK } from "./activity";
+import { zzUrl } from "./categories";
+import { nearFirst, type Row } from "./data";
+import { aTabs, byTab } from "./lists";
+import { JobItem, TabBar } from "./parts";
+import { checkIn, useCheckedIn, useEarned } from "./toast";
+
+const SERVICES = [
+  { id: "jobs", label: "일자리 찾기", href: "" },
+  { id: "assessment", label: "직업진단", href: "/assessment" },
+  { id: "resume", label: "이력서 첨삭", href: "/resume" },
+  { id: "coverLetter", label: "자기소개서", href: "/cover-letter" },
+  { id: "support", label: "지원금 찾기", href: "/support" },
+  { id: "consulting", label: "취업 상담", href: "/consulting" },
+];
+
+const LICENSES = ["요양보호사", "사회복지사", "조리사", "간호조무사", "지게차", "전기기사"];
+
+/**
+ * A. 지금 바로취업 고도화. 지금 홈에 있는 것(검색 · 서비스 여섯 · 공고 · 지원금 · 자격증 · 상담)을 지키고 다듬었다.
+ * - 남색 머리판 · 문구 · 인기 검색어를 걷고 검색 칸 하나만 맨 위에
+ * - 지금 홈 차례 그대로: 서비스 여섯 → 다음 할 일 → 구직활동 · 출석 → 맞춤 공고 5건 → 지원금 → 자격증 → 상담.
+ *   맞춤 공고를 검색 아래로 올려 봤다가(12/2) 사용자 판단으로 되돌렸다. 상황별 서비스는 서비스 여섯과 겹쳐 뺐다
+ * - 다음 할 일(12/2): 기록만 보여 주던 자리에 지금 할 한 가지를. 서비스 여섯이 따로 놀지 않고 차례로 이어지게
+ */
+export function VariantA({ isNew, matched, jobs }: { isNew: boolean; matched: Row[]; jobs: Row[] }) {
+  const tabs = aTabs(isNew);
+  const [tab, setTab] = useState(tabs[0].id);
+  // 회원의 추천 = 희망 지역 · 직종에 맞춘 5건. 집 근처는 가까운 순.
+  const matchedTab = tab === "rec" && !isNew;
+  const shown = matchedTab ? matched : (tab === "near" ? nearFirst(byTab(jobs, tab)) : byTab(jobs, tab, isNew)).slice(0, 5);
+  const checked = useCheckedIn();
+  const earned = useEarned();
+
+  return (
+    <div className="mx-auto max-w-xl bg-white pt-[env(safe-area-inset-top)]">
+      <header className="flex h-14 items-center justify-between pr-2 pl-5">
+        <Logo height={18} priority />
+        {isNew ? (
+          <Link href="/login" className="flex h-12 items-center px-3 text-body-2 font-medium text-slate-800">
+            로그인
+          </Link>
+        ) : (
+          <Link href="/mypage" aria-label="알림" className="flex size-12 items-center justify-center text-slate-800">
+            <Bell className="size-6" aria-hidden />
+          </Link>
+        )}
+      </header>
+
+      <form action="/zz-home/a/jobs" className="px-5 pt-2">
+        {isNew && <input type="hidden" name="who" value="new" />}
+        <input type="hidden" name="t" value="rec" />
+        <label className="flex h-14 items-center gap-2 rounded-2xl bg-baro-field px-4">
+          <Search className="size-6 shrink-0 text-slate-600" aria-hidden />
+          <span className="sr-only">일자리 검색</span>
+          <input name="q" placeholder="예: 요양보호사, 경비" className="h-full min-w-0 flex-1 bg-transparent text-body-1 font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none" />
+        </label>
+      </form>
+
+      <ul className="grid grid-cols-3 gap-y-1 px-3 pt-4 pb-2">
+        {SERVICES.map((s) => (
+          <li key={s.id}>
+            <Link href={s.href || zzUrl("a", isNew, {})} className="flex flex-col items-center gap-2 py-3">
+              <span className="flex size-15 items-center justify-center rounded-2xl bg-baro-field [&>svg]:size-10">
+                <ServiceIcon id={s.id} />
+              </span>
+              <span className="text-body-2 font-medium text-slate-800">{s.label}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      {/* 다음 할 일 · 구직활동 · 포인트 · 출석을 굵은 띠 하나 아래 한 구역으로(12/2 간격 다듬기). 안에서는 선 · 바탕 없이 여백으로만 나눈다.
+          출석은 구직활동 · 포인트 줄 오른쪽 끝 단추로(12/2 레이아웃 다듬기) */}
+      <section className="border-t-8 border-slate-100 pt-6 pb-1">
+      <NextStep isNew={isNew} />
+      <ActivityStrip
+        isNew={isNew}
+        from="a"
+        points={POINTS + earned}
+        className="mt-2"
+        action={
+          <button
+            type="button"
+            onClick={checkIn}
+            disabled={checked}
+            aria-label={checked ? `오늘 출석 완료, ${STREAK + 1}일째` : `오늘 출석하고 포인트 받기${STREAK ? `, ${STREAK}일째` : ""}`}
+            className="h-11 shrink-0 rounded-full border border-slate-800 px-4 text-body-2 font-semibold whitespace-nowrap text-slate-900 disabled:border-slate-300 disabled:font-medium disabled:text-slate-500"
+          >
+            {checked ? `${STREAK + 1}일째` : "출석"}
+          </button>
+        }
+      />
+      </section>
+
+      <section className="border-t-8 border-slate-100 pt-6 pb-6">
+        <h2 className="px-5 text-title-2 font-bold tracking-[-0.02em] text-slate-900">{isNew ? "수원시 일자리" : "김영희님께 맞는 일자리"}</h2>
+        <div className="scrollbar-hidden mt-3 flex gap-1.5 overflow-x-auto px-5">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={t.id === tab}
+              onClick={() => setTab(t.id)}
+              className={cn("h-11 shrink-0 rounded-full border bg-white px-3 text-body-2 whitespace-nowrap", t.id === tab ? "border-slate-800 font-semibold text-slate-900" : "border-slate-300 font-medium text-slate-800")}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <ul key={tab} aria-live="polite" className="zz-swap mt-2 divide-y divide-border px-5">
+          {shown.map((job) => (
+            <JobItem key={job.id} job={job} brief />
+          ))}
+        </ul>
+        <div className="px-5">
+          <Link
+            href={zzUrl("a", isNew, { t: tab })}
+            className="mt-2 flex h-14 items-center justify-center gap-1 rounded-xl border border-slate-300 text-body-1 font-medium text-slate-800"
+          >
+            {/* 보고 있는 탭에 맞춘 말(12/2). "같은 조건"은 무엇과 같다는 건지 모호했다 */}
+            {tab === "rec" ? (isNew ? "추천 공고 더 보기" : "맞는 공고 더 보기") : tab === "public" ? "공공 일자리 더 보기" : `${tabs.find((t) => t.id === tab)?.label} 공고 더 보기`}
+            <ChevronRight className="size-5" aria-hidden />
+          </Link>
+        </div>
+      </section>
+
+      <section className="border-t-8 border-slate-100 pt-7 pb-6">
+        <div className="flex items-center justify-between px-5">
+          <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">신청할 수 있는 지원금</h2>
+          <Link href="/support" className="flex h-11 items-center gap-0.5 text-body-2 font-medium text-slate-700">
+            더 보기
+            <ChevronRight className="size-4" aria-hidden />
+          </Link>
+        </div>
+        <ul className="scrollbar-hidden mt-2 flex gap-3 overflow-x-auto px-5">
+          {SUPPORT_HIGHLIGHTS.slice(0, 4).map((s) => (
+            <li key={s.id} className="w-60 shrink-0">
+              <Link href="/support" className="flex h-full flex-col rounded-card border border-border p-5">
+                <span className="text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{s.title}</span>
+                <span className="mt-auto pt-3 text-title-3 font-semibold text-slate-900">{s.amount}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="border-t-8 border-slate-100 px-5 pt-7 pb-6">
+        <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">가진 자격증으로 찾기</h2>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {LICENSES.map((l) => (
+            <li key={l}>
+              <Link href={zzUrl("a", isNew, { t: "rec", q: l })} className="flex h-11 items-center rounded-full border border-slate-300 px-4 text-body-2 font-medium text-slate-800">
+                {l}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="px-5 pt-2 pb-8">
+        <Link href="/consulting" className="flex items-center gap-4 rounded-card bg-baro-field p-5">
+          <span className="[&>svg]:size-11">
+            <ServiceIcon id="consulting" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-body-1 font-semibold break-keep text-slate-900">혼자 찾기 어렵다면 상담사가 같이 찾아 드려요</span>
+            <span className="mt-1 block text-body-2 text-slate-700">1:1 취업 상담 신청</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-slate-600" aria-hidden />
+        </Link>
+      </section>
+      <TabBar v="a" isNew={isNew} />
+    </div>
+  );
+}
+
+/** 다음 할 일: 다섯 단계 중 아직 안 한 첫 단계 하나만 크게. 처음 온 사람은 첫 단계부터. */
+function NextStep({ isNew }: { isNew: boolean }) {
+  const steps = isNew ? STEPS.map((s) => ({ ...s, done: false })) : STEPS;
+  const doneCount = steps.filter((s) => s.done).length;
+  const next = steps.find((s) => !s.done);
+  if (!next) return null;
+  return (
+    <div className="px-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">다음 할 일</h2>
+        <p className="text-body-3 text-slate-600">
+          {doneCount ? `${steps.length}단계 중 ${doneCount}단계 했어요` : `모두 ${steps.length}단계`}
+        </p>
+      </div>
+      <ol aria-hidden className="mt-3 flex gap-1">
+        {steps.map((s) => (
+          <li key={s.label} className={cn("h-1.5 flex-1 rounded-full transition-colors duration-500", s.done ? "bg-slate-800" : "bg-slate-200")} />
+        ))}
+      </ol>
+      {/* 캐릭터 시안(12/3): 바로취업 앱 새(파란 모자 · 가방)의 그림체에 3D 오리의 서서 손 흔드는 자세를 입혀 옅은 하늘색 카드 오른쪽 아래에(앱처럼 카드의 그림으로). 글은 왼쪽에 자리를 비워 둔다 */}
+      <Link href={next.href} className="relative mt-3 flex min-h-29 items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28">
+        <span className="min-w-0 flex-1">
+          <span className="block text-body-1 font-semibold break-keep text-slate-900">{next.label}</span>
+          <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">{next.why}</span>
+        </span>
+        <Image src="/zz-home/char-barobird-hello.png" alt="" width={384} height={384} className="pointer-events-none absolute right-0 -bottom-3 size-30" />
+      </Link>
+    </div>
+  );
+}

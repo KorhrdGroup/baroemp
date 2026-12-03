@@ -1,0 +1,81 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { ChevronRight, RotateCcw } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { zzUrl } from "./categories";
+
+const VARIANTS = [
+  { id: "a", name: "A. 지금 바로취업 고도화", fit: "지금 구조를 유지하고 다듬기", point: "검색 · 서비스 여섯 · 다음 할 일 · 맞춤 공고 5건(추천 · 집 근처 · 시간제 · 공공 일자리) · 지원금 · 자격증 · 상담", list: "탭 넷 · 검색 · 자격 필요 꼬리표 · 거르기(근무시간 더함) · 전체 중 조건에 맞는 건수 · 지도(검색 막대 · 알약이 뜨는 화면 가득 지도)", bar: "#FFFFFF" },
+  { id: "b", name: "B. 고워크 형식", fit: "카드를 쌓는 홈, 포인트가 맨 위", point: "내 포인트 · 끌 수 있는 이력서 권유 · 오늘의 추천(맞춤 공고 2건) · 자격증 쿠폰까지 막대(쓰는 곳) · 출석 · 미션 한 카드(누르면 바로 하고 숫자가 오름) · 집 근처 공고 카드", list: "내 조건 카드 · 한 판에서 조건 바꾸기 · 정렬 나눔 단추 · 큰 카드 · 지도(내 조건 막대, 판에 큰 카드)", bar: "#F3F5F8" },
+  { id: "c", name: "C. 당근 형식", fit: "홈이 우리 동네 소식판", point: "동네 이름(내 동네 범위) · 오늘 우리 동네 새 공고 · 요양보호 새 공고 카드와 알림 받기 · 최근 본 공고와 비슷해요 / 걸어서 갈 수 있는 공고 · 내 포인트 · 키워드 알림 · 지도 단추", list: "동네 이름 · 직종 그림 · 바로 켜는 시간 칩 · 가까운 순 피드 · 당근 동네지도 같은 지도", bar: "#FFFFFF" },
+];
+
+/** 네 안 나란히 보기. 휴대폰에서 열면 틀 대신 눌러 들어가는 목록. */
+export function Compare() {
+  const [who, setWho] = useState<"member" | "new">("member");
+  const [screen, setScreen] = useState<"home" | "jobs">("home");
+  const [run, setRun] = useState(0);
+  return (
+    <div className="min-h-dvh bg-slate-100 px-4.5 py-8">
+      <div className="mx-auto flex max-w-[1696px] flex-wrap items-center justify-between gap-4">
+        <h1 className="text-title-2 font-bold tracking-[-0.02em] text-slate-900">앱 시안</h1>
+        <div className="flex flex-wrap gap-2">
+          {([["home", "홈"], ["jobs", "공고 목록"]] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={screen === id}
+              onClick={() => setScreen(id)}
+              className={cn("h-11 rounded-full px-5 text-body-3 font-semibold", screen === id ? "bg-slate-800 text-white" : "bg-white text-slate-700")}
+            >
+              {label}
+            </button>
+          ))}
+          <span aria-hidden className="mx-1 hidden h-6 w-px self-center bg-slate-300 sm:block" />
+          {([["member", "준비 중인 회원"], ["new", "처음 온 사람"]] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={who === id}
+              onClick={() => setWho(id)}
+              className={cn("h-11 rounded-full px-5 text-body-3 font-semibold", who === id ? "bg-slate-800 text-white" : "bg-white text-slate-700")}
+            >
+              {label}
+            </button>
+          ))}
+          <button type="button" onClick={() => setRun((n) => n + 1)} className="hidden h-11 items-center gap-1.5 rounded-full bg-white px-5 text-body-3 font-semibold text-slate-700 lg:flex">
+            <RotateCcw className="size-4" aria-hidden />
+            모두 처음으로
+          </button>
+        </div>
+      </div>
+
+      <ul className="mx-auto mt-6 grid gap-4 lg:flex lg:w-fit lg:max-w-full lg:gap-6 lg:overflow-x-auto lg:pb-4">
+        {VARIANTS.map((v) => {
+          const href = zzUrl(v.id, who === "new", screen === "jobs" ? {} : undefined);
+          return (
+            <li key={v.id} className="flex shrink-0 flex-col items-center">
+              <Link href={href} className="flex w-full items-center justify-between gap-3 rounded-card bg-white p-5 lg:max-w-[406px] lg:rounded-none lg:bg-transparent lg:p-0">
+                <span className="min-w-0">
+                  <span className="text-title-3 font-semibold text-slate-900">{v.name}</span>
+                  <span className="mt-1 block text-body-2 font-semibold text-slate-700">{v.fit}</span>
+                  <span className="mt-1 block text-body-3 font-medium break-keep text-slate-600">{screen === "home" ? v.point : v.list}</span>
+                </span>
+                <ChevronRight className="size-6 shrink-0 text-slate-500 lg:hidden" aria-hidden />
+              </Link>
+              <div className="mt-4 hidden h-[860px] w-[406px] flex-col overflow-hidden rounded-[2.75rem] border-8 border-slate-900 lg:flex" style={{ backgroundColor: screen === "home" ? v.bar : "#FFFFFF" }}>
+                <div aria-hidden className="flex h-11 shrink-0 items-end justify-between px-8 pb-1 text-body-3 font-semibold text-slate-900">
+                  <span>9:41</span>
+                  <span className="h-3 w-6 rounded-sm border-2 border-slate-900 bg-slate-500" />
+                </div>
+                <iframe key={`${screen}-${who}-${run}`} src={href} title={v.name} className="min-h-0 w-full flex-1 border-0 bg-white" />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

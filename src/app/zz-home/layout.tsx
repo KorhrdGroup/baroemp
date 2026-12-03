@@ -1,0 +1,65 @@
+import type { Metadata, Viewport } from "next";
+import { notFound } from "next/navigation";
+import { PointToastHost } from "./toast";
+
+/*
+  임시 시안: 앱 홈 · 공고 목록 세 방향(기획안 15쪽: A 지금 바로취업 고도화 · B 고워크 형식 · C 당근 형식). 고르기 위한 화면이라 커밋하지 않는다.
+  /zz-home = 세 안 나란히 보기, /zz-home/a · b · c = 휴대폰에서 눌러보는 화면.
+*/
+export const metadata: Metadata = { title: "앱 시안", robots: { index: false, follow: false } };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
+
+export default function ZzHomeLayout({ children }: { children: React.ReactNode }) {
+  if (process.env.VERCEL_ENV === "production") notFound();
+  return (
+    <div className="draft3-theme draft-cool-grey zz-soft min-h-dvh">
+      {/* 시안을 가리는 개발 표시(왼쪽 아래 N)를 이 화면에서만 감추고, 휴대폰처럼 스크롤바 자리를 비우지 않는다. */}
+      <style>{`nextjs-portal{display:none} html{scrollbar-gutter:auto;scrollbar-width:none} html::-webkit-scrollbar{display:none}`}</style>
+      {/*
+        글자가 빽빽하고 너무 까맣다는 의견(12/2)에 맞춰 시안 안에서만:
+        - 글자색 900~600 을 한 단계씩 눅인 쿨그레이로(#222 → #31363E 등)
+        - 줄 간격을 넓힘(본문 18px 기준 1.2배 → 1.55배). 클래스의 leading-* 보다 이 값이 앞선다
+      */}
+      <style>{`
+        .draft-cool-grey.zz-soft{--atomic-mono-900:#31363E;--atomic-mono-800:#444A54;--atomic-mono-700:#565D68;--atomic-mono-600:#686E79}
+        .zz-soft .text-title-1{line-height:1.35} .zz-soft .text-title-2{line-height:1.4} .zz-soft .text-title-3{line-height:1.45}
+        .zz-toast{animation:zz-toast-in .28s ease-out both} @keyframes zz-toast-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+        @media (prefers-reduced-motion:reduce){.zz-toast{animation:none}}
+        :root:has(.zz-detail){--zz-toast-bottom:10rem}
+        .zz-soft .text-body-1{line-height:1.55} .zz-soft .text-body-2{line-height:1.55} .zz-soft .text-body-3{line-height:1.5}
+      `}</style>
+      {/*
+        움직임(12/2). 세 시안 같은 값:
+        - 바텀시트 · 화면 전체 판(motion.tsx SheetFrame): 아래에서 올라오고 뒤가 서서히 어두워짐. 닫을 때는 조금 더 빨리 내려감
+        - 단추 · 알약 · 칩 · 단추 모양 링크: 누르는 동안 살짝 작아지고, 고른 색으로 부드럽게 바뀜
+        - 찜 하트 · 별: 켤 때 한 번 톡 커졌다 돌아옴. 막대(포인트 · 미션 · 다음 할 일): 늘어나는 것이 보임
+        - 묶음 · 직종을 바꾸면 목록이 살짝 떠오르며 바뀜(.zz-swap)
+        - 움직임 줄이기를 켠 기기에서는 모두 끈다(시트는 닫힘을 알리려고 1ms 만 남긴다)
+      */}
+      <style>{`
+        .zz-backdrop{animation:zz-dim-in .24s ease-out both}
+        .zz-backdrop.zz-out{animation:zz-dim-out .22s ease-in both}
+        .zz-sheet{animation:zz-sheet-in .34s cubic-bezier(.22,1,.36,1) both}
+        .zz-out .zz-sheet{animation:zz-sheet-out .22s cubic-bezier(.4,0,1,1) both}
+        @keyframes zz-dim-in{from{background-color:rgb(0 0 0/0)}}
+        @keyframes zz-dim-out{to{background-color:rgb(0 0 0/0)}}
+        @keyframes zz-sheet-in{from{transform:translateY(100%)}}
+        @keyframes zz-sheet-out{to{transform:translateY(100%)}}
+        .zz-soft :is(button,a:is(.rounded-full,.rounded-xl,.rounded-2xl,.rounded-card)){-webkit-tap-highlight-color:transparent;transition:scale .16s cubic-bezier(.22,1,.36,1),background-color .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease}
+        .zz-soft :is(button:not(:disabled),a:is(.rounded-full,.rounded-xl,.rounded-2xl,.rounded-card)):active{scale:.97}
+        .zz-pop{animation:zz-pop .34s cubic-bezier(.34,1.56,.64,1)}
+        @keyframes zz-pop{0%{scale:1}40%{scale:1.28}100%{scale:1}}
+        .zz-bar{transition:width .6s cubic-bezier(.22,1,.36,1)}
+        .zz-swap{animation:zz-swap .28s ease-out both}
+        @keyframes zz-swap{from{opacity:0;transform:translateY(6px)}}
+        @media (prefers-reduced-motion:reduce){
+          .zz-backdrop,.zz-sheet,.zz-backdrop.zz-out,.zz-out .zz-sheet{animation-duration:1ms!important}
+          .zz-pop,.zz-swap{animation:none} .zz-bar{transition:none}
+          .zz-soft :is(button,a){transition:none} .zz-soft :is(button,a):active{scale:none}
+        }
+      `}</style>
+      {children}
+      <PointToastHost />
+    </div>
+  );
+}
