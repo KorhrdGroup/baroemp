@@ -155,7 +155,7 @@ export function JobItem({ job, brief = false }: { job: Row; brief?: boolean }) {
   const time = workTime(job);
   return (
     <li className="relative">
-      {/* 묶음 넷(제목 / 회사 · 거리 / 급여 · 마감 · 근무시간 / 꼬리표)을 같은 간격(8px)으로(12/2 간격 다듬기). 마감은 급여 줄 오른쪽 끝 */}
+      {/* 묶음 넷(제목 / 회사 · 거리 / 급여 · 근무시간 · 마감 / 꼬리표)을 같은 간격(8px)으로(12/2 간격 다듬기) */}
       <Link href={`/zz-home/a/jobs/${job.id}`} className="block py-5 pr-12">
         <p className="line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</p>
         <p className="mt-2 flex min-w-0 gap-1 text-body-2 whitespace-nowrap text-slate-600">
@@ -168,9 +168,12 @@ export function JobItem({ job, brief = false }: { job: Row; brief?: boolean }) {
         <p className="mt-2 flex items-baseline gap-1.5">
           <span className="shrink-0 text-body-2 text-slate-600">{job.salaryType}</span>
           <span className="truncate text-body-1 font-semibold text-slate-900">{job.salary}</span>
-          <span className={cn("ml-auto shrink-0 pl-2 text-body-2", job.urgent ? "font-semibold text-baro-danger" : "text-slate-600")}>{job.deadline}</span>
         </p>
-        {time && <p className="mt-0.5 text-body-2 font-medium text-slate-700">{time}</p>}
+        {/* 마감은 근무 요일 · 시간 줄 끝에(12/3). 급여 줄 오른쪽 끝에 혼자 떠 있어 눈이 오갔다. 7일 안이면 마감만 빨강 */}
+        <p className="mt-0.5 text-body-2 font-medium text-slate-700">
+          {time && `${time} · `}
+          <span className={cn(job.urgent && "font-semibold text-baro-danger")}>{job.deadline}</span>
+        </p>
         <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-body-3">
           {job.beginner && <span className="rounded-md bg-baro-field px-2 py-1 font-medium text-slate-700">경력 무관</span>}
           {job.workType && <span className="rounded-md bg-baro-field px-2 py-1 font-medium text-slate-700">{job.workType}</span>}
