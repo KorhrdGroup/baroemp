@@ -12,25 +12,25 @@ import { redirect } from "next/navigation";
 import { pointsVisible } from "@/lib/app-shell/points-visible";
 
 export const metadata: Metadata = {
-  title: "내 포인트 | 한평생 바로취업",
+  title: "내 교육포인트 | 한평생 바로취업",
 };
 
 const DATE = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" });
 
 /**
- * 마이페이지 › 내 포인트 (웹 · 앱 공통). 한평생 교육포인트 설계안 v2.2.
+ * 마이페이지 › 내 교육포인트 (웹 · 앱 공통). 한평생 교육포인트 설계안 v2.2.
  * - 휴대폰 인증 전: 인증 카드가 맨 위, "인증하면 받을 포인트"를 보여 준다.
  * - 인증 후: 잔액, 할인 단계까지 남은 포인트, 적립 내역, 30일 안 소멸 예정.
  */
 export default async function MyPointsPage() {
   const user = await requireUser("/mypage/points");
-  // 지금은 앱에서만 보여 준다(웹은 마이페이지로).
+  // 꺼 두었을 때(POINTS_HIDDEN=1)는 마이페이지로 돌려보낸다.
   if (!(await pointsVisible())) redirect("/mypage");
   const summary = await getPointsSummary(user.id).catch(() => null);
   if (!summary) {
     return (
       <div className="mx-auto max-w-3xl px-4.5 pt-10 pb-20 lg:px-8">
-        <EmptyState icon={Coins} title="포인트를 불러오지 못했어요" description="잠시 후 다시 시도해주세요." />
+        <EmptyState icon={Coins} title="교육포인트를 불러오지 못했어요" description="잠시 후 다시 시도해주세요." />
       </div>
     );
   }
@@ -52,9 +52,9 @@ export default async function MyPointsPage() {
   return (
     <div className="draft3-theme page-fill flex flex-1 flex-col">
       <PageHead
-        crumbs={[{ label: "마이페이지", href: "/mypage" }, { label: "내 포인트" }]}
-        title="내 포인트"
-        description="활동하면 쌓이고, 자격증 · 교육 과정을 할인받을 때 써요. 1포인트 = 1원"
+        crumbs={[{ label: "마이페이지", href: "/mypage" }, { label: "내 교육포인트" }]}
+        title="내 교육포인트"
+        description={"활동하면 쌓이고, 자격증 · 교육 과정을 할인받을 때 써요. 1P\u00a0=\u00a01원"}
       />
       <div className="flex-1 bg-baro-page">
         <div className="mx-auto max-w-3xl space-y-5 px-4.5 pt-8 pb-20 lg:px-8">
@@ -63,7 +63,7 @@ export default async function MyPointsPage() {
           <section className="rounded-2xl bg-white p-5 lg:p-6" aria-labelledby="point-balance">
             <div className="flex items-center gap-2 text-body-2 font-semibold text-slate-600">
               <Coins className="size-5 text-amber-500" aria-hidden />
-              <span id="point-balance">지금 쓸 수 있는 포인트</span>
+              <span id="point-balance">지금 쓸 수 있는 교육포인트</span>
             </div>
             <p className="mt-2 text-[2.25rem] leading-tight font-extrabold text-slate-900">
               {summary.balance.toLocaleString("ko-KR")}
@@ -88,7 +88,7 @@ export default async function MyPointsPage() {
                     <b>{(nextGoal.amount - summary.balance).toLocaleString("ko-KR")}P</b> 더 모으면 {nextGoal.label}을 받을 수 있어요.
                   </>
                 ) : (
-                  <>10만 포인트를 넘게 모았어요. 학점은행제 · 자격증 할인을 받을 수 있고, 포인트는 계속 쌓여요.</>
+                  <>교육포인트를 10만P 넘게 모았어요. 학점은행제 · 자격증 할인을 받을 수 있고, 교육포인트는 계속 쌓여요.</>
                 )}
               </p>
             </div>
@@ -103,7 +103,7 @@ export default async function MyPointsPage() {
           {!summary.verified && summary.pendingItems.length > 0 && (
             <section className="rounded-2xl bg-white p-5 lg:p-6" aria-labelledby="point-pending">
               <h2 id="point-pending" className="text-body-1 font-bold text-slate-900">
-                인증하면 바로 받는 포인트
+                인증하면 바로 받는 교육포인트
               </h2>
               <ul className="mt-3 divide-y divide-slate-100">
                 {summary.pendingItems.map((item) => (
@@ -118,7 +118,7 @@ export default async function MyPointsPage() {
 
           <section className="rounded-2xl bg-white p-5 lg:p-6" aria-labelledby="point-how">
             <h2 id="point-how" className="text-body-1 font-bold text-slate-900">
-              포인트 받는 방법
+              교육포인트 받는 방법
             </h2>
             <ul className="mt-3 divide-y divide-slate-100">
               {summary.rules
@@ -135,7 +135,7 @@ export default async function MyPointsPage() {
                 ))}
             </ul>
             <p className="mt-3 text-label-1 leading-relaxed text-slate-500">
-              포인트는 적립한 날부터 1년(휴대폰 인증 축하 포인트는 90일) 동안 쓸 수 있어요. 현금으로 바꾸거나 다른 사람에게 줄 수 없어요.
+              교육포인트는 적립한 날부터 1년(휴대폰 인증 축하 포인트는 90일) 동안 쓸 수 있어요. 현금으로 바꾸거나 다른 사람에게 줄 수 없어요.
             </p>
           </section>
 
@@ -172,7 +172,7 @@ export default async function MyPointsPage() {
           </section>
 
           <p className="text-center text-label-1 text-slate-500">
-            할인권으로 쓰는 기능은 곧 열려요. 지금 모은 포인트는 그대로 쌓여 있어요.
+            할인권으로 쓰는 기능은 곧 열려요. 지금 모은 교육포인트는 그대로 쌓여 있어요.
           </p>
         </div>
       </div>

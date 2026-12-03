@@ -25,22 +25,25 @@ export function PointsCheckIn({ userId }: { userId: string | null }) {
     const run = () => {
       if (running || document.visibilityState !== "visible") return;
       let last: string | null = null;
+      let checkedUnverified: string | null = null;
       try {
         last = localStorage.getItem(key);
+        checkedUnverified = sessionStorage.getItem(key);
       } catch {
         /* 저장소 막힘 */
       }
-      if (last === today()) return;
+      // 미인증 회원은 오늘을 남기지 않아(아래) 웹에서 탭을 오갈 때마다 서버를 부르게 된다.
+      // 같은 탭 · 같은 날에는 한 번만 확인한다(인증하면 인증 직후 서버가 출석을 넣어 주므로 빠지는 출석은 없다).
+      if (last === today() || checkedUnverified === today()) return;
       running = true;
       checkInAction()
         .then(({ granted, verified }) => {
           // 미인증이면 오늘을 기록하지 않는다 — 오늘 인증하면 인증 직후 서버가 출석을 넣고, 다음 방문도 다시 확인한다.
-          if (verified) {
-            try {
-              localStorage.setItem(key, today());
-            } catch {
-              /* 저장소 막힘 */
-            }
+          try {
+            if (verified) localStorage.setItem(key, today());
+            else sessionStorage.setItem(key, today());
+          } catch {
+            /* 저장소 막힘 */
           }
           if (granted > 0) announcePoints(granted, "오늘 출석");
         })

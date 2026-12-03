@@ -1,7 +1,7 @@
 import { AlertTriangle, ChevronDown, Info } from "lucide-react";
 import type { MetricResult } from "@/lib/stats/metrics";
 import { isSmallSample } from "@/lib/stats/judge";
-import { StatsCard } from "@/features/admin/stats-primitives";
+import { Card } from "./kit";
 
 /**
  * 카드 틀. 제목 + 한 줄 설명 + 내용.
@@ -25,22 +25,19 @@ export function StatSection({
   title,
   caption,
   meta,
+  className,
   children,
 }: {
   title: string;
   caption?: string;
   meta?: string;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <StatsCard>
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-body-2 font-bold text-slate-900">{title}</h3>
-        {meta && <span className="shrink-0 text-label-2 text-slate-400">{meta}</span>}
-      </div>
-      {caption && <p className="mt-0.5 text-label-1 text-slate-500">{caption}</p>}
-      <div className="mt-4">{children}</div>
-    </StatsCard>
+    <Card title={title} desc={caption} meta={meta} className={className}>
+      <div>{children}</div>
+    </Card>
   );
 }
 
@@ -60,7 +57,7 @@ export function MetricBlock<T>({
 export function SmallSampleNote({ n }: { n: number }) {
   if (!isSmallSample(n)) return null;
   return (
-    <p className="mt-3 flex items-center gap-1.5 text-label-2 text-slate-400">
+    <p className="mt-3 flex items-center gap-1.5 text-xs text-[#8B95A1]">
       <Info className="size-3.5 shrink-0" />
       아직 사람이 적어(10명 미만) 비율이 크게 흔들려요
     </p>
@@ -70,12 +67,12 @@ export function SmallSampleNote({ n }: { n: number }) {
 /** "자세히 보기" — 경영진은 위쪽만, 실무자는 펼쳐서 본다. 자바스크립트 없이 열고 닫힌다. */
 export function DetailsFold({ label = "자세히 보기", children }: { label?: string; children: React.ReactNode }) {
   return (
-    <details className="group rounded-xl ring-1 ring-slate-200">
-      <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3.5 text-label-1 font-medium text-slate-600 hover:text-slate-900 [&::-webkit-details-marker]:hidden">
+    <details className="group rounded-[14px] border border-[#ECEEF1] bg-white">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-[22px] py-4 text-sm text-[#4E5968] hover:text-[#191F28] [&::-webkit-details-marker]:hidden">
         {label}
         <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
       </summary>
-      <div className="flex flex-col gap-4 border-t border-slate-200 bg-slate-50/60 p-4">{children}</div>
+      <div className="flex flex-col gap-4 rounded-b-[14px] border-t border-[#ECEEF1] bg-[#F6F7F9] p-4">{children}</div>
     </details>
   );
 }

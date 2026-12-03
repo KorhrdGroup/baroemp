@@ -1,130 +1,17 @@
-import { AlertTriangle } from "lucide-react";
-import { cn } from "@/lib/utils";
 import type { AssessmentStats, QuestionDropoffRow } from "@/services/assessment-stats.service";
+import { EmptyLine } from "./stats-primitives";
+import { BigStat, C, Card, Insight, Legend, RankNo, Ring, StackBar, paletteAt, paletteText, pct, fmt } from "./stats/ui/kit";
 
 /**
- * 통계 > 직업진단 화면.
- *
- * 회원 구성 탭과 같은 방식으로 그린다 - 막대는 div 폭이면 충분하고,
- * 라이브러리를 부르지 않으므로 전부 서버에서 렌더된다.
+ * 통계 > 서비스별 > 직업진단.
+ * 완료율 도넛 → 문항별 남은 사람(선 + 목록) → [어느 분류에서 멈췄나 | 1순위로 추천된 직업]
  */
 
-const SCALE = ["#1d4ed8", "#3b82f6", "#93b4f0", "#c7d7f6", "#e6ebf3"];
-
-function Card({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("rounded-xl bg-white p-5 ring-1 ring-slate-200", className)}>{children}</div>;
-}
-
-function CardHead({ title, meta }: { title: string; meta?: string }) {
-  return (
-    <div className="flex items-baseline justify-between">
-      <h3 className="text-label-1 font-bold text-slate-900">{title}</h3>
-      {meta && <span className="text-label-2 text-slate-400">{meta}</span>}
-    </div>
-  );
-}
-
-function Stat({ label, value, unit, caption }: { label: string; value: string; unit?: string; caption?: string }) {
-  return (
-    <Card className="px-4 py-3.5">
-      <p className="text-label-2 text-slate-500">{label}</p>
-      <p className="mt-1.5 flex items-baseline gap-1.5">
-        <span className="text-title-3 font-bold tracking-tight text-slate-900">{value}</span>
-        {unit && <span className="text-label-2 text-slate-500">{unit}</span>}
-      </p>
-      {caption && <p className="mt-2 text-label-2 text-slate-500">{caption}</p>}
-    </Card>
-  );
-}
-
-function Bar({ pct, color, className }: { pct: number; color: string; className?: string }) {
-  return (
-    <span className={cn("block h-2 overflow-hidden rounded-full bg-slate-100", className)}>
-      <span
-        className="block h-full rounded-full"
-        style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: color }}
-      />
-    </span>
-  );
-}
-
-/** 어느 분류에서 멈췄나. 완료 세션은 마지막 분류에 머물러 있어 이탈에서 뺀다. */
-function SectionDropoff({ rows }: { rows: AssessmentStats["sectionProgress"] }) {
-  const max = Math.max(...rows.map((r) => r.droppedCount), 1);
-  const total = rows.reduce((s, r) => s + r.droppedCount, 0);
-
-  return (
-    <Card>
-      <CardHead title="어느 분류에서 멈췄나" meta={`미완료 ${total}건`} />
-      {total === 0 ? (
-        <p className="py-10 text-center text-label-1 text-slate-400">미완료 세션이 없습니다.</p>
-      ) : (
-        <div className="mt-4 flex flex-col gap-3">
-          {rows.map((row, i) => (
-            <div key={row.label}>
-              <div className="mb-1.5 flex justify-between text-label-1 text-slate-600">
-                <span>{row.label}</span>
-                <span className="font-bold text-slate-900">{row.droppedCount}건</span>
-              </div>
-              <Bar pct={(row.droppedCount / max) * 100} color={SCALE[Math.min(i, SCALE.length - 1)]} />
-            </div>
-          ))}
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function RecommendationRanking({ rows }: { rows: AssessmentStats["recommendations"] }) {
-  const max = Math.max(...rows.map((r) => r.count), 1);
-  const total = rows.reduce((s, r) => s + r.count, 0);
-
-  return (
-    <Card>
-      <CardHead title="1순위로 추천된 직업" meta={`완료 ${total}건`} />
-      {rows.length === 0 ? (
-        <p className="py-10 text-center text-label-1 text-slate-400">데이터가 없습니다.</p>
-      ) : (
-        <ul className="mt-2">
-          {rows.map((row, i) => (
-            <li
-              key={row.occupationName}
-              className={cn(
-                "flex items-center gap-3 py-2",
-                i !== rows.length - 1 && "border-b border-slate-100",
-              )}
-            >
-              <span
-                className={cn(
-                  "w-5 text-label-2 font-bold",
-                  i === 0 ? "text-brand-blue-600" : "text-slate-400",
-                )}
-              >
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <span
-                className={cn(
-                  "min-w-0 flex-1 truncate text-label-1",
-                  i === 0 ? "font-medium text-slate-900" : "text-slate-600",
-                )}
-              >
-                {row.occupationName}
-                {/* 이 직업을 받은 사람들이 어느 연령대인지가 콘텐츠를 고를 근거가 된다. */}
-                {row.topAgeGroup && <span className="ml-1.5 text-label-2 text-slate-400">{row.topAgeGroup}</span>}
-              </span>
-              <span className="w-12 shrink-0 text-right text-label-2 text-slate-400">{row.avgScore}점</span>
-              <Bar
-                pct={(row.count / max) * 100}
-                color={i === 0 ? "#1d4ed8" : "#93b4f0"}
-                className="w-[70px] shrink-0"
-              />
-              <span className="w-6 text-right text-label-1 font-bold text-slate-900">{row.count}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
-  );
+/** 위쪽 끝을 보기 좋은 수로 (11 → 12, 37 → 40) */
+function niceMax(n: number): number {
+  if (n <= 4) return 4;
+  const step = n <= 20 ? 4 : n <= 60 ? 10 : n <= 200 ? 50 : 100;
+  return Math.ceil(n / step) * step;
 }
 
 /**
@@ -133,108 +20,212 @@ function RecommendationRanking({ rows }: { rows: AssessmentStats["recommendation
  */
 function QuestionDropoff({ rows, worst }: { rows: QuestionDropoffRow[]; worst: QuestionDropoffRow | null }) {
   const first = rows[0]?.answeredCount ?? 0;
+  if (rows.length === 0) {
+    return (
+      <Card title="문항별 남은 사람">
+        <EmptyLine text="이 기간 진단 응답이 없어요." />
+      </Card>
+    );
+  }
+  const max = niceMax(Math.max(...rows.map((r) => r.answeredCount), 1));
+  const last = Math.max(rows.length - 1, 1);
+  const xAt = (i: number) => (i / last) * 100;
+  const yAt = (n: number) => 100 - (n / max) * 100;
+  const pts = rows.map((r, i) => `${xAt(i) * 10},${yAt(r.answeredCount) * 2}`).join(" ");
+  const worstIdx = worst ? rows.findIndex((r) => r.orderIndex === worst.orderIndex) : -1;
+  const ticks = [max, (max * 3) / 4, max / 2, max / 4, 0];
+  // 문항이 1개뿐이면 last 가 1 이어도 rows[1] 이 없다 - 있는 문항 번호만 눈금으로 쓴다.
+  const xTicks = [...new Set([0, Math.round(last / 4), Math.round(last / 2), Math.round((last * 3) / 4), last])].filter(
+    (i) => i < rows.length,
+  );
 
   return (
-    <Card className="xl:col-span-2">
-      <CardHead
-        title="문항별 남은 사람"
-        meta={rows.length > 0 ? `첫 문항 ${first}명 기준 · 회색은 프로필로 대체되는 문항` : undefined}
-      />
-      {rows.length === 0 ? (
-        <p className="py-10 text-center text-label-1 text-slate-400">데이터가 없습니다.</p>
-      ) : (
-        <>
-          {worst && (
-            <div className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-label-1 text-amber-800">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              <span>
-                <b>{worst.orderIndex + 1}번 “{worst.questionText}”</b>에서 앞 문항의 {worst.retentionPercent}%만
-                남았습니다. 손볼 곳이 하나라면 여기입니다.
-              </span>
+    <Card title="문항별 남은 사람" desc={`첫 문항 ${fmt(first)}명 기준 · 회색 점은 프로필로 대체되는 문항`}>
+      {worst && (
+        <Insight tone="amber">
+          ⚠ <b>{worst.orderIndex + 1}번 “{worst.questionText}”</b>에서 앞 문항의 {worst.retentionPercent}%만 남았어요. 손볼 곳이
+          하나라면 여기.
+        </Insight>
+      )}
+      <div>
+        <div className="relative mt-2 ml-7 h-[200px]">
+          <div className="absolute inset-0 flex flex-col justify-between">
+            {ticks.map((y) => (
+              <div key={y} className="relative border-t border-dashed border-[#ECEEF1]">
+                <span className="absolute -top-[7px] -left-7 text-[10px] text-[#8B95A1]">{Math.round(y)}</span>
+              </div>
+            ))}
+          </div>
+          <svg viewBox="0 0 1000 200" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
+            <polygon points={`0,200 ${pts} 1000,200`} fill="rgba(37,99,235,.10)" />
+            <polyline points={pts} fill="none" stroke={C.blue} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          </svg>
+          {rows.map((r, i) => {
+            const hot = i === worstIdx;
+            return (
+              <div
+                key={r.orderIndex}
+                title={`${r.orderIndex + 1}. ${r.questionText} · ${fmt(r.answeredCount)}명`}
+                className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white"
+                style={{
+                  left: `${xAt(i)}%`,
+                  top: `${yAt(r.answeredCount)}%`,
+                  width: hot ? 14 : 8,
+                  height: hot ? 14 : 8,
+                  background: hot ? C.amber : r.isSkippable ? "#C9CFD8" : C.blue,
+                  boxShadow: hot ? `0 0 0 1px ${C.amber}` : undefined,
+                }}
+              />
+            );
+          })}
+          {worst && worstIdx >= 0 && (
+            <div
+              className="absolute -translate-x-1/2 rounded-md px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-white"
+              style={{
+                left: `${Math.min(Math.max(xAt(worstIdx), 6), 94)}%`,
+                top: `calc(${yAt(rows[worstIdx].answeredCount)}% - 30px)`,
+                background: C.amber,
+              }}
+            >
+              {worst.orderIndex + 1}번 · {worst.retentionPercent}%
             </div>
           )}
-          <ul className="mt-3">
-            {rows.map((row, i) => {
-              const isWorst = worst?.orderIndex === row.orderIndex;
-              return (
-                <li
-                  key={row.orderIndex}
-                  className={cn(
-                    "flex items-center gap-3 py-1.5",
-                    i !== rows.length - 1 && "border-b border-slate-100",
-                  )}
-                >
-                  <span className="w-6 shrink-0 text-label-2 text-slate-400">{row.orderIndex + 1}</span>
-                  <span
-                    title={row.questionText}
-                    className={cn(
-                      "min-w-0 flex-1 truncate text-label-1",
-                      isWorst ? "font-medium text-amber-800" : row.isSkippable ? "text-slate-400" : "text-slate-600",
-                    )}
-                  >
-                    {row.questionText}
-                    {/* 응답 수가 적은 이유가 이탈이 아니라 생략이라는 걸 표시해야 오독하지 않는다. */}
-                    {row.isSkippable && (
-                      <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-label-2 text-slate-500">
-                        프로필로 대체
-                      </span>
-                    )}
-                  </span>
-                  <Bar
-                    pct={first > 0 ? (row.answeredCount / first) * 100 : 0}
-                    color={isWorst ? "#f59e0b" : row.isSkippable ? "#e6ebf3" : "#93b4f0"}
-                    className="w-[120px] shrink-0"
-                  />
-                  <span className="w-8 shrink-0 text-right text-label-1 font-bold text-slate-900">
-                    {row.answeredCount}
-                  </span>
-                  <span
-                    className={cn(
-                      "w-12 shrink-0 text-right text-label-2",
-                      !row.isSkippable && row.retentionPercent < 90 ? "text-amber-700" : "text-slate-400",
-                    )}
-                  >
-                    {row.isSkippable ? "-" : `${row.retentionPercent}%`}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+        </div>
+        <div className="relative mt-1 ml-7 h-3 text-[10px] text-[#8B95A1]">
+          {xTicks.map((i) => (
+            <span key={i} className="absolute -translate-x-1/2" style={{ left: `${xAt(i)}%` }}>
+              {rows[i].orderIndex + 1}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="mt-2 grid gap-x-7 [grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))]">
+        {rows.map((r) => {
+          const isWorst = worst?.orderIndex === r.orderIndex;
+          const rate = r.isSkippable ? null : r.retentionPercent;
+          return (
+            <div
+              key={r.orderIndex}
+              className="grid grid-cols-[22px_minmax(0,1fr)_28px_44px] items-center gap-2.5 border-b border-[#F2F4F6] py-2 text-[13px]"
+            >
+              <span className="text-[11px] text-[#B0B8C1]">{r.orderIndex + 1}</span>
+              <span
+                title={r.questionText}
+                className="truncate"
+                style={{ color: isWorst ? "#C2410C" : r.isSkippable ? C.ghost : C.ink, fontWeight: isWorst ? 700 : 400 }}
+              >
+                {r.questionText}
+              </span>
+              <span className="text-right font-semibold tabular-nums">{fmt(r.answeredCount)}</span>
+              <span
+                className="text-right text-[11px] font-semibold tabular-nums"
+                style={{ color: rate === null ? "#D1D6DB" : rate < 90 ? "#C2410C" : C.green }}
+              >
+                {rate === null ? "—" : `${rate}%`}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+/** 어느 분류에서 멈췄나. 완료 세션은 마지막 분류에 머물러 있어 이탈에서 뺀다. */
+function SectionDropoff({ rows }: { rows: AssessmentStats["sectionProgress"] }) {
+  const total = rows.reduce((s, r) => s + r.droppedCount, 0);
+  return (
+    <Card title="어느 분류에서 멈췄나" meta={`미완료 ${fmt(total)}건`}>
+      {total === 0 ? (
+        <EmptyLine text="중간에 멈춘 진단이 없어요." />
+      ) : (
+        <>
+          <StackBar
+            height={36}
+            parts={rows.map((r, i) => ({
+              n: r.droppedCount,
+              bg: paletteAt(i),
+              fg: paletteText(i),
+              label: r.droppedCount / total >= 0.25 ? `${r.label} ${fmt(r.droppedCount)}` : "",
+            }))}
+          />
+          <Legend items={rows.map((r, i) => ({ name: r.label, n: r.droppedCount, bg: paletteAt(i), share: `${pct(r.droppedCount, total)}%` }))} />
         </>
       )}
     </Card>
   );
 }
 
-export function AssessmentStatsView({ data, days }: { data: AssessmentStats; days: number }) {
+function RecommendationRanking({ rows }: { rows: AssessmentStats["recommendations"] }) {
+  const total = rows.reduce((s, r) => s + r.count, 0);
+  const max = Math.max(...rows.map((r) => r.count), 1);
+  // 칸 수: 최다 건수만큼(4~10칸). 많으면 비율로 채운다.
+  const blocks = Math.min(Math.max(max, 4), 10);
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="진단 시작" value={String(data.startedCount)} unit="건" caption={`최근 ${days}일`} />
-        <Stat label="진단 완료" value={String(data.completedCount)} unit="건" />
-        <Stat
-          label="완료율"
-          value={String(data.completionRatePercent)}
-          unit="%"
-          caption={`${data.startedCount - data.completedCount}건이 중간에 멈춤`}
-        />
-        <Stat
-          label="평균 소요"
-          value={data.avgMinutes > 0 ? String(data.avgMinutes) : "-"}
-          unit="분"
-          caption={
-            data.durationSampleCount > 0
-              ? `중앙값 ${data.medianMinutes}분 · 표본 ${data.durationSampleCount}건`
-              : "완료 건이 없습니다"
-          }
-        />
-      </div>
+    <Card title="1순위로 추천된 직업" meta={`완료 ${fmt(total)}건`}>
+      {rows.length === 0 ? (
+        <EmptyLine text="이 기간 진단을 마친 사람이 없어요." />
+      ) : (
+        <div className="flex flex-col gap-3">
+          {rows.map((r, i) => {
+            const filled = Math.round((r.count / max) * blocks);
+            return (
+              <div key={r.occupationName} className="grid grid-cols-[24px_minmax(0,1fr)_120px_24px] items-center gap-2.5 text-[13px]">
+                <RankNo i={i} />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate font-semibold">{r.occupationName}</span>
+                  {/* 이 직업을 받은 사람들이 어느 연령대인지가 콘텐츠를 고를 근거가 된다. */}
+                  <span className="text-[11px] text-[#8B95A1]">{[r.topAgeGroup, `${r.avgScore}점`].filter(Boolean).join(" · ")}</span>
+                </span>
+                <div className="flex gap-[3px]">
+                  {Array.from({ length: blocks }, (_, k) => (
+                    <span
+                      key={k}
+                      className="h-3.5 flex-1 rounded-[3px]"
+                      style={{ background: k < filled ? (i < 2 ? C.blue : C.blueL) : C.track }}
+                    />
+                  ))}
+                </div>
+                <b className="text-right tabular-nums">{fmt(r.count)}</b>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
 
-      <div className="grid gap-4 xl:grid-cols-2">
+export function AssessmentStatsView({ data, days }: { data: AssessmentStats; days: number }) {
+  const stopped = data.startedCount - data.completedCount;
+  return (
+    <div className="flex flex-col gap-5">
+      <section className="grid items-center gap-8 rounded-2xl border border-[#ECEEF1] bg-white p-6 sm:grid-cols-[auto_minmax(0,1fr)]">
+        <Ring value={data.completionRatePercent} label="완료율" />
+        <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]">
+          <BigStat label="진단 시작" value={data.startedCount} unit="건" note={`최근 ${days}일`} />
+          <BigStat
+            label="진단 완료"
+            value={data.completedCount}
+            unit="건"
+            color={C.blue}
+            note={stopped > 0 ? `${fmt(stopped)}건이 중간에 멈춤` : "멈춘 진단 없음"}
+            noteColor={stopped > 0 ? C.red : C.faint}
+          />
+          <BigStat
+            label="평균 소요"
+            value={data.avgMinutes > 0 ? data.avgMinutes : "—"}
+            unit={data.avgMinutes > 0 ? "분" : undefined}
+            note={
+              data.durationSampleCount > 0 ? `중앙값 ${data.medianMinutes}분 · 표본 ${fmt(data.durationSampleCount)}건` : "완료 건이 없어요"
+            }
+          />
+        </div>
+      </section>
+      <QuestionDropoff rows={data.questionDropoff} worst={data.worstDropoff} />
+      <div className="grid items-start gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))]">
         <SectionDropoff rows={data.sectionProgress} />
-        {/* 오른쪽 칸. 왼쪽의 이탈과 나란히 놓아 "어디서 새고, 무엇이 나오나"가 한 줄에서 읽힌다. */}
         <RecommendationRanking rows={data.recommendations} />
-        <QuestionDropoff rows={data.questionDropoff} worst={data.worstDropoff} />
       </div>
     </div>
   );

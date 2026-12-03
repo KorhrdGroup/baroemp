@@ -51,7 +51,8 @@ export async function getJobStats(): Promise<JobStats> {
     totalApplyClicks: rows.reduce((s, r) => s + r.applyClickCount, 0),
     // 순방문자 순으로 이미 정렬돼 온다. 조회수 총합은 한 사람의 연타에 부풀어 순위 기준으로 쓰지 않는다.
     topJobs: rows.slice(0, JOB_RANKING_TOP_N),
-    byCategory: report.byCategory.slice(0, JOB_RANKING_TOP_N),
+    // 자르지 않고 다 넘긴다 - 화면이 6번째부터 "기타"로 묶어야 비율 바탕이 전체가 된다.
+    byCategory: report.byCategory,
     byRegion: report.byRegion,
     error: report.error,
   };

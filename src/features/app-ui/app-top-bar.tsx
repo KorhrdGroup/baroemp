@@ -22,7 +22,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/cover-letter/, "자기소개서"],
   [/^\/assessment/, "직업진단"],
   [/^\/consulting/, "취업 상담"],
-  [/^\/mypage\/points/, "내 포인트"],
+  [/^\/mypage\/points/, "내 교육포인트"],
   [/^\/mypage\//, "마이"],
   [/^\/login/, "로그인"],
   [/^\/signup/, "회원가입"],

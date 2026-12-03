@@ -43,22 +43,24 @@ export default async function AdminStatsPage({
   const subtitle = active.tab === "services" ? activeSub.subtitle : activeTab.subtitle;
 
   return (
-    <div className="space-y-4">
+    <div className="flex max-w-[1360px] flex-col gap-5 text-[#191F28]">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-title-3 font-bold text-slate-900">통계</h1>
-          <p className="mt-1 text-label-1 text-slate-500">{subtitle}</p>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold tracking-tight">통계</h1>
+          <p className="text-sm text-[#6B7684]">{subtitle}</p>
         </div>
         {periodApplies && (
           // 기간을 바꿔도 보던 탭(· 웹/앱 선택)에 머문다.
-          <div className="flex gap-1 rounded-lg bg-slate-100 p-1">
+          <div className="flex rounded-[10px] bg-[#EEF0F3] p-[3px] text-[13px]">
             {PERIODS.map((p) => (
               <Link
                 key={p}
                 href={statsHref(active.tab, p, active.sub, source)}
                 className={cn(
-                  "rounded-md px-3 py-1.5 text-label-2 font-medium transition-colors",
-                  p === days ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700",
+                  "rounded-lg px-3.5 py-[7px] transition-colors",
+                  p === days
+                    ? "bg-white font-semibold text-[#191F28] shadow-[0_1px_2px_rgba(0,0,0,.08)]"
+                    : "text-[#6B7684] hover:text-[#191F28]",
                 )}
               >
                 {p}일
@@ -68,16 +70,16 @@ export default async function AdminStatsPage({
         )}
       </div>
 
-      <nav className="flex flex-wrap gap-1 border-b border-slate-200">
+      <nav className="flex flex-wrap gap-1 border-b border-[#E5E8EB]">
         {STATS_TABS.map((t) => (
           <Link
             key={t.key}
             href={statsHref(t.key, days, active.sub)}
             className={cn(
-              "-mb-px border-b-2 px-4 py-2.5 text-label-1 font-medium transition-colors",
+              "-mb-px border-b-2 px-4 py-3 text-[15px] whitespace-nowrap transition-colors",
               t.key === active.tab
-                ? "border-brand-blue-500 text-brand-blue-600"
-                : "border-transparent text-slate-500 hover:text-slate-800",
+                ? "border-[#2563EB] font-bold text-[#2563EB]"
+                : "border-transparent font-medium text-[#6B7684] hover:text-[#191F28]",
             )}
           >
             {t.label}
@@ -85,7 +87,7 @@ export default async function AdminStatsPage({
         ))}
       </nav>
 
-      <div className="pt-2">
+      <div>
         {active.tab === "members" && <MembersTab days={days} />}
         {active.tab === "sales" && <SalesTab days={days} />}
         {active.tab === "patterns" && <PatternsTab days={days} source={source} />}

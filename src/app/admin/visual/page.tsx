@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
-import { MemberJourneyTree } from "@/features/admin/member-journey-tree";
+import { MemberJourneyView } from "@/features/admin/member-journey-view";
 import { InterestBubbles } from "@/features/admin/interest-bubbles";
 import { getInterestKeywords } from "@/services/interest-keywords.service";
-import { JobTree } from "@/features/admin/job-tree";
+import { JobMap } from "@/features/admin/job-map";
 import { getJobTree } from "@/services/job-tree.service";
 import { getMemberJourney } from "@/services/member-journey.service";
 import { cn } from "@/lib/utils";
@@ -17,15 +17,15 @@ export const metadata: Metadata = {
 
 /*
   관리자 > 시각화. 숫자 표(통계)와 따로, 그림으로 한눈에 보는 화면을 모은다.
-  - 회원 여정: 회원마다 어디까지 왔는지(가입 → 진단 → 이력서 → 지원 → 상담) 트리로.
-  - 관심 키워드: 검색어 · 본 직종 · 지역 · 지원금 버블, 누르면 함께 본 것 연결망.
-  - 공고 현황: 모집 중 공고를 직종 → 지역으로, 출처(고용24 · 사회복지시설)별로.
+  - 회원 여정: 회원마다 어디까지 왔는지(가입 → 진단 → 이력서 → 지원 → 상담) — 단계별 · 가입 주차별 전환과 회원 목록.
+  - 관심 키워드: 검색어 · 본 직종 · 지역 · 지원금 낱말 구름, 누르면 함께 본 키워드.
+  - 공고 현황: 모집 중 공고를 시 · 도 지도로, 지역을 누르면 직종별로. 출처(고용24 · 사회복지시설)로 거른다.
 */
 
 const VIEWS = [
   { key: "journey", label: "회원 여정", subtitle: "회원마다 어디까지 왔는지 — 가입 → 진단 → 이력서 → 지원 → 상담 (누적)" },
-  { key: "interest", label: "관심 키워드", subtitle: "사람들이 무엇을 찾고 보는지 — 검색어 · 본 직종 · 지역 · 지원금 (버블 크기 = 사람 수)" },
-  { key: "jobs", label: "공고 현황", subtitle: "지금 모집 중인 공고 — 직종 → 지역 (고용24 · 사회복지시설)" },
+  { key: "interest", label: "관심 키워드", subtitle: "사람들이 무엇을 찾고 보는지 — 검색어 · 본 직종 · 지역 · 지원금 (글자 크기 = 사람 수)" },
+  { key: "jobs", label: "공고 현황", subtitle: "지금 모집 중인 공고 — 지역 → 직종 (고용24 · 사회복지시설)" },
 ] as const;
 
 const PERIODS = [7, 30, 90] as const;
@@ -51,7 +51,7 @@ async function JourneyView() {
     },
   );
   if (!result.data) return <LoadError message={result.error ?? "알 수 없는 오류"} />;
-  return <MemberJourneyTree data={result.data} />;
+  return <MemberJourneyView data={result.data} />;
 }
 
 async function InterestView({ days }: { days: number }) {
@@ -76,7 +76,7 @@ async function JobsView() {
     },
   );
   if (!result.data) return <LoadError message={result.error ?? "알 수 없는 오류"} />;
-  return <JobTree cells={result.data} />;
+  return <JobMap cells={result.data} />;
 }
 
 export default async function AdminVisualPage({ searchParams }: { searchParams: Promise<{ view?: string; period?: string }> }) {
@@ -88,21 +88,23 @@ export default async function AdminVisualPage({ searchParams }: { searchParams: 
   const current = VIEWS.find((v) => v.key === active)!;
 
   return (
-    <div className="space-y-4">
+    <div className="flex max-w-[1360px] flex-col gap-5 text-[#191F28]">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-title-3 font-bold text-slate-900">시각화</h1>
-          <p className="mt-1 text-label-1 text-slate-500">{current.subtitle}</p>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold tracking-tight">시각화</h1>
+          <p className="text-sm text-[#6B7684]">{current.subtitle}</p>
         </div>
         {active === "interest" && (
-          <div className="flex gap-1 rounded-lg bg-slate-100 p-1">
+          <div className="flex rounded-[10px] bg-[#EEF0F3] p-[3px] text-[13px]">
             {PERIODS.map((p) => (
               <Link
                 key={p}
                 href={`/admin/visual?view=interest&period=${p}`}
                 className={cn(
-                  "rounded-md px-3 py-1.5 text-label-2 font-medium",
-                  p === days ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700",
+                  "rounded-lg px-3.5 py-[7px] transition-colors",
+                  p === days
+                    ? "bg-white font-semibold text-[#191F28] shadow-[0_1px_2px_rgba(0,0,0,.08)]"
+                    : "text-[#6B7684] hover:text-[#191F28]",
                 )}
               >
                 {p}일
@@ -111,21 +113,23 @@ export default async function AdminVisualPage({ searchParams }: { searchParams: 
           </div>
         )}
       </div>
-      <nav className="flex flex-wrap gap-1 border-b border-slate-200">
+      <nav className="flex flex-wrap gap-1 border-b border-[#E5E8EB]">
         {VIEWS.map((v) => (
           <Link
             key={v.key}
             href={`/admin/visual?view=${v.key}`}
             className={cn(
-              "-mb-px border-b-2 px-4 py-2.5 text-label-1 font-medium transition-colors",
-              v.key === active ? "border-brand-blue-500 text-brand-blue-600" : "border-transparent text-slate-500 hover:text-slate-800",
+              "-mb-px border-b-2 px-4 py-3 text-[15px] whitespace-nowrap transition-colors",
+              v.key === active
+                ? "border-[#2563EB] font-bold text-[#2563EB]"
+                : "border-transparent font-medium text-[#6B7684] hover:text-[#191F28]",
             )}
           >
             {v.label}
           </Link>
         ))}
       </nav>
-      <div className="pt-2">
+      <div>
         {active === "journey" && <JourneyView />}
         {active === "interest" && <InterestView days={days} />}
         {active === "jobs" && <JobsView />}

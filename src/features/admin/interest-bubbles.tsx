@@ -1,109 +1,173 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Loader2, X } from "lucide-react";
-import { cn } from "@/lib/utils";
 import type { InterestKeyword, InterestKind } from "@/services/interest-keywords.service";
 import { loadInterestRelatedAction } from "./interest-actions";
 
 /*
-  관리자 > 시각화 > 관심 키워드.
-  왼쪽: 관심 둔 사람 수만큼 커지는 버블(공공데이터포털 키워드 버블처럼). 색은 종류(검색어 · 직종 · 지역 · 지원금).
-  버블을 누르면 오른쪽에 "이 말에 관심 둔 사람들이 함께 본 것" 연결망(가운데 노드 + 둘레 노드).
+  관리자 > 시각화 > 관심 키워드. 2026-12-03 디자인 시안(KeywordWordcloud) 기준.
+  왼쪽: 관심 둔 사람 수만큼 글자가 커지는 낱말 구름. 색은 종류(본 직종 · 검색어 · 지역 · 지원금).
+  낱말을 누르면 오른쪽에 "이 말에 관심 둔 사람들이 함께 본 것"과 사람 수 막대, 구름에서는 그것들만 진하게.
+  아무것도 안 골랐을 때 오른쪽은 많이 찾은 키워드 10개.
 */
 
-const KIND_META: Record<InterestKind, { label: string; fill: string; text: string; chip: string }> = {
-  occupation: { label: "본 직종", fill: "#6d5bd0", text: "#0f172a", chip: "bg-violet-50 text-violet-700 border-violet-200" },
-  search: { label: "검색어", fill: "#2f6fe4", text: "#0f172a", chip: "bg-blue-50 text-blue-700 border-blue-200" },
-  region: { label: "지역", fill: "#14a37f", text: "#0f172a", chip: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  support: { label: "지원금", fill: "#f0a020", text: "#0f172a", chip: "bg-amber-50 text-amber-700 border-amber-200" },
+const FONT = '"Pretendard Variable", Pretendard, system-ui, sans-serif';
+
+const KINDS: Record<InterestKind, { label: string; deep: string; mid: string; bg: string; border: string }> = {
+  occupation: { label: "본 직종", deep: "#5B3FD0", mid: "#8468E0", bg: "#F3F0FF", border: "#DCD3FB" },
+  search: { label: "검색어", deep: "#1F5FE0", mid: "#4C84F0", bg: "#EEF4FF", border: "#CFDDFB" },
+  region: { label: "지역", deep: "#0E8462", mid: "#2BA57F", bg: "#EAF8F2", border: "#C6EBDC" },
+  support: { label: "지원금", deep: "#C76A06", mid: "#DE8A24", bg: "#FFF5E8", border: "#F8DDB7" },
 };
 const KIND_ORDER: InterestKind[] = ["occupation", "search", "region", "support"];
 
-const W = 760;
-const H = 540;
+const HEIGHT = 600;
+const MAX_FONT = 68;
 
-interface Bubble {
-  k: InterestKeyword;
+interface Placed {
   x: number;
   y: number;
-  r: number;
+  fs: number;
+  cfs: number;
+}
+
+const idOf = (k: { kind: InterestKind; key: string }) => `${k.kind}:${k.key}`;
+
+/** 같은 글자면 같은 자리에서 나선을 시작하게 하는 작은 난수 */
+function seeded(text: string): number {
+  let s = 11;
+  for (const ch of text) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
+  s = (s * 1664525 + 1013904223) >>> 0;
+  return s / 4294967296;
 }
 
 /**
- * 큰 것부터 가운데에서 나선을 그리며 겹치지 않는 자리를 찾는다.
- * 크기는 사람 수에 비례하되, 모든 버블 넓이의 합이 그림판의 약 55% 가 되게 맞춘다(개수가 많아도 다 들어가게).
+ * 큰 낱말부터 가운데에서 나선을 그리며 겹치지 않는 자리를 찾는다(글자 상자끼리 충돌 검사).
+ * 글자 크기는 사람 수의 제곱근에 비례 - 1명과 9명이 9배가 아니라 3배 차이로 보여 작은 것도 읽힌다.
  */
-function packBubbles(items: InterestKeyword[]): Bubble[] {
-  if (items.length === 0) return [];
-  const sorted = [...items].sort((a, b) => b.people - a.people || b.hits - a.hits);
-  const weights = sorted.map((k) => 1 + k.people);
-  const sum = weights.reduce((acc, w) => acc + w, 0);
-  const scale = Math.sqrt((W * H * 0.55) / (Math.PI * sum));
-  const placed: Bubble[] = [];
-  for (let i = 0; i < sorted.length; i++) {
-    const k = sorted[i];
-    let r = Math.min(95, Math.max(16, Math.sqrt(weights[i]) * scale));
-    let found: Bubble | null = null;
-    // 자리가 없으면 조금씩 줄여 다시 찾는다.
-    for (let attempt = 0; attempt < 4 && !found; attempt++, r *= 0.85) {
-      for (let theta = 0; theta < 220 && !found; theta += 0.12) {
-        const dist = 3 * theta;
-        const x = W / 2 + Math.cos(theta) * dist;
-        const y = H / 2 + Math.sin(theta) * dist * 0.75;
-        if (x - r < 2 || x + r > W - 2 || y - r < 2 || y + r > H - 2) continue;
-        if (placed.every((p) => Math.hypot(p.x - x, p.y - y) >= p.r + r + 3)) found = { k, x, y, r };
+function computeLayout(items: InterestKeyword[], W: number, H: number, minC: number, maxC: number): Record<string, Placed> {
+  const ctx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
+  if (!ctx || W <= 0 || H <= 0) return {};
+  const scale = Math.min(1, W / 860);
+  const minF = Math.round(14 * Math.max(0.85, scale));
+  const maxF = Math.round(MAX_FONT * scale);
+  const size = (c: number) => {
+    // 모두 같은 수(초기엔 다 1명)면 작은 쪽 크기로 - 중간 크기면 칸에 다 안 들어가 많이 빠진다.
+    const t = maxC === minC ? 0.2 : Math.sqrt((c - minC) / (maxC - minC));
+    return Math.round(minF + (maxF - minF) * t);
+  };
+
+  const sorted = [...items].sort((a, b) => b.people - a.people || b.label.length - a.label.length);
+  const placed: { x: number; y: number; w: number; h: number }[] = [];
+  const out: Record<string, Placed> = {};
+  const ex = Math.max(1, W / H);
+
+  for (const w of sorted) {
+    const fs = size(w.people);
+    const cfs = Math.max(10, Math.round(fs * 0.36));
+    ctx.font = `${fs >= 34 ? 800 : 700} ${fs}px ${FONT}`;
+    let bw = ctx.measureText(w.label).width + 8;
+    ctx.font = `600 ${cfs}px ${FONT}`;
+    bw += ctx.measureText(String(w.people)).width + 3;
+    const bh = fs + 4;
+    const r0 = seeded(idOf(w)) * Math.PI * 2;
+
+    for (let t = 0; t < 16000; t++) {
+      const a = t * 0.12 + r0;
+      const r = t * 0.06;
+      const x = W / 2 + Math.cos(a) * r * ex * 0.9 - bw / 2;
+      const y = H / 2 + Math.sin(a) * r * 0.9 - bh / 2;
+      if (x < 6 || y < 6 || x + bw > W - 6 || y + bh > H - 6) continue;
+      const p = 2;
+      const hit = placed.some((q) => x < q.x + q.w + p && x + bw + p > q.x && y < q.y + q.h + p && y + bh + p > q.y);
+      if (!hit) {
+        placed.push({ x, y, w: bw, h: bh });
+        out[idOf(w)] = { x: Math.round(x), y: Math.round(y), fs, cfs };
+        break;
       }
     }
-    if (found) placed.push(found);
   }
-  return placed;
-}
-
-/** 버블 안 글자 크기: 원이 클수록 크게. */
-function fontFor(r: number): number {
-  return Math.max(11, Math.min(20, Math.round(r / 3.2)));
-}
-
-/** 버블 안 글자: 괄호 설명은 빼고(전체 이름은 마우스를 올리면 보인다), 원 지름의 80% 안에 들어가게 줄인다. */
-function short(label: string, r: number, fontSize = fontFor(r)): string {
-  const base = label.replace(/\([^)]*\)/g, "").trim() || label;
-  const max = Math.max(2, Math.floor((r * 2 * 0.8) / fontSize));
-  return base.length > max ? `${base.slice(0, max - 1)}…` : base;
+  return out;
 }
 
 export function InterestBubbles({ data, days }: { data: InterestKeyword[]; days: number }) {
-  const [kinds, setKinds] = useState<Set<InterestKind>>(new Set(KIND_ORDER));
+  const [off, setOff] = useState<Partial<Record<InterestKind, boolean>>>({});
   const [selected, setSelected] = useState<InterestKeyword | null>(null);
   const [related, setRelated] = useState<InterestKeyword[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  const [pos, setPos] = useState<Record<string, Placed>>({});
+  // 위치를 계산한 낱말 목록. 종류를 켜고 끈 직후 위치가 아직 옛것일 때 "생략" 수를 세지 않으려고 둔다.
+  const [laidOut, setLaidOut] = useState<InterestKeyword[] | null>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
   const [pending, startTransition] = useTransition();
+  const boxRef = useRef<HTMLDivElement>(null);
 
-  const shownItems = useMemo(() => data.filter((k) => kinds.has(k.kind)), [data, kinds]);
-  const bubbles = useMemo(() => packBubbles(shownItems), [shownItems]);
-  const omitted = shownItems.length - bubbles.length;
+  const visible = useMemo(() => data.filter((k) => !off[k.kind]), [data, off]);
+  // 글자 크기 눈금은 종류를 꺼도 그대로(끄고 켤 때 다른 낱말 크기가 출렁이지 않게).
+  const [minC, maxC] = useMemo(() => {
+    const cs = data.map((k) => k.people);
+    return cs.length ? [Math.min(...cs), Math.max(...cs)] : [1, 1];
+  }, [data]);
   const countByKind = useMemo(() => {
     const m = new Map<InterestKind, number>();
     for (const k of data) m.set(k.kind, (m.get(k.kind) ?? 0) + 1);
     return m;
   }, [data]);
+  const topList = useMemo(() => [...visible].sort((a, b) => b.people - a.people || b.hits - a.hits).slice(0, 10), [visible]);
+  const relatedIds = useMemo(() => new Set(related.map(idOf)), [related]);
 
-  function toggle(kind: InterestKind) {
-    setKinds((prev) => {
-      const next = new Set(prev);
-      if (next.has(kind)) next.delete(kind);
-      else next.add(kind);
-      return next.size === 0 ? new Set(KIND_ORDER) : next;
+  // 데이터가 0건이면 구름 칸이 없어 감시를 못 건다 - 0건 → 있음으로 바뀔 때 다시 건다.
+  const hasData = data.length > 0;
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ro = new ResizeObserver(([e]) => {
+      const next = { w: e.contentRect.width, h: e.contentRect.height };
+      // 창을 끌어 크기를 바꾸는 동안 매번 다시 배치하면 버벅인다 - 멈춘 뒤 한 번만.
+      clearTimeout(timer);
+      timer = setTimeout(() => setBox(next), 150);
     });
-  }
+    ro.observe(el);
+    return () => {
+      clearTimeout(timer);
+      ro.disconnect();
+    };
+  }, [hasData]);
+
+  useEffect(() => {
+    let alive = true;
+    // 글꼴은 화면에 나온 글자 조각만 내려받는다. 구름 글자는 배치 전엔 화면에 없으므로
+    // 재기 전에 그 글자들을 직접 불러 둔다(안 그러면 대체 글꼴 폭으로 재서 겹치거나 벌어진다).
+    const text = visible.map((k) => `${k.label}${k.people}`).join("");
+    const fonts = typeof document !== "undefined" ? document.fonts : undefined;
+    const ready = fonts
+      ? Promise.all([fonts.load(`700 20px ${FONT}`, text), fonts.load(`800 40px ${FONT}`, text)]).then(
+          () => fonts.ready,
+          () => fonts.ready,
+        )
+      : Promise.resolve();
+    ready.then(() => {
+      if (alive) {
+        setPos(computeLayout(visible, box.w, box.h, minC, maxC));
+        setLaidOut(visible);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [visible, box.w, box.h, minC, maxC]);
 
   // 빠르게 연달아 누르면 늦게 온 예전 응답이 지금 고른 것을 덮지 않게, 마지막 요청만 반영한다.
   const lastRequest = useRef(0);
-  function pick(k: InterestKeyword) {
+  function pick(k: InterestKeyword | null) {
     const id = ++lastRequest.current;
     setSelected(k);
     setRelated([]);
     setError(null);
+    if (!k) return;
     startTransition(async () => {
       try {
         const res = await loadInterestRelatedAction(days, k.kind, k.key);
@@ -111,195 +175,196 @@ export function InterestBubbles({ data, days }: { data: InterestKeyword[]; days:
       } catch {
         if (id === lastRequest.current) {
           setRelated([]);
-          setError("연결된 키워드를 불러오지 못했어요.");
+          setError("함께 본 키워드를 불러오지 못했어요.");
         }
       }
     });
   }
 
-  if (data.length === 0) {
-    return <p className="rounded-lg bg-slate-50 px-4 py-6 text-center text-label-1 text-slate-500">이 기간에 쌓인 관심 기록이 없어요.</p>;
+  function toggle(kind: InterestKind) {
+    setOff((o) => {
+      const next = { ...o, [kind]: !o[kind] };
+      // 전부 끄면 빈 화면이 되므로 다시 다 켠다.
+      return KIND_ORDER.every((k) => next[k]) ? {} : next;
+    });
+    pick(null);
   }
 
+  if (data.length === 0) {
+    return (
+      <p className="rounded-xl border-[1.5px] border-dashed border-[#DDE1E6] p-9 text-center text-[13px] text-[#8B95A1]">
+        이 기간에 쌓인 관심 기록이 없어요.
+      </p>
+    );
+  }
+
+  const selId = selected ? idOf(selected) : null;
+  const omitted = laidOut === visible ? visible.filter((k) => !pos[idOf(k)]).length : 0;
+  const topRelated = Math.max(1, ...related.map((r) => r.people));
+
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {KIND_ORDER.map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            onClick={() => toggle(kind)}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-label-1 font-medium",
-              kinds.has(kind) ? KIND_META[kind].chip : "border-slate-200 bg-white text-slate-400",
-            )}
-          >
-            <span className="size-2 rounded-full" style={{ background: KIND_META[kind].fill }} />
-            {KIND_META[kind].label}
-            <span className="text-label-2 opacity-70">{countByKind.get(kind) ?? 0}</span>
-          </button>
-        ))}
-        <span className="ml-auto text-label-2 text-slate-400">
-          버블 크기 = 관심 둔 사람 수 · 누르면 함께 본 것 · 검색어는 2명 이상 찾은 것만
+    <div className="text-[#191F28]">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {KIND_ORDER.map((kind) => {
+            const m = KINDS[kind];
+            const on = !off[kind];
+            return (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => toggle(kind)}
+                className="flex items-center gap-[7px] rounded-full border px-[13px] py-[7px] text-sm"
+                style={{ borderColor: on ? m.border : "#E5E8EB", background: on ? m.bg : "#fff", color: on ? m.deep : "#8B95A1" }}
+              >
+                <span className="size-2 rounded-full" style={{ background: on ? m.mid : "#C5CBD3" }} />
+                <span className="font-semibold">{m.label}</span>
+                <span className="tabular-nums opacity-80">{countByKind.get(kind) ?? 0}</span>
+              </button>
+            );
+          })}
+        </div>
+        <span className="text-xs text-[#8B95A1]">
+          글자 크기 = 관심 둔 사람 수 · 누르면 함께 본 키워드 · 검색어는 2명 이상만
           {omitted > 0 ? ` · ${omitted}개는 자리가 없어 생략` : ""}
         </span>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="overflow-x-auto rounded-xl border border-slate-100 bg-white p-2">
-          <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto block h-auto w-full min-w-[560px]" role="img" aria-label="관심 키워드 버블">
-            <defs>
-              {KIND_ORDER.map((kind) => (
-                <radialGradient key={kind} id={`g-${kind}`} cx="35%" cy="30%" r="75%">
-                  <stop offset="0%" stopColor="#ffffff" stopOpacity="0.35" />
-                  <stop offset="100%" stopColor={KIND_META[kind].fill} stopOpacity="1" />
-                </radialGradient>
-              ))}
-            </defs>
-            {bubbles.map((b) => {
-              const isSel = selected?.kind === b.k.kind && selected.key === b.k.key;
+      <div className="flex flex-wrap items-stretch gap-4">
+        <section className="min-w-0 rounded-2xl border border-[#EDF0F3] bg-white p-3" style={{ flex: "999 1 560px" }}>
+          <div ref={boxRef} onClick={() => pick(null)} className="relative overflow-hidden" style={{ height: HEIGHT }}>
+            {visible.map((w) => {
+              const id = idOf(w);
+              const p = pos[id];
+              if (!p) return null;
+              const m = KINDS[w.kind];
+              const big = (w.people - minC) / (maxC - minC || 1) > 0.3;
+              // 고른 뒤 함께 본 목록이 오기 전에는 다 흐리게 두지 않는다(깜빡임 방지).
+              const focus = !selId || selId === id || pending || relatedIds.has(id);
               return (
-                <g key={`${b.k.kind}:${b.k.key}`} className="cursor-pointer" onClick={() => pick(b.k)}>
-                  <title>{`${KIND_META[b.k.kind].label} · ${b.k.label} — ${b.k.people}명 (${b.k.hits}건)`}</title>
-                  <circle
-                    cx={b.x}
-                    cy={b.y}
-                    r={b.r}
-                    fill={`url(#g-${b.k.kind})`}
-                    stroke={isSel ? "#0f172a" : "white"}
-                    strokeWidth={isSel ? 3 : 1.5}
-                    opacity={selected && !isSel ? 0.75 : 1}
-                  />
-                  <text
-                    x={b.x}
-                    y={b.y - (b.r > 34 ? 4 : 0)}
-                    textAnchor="middle"
-                    dominantBaseline="middle"
-                    fill={KIND_META[b.k.kind].text}
-                    fontSize={fontFor(b.r)}
-                    fontWeight={700}
+                <button
+                  key={id}
+                  type="button"
+                  title={`${w.label} · ${m.label} · ${w.people}명 (${w.hits}건)`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    pick(selId === id ? null : w);
+                  }}
+                  onMouseEnter={() => setHover(id)}
+                  onMouseLeave={() => setHover(null)}
+                  className="absolute m-0 cursor-pointer rounded-md border-0 px-1 py-0.5 leading-none whitespace-nowrap"
+                  style={{
+                    left: p.x,
+                    top: p.y,
+                    fontSize: p.fs,
+                    fontWeight: p.fs >= 34 ? 800 : 700,
+                    color: big ? m.deep : m.mid,
+                    opacity: focus ? 1 : 0.16,
+                    background: selId === id ? m.bg : hover === id ? "#F3F5F8" : "transparent",
+                    letterSpacing: "-0.02em",
+                    transition: "left .5s cubic-bezier(.2,.8,.2,1), top .5s cubic-bezier(.2,.8,.2,1), opacity .2s, background .2s",
+                  }}
+                >
+                  {w.label}
+                  <sup className="ml-[3px] align-top font-semibold opacity-65" style={{ fontSize: p.cfs }}>
+                    {w.people}
+                  </sup>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <aside
+          className="flex max-w-full flex-col gap-[18px] rounded-2xl border border-[#EDF0F3] bg-white p-[22px]"
+          style={{ flex: "1 1 300px" }}
+        >
+          {selected ? (
+            <>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold" style={{ color: KINDS[selected.kind].deep }}>
+                    {KINDS[selected.kind].label}
+                  </div>
+                  <div className="mt-1 text-2xl font-bold tracking-tight break-keep">{selected.label}</div>
+                  <div className="mt-1 text-[13px] text-[#8B95A1]">
+                    {selected.people}명 · {selected.hits}건{pending || error ? "" : ` · 함께 본 키워드 ${related.length}개`}
+                  </div>
+                </div>
+                <button type="button" onClick={() => pick(null)} aria-label="닫기" className="rounded-full p-1 text-[#8B95A1] hover:bg-[#F3F5F8]">
+                  <X className="size-5" />
+                </button>
+              </div>
+              <div className="text-[13px] font-semibold text-[#4E5968]">함께 본 키워드</div>
+              {pending ? (
+                <div className="flex h-40 items-center justify-center text-[#B0B8C1]">
+                  <Loader2 className="size-6 animate-spin" />
+                </div>
+              ) : error ? (
+                <p className="text-[13px] text-[#E5432A]">{error}</p>
+              ) : related.length === 0 ? (
+                <p className="text-[13px] text-[#8B95A1]">함께 관심 둔 다른 것이 아직 없어요.</p>
+              ) : (
+                <div className="flex max-h-[460px] flex-col gap-1 overflow-y-auto">
+                  {related.map((r) => {
+                    const m = KINDS[r.kind];
+                    // 목록의 낱말이 구름에 있으면 눌러서 그 낱말로 옮겨 간다.
+                    const inCloud = data.find((d) => idOf(d) === idOf(r));
+                    return (
+                      <button
+                        key={idOf(r)}
+                        type="button"
+                        onClick={() => {
+                          if (!inCloud) return;
+                          // 꺼 둔 종류의 낱말이면 그 종류를 다시 켠다(구름에 없는데 패널만 바뀌지 않게).
+                          if (off[inCloud.kind]) setOff((o) => ({ ...o, [inCloud.kind]: false }));
+                          pick(inCloud);
+                        }}
+                        disabled={!inCloud}
+                        className="grid grid-cols-[52px_minmax(0,1fr)_36px] items-center gap-2.5 rounded-lg px-1.5 py-2 text-left enabled:hover:bg-[#F7F8FA]"
+                      >
+                        <span className="flex items-center gap-1.5 text-xs text-[#8B95A1]">
+                          <span className="size-[7px] rounded-full" style={{ background: m.mid }} />
+                          {m.label}
+                        </span>
+                        <span className="flex min-w-0 flex-col gap-[5px]">
+                          <span className="truncate text-sm text-[#191F28]">{r.label}</span>
+                          <span className="h-1 overflow-hidden rounded-sm bg-[#F0F2F5]">
+                            <span className="block h-full rounded-sm" style={{ width: `${Math.round((r.people / topRelated) * 100)}%`, background: m.mid }} />
+                          </span>
+                        </span>
+                        <span className="text-right text-[13px] text-[#4E5968] tabular-nums">{r.people}명</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="text-[13px] font-semibold text-[#4E5968]">많이 찾은 키워드</div>
+              <div className="flex flex-col gap-0.5">
+                {topList.map((t, i) => (
+                  <button
+                    key={idOf(t)}
+                    type="button"
+                    onClick={() => pick(t)}
+                    className="grid grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-lg px-1.5 py-[9px] text-left hover:bg-[#F7F8FA]"
                   >
-                    {short(b.k.label, b.r)}
-                  </text>
-                  {b.r > 34 && (
-                    <text x={b.x} y={b.y + b.r / 3} textAnchor="middle" fill={KIND_META[b.k.kind].text} fontSize={11} opacity={0.85}>
-                      {b.k.people}명
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-          </svg>
-        </div>
-
-        <RelatedPanel selected={selected} related={related} pending={pending} error={error} onClose={() => setSelected(null)} />
+                    <span className="text-[13px] text-[#B0B8C1] tabular-nums">{i + 1}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="size-[7px] shrink-0 rounded-full" style={{ background: KINDS[t.kind].mid }} />
+                      <span className="truncate text-sm">{t.label}</span>
+                    </span>
+                    <span className="text-[13px] text-[#4E5968] tabular-nums">{t.people}명</span>
+                  </button>
+                ))}
+              </div>
+              <div className="mt-auto text-xs text-[#8B95A1]">단어를 누르면 함께 본 키워드가 여기 보여요</div>
+            </>
+          )}
+        </aside>
       </div>
-    </div>
-  );
-}
-
-function RelatedPanel({
-  selected,
-  related,
-  pending,
-  error,
-  onClose,
-}: {
-  selected: InterestKeyword | null;
-  related: InterestKeyword[];
-  pending: boolean;
-  error: string | null;
-  onClose: () => void;
-}) {
-  if (!selected) {
-    return (
-      <div className="flex min-h-[200px] items-center justify-center rounded-xl border border-dashed border-slate-200 p-6 text-center text-label-1 text-slate-400">
-        버블을 누르면, 그 말에 관심 둔 사람들이
-        <br />
-        함께 본 직종 · 지역 · 검색어 · 지원금이 여기 이어져요.
-      </div>
-    );
-  }
-
-  // 가운데 노드 + 둘레 노드(최대 12개)
-  const nodes = related.slice(0, 12);
-  const cx = 180;
-  const cy = 150;
-  const R = 112;
-  const maxP = Math.max(1, ...nodes.map((n) => n.people));
-
-  return (
-    <div className="rounded-xl border border-slate-100 bg-white p-4">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-label-2 font-semibold" style={{ color: KIND_META[selected.kind].fill }}>
-            {KIND_META[selected.kind].label}
-          </p>
-          <p className="truncate text-body-1 font-bold text-slate-900">{selected.label}</p>
-          <p className="text-label-2 text-slate-500">
-            {selected.people}명 · {selected.hits}건
-          </p>
-        </div>
-        <button type="button" onClick={onClose} aria-label="닫기" className="rounded-full p-1 text-slate-400 hover:bg-slate-100">
-          <X className="size-4" />
-        </button>
-      </div>
-
-      {pending ? (
-        <div className="flex h-[300px] items-center justify-center text-slate-400">
-          <Loader2 className="size-6 animate-spin" />
-        </div>
-      ) : error ? (
-        <p className="mt-6 text-label-1 text-red-600">{error}</p>
-      ) : nodes.length === 0 ? (
-        <p className="mt-6 text-label-1 text-slate-500">함께 관심 둔 다른 것이 아직 없어요.</p>
-      ) : (
-        <>
-          <svg viewBox="0 0 360 300" className="mt-2 h-auto w-full" role="img" aria-label="함께 본 것 연결망">
-            {nodes.map((n, i) => {
-              const a = (i / nodes.length) * Math.PI * 2 - Math.PI / 2;
-              const x = cx + Math.cos(a) * R;
-              const y = cy + Math.sin(a) * R * 0.92;
-              return <line key={`l-${i}`} x1={cx} y1={cy} x2={x} y2={y} stroke="#cbd5e1" strokeWidth={1 + (n.people / maxP) * 2} strokeDasharray={n.kind === selected.kind ? "0" : "4 3"} />;
-            })}
-            <polygon
-              points={Array.from({ length: 8 }, (_, i) => {
-                const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-                return `${cx + Math.cos(a) * 30},${cy + Math.sin(a) * 30}`;
-              }).join(" ")}
-              fill={KIND_META[selected.kind].fill}
-            />
-            <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle" fill={selected.kind === "occupation" || selected.kind === "search" ? "#fff" : "#0f172a"} fontSize={12} fontWeight={700}>
-              {short(selected.label, 30, 12)}
-            </text>
-            {nodes.map((n, i) => {
-              const a = (i / nodes.length) * Math.PI * 2 - Math.PI / 2;
-              const x = cx + Math.cos(a) * R;
-              const y = cy + Math.sin(a) * R * 0.92;
-              const r = 14 + (n.people / maxP) * 12;
-              return (
-                <g key={`n-${i}`}>
-                  <title>{`${KIND_META[n.kind].label} · ${n.label} — ${n.people}명`}</title>
-                  <circle cx={x} cy={y} r={r} fill={KIND_META[n.kind].fill} opacity={0.9} />
-                  <text x={x} y={y + r + 11} textAnchor="middle" fontSize={10.5} fill="#334155" fontWeight={600}>
-                    {short(n.label, 44, 10.5)}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-          <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
-            {related.map((n) => (
-              <li key={`${n.kind}:${n.key}`} className="flex items-center gap-2 text-label-1">
-                <span className="size-2 shrink-0 rounded-full" style={{ background: KIND_META[n.kind].fill }} />
-                <span className="w-12 shrink-0 text-label-2 text-slate-400">{KIND_META[n.kind].label}</span>
-                <span className="min-w-0 flex-1 truncate text-slate-800">{n.label}</span>
-                <span className="shrink-0 text-label-2 text-slate-500">{n.people}명</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
     </div>
   );
 }

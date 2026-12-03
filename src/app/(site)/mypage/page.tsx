@@ -389,7 +389,7 @@ export default async function MyPage() {
         </div>
       </div>
       <div className="mx-auto max-w-7xl px-4.5 pt-10 pb-24 lg:px-8">
-        {/* 한평생 교육포인트 바로가기. 휴대폰 인증 전이면 인증을 권한다(인증해야 적립). 지금은 앱에서만. */}
+        {/* 한평생 교육포인트 바로가기. 휴대폰 인증 전이면 인증을 권한다(인증해야 적립). 웹 · 앱 공통. */}
         {showPoints && (
         <Link
           href="/mypage/points"
@@ -401,9 +401,9 @@ export default async function MyPage() {
               <Coins className="size-5" aria-hidden />
             </span>
             <span className="min-w-0">
-              <span className="block text-body-1 font-bold text-slate-900">내 포인트</span>
+              <span className="block text-body-1 font-bold text-slate-900">내 교육포인트</span>
               <span className="block truncate text-body-3 text-slate-600">
-                {points && !points.verified ? "휴대폰 인증하면 포인트가 쌓여요" : "자격증 · 교육 과정 할인에 써요"}
+                {points && !points.verified ? "휴대폰 인증하면 교육포인트가 쌓여요" : "자격증 · 교육 과정 할인에 써요"}
               </span>
             </span>
           </span>

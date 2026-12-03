@@ -5,12 +5,13 @@ import { Logo } from "@/components/layout/logo";
 import { usePathname } from "next/navigation";
 import { adminNavItems } from "@/lib/admin-nav";
 import { cn } from "@/lib/utils";
+import { AdminAccount, type AdminHeaderUser } from "./admin-header";
 
-export function AdminSidebar() {
+export function AdminSidebar({ admin }: { admin?: AdminHeaderUser }) {
   const pathname = usePathname();
 
   return (
-    <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
+    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
       <div className="flex h-14 items-center gap-2 border-b border-slate-200 px-4">
         <Logo variant="mark" height={28} />
         <div>
@@ -44,6 +45,7 @@ export function AdminSidebar() {
           );
         })}
       </nav>
+      <AdminAccount admin={admin} />
     </aside>
   );
 }
