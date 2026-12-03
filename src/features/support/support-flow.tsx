@@ -1,5 +1,6 @@
 "use client";
 
+import { SUPPORT_JOB_CATEGORY_OPTIONS } from "@/features/profile/job-category-options";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -47,24 +48,6 @@ const EMPLOYMENT_STATUS_OPTIONS: [EmploymentStatus, string][] = [
 ];
 const DESIRED_START_TIMING_OPTIONS = Object.entries(DESIRED_START_TIMING_LABELS) as [DesiredStartTiming, string][];
 
-const JOB_CATEGORY_OPTIONS: { code: string; label: string }[] = [
-  { code: "care_worker", label: "요양보호·돌봄" },
-  { code: "social_worker", label: "사회복지" },
-  { code: "hospital_companion", label: "병원동행·간병" },
-  { code: "education", label: "교육·보육·강사" },
-  { code: "counselor", label: "상담 (심리·직업)" },
-  { code: "office_admin", label: "사무·행정" },
-  { code: "customer_service", label: "고객센터·콜센터" },
-  { code: "retail_sales", label: "매장판매·서비스" },
-  { code: "cook", label: "조리·급식" },
-  { code: "beauty", label: "미용·뷰티" },
-  { code: "security", label: "경비·보안" },
-  { code: "facility_cleaning", label: "시설관리·미화" },
-  { code: "logistics_driver", label: "배송·운전" },
-  { code: "production", label: "생산·제조" },
-  { code: "it", label: "IT·컴퓨터" },
-  { code: "other", label: "기타 / 잘 모르겠어요" },
-];
 
 const TRAINING_WILLINGNESS_LABELS: Record<number, string> = {
   1: "전혀 없음",
@@ -418,7 +401,7 @@ function StepBody({
                   <div className="rounded-xl bg-slate-50 px-2.5 pb-2.5 pt-3">
                     <p className="mb-3 text-center text-body-2 font-medium text-slate-600">어떤 직종에서 일하고 계신가요? (선택)</p>
                     <div className="grid grid-cols-2 gap-1.5">
-                      {JOB_CATEGORY_OPTIONS.map((opt) => (
+                      {SUPPORT_JOB_CATEGORY_OPTIONS.map((opt) => (
                         <button
                           key={opt.code}
                           type="button"

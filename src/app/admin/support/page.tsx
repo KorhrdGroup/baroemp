@@ -73,16 +73,16 @@ export default async function AdminSupportPage({
   return (
     <AdminPageShell
       title="지원금"
-      description="정부·지자체 지원사업 Catalog를 관리합니다. Provider Sync로 외부 API 지원제도를 동기화할 수 있습니다."
+      description="정부·지자체 지원사업 목록을 관리합니다. 동기화 버튼으로 공공 API의 지원제도를 바로 가져올 수 있습니다."
       icon={Coins}
     >
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
           <div className="text-label-1 text-slate-600">
             <p>
-              현재 Provider · <span className="font-semibold text-slate-800">{syncOverview.providerName}</span>
+              가져오는 곳 · <span className="font-semibold text-slate-800">{syncOverview.providerName}</span>
               {syncOverview.isMock && (
-                <span className="ml-1.5 text-rose-600">(Mock Provider - PUBLIC_SERVICE_API_KEY 미설정)</span>
+                <span className="ml-1.5 text-rose-600">(시험용 가짜 데이터 · PUBLIC_SERVICE_API_KEY 없음)</span>
               )}
             </p>
             {syncOverview.latestRun ? (
@@ -206,7 +206,7 @@ export default async function AdminSupportPage({
                 <TableRow className="bg-slate-50/80 hover:bg-slate-50/80">
                   <TableHead className="text-label-2">지원사업명</TableHead>
                   <TableHead className="text-label-2">운영기관</TableHead>
-                  <TableHead className="text-label-2">Provider</TableHead>
+                  <TableHead className="text-label-2">출처</TableHead>
                   <TableHead className="text-label-2">카테고리</TableHead>
                   <TableHead className="text-label-2">관련도</TableHead>
                   <TableHead className="text-label-2">지역</TableHead>

@@ -195,7 +195,7 @@ export function AssessmentDetailTabs({
                     <TableHead className="text-label-2">TOP1 점수</TableHead>
                     <TableHead className="text-label-2">취업희망시기</TableHead>
                     <TableHead className="text-label-2">교육의향</TableHead>
-                    <TableHead className="text-label-2">Lead Score</TableHead>
+                    <TableHead className="text-label-2">상담 가능성 점수</TableHead>
                     <TableHead className="text-label-2">상담상태</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -241,8 +241,8 @@ export function AssessmentDetailTabs({
             <KpiCard label="완료 수" value={analytics.completedCount} />
             <KpiCard label="완료율" value={`${analytics.completionRate}%`} />
             <KpiCard label="평균 검사시간" value={`${analytics.averageDurationMinutes}분`} />
-            <KpiCard label="검사완료자 평균 Lead Score" value={analytics.averageLeadScoreOfCompleters} />
-            <KpiCard label="A Lead 전환 수" value={analytics.gradeAConversionCount} />
+            <KpiCard label="검사 끝낸 회원 평균 상담 가능성 점수" value={analytics.averageLeadScoreOfCompleters} />
+            <KpiCard label="A등급이 된 회원 수" value={analytics.gradeAConversionCount} />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">

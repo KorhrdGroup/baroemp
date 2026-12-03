@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { labelInterest } from "@/features/profile/job-category-options";
 import { Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -12,7 +13,6 @@ import {
 import { AdminPageShell } from "@/features/admin/admin-page-shell";
 import { listAdminUsersPaged } from "@/services/admin-user-list.service";
 import { getUserSupportBehaviorSummary } from "@/services/support-behavior-summary.service";
-import { getDataSourceMode } from "@/lib/data/mode";
 import { EMPLOYMENT_STATUS_LABELS, REGION_LABELS } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import type { EmploymentStatus, LeadGrade, Region } from "@/types";
@@ -76,7 +76,6 @@ export default async function AdminUsersPage({
     region: sp.region as Region | undefined,
     marketingConsent: sp.marketing === "y" ? true : sp.marketing === "n" ? false : undefined,
   });
-  const mode = getDataSourceMode();
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   // 스펙 24번: 향후 세그먼트 필터를 위한 최소 구현 — 현재 페이지 회원목록에서 지원금 관심 기준으로 거를 수 있다.
@@ -99,8 +98,8 @@ export default async function AdminUsersPage({
 
   return (
     <AdminPageShell
-      title="회원·Career DB"
-      description={`가입 회원과 Career Profile을 관리합니다 (총 ${total}명). 현재 모드: ${mode}`}
+      title="회원 관리"
+      description={`가입 회원과 취업 정보를 봅니다 (총 ${total}명).`}
       icon={Users}
     >
       <form className="mb-3 flex flex-wrap items-center gap-2" action="/admin/users" method="get">
@@ -112,7 +111,7 @@ export default async function AdminUsersPage({
           className="h-9 w-56 rounded-md border border-slate-200 px-3 text-label-1"
         />
         <select name="grade" defaultValue={sp.grade ?? ""} className="h-9 rounded-md border border-slate-200 px-2 text-label-1">
-          <option value="">Lead 전체</option>
+          <option value="">상담 가능성 전체</option>
           {(["A", "B", "C", "D"] as LeadGrade[]).map((g) => (
             <option key={g} value={g}>
               {g}등급
@@ -180,11 +179,11 @@ export default async function AdminUsersPage({
                 <TableHead className="text-label-2">전화번호</TableHead>
                 <TableHead className="text-label-2">지역</TableHead>
                 <TableHead className="text-label-2">취업상태</TableHead>
-                <TableHead className="text-label-2">Primary Interest</TableHead>
+                <TableHead className="text-label-2">관심 직업</TableHead>
                 <TableHead className="text-label-2">유입</TableHead>
                 <TableHead className="text-label-2">가입일</TableHead>
                 <TableHead className="text-label-2">지원금 관심</TableHead>
-                <TableHead className="text-label-2">Lead</TableHead>
+                <TableHead className="text-label-2">상담 가능성</TableHead>
                 <TableHead className="text-label-2">마케팅동의</TableHead>
               </TableRow>
             </TableHeader>
@@ -217,7 +216,7 @@ export default async function AdminUsersPage({
                     <TableCell className="text-slate-600">{user.phone}</TableCell>
                     <TableCell>{user.region}</TableCell>
                     <TableCell>{user.employmentStatus}</TableCell>
-                    <TableCell>{user.primaryInterest ?? "-"}</TableCell>
+                    <TableCell>{user.primaryInterest ? labelInterest(user.primaryInterest) : "-"}</TableCell>
                     <TableCell>{user.signupChannel}</TableCell>
                     <TableCell className="text-slate-500">{user.joinedAt}</TableCell>
                     <TableCell>

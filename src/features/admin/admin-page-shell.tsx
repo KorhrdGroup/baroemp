@@ -23,7 +23,7 @@ export function AdminPageShell({ title, description, icon, children }: AdminPage
         <EmptyState
           icon={icon}
           title={`${title} 준비 중`}
-          description="STEP 1에서는 페이지 골격과 Mock 데이터 연동 지점만 제공합니다. 다음 STEP에서 CRUD와 Supabase 연동이 추가됩니다."
+          description="아직 준비 중인 화면입니다."
         />
       )}
     </div>

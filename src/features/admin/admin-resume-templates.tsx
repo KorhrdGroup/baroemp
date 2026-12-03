@@ -113,14 +113,14 @@ function ResumeTemplateFormDialog({
         <Button variant={template ? "outline" : "default"} size="sm">
           {template ? "수정" : (
             <>
-              <Plus className="size-4" /> Template 추가
+              <Plus className="size-4" /> 양식 추가
             </>
           )}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{template ? "이력서 Template 수정" : "이력서 Template 추가"}</DialogTitle>
+          <DialogTitle>{template ? "이력서 양식 수정" : "이력서 양식 추가"}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
@@ -300,14 +300,14 @@ function CoverLetterTemplateFormDialog({
         <Button variant={template ? "outline" : "default"} size="sm">
           {template ? "수정" : (
             <>
-              <Plus className="size-4" /> Template 추가
+              <Plus className="size-4" /> 양식 추가
             </>
           )}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{template ? "자기소개서 Template 수정" : "자기소개서 Template 추가"}</DialogTitle>
+          <DialogTitle>{template ? "자기소개서 양식 수정" : "자기소개서 양식 추가"}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
@@ -455,7 +455,7 @@ function UsageTab({ stats }: { stats: ResumeUsageStats }) {
         <Table>
           <TableHeader>
             <TableRow className="bg-slate-50/80 hover:bg-slate-50/80">
-              <TableHead className="text-label-2">Template</TableHead>
+              <TableHead className="text-label-2">양식</TableHead>
               <TableHead className="text-label-2">작성 건수</TableHead>
             </TableRow>
           </TableHeader>
@@ -485,8 +485,8 @@ export function AdminResumeTemplates({
   return (
     <Tabs defaultValue="resume">
       <TabsList>
-        <TabsTrigger value="resume">이력서 Template</TabsTrigger>
-        <TabsTrigger value="cover-letter">자기소개서 Template</TabsTrigger>
+        <TabsTrigger value="resume">이력서 양식</TabsTrigger>
+        <TabsTrigger value="cover-letter">자기소개서 양식</TabsTrigger>
         <TabsTrigger value="usage">사용현황</TabsTrigger>
       </TabsList>
       <TabsContent value="resume" className="mt-4">

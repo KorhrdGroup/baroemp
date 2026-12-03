@@ -22,7 +22,7 @@ export default async function AdminResumesPage() {
   return (
     <AdminPageShell
       title="이력서·자소서"
-      description="작성 현황에서 영업 대상자를 확인하고, 이력서/자기소개서 Template을 관리합니다."
+      description="작성 현황에서 영업 대상자를 확인하고, 이력서·자기소개서 양식을 관리합니다."
       icon={FileText}
     >
       <div className="mb-6 space-y-3">

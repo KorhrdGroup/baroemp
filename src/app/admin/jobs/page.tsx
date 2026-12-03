@@ -125,15 +125,15 @@ export default async function AdminJobsPage({
   return (
     <AdminPageShell
       title="채용공고"
-      description="전국 채용공고 수집 현황을 관리합니다. Provider Sync로 외부 API 공고를 동기화할 수 있습니다."
+      description="전국 채용공고 수집 현황을 관리합니다. 동기화 버튼으로 외부 공고를 바로 가져올 수 있습니다."
       icon={Briefcase}
     >
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
           <div className="text-label-1 text-slate-600">
             <p>
-              현재 Provider · <span className="font-semibold text-slate-800">{syncOverview.providerName}</span>
-              {syncOverview.isMock && <span className="ml-1.5 text-rose-600">(Mock Provider - WORK24_API_KEY 미설정)</span>}
+              가져오는 곳 · <span className="font-semibold text-slate-800">{syncOverview.providerName}</span>
+              {syncOverview.isMock && <span className="ml-1.5 text-rose-600">(시험용 가짜 데이터 · WORK24_API_KEY 없음)</span>}
             </p>
             {/* 아래 "최근 동기화"는 그 회차의 실적일 뿐이라, 실제 보유 건수를 먼저 보여준다. */}
             <p className="mt-1">
@@ -209,7 +209,7 @@ export default async function AdminJobsPage({
                 <TableRow className="bg-slate-50/80 hover:bg-slate-50/80">
                   <TableHead className="text-label-2">공고명</TableHead>
                   <TableHead className="text-label-2">회사</TableHead>
-                  <TableHead className="text-label-2">Provider</TableHead>
+                  <TableHead className="text-label-2">출처</TableHead>
                   <TableHead className="text-label-2">지역</TableHead>
                   <TableHead className="text-label-2">직종</TableHead>
                   <TableHead className="text-label-2">급여</TableHead>

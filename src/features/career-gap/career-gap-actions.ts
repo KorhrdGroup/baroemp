@@ -1,11 +1,10 @@
 "use server";
 
-import { requireAdmin, requireSessionUser } from "@/lib/auth/session";
+import { requireSessionUser } from "@/lib/auth/session";
 import { getCareerGapRepository, getUserDestinationInterestRepository } from "@/lib/repositories";
 import { logActivityEvent } from "@/lib/activity/event-logger";
 import { getCareerGapResult, runCareerGapAnalysis } from "@/services/career-gap-engine.service";
-import { recalculateMarketSnapshot } from "@/services/market-requirement.service";
-import type { CareerGapResultView, MarketRequirementSnapshot } from "@/types";
+import type { CareerGapResultView } from "@/types";
 
 export interface RunCareerGapAnalysisActionInput {
   occupationId: string;
@@ -102,14 +101,4 @@ export async function trackCareerGapJobClickedAction(input: { analysisId: string
     entityId: input.analysisId,
     metadata: { jobId: input.jobId },
   });
-}
-
-/** 관리자 "[시장 요구조건 다시 분석]" 액션 (스펙 47번). */
-export async function recalculateMarketSnapshotAction(input: {
-  occupationId?: string;
-  employmentDestinationId?: string;
-}): Promise<MarketRequirementSnapshot> {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("관리자 권한이 필요합니다.");
-  return recalculateMarketSnapshot({ occupationId: input.occupationId, destinationId: input.employmentDestinationId });
 }

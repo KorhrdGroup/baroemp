@@ -64,7 +64,7 @@ function countDistinctUserIdsFromRows(table: string, rows: unknown, error: unkno
 }
 
 /**
- * STEP 6 [30] /admin/analytics Auth 관련 지표.
+ * 관리자 대시보드(/admin)의 회원 · 가입 · 활성 카드용.
  *
  * 회원가입/로그인/활성회원/신규회원 수와 Member-first Funnel(방문→가입→직업진단→채용조회→지원금진단)을
  * 실제 Supabase 데이터(profiles, activity_events, assessment 관련 테이블, support_assessment_sessions, user_acquisition)로 집계한다.
