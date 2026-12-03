@@ -15,6 +15,7 @@ import {
   registerPointPhone,
 } from "@/services/points.service";
 import { isValidKoreanPhone, normalizePhone } from "@/lib/utils/phone";
+import { hashClientIp } from "@/lib/security/client-ip";
 
 /** 포인트용 휴대폰 인증번호 보내기(로그인한 회원만, 회원별 하루 5회). */
 export async function sendPointPhoneCodeAction(input: { phone: string }): Promise<{ ok: boolean; error?: string }> {
@@ -24,7 +25,7 @@ export async function sendPointPhoneCodeAction(input: { phone: string }): Promis
   // 문자를 보내기 전에 막을 수 있는 건 먼저 막는다(문자비 · 남의 번호로 문자 폭탄 방지).
   const blocked = await checkPointSmsAllowed(user.id, phone);
   if (blocked) return { ok: false, error: blocked };
-  const result = await sendPhoneVerificationCode({ phone, purpose: "points" });
+  const result = await sendPhoneVerificationCode({ phone, purpose: "points", ipHash: await hashClientIp("sms") });
   if (!result.ok) return { ok: false, error: result.error };
   await recordPointSmsSend(user.id, phone).catch(() => undefined);
   return { ok: true };

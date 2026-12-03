@@ -1,10 +1,8 @@
 "use server";
 
-import { createHmac } from "node:crypto";
-import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { getSupabaseServiceRoleKey } from "@/lib/supabase/env";
+import { hashClientIp } from "@/lib/security/client-ip";
 import { logActivityEvent } from "@/lib/activity/event-logger";
 import { recalculateLeadScore } from "@/services/lead-score.service";
 
@@ -23,15 +21,6 @@ export type ConsultingRequestResult = { ok: true } | { ok: false; error: string 
 const CHANNELS = new Set(["phone", "video", "in_person", "chat"]);
 // 비회원 ID 형식(src/lib/anonymous/anonymous-id.ts, /api/track 과 같은 규칙).
 const ANON_ID = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|anon-\d{10,16}-[a-z0-9]{1,16})$/i;
-
-/** IP 원문은 남기지 않고, 같은 곳에서 온 신청인지만 알 수 있게 바꿔 둔다. */
-async function hashClientIp(): Promise<string | null> {
-  const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip")?.trim();
-  const key = getSupabaseServiceRoleKey();
-  if (!ip || !key) return null;
-  return createHmac("sha256", key).update(`consult:${ip}`).digest("hex").slice(0, 32);
-}
 
 /**
  * 1:1 취업컨설팅 신청.
@@ -66,7 +55,7 @@ export async function submitConsultingRequestAction(input: ConsultingRequestInpu
     p_phone: phone,
     p_channel: channel,
     p_topic: topic,
-    p_ip_hash: await hashClientIp(),
+    p_ip_hash: await hashClientIp("consult"),
   });
   const row = (Array.isArray(data) ? data[0] : data) as { result?: string; out_id?: string } | null;
 

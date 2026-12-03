@@ -4,6 +4,7 @@ import {
   sendPhoneVerificationCode,
   verifyPhoneCode,
 } from "@/services/phone-verification.service";
+import { hashClientIp } from "@/lib/security/client-ip";
 import type { PhoneVerificationPurpose } from "@/types";
 
 const VALID_PURPOSES: PhoneVerificationPurpose[] = ["signup", "find_id", "find_password"];
@@ -17,7 +18,11 @@ export async function sendPhoneCodeAction(input: {
   purpose: PhoneVerificationPurpose;
 }): Promise<{ ok: boolean; error?: string }> {
   if (!isValidPurpose(input.purpose)) return { ok: false, error: "잘못된 요청입니다." };
-  const result = await sendPhoneVerificationCode(input);
+  const result = await sendPhoneVerificationCode({
+    phone: input.phone,
+    purpose: input.purpose,
+    ipHash: await hashClientIp("sms"),
+  });
   return result.ok ? { ok: true } : { ok: false, error: result.error };
 }
 

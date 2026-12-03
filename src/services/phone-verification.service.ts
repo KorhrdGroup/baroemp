@@ -1,12 +1,30 @@
 import { createHash, randomInt } from "node:crypto";
 import { getPhoneVerificationRepository } from "@/lib/repositories";
+import type { PhoneSendBlockReason } from "@/lib/repositories/phone-verification-repository";
 import { getSmsProvider } from "@/lib/sms";
 import { isValidKoreanPhone, normalizePhone } from "@/lib/utils/phone";
 import type { PhoneVerificationPurpose } from "@/types";
 
 const CODE_TTL_MS = 3 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
-const MAX_SENDS_PER_HOUR = 5;
+
+/**
+ * 목적별(가입 · 아이디 찾기 · 비밀번호 찾기 · 포인트) 하루 발송 한도. 대량 공격이 들어와도 문자 비용이 묶인다.
+ * 평소(하루 최대 10건 안팎)의 100배. 바꾸려면 Vercel 환경변수 SMS_DAILY_CAP 을 고치고 재배포한다.
+ * 한도를 아예 끌 수는 없다(0 · 음수 · 잘못된 값은 기본값 1000).
+ */
+function dailySendCap(): number {
+  const n = Number(process.env.SMS_DAILY_CAP);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 1000;
+}
+
+const BLOCK_MESSAGES: Record<PhoneSendBlockReason, string> = {
+  phone_hour: "인증번호 발송 횟수를 초과했습니다. 1시간 뒤에 다시 시도해주세요.",
+  phone_day: "이 번호로 보낼 수 있는 인증번호를 모두 썼습니다. 24시간 뒤에 다시 시도해주세요.",
+  ip_hour: "인증번호 요청이 너무 많습니다. 1시간 뒤에 다시 시도해주세요.",
+  ip_day: "인증번호 요청이 너무 많습니다. 24시간 뒤에 다시 시도해주세요.",
+  global: "지금은 인증번호를 보낼 수 없습니다. 잠시 후 다시 시도하시거나 고객센터로 연락해주세요.",
+};
 
 /** 코드 원문은 저장하지 않는다. 번호를 섞어 같은 코드라도 번호가 다르면 해시가 달라지게 한다. */
 function hashCode(code: string, phone: string): string {
@@ -26,6 +44,8 @@ export function __testOnlyPeekCode(phone: string, purpose: PhoneVerificationPurp
 export async function sendPhoneVerificationCode(input: {
   phone: string;
   purpose: PhoneVerificationPurpose;
+  /** 보낸 곳(IP) HMAC — 서버 액션에서 hashClientIp("sms") 로 구해 넘긴다. 없으면 IP 제한 없이 번호 · 전체 한도만. */
+  ipHash?: string | null;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const phone = normalizePhone(input.phone);
   if (!phone || !isValidKoreanPhone(phone)) {
@@ -38,18 +58,24 @@ export async function sendPhoneVerificationCode(input: {
   }
 
   const repo = getPhoneVerificationRepository();
-  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  if ((await repo.countSendsSince(phone, since)) >= MAX_SENDS_PER_HOUR) {
-    return { ok: false, error: "인증번호 발송 횟수를 초과했습니다. 잠시 후 다시 시도해주세요." };
-  }
-
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-  const record = await repo.create({
-    phone,
-    purpose: input.purpose,
-    codeHash: hashCode(code, phone),
-    expiresAt: new Date(Date.now() + CODE_TTL_MS).toISOString(),
-  });
+  // 번호 · 보낸 곳(IP) · 전체 하루 한도를 확인하면서 발급 기록을 만든다(0092). 걸리면 문자를 보내지 않는다.
+  const created = await repo.createWithinLimits(
+    {
+      phone,
+      purpose: input.purpose,
+      codeHash: hashCode(code, phone),
+      expiresAt: new Date(Date.now() + CODE_TTL_MS).toISOString(),
+      ipHash: input.ipHash ?? null,
+    },
+    dailySendCap(),
+  );
+  if (!created.ok) {
+    if (created.reason === "global") {
+      console.error("[phone-verification] 하루 발송 한도 도달 — 이 목적의 인증 문자 발송 중지", { purpose: input.purpose, cap: dailySendCap() });
+    }
+    return { ok: false, error: BLOCK_MESSAGES[created.reason] };
+  }
   if (process.env.NODE_ENV !== "production") {
     lastIssuedCodes.set(`${phone}:${input.purpose}`, code);
   }
@@ -58,7 +84,7 @@ export async function sendPhoneVerificationCode(input: {
     await provider.sendVerificationCode(phone, code);
   } catch (error) {
     console.error("[phone-verification] SMS 발송 실패", error);
-    await repo.expire(record.id);
+    await repo.expire(created.id);
     return { ok: false, error: "인증번호 발송에 실패했습니다. 잠시 후 다시 시도해주세요." };
   }
 
