@@ -2,6 +2,7 @@ import { createHash, randomInt } from "node:crypto";
 import { getPhoneVerificationRepository } from "@/lib/repositories";
 import type { PhoneSendBlockReason } from "@/lib/repositories/phone-verification-repository";
 import { getSmsProvider } from "@/lib/sms";
+import { notifyOps } from "@/services/ops-alert.service";
 import { isValidKoreanPhone, normalizePhone } from "@/lib/utils/phone";
 import type { PhoneVerificationPurpose } from "@/types";
 
@@ -13,7 +14,7 @@ const MAX_ATTEMPTS = 5;
  * 평소(하루 최대 10건 안팎)의 100배. 바꾸려면 Vercel 환경변수 SMS_DAILY_CAP 을 고치고 재배포한다.
  * 한도를 아예 끌 수는 없다(0 · 음수 · 잘못된 값은 기본값 1000).
  */
-function dailySendCap(): number {
+export function dailySendCap(): number {
   const n = Number(process.env.SMS_DAILY_CAP);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 1000;
 }
@@ -24,6 +25,14 @@ const BLOCK_MESSAGES: Record<PhoneSendBlockReason, string> = {
   ip_hour: "인증번호 요청이 너무 많습니다. 1시간 뒤에 다시 시도해주세요.",
   ip_day: "인증번호 요청이 너무 많습니다. 24시간 뒤에 다시 시도해주세요.",
   global: "지금은 인증번호를 보낼 수 없습니다. 잠시 후 다시 시도하시거나 고객센터로 연락해주세요.",
+};
+
+/** 운영자 알림 · 관리자 화면에서 쓰는 목적 이름. */
+export const PURPOSE_LABELS: Record<PhoneVerificationPurpose, string> = {
+  signup: "가입",
+  find_id: "아이디 찾기",
+  find_password: "비밀번호 찾기",
+  points: "포인트",
 };
 
 /** 코드 원문은 저장하지 않는다. 번호를 섞어 같은 코드라도 번호가 다르면 해시가 달라지게 한다. */
@@ -72,7 +81,11 @@ export async function sendPhoneVerificationCode(input: {
   );
   if (!created.ok) {
     if (created.reason === "global") {
-      console.error("[phone-verification] 하루 발송 한도 도달 — 이 목적의 인증 문자 발송 중지", { purpose: input.purpose, cap: dailySendCap() });
+      // 평소의 100배라 공격일 가능성이 크다. 운영자에게 문자로 알린다(같은 목적은 6시간에 한 번).
+      await notifyOps(
+        `sms_cap:${input.purpose}`,
+        `[바로취업 운영] ${PURPOSE_LABELS[input.purpose]} 인증문자가 하루 한도(${dailySendCap()}건)에 걸려 멈췄습니다. 관리자 대시보드를 확인해 주세요.`,
+      );
     }
     return { ok: false, error: BLOCK_MESSAGES[created.reason] };
   }
