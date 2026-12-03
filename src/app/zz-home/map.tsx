@@ -469,12 +469,15 @@ export function MapScreen({
   const fabH = fab ? 60 : 0;
   const focusY = H ? (topH + (H - sheetH - fabH)) / 2 / H : 0.5;
 
+  // 판이 가린 만큼은 빼고 세되, 판을 반보다 높이 올려도 반일 때 보이던 자리로 센다(12/3).
+  // 그러지 않으면 판을 끝까지 올렸을 때 보이는 지도가 거의 없어 "공고가 없어요"가 떴다. 판을 올리는 건 목록을 더 보려는 것이므로 목록은 그대로 둔다.
+  const coverH = Math.min(sheetH, snaps.half);
   const inArea = useMemo(() => {
     if (!area || !H) return nearFirst(rows);
     // 위 막대와 아래 판에 가린 곳은 빼고 센다.
     const span = area.y1 - area.y0;
     const y0 = area.y0 + (span * topH) / H;
-    const y1 = area.y0 + (span * (H - sheetH)) / H;
+    const y1 = area.y0 + (span * (H - coverH)) / H;
     return nearFirst(
       rows.filter((r) => {
         const x = mx(r.lng);
@@ -482,7 +485,7 @@ export function MapScreen({
         return x >= area.x0 && x <= area.x1 && y >= y0 && y <= y1;
       }),
     );
-  }, [rows, area, H, topH, sheetH]);
+  }, [rows, area, H, topH, coverH]);
   const picks = sel ? rows.filter((r) => sel.includes(r.id)) : [];
   const shown = picks.length ? picks : inArea.slice(0, limit);
 
