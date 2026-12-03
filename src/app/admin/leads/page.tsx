@@ -1,13 +1,15 @@
 import { Target } from "lucide-react";
 import { AdminPageShell } from "@/features/admin/admin-page-shell";
 import { RecentLeadsTable } from "@/features/admin/recent-leads-table";
-import { mockLeads } from "@/mocks/leads.mock";
+import { getLeadRepository } from "@/lib/repositories";
 import { LEAD_SCORING_RULES, LEAD_GRADE_THRESHOLDS } from "@/lib/leads/scoring-rules";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 
 export default async function AdminLeadsPage() {
   await assertAdminPage();
+  // 실제 리드(leads 표). 예전에는 표본(mock) 데이터를 그려 실제 리드로 착각할 수 있었다.
+  const leads = await getLeadRepository().findAll();
   return (
     <AdminPageShell
       title="리드관리"
@@ -50,7 +52,7 @@ export default async function AdminLeadsPage() {
           </Card>
         </div>
 
-        <RecentLeadsTable leads={mockLeads} title="전체 Lead 목록" />
+        <RecentLeadsTable leads={leads} title="전체 Lead 목록" />
       </div>
     </AdminPageShell>
   );

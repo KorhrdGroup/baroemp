@@ -6,6 +6,7 @@ import { REGION_LABELS } from "@/lib/labels";
 import { formatPhone } from "@/lib/utils/phone";
 import type { SheetSpec } from "@/lib/export/workbook";
 import type { Region } from "@/types";
+import { kstDate } from "@/lib/utils/kst-time";
 
 /**
  * 관리자 엑셀 내보내기의 도메인별 시트 정의.
@@ -44,7 +45,7 @@ function shortId(id: string | null): string {
 }
 
 function isoDay(value: string | null): string {
-  return value ? value.slice(0, 10) : "";
+  return value ? kstDate(value) : "";
 }
 
 function regionLabel(value: string | null | undefined): string {

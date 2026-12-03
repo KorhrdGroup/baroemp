@@ -15,10 +15,11 @@ import {
 } from "@/services/consultation-requests.service";
 import { formatPhone } from "@/lib/utils/phone";
 import { assertAdminPage } from "@/lib/auth/admin-page-guard";
+import { kstDateTime } from "@/lib/utils/kst-time";
 
 function formatRequestedAt(iso: string): string {
-  // "2026-09-01 14:03" 꼴. 신청 순서 파악이 목적이라 초 단위까지는 필요 없다.
-  return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
+  // "2026-09-01 14:03" 꼴(한국 시각). 신청 순서 파악이 목적이라 초 단위까지는 필요 없다.
+  return kstDateTime(iso);
 }
 
 export default async function AdminConsultationsPage() {

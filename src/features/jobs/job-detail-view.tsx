@@ -12,6 +12,7 @@ import { JobViewTracker } from "./job-view-tracker";
 import type { CareerContent, Job, JobApplicationStatus } from "@/types";
 import type { JobMatchDetail } from "@/services/job-match.service";
 import type { JobRequirementComparisonItem } from "@/services/job-requirement-comparison.service";
+import { formatTelUrl } from "@/lib/utils/phone";
 
 
 /**
@@ -359,7 +360,9 @@ export function JobDetailView({
       {job.sourceUrl && (
         <p className="mt-6 text-center text-body-3 font-medium text-slate-600">
           이 공고는 {jobSourceLabel(job.externalSource)}에서 제공한 정보입니다.{" "}
-          {job.sourceUrl.startsWith("tel:") ? "지원 방법은 위 내용을 보시고 시설에 전화로 문의해 주세요." : "지원 시 원본 페이지로 이동합니다."}
+          {job.sourceUrl.startsWith("tel:")
+            ? `지원 방법은 위 내용을 보시고 시설${formatTelUrl(job.sourceUrl) ? `(${formatTelUrl(job.sourceUrl)})` : ""}에 전화로 문의해 주세요.`
+            : "지원 시 원본 페이지로 이동합니다."}
         </p>
       )}
 
@@ -423,6 +426,7 @@ export function JobDetailView({
           variant="full"
           isAuthenticated={isAuthenticated}
           initialBookmarked={isBookmarked}
+          className="h-12 shrink-0 rounded-xl"
         />
         </div>
       </div>

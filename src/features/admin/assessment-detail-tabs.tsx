@@ -19,6 +19,7 @@ import { labelLeadStatus } from "@/lib/labels";
 import type { Assessment } from "@/types";
 import type { AssessmentAnalyticsSnapshot } from "@/services/assessment-analytics.service";
 import { toggleAssessmentActiveAction, updateQuestionOrderAction } from "@/app/admin/actions";
+import { kstDate } from "@/lib/utils/kst-time";
 
 export interface AssessmentResultRow {
   resultId: string;
@@ -127,7 +128,7 @@ export function AssessmentDetailTabs({
             <KpiCard label="섹션 수" value={assessment.sections.length} />
             <KpiCard label="문항 수" value={assessment.questions.length} />
             <KpiCard label="예상 소요시간" value={`${assessment.estimatedMinutes}분`} />
-            <KpiCard label="생성일" value={assessment.createdAt.slice(0, 10)} />
+            <KpiCard label="생성일" value={kstDate(assessment.createdAt)} />
           </div>
           <Card className="mt-4 rounded-xl border-0 py-0 shadow-none ring-1 ring-slate-200">
             <CardHeader className="border-b border-slate-100 px-4 py-3">
@@ -212,7 +213,7 @@ export function AssessmentDetailTabs({
                       </TableCell>
                       <TableCell>{row.ageGroup}</TableCell>
                       <TableCell>{row.region}</TableCell>
-                      <TableCell>{row.completedAt.slice(0, 10)}</TableCell>
+                      <TableCell>{kstDate(row.completedAt)}</TableCell>
                       <TableCell>{row.topOccupationName}</TableCell>
                       <TableCell className="font-semibold text-brand-blue-600">{row.topScore}</TableCell>
                       <TableCell>{row.desiredStartTiming}</TableCell>

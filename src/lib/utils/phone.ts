@@ -46,3 +46,15 @@ export function formatPhoneInput(input: string): string {
   if (digits.length <= 7) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
   return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
 }
+
+/**
+ * 공고 연락처 "tel:0438380168" → "043-838-0168".
+ * 서울 02, 대표번호(1588-1234), 0505 같은 4자리 국번도 끊는다. 숫자가 없으면 빈 글자.
+ */
+export function formatTelUrl(url: string): string {
+  const d = url.replace(/\D/g, "");
+  if (d.startsWith("02")) return d.replace(/^(02)(\d{3,4})(\d{4})$/, "$1-$2-$3");
+  if (/^1\d{7}$/.test(d)) return `${d.slice(0, 4)}-${d.slice(4)}`;
+  if (/^0\d{3}\d{4}\d{4}$/.test(d)) return `${d.slice(0, 4)}-${d.slice(4, 8)}-${d.slice(8)}`;
+  return d.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3");
+}

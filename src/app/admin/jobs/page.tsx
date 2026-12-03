@@ -19,6 +19,7 @@ import { getSegmentAnalyticsSnapshot } from "@/services/segment-analytics.servic
 import type { SegmentActivityRow, SegmentTopList } from "@/services/segment-analytics.service";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { assertAdminPage } from "@/lib/auth/admin-page-guard";
+import { kstDate, kstDateTime } from "@/lib/utils/kst-time";
 
 function SegmentCard({ title, rows }: { title: string; rows: SegmentActivityRow[] }) {
   return (
@@ -141,7 +142,7 @@ export default async function AdminJobsPage({
             </p>
             {syncOverview.latestRun ? (
               <p className="mt-1 text-slate-500">
-                최근 동기화 · {syncOverview.latestRun.completedAt?.slice(0, 16).replace("T", " ") ?? "진행중"} ·{" "}
+                최근 동기화 · {(syncOverview.latestRun.completedAt ? kstDateTime(syncOverview.latestRun.completedAt) : "진행중")} ·{" "}
                 {syncOverview.latestRun.status} · 신규 {syncOverview.latestRun.newCount} / 업데이트{" "}
                 {syncOverview.latestRun.updatedCount} / 비활성 {syncOverview.latestRun.deactivatedCount} / 실패{" "}
                 {syncOverview.latestRun.errorCount}
@@ -232,8 +233,8 @@ export default async function AdminJobsPage({
                     <TableCell>{labelRegion(job.region)}</TableCell>
                     <TableCell>{job.jobCategory}</TableCell>
                     <TableCell>{job.salaryText ?? "-"}</TableCell>
-                    <TableCell>{(job.postedAt ?? job.createdAt).slice(0, 10)}</TableCell>
-                    <TableCell>{job.applyDeadline?.slice(0, 10) ?? "상시"}</TableCell>
+                    <TableCell>{job.postedAt ? job.postedAt.slice(0, 10) : kstDate(job.createdAt)}</TableCell>
+                    <TableCell>{job.applyDeadline ? job.applyDeadline.slice(0, 10) : "상시"}</TableCell>
                     <TableCell>
                       <Badge
                         className={
