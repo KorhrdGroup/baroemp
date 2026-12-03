@@ -22,13 +22,22 @@ export class NcpSensSmsProvider implements SmsProvider {
   }
 
   async sendVerificationCode(phone: string, code: string): Promise<void> {
+    await this.send(phone, `[한평생 바로취업] 인증번호 ${code} 를 입력해주세요. (3분 이내)`);
+  }
+
+  async sendText(phone: string, content: string): Promise<void> {
+    await this.send(phone, content);
+  }
+
+  private async send(phone: string, content: string): Promise<void> {
     const uri = `/sms/v2/services/${this.config.serviceId}/messages`;
     const timestamp = String(Date.now());
     const signature = createHmac("sha256", this.config.secretKey)
       .update(`POST ${uri}\n${timestamp}\n${this.config.accessKey}`)
       .digest("base64");
 
-    const content = `[한평생 바로취업] 인증번호 ${code} 를 입력해주세요. (3분 이내)`;
+    // 단문(SMS)은 90바이트(한글 45자)까지. 넘으면 장문(LMS)으로 보낸다.
+    const type = smsBytes(content) > 90 ? "LMS" : "SMS";
 
     const response = await fetch(`${SENS_HOST}${uri}`, {
       method: "POST",
@@ -39,7 +48,7 @@ export class NcpSensSmsProvider implements SmsProvider {
         "x-ncp-apigw-signature-v2": signature,
       },
       body: JSON.stringify({
-        type: "SMS",
+        type,
         contentType: "COMM",
         countryCode: "82",
         from: this.config.senderPhone,
@@ -53,4 +62,11 @@ export class NcpSensSmsProvider implements SmsProvider {
       throw new Error(`SENS 발송 실패 (${response.status}): ${body.slice(0, 200)}`);
     }
   }
+}
+
+/** 문자 길이(바이트): 한글 등 영문 밖 글자는 2바이트로 센다(EUC-KR 기준). */
+function smsBytes(text: string): number {
+  let n = 0;
+  for (const ch of text) n += ch.charCodeAt(0) > 127 ? 2 : 1;
+  return n;
 }

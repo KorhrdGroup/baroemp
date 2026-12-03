@@ -179,7 +179,11 @@ export async function getMemberComposition(days: number): Promise<MemberComposit
     client.rpc("admin_daily_signups", { p_since: sinceIso }),
     client.rpc("admin_event_actor_split", { p_since: sinceIso }),
     client.from("profiles").select("id", { count: "exact", head: true }),
-    client.from("consultations").select("id", { count: "exact", head: true }).gte("created_at", sinceIso),
+    client
+      .from("consultation_requests")
+      .select("id", { count: "exact", head: true })
+      .neq("status", "spam")
+      .gte("created_at", sinceIso),
     getJobInterestReport(days),
   ]);
 
@@ -239,7 +243,7 @@ export async function getMemberComposition(days: number): Promise<MemberComposit
       caption: supportRegions[0] ? `${supportRegions[0].label} 비중 ${topRegionShare}%` : "데이터 없음",
     },
     {
-      label: "상담 배정",
+      label: "상담 신청",
       value: String(consultations.count ?? 0),
       unit: "건",
       caption: `최근 ${days}일 기준`,

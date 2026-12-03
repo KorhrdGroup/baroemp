@@ -4,6 +4,7 @@ import { getAuthAnalyticsSnapshot } from "@/services/auth-analytics.service";
 import { getSupportAnalyticsSnapshot } from "@/services/support-analytics.service";
 import { getJobAnalyticsSnapshot } from "@/services/job-analytics.service";
 import { activityEventLogger } from "@/lib/activity/event-logger";
+import { getSmsUsageLast24h } from "@/services/sms-usage.service";
 
 const EVENT_LABELS: Record<string, string> = {
   login_completed: "로그인",
@@ -30,12 +31,15 @@ function timeAgo(iso: string): string {
 }
 
 export default async function AdminDashboardPage() {
-  const [auth, support, job, recentEvents] = await Promise.all([
+  const [auth, support, job, recentEvents, smsUsage] = await Promise.all([
     getAuthAnalyticsSnapshot(),
     getSupportAnalyticsSnapshot(),
     getJobAnalyticsSnapshot(),
     activityEventLogger.getRecentEvents(12),
+    getSmsUsageLast24h().catch(() => []),
   ]);
+  // 인증 문자 하루 한도의 80% 를 넘은 목적. 다 차면 그 목적의 인증 문자가 멈춘다.
+  const smsWarnings = smsUsage.filter((u) => u.sent >= u.cap * 0.8);
 
   const kpis = [
     ["전체 회원", `${auth.totalMembers}명`],
@@ -52,6 +56,23 @@ export default async function AdminDashboardPage() {
         <h1 className="text-title-3 font-bold text-slate-900">대시보드</h1>
         <p className="mt-1 text-label-1 text-slate-500">실제 회원·활동 데이터 기준 현황입니다.</p>
       </div>
+
+      {smsWarnings.length > 0 && (
+        <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-label-1 text-red-800 ring-1 ring-red-200">
+          <p className="font-semibold">인증 문자 발송이 평소보다 훨씬 많습니다 (최근 24시간)</p>
+          <ul className="mt-1 space-y-0.5">
+            {smsWarnings.map((u) => (
+              <li key={u.purpose}>
+                {u.label}: {u.sent.toLocaleString()} / {u.cap.toLocaleString()}건
+                {u.sent >= u.cap ? " — 한도에 걸려 이 인증 문자는 지금 멈춰 있습니다" : ""}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-red-700">
+            자동 공격일 수 있습니다. 24시간이 지나면 저절로 다시 보내집니다. 한도를 바꾸려면 Vercel 환경변수 SMS_DAILY_CAP 을 고치고 다시 배포합니다.
+          </p>
+        </div>
+      )}
 
       <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
         {kpis.map(([label, value]) => (

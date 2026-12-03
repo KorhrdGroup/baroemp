@@ -18,8 +18,17 @@ import {
   labelRegion,
 } from "@/lib/labels";
 import { cn } from "@/lib/utils";
+import { CONSULTATION_CHANNEL_LABELS } from "@/lib/consultation/constants";
 import { RecalculateLeadButton } from "./recalculate-lead-button";
 import { UserActivityTimeline } from "./user-activity-timeline";
+
+const CONSULTATION_STATE_LABELS: Record<string, string> = {
+  requested: "신청",
+  scheduled: "일정 잡음",
+  completed: "상담 완료",
+  cancelled: "취소",
+  no_show: "불참",
+};
 
 function gradeClass(grade: string): string {
   if (grade === "A") return "bg-red-50 text-red-600";
@@ -481,16 +490,22 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
                 <TableHead>채널</TableHead>
                 <TableHead>상태</TableHead>
                 <TableHead>주제</TableHead>
-                <TableHead>희망일시</TableHead>
+                <TableHead>신청일</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {detail.consultations.map((c) => (
                 <TableRow key={c.id} className="text-label-1">
-                  <TableCell>{c.channel}</TableCell>
-                  <TableCell>{c.status}</TableCell>
-                  <TableCell>{c.requestedTopic ?? "-"}</TableCell>
-                  <TableCell>{c.preferredAt?.slice(0, 16) ?? "-"}</TableCell>
+                  <TableCell>{CONSULTATION_CHANNEL_LABELS[c.channel] ?? c.channel}</TableCell>
+                  <TableCell>{CONSULTATION_STATE_LABELS[c.status] ?? c.status}</TableCell>
+                  <TableCell className="max-w-md whitespace-pre-wrap break-words">{c.requestedTopic ?? "-"}</TableCell>
+                  <TableCell>
+                    {new Date(c.createdAt).toLocaleString("ko-KR", {
+                      timeZone: "Asia/Seoul",
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    })}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
