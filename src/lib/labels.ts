@@ -233,3 +233,28 @@ export function guessRegionFromText(text?: string): Region | undefined {
   const found = REGION_KEYWORD_MAP.find(({ keywords }) => keywords.some((kw) => text.includes(kw)));
   return found?.region;
 }
+
+/** 공고 · 지원금 동기화 회차 상태(job_sync_runs · support_sync_runs.status). 관리자 화면에 영어로 찍히지 않게. */
+const SYNC_RUN_STATUS_LABELS: Record<string, string> = {
+  running: "진행 중",
+  success: "성공",
+  partial: "일부 실패",
+  failed: "실패",
+};
+
+export function labelSyncRunStatus(status: string): string {
+  return SYNC_RUN_STATUS_LABELS[status] ?? status;
+}
+
+/** 공고 · 지원제도를 가져온 곳(external_source). 관리자 화면에 코드 대신 이름으로. */
+const DATA_SOURCE_LABELS: Record<string, string> = {
+  work24: "고용24",
+  ssis_welfare: "사회복지시설 공고",
+  public_service: "보조금24",
+  mock: "시험용 데이터",
+  direct: "직접 등록",
+};
+
+export function labelDataSource(source: string): string {
+  return DATA_SOURCE_LABELS[source] ?? source;
+}

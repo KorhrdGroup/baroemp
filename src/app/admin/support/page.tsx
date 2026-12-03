@@ -13,7 +13,7 @@ import { AdminPageShell } from "@/features/admin/admin-page-shell";
 import { AdminFilterBar } from "@/features/admin/admin-filter-bar";
 import { SupportSyncButton } from "@/features/admin/support-sync-button";
 import { SupportActiveToggleButton } from "@/features/admin/support-active-toggle-button";
-import { labelRegion } from "@/lib/labels";
+import { labelDataSource, labelRegion, labelSyncRunStatus } from "@/lib/labels";
 import { SUPPORT_CATEGORY_LABELS } from "@/types";
 import type { Region } from "@/types";
 import { listAdminSupportProgramsWithStats, getSupportSyncOverview } from "@/services/admin-support.service";
@@ -80,7 +80,7 @@ export default async function AdminSupportPage({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
           <div className="text-label-1 text-slate-600">
             <p>
-              가져오는 곳 · <span className="font-semibold text-slate-800">{syncOverview.providerName}</span>
+              가져오는 곳 · <span className="font-semibold text-slate-800">{labelDataSource(syncOverview.providerName)}</span>
               {syncOverview.isMock && (
                 <span className="ml-1.5 text-rose-600">(시험용 가짜 데이터 · PUBLIC_SERVICE_API_KEY 없음)</span>
               )}
@@ -88,7 +88,7 @@ export default async function AdminSupportPage({
             {syncOverview.latestRun ? (
               <p className="mt-1 text-slate-500">
                 최근 동기화 · {(syncOverview.latestRun.completedAt ? kstDateTime(syncOverview.latestRun.completedAt) : "진행중")} ·{" "}
-                {syncOverview.latestRun.status} · 신규 {syncOverview.latestRun.newCount} / 업데이트{" "}
+                {labelSyncRunStatus(syncOverview.latestRun.status)} · 신규 {syncOverview.latestRun.newCount} / 업데이트{" "}
                 {syncOverview.latestRun.updatedCount} / 비활성 {syncOverview.latestRun.deactivatedCount} / 실패{" "}
                 {syncOverview.latestRun.errorCount}
               </p>
@@ -147,11 +147,11 @@ export default async function AdminSupportPage({
         <AdminFilterBar
           groups={[
             {
-              label: "Provider",
+              label: "출처",
               options: [
                 { label: "전체", href: buildHref({ provider: "all" }), selected: !sp.provider },
                 ...providers.map((p) => ({
-                  label: p,
+                  label: labelDataSource(p),
                   href: buildHref({ provider: p }),
                   selected: sp.provider === p,
                 })),
@@ -225,7 +225,7 @@ export default async function AdminSupportPage({
                       </Link>
                     </TableCell>
                     <TableCell>{program.organizationName ?? program.organization}</TableCell>
-                    <TableCell>{program.externalSource ?? "mock"}</TableCell>
+                    <TableCell>{labelDataSource(program.externalSource ?? "mock")}</TableCell>
                     <TableCell>{SUPPORT_CATEGORY_LABELS[program.category] ?? program.category}</TableCell>
                     <TableCell>
                       <Badge
