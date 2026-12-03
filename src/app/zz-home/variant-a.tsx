@@ -94,7 +94,7 @@ export function VariantA({ isNew, matched, jobs }: { isNew: boolean; matched: Ro
             type="button"
             onClick={checkIn}
             disabled={checked}
-            aria-label={checked ? `오늘 출석 완료, ${STREAK + 1}일째` : `오늘 출석하고 포인트 받기${STREAK ? `, ${STREAK}일째` : ""}`}
+            aria-label={checked ? `오늘 출석 완료, ${STREAK + 1}일째` : `오늘 출석하고 교육포인트 받기${STREAK ? `, ${STREAK}일째` : ""}`}
             className="h-11 shrink-0 rounded-full border border-slate-800 px-4 text-body-2 font-semibold whitespace-nowrap text-slate-900 disabled:border-slate-300 disabled:font-medium disabled:text-slate-500"
           >
             {checked ? `${STREAK + 1}일째` : "출석"}

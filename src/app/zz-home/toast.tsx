@@ -158,7 +158,7 @@ export function PointToastHost() {
           </span>
           <span className="min-w-0">
             <span className="block text-body-3 text-slate-300">{shown.reason}</span>
-            <span className="block text-body-1 font-semibold text-white">{shown.point.toLocaleString("ko-KR")}포인트 적립되었습니다</span>
+            <span className="block text-body-1 font-semibold text-white">{shown.point.toLocaleString("ko-KR")} 교육포인트 적립되었습니다</span>
           </span>
         </p>
       )}

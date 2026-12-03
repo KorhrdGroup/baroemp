@@ -59,7 +59,7 @@ export function ActivityStrip({ isNew, from, points = POINTS, action, className 
   if (isNew) {
     return (
       <Link href="/signup" className={cn("flex min-h-16 items-center justify-between gap-3 px-5 py-3", className)}>
-        <span className="text-body-2 font-medium break-keep text-slate-800">구직활동을 하면 포인트가 쌓여요</span>
+        <span className="text-body-2 font-medium break-keep text-slate-800">구직활동을 하면 교육포인트가 쌓여요</span>
         <ChevronRight className="size-5 shrink-0 text-slate-600" aria-hidden />
       </Link>
     );
@@ -79,7 +79,7 @@ export function ActivityStrip({ isNew, from, points = POINTS, action, className 
         </Link>
       </li>
       <li className="relative flex min-h-18 items-center py-3 pr-3 pl-5 before:absolute before:inset-y-4 before:left-0 before:w-px before:bg-slate-300">
-        {cell("내 포인트", `${n(points)}P`)}
+        {cell("내 교육포인트", `${n(points)}P`)}
       </li>
       {action && <li className="flex items-center pr-5">{action}</li>}
     </ul>

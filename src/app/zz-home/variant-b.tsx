@@ -60,7 +60,7 @@ export function VariantB({ isNew, matched, near }: { isNew: boolean; matched: Ro
             <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-slate-800 text-body-3 font-semibold text-white">
               P
             </span>
-            <span className="sr-only">내 포인트</span>
+            <span className="sr-only">내 교육포인트</span>
             {n(points)}
             <ChevronRight className="size-5 text-slate-500" aria-hidden />
           </button>
@@ -127,7 +127,7 @@ export function VariantB({ isNew, matched, near }: { isNew: boolean; matched: Ro
         {isNew ? (
           <Link href="/signup" className="flex items-center gap-4 rounded-card bg-white p-5">
             <span className="min-w-0 flex-1">
-              <span className="block text-body-1 font-semibold break-keep text-slate-900">가입하면 출석 · 미션으로 포인트가 쌓여요</span>
+              <span className="block text-body-1 font-semibold break-keep text-slate-900">가입하면 출석 · 미션으로 교육포인트가 쌓여요</span>
             </span>
             <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
           </Link>
@@ -142,7 +142,7 @@ export function VariantB({ isNew, matched, near }: { isNew: boolean; matched: Ro
               <span aria-hidden className="absolute inset-x-0 top-0 h-25 rounded-t-card bg-[#F0F6EA]" />
               <Image
                 key={sprout}
-                src={`/zz-home/sprout-${sprout}.png`}
+                src={`/zz-home/sprout3d-${sprout}.png`}
                 alt=""
                 width={384}
                 height={384}
@@ -234,7 +234,7 @@ function CouponStrip({ points, onOpen }: { points: number; onOpen: () => void })
   return (
     <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 rounded-card bg-white px-5 py-4 text-left">
       <span className="min-w-0 flex-1">
-        <span className="block text-body-2 font-medium text-slate-600">{left ? `${n(left)}P 더 모으면` : "모은 포인트로"}</span>
+        <span className="block text-body-2 font-medium text-slate-600">{left ? `${n(left)}P 더 모으면` : "모은 교육포인트로"}</span>
         <span className="mt-0.5 block text-body-1 font-semibold text-slate-900">자격증 쿠폰으로 바꿔요</span>
         <span className="mt-2 block">
           <Progress points={points} />
@@ -275,20 +275,20 @@ function ResumeNudge() {
 function UseSheet({ points, onClose }: { points: number; onClose: () => void }) {
   const left = Math.max(0, COUPON.cost - points);
   return (
-    <SheetFrame label="포인트 쓰는 곳" onClose={onClose} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+    <SheetFrame label="교육포인트 쓰는 곳" onClose={onClose} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       {(close) => (
       <>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-title-3 font-semibold text-slate-900">포인트 쓰는 곳</h2>
-            <p className="mt-1 text-body-2 break-keep text-slate-600">모은 포인트는 자격증 쿠폰으로 바꿀 수 있어요. 1P는 1원이에요.</p>
+            <h2 className="text-title-3 font-semibold text-slate-900">교육포인트 쓰는 곳</h2>
+            <p className="mt-1 text-body-2 break-keep text-slate-600">모은 교육포인트는 자격증 쿠폰으로 바꿀 수 있어요. 1P는 1원이에요.</p>
           </div>
           <button type="button" onClick={close} aria-label="닫기" className="-mt-2 -mr-2 flex size-11 shrink-0 items-center justify-center text-slate-600">
             <X className="size-6" aria-hidden />
           </button>
         </div>
         <p className="mt-5 flex items-baseline justify-between">
-          <span className="text-body-1 text-slate-700">내 포인트</span>
+          <span className="text-body-1 text-slate-700">내 교육포인트</span>
           <span className="text-title-2 font-bold text-slate-900">{n(points)}P</span>
         </p>
         <div className="mt-4 rounded-card border border-border p-5">
@@ -311,7 +311,7 @@ function UseSheet({ points, onClose }: { points: number; onClose: () => void }) 
             {left ? "아직 바꿀 수 없어요" : "쿠폰으로 바꾸기"}
           </button>
         </div>
-        <p className="mt-4 text-body-2 break-keep text-slate-600">포인트는 출석 · 이번 주 미션 · 공고 찜 · 지원으로 모여요.</p>
+        <p className="mt-4 text-body-2 break-keep text-slate-600">교육포인트는 출석 · 이번 주 미션 · 공고 찜 · 지원으로 모여요.</p>
       </>
       )}
     </SheetFrame>

@@ -169,7 +169,7 @@ export function VariantC({ isNew, jobs, city, districts }: { isNew: boolean; job
             <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-800 text-body-2 font-semibold text-white">
               P
             </span>
-            <span className="text-body-1 font-medium text-slate-900">내 포인트</span>
+            <span className="text-body-1 font-medium text-slate-900">내 교육포인트</span>
             <span className="text-title-3 font-semibold text-slate-900">{(POINTS + earned).toLocaleString("ko-KR")}P</span>
           </p>
         )}
