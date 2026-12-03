@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { POINTS, STREAK } from "./activity";
 import { KeywordAsk, KeywordSheet, RangeSheet, similarTo, useRange } from "./c-extras";
 import { categoryLabel, zzUrl } from "./categories";
+import { useCharStyle } from "./char-style";
 import type { Row } from "./data";
 import { SheetFrame } from "./motion";
 import { ageText, CategoryIcon, FeedRow, Sheet, TabBar } from "./parts";
@@ -30,6 +31,7 @@ export function VariantC({ isNew, jobs, city, districts }: { isNew: boolean; job
   const checked = useCheckedIn();
   const earned = useEarned();
   const [stamp, setStamp] = useState(false);
+  const char = useCharStyle();
 
   const range = useRange();
   // 회원은 집에서 고른 범위 안(당근의 내 동네 범위), 처음 온 사람은 고른 구.
@@ -84,7 +86,8 @@ export function VariantC({ isNew, jobs, city, districts }: { isNew: boolean; job
 
       {/* ① 오늘 우리 동네 새 공고: 촘촘한 줄 셋 */}
       <section aria-labelledby="c-today" className="pt-6 pb-4">
-        {/* 평면 오리 캐릭터 시안(12/3): 피드 맨 위 옅은 살구색 안내 띠 하나에만, 오리가 오른쪽 끝에 걸친다. 누르면 출석 도장판. 공고 목록에는 넣지 않는다 */}
+        {/* 다람쥐 캐릭터 시안(12/3): 피드 맨 위 옅은 살구색 안내 띠 하나에만, 다람쥐가 오른쪽 끝에 걸친다. 누르면 출석 도장판. 공고 목록에는 넣지 않는다.
+            도토리를 모으는 다람쥐 = 교육포인트를 차곡차곡. 3D = 무광 2.5D, 2D = 평면(char-style.tsx 토글). 평면 오리는 A 의 2D 로 옮겼다 */}
         {!isNew && (
           <button
             type="button"
@@ -93,7 +96,7 @@ export function VariantC({ isNew, jobs, city, districts }: { isNew: boolean; job
           >
             <span className="block text-body-1 font-semibold text-slate-900">{checked ? "오늘 출석 도장 찍었어요" : "오늘 출석 도장 아직이에요"}</span>
             <span className="mt-0.5 block text-body-2 text-slate-600">{checked ? "누르면 이번 주 도장판을 봐요" : "누르면 도장판이 열려요"}</span>
-            <Image src="/zz-home/char-duckflat.png" alt="" width={384} height={384} className="pointer-events-none absolute -right-1 -bottom-7 size-29.5" />
+            <Image key={char} src={char === "3d" ? "/zz-home/char-squirrel3d.png" : "/zz-home/char-squirrel2d.png"} alt="" width={384} height={384} className="zz-swap pointer-events-none absolute right-1 -bottom-3 size-24" />
           </button>
         )}
         <Head

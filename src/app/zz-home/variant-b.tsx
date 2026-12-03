@@ -7,6 +7,7 @@ import { ArrowRight, Award, Bell, Check, ChevronRight, MapPin, X } from "lucide-
 import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { cn } from "@/lib/utils";
 import { COUPON, MISSIONS, POINTS, STREAK } from "./activity";
+import { useCharStyle } from "./char-style";
 import { zzUrl } from "./categories";
 import type { Row } from "./data";
 import { SheetFrame } from "./motion";
@@ -32,6 +33,7 @@ export function VariantB({ isNew, matched, near }: { isNew: boolean; matched: Ro
   const earned = useEarned();
   const streak = STREAK + (checked ? 1 : 0);
   const sprout = [0, 1, 1, 2, 2, 3, 3, 4][Math.min(streak, 7)];
+  const char = useCharStyle();
   const points = POINTS + earned;
   const [useSheet, setUseSheet] = useState(false);
   // 이번 주 미션: 예시 값에 이 시안에서 한 것을 더한다. 누르면 그 일을 하러 간다.
@@ -137,12 +139,13 @@ export function VariantB({ isNew, matched, near }: { isNew: boolean; matched: Ro
             <CouponStrip points={points} onOpen={() => setUseSheet(true)} />
             {/* 출석과 이번 주 미션을 한 카드로(12/2): 들르는 일(출석)과 구직 활동(미션)을 한 습관으로 묶는다 */}
             {/* 새싹 화분 캐릭터 시안(12/3): 윗부분 옅은 연두 띠의 바닥선에 화분을 올린다. 이번 주 출석한 날만큼 자란다
-                (씨앗 0일 · 새싹 1~2 · 잎 둘 3~4 · 봉오리 5~6 · 꽃 7일). 자란 잎 · 꽃이 카드 위로 살짝 나오게 카드는 자르지 않는다 */}
+                (씨앗 0일 · 새싹 1~2 · 잎 둘 3~4 · 봉오리 5~6 · 꽃 7일). 자란 잎 · 꽃이 카드 위로 살짝 나오게 카드는 자르지 않는다.
+                3D = 무광 2.5D 화분, 2D = 평면 화분(char-style.tsx 토글). 두 벌은 크기 · 바닥선을 같게 맞춰 두었다 */}
             <section className="relative rounded-card bg-white p-5">
               <span aria-hidden className="absolute inset-x-0 top-0 h-25 rounded-t-card bg-[#F0F6EA]" />
               <Image
-                key={sprout}
-                src={`/zz-home/sprout25d-${sprout}.png`}
+                key={`${char}-${sprout}`}
+                src={char === "3d" ? `/zz-home/sprout25d-${sprout}.png` : `/zz-home/sprout-${sprout}.png`}
                 alt=""
                 width={384}
                 height={384}

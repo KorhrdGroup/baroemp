@@ -1,10 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronRight, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { zzUrl } from "./categories";
+import { setCharStyle, useCharStyle } from "./char-style";
 
 const VARIANTS = [
   { id: "a", name: "A. 지금 바로취업 고도화", fit: "지금 구조를 유지하고 다듬기", point: "검색 · 서비스 여섯 · 다음 할 일 · 맞춤 공고 5건(추천 · 집 근처 · 시간제 · 공공 일자리) · 지원금 · 자격증 · 상담", list: "탭 넷 · 검색 · 자격 필요 꼬리표 · 거르기(근무시간 더함) · 전체 중 조건에 맞는 건수 · 지도(검색 막대 · 알약이 뜨는 화면 가득 지도)", map: "화면 가득 지도 · 위에 목록 단추와 검색 막대 · 그 아래 떠 있는 알약(묶음 · 지역 · 직종 · 근무시간 · 근무 형태) · 아래 판에 공고 줄", bar: "#FFFFFF" },
@@ -17,6 +19,7 @@ export function Compare() {
   const [who, setWho] = useState<"member" | "new">("member");
   const [screen, setScreen] = useState<"home" | "jobs" | "map">("home");
   const [run, setRun] = useState(0);
+  const char = useCharStyle();
   return (
     <div className="min-h-dvh bg-slate-100 px-4.5 py-8">
       <div className="mx-auto flex max-w-[1696px] flex-wrap items-center justify-between gap-4">
@@ -41,6 +44,19 @@ export function Compare() {
               aria-pressed={who === id}
               onClick={() => setWho(id)}
               className={cn("h-11 rounded-full px-5 text-body-3 font-semibold", who === id ? "bg-slate-800 text-white" : "bg-white text-slate-700")}
+            >
+              {label}
+            </button>
+          ))}
+          {/* 캐릭터 그림체(12/3): 세 틀 안 시안의 캐릭터를 한꺼번에 3D · 2D 로. 틀을 다시 불러오지 않아도 바로 바뀐다 */}
+          <span aria-hidden className="mx-1 hidden h-6 w-px self-center bg-slate-300 sm:block" />
+          {([["3d", "캐릭터 3D"], ["2d", "캐릭터 2D"]] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={char === id}
+              onClick={() => setCharStyle(id)}
+              className={cn("h-11 rounded-full px-5 text-body-3 font-semibold", char === id ? "bg-slate-800 text-white" : "bg-white text-slate-700")}
             >
               {label}
             </button>
@@ -77,6 +93,18 @@ export function Compare() {
           );
         })}
       </ul>
+
+      {/* 시안별 캐릭터 정리(12/3): 세 시안의 3D · 2D 캐릭터와 놓인 자리를 한 장으로. 그림 자체에 제목이 있어 따로 머리글을 달지 않는다 */}
+      <div className="mx-auto mt-10 max-w-[1320px]">
+        <Image
+          src="/zz-home/characters.webp"
+          alt="시안별 캐릭터. A 바로취업 새(3D)와 평면 오리(2D), B 새싹 화분(3D · 2D, 출석한 날만큼 다섯 단계로 자람), C 다람쥐(3D · 2D)와 각 시안에서 놓인 자리"
+          width={3200}
+          height={2335}
+          sizes="(min-width: 1360px) 1320px, 100vw"
+          className="h-auto w-full rounded-card"
+        />
+      </div>
     </div>
   );
 }
