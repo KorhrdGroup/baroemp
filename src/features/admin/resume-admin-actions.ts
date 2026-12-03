@@ -40,7 +40,7 @@ export async function saveResumeTemplateAction(
   await assertAdmin();
   const repo = getResumeTemplateRepository();
   const result = input.id ? await repo.update(input.id, input) : await repo.create(input);
-  if (!result) throw new Error("Template 저장에 실패했습니다.");
+  if (!result) throw new Error("양식 저장에 실패했습니다.");
   revalidatePath("/admin/resumes");
   return result;
 }
@@ -61,7 +61,7 @@ export async function saveCoverLetterTemplateAction(
   await assertAdmin();
   const repo = getCoverLetterTemplateRepository();
   const result = input.id ? await repo.update(input.id, input) : await repo.create(input);
-  if (!result) throw new Error("Template 저장에 실패했습니다.");
+  if (!result) throw new Error("양식 저장에 실패했습니다.");
   revalidatePath("/admin/resumes");
   return result;
 }

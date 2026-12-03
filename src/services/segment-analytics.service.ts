@@ -46,7 +46,7 @@ export interface SegmentAnalyticsSnapshot {
 }
 
 /**
- * /admin/analytics "세그먼트 분석" 섹션용.
+ * 관리자 채용공고 화면(/admin/jobs)의 연령대·취업상태별 활동 카드용.
  * activity_events를 career_profiles(연령대/취업상태)와 조인해
  * "어떤 유형의 사람이 무엇을 눌렀는지"를 집계한다.
  * 비로그인(anonymous) 이벤트는 프로필이 없으므로 "비로그인" 세그먼트로 묶는다.

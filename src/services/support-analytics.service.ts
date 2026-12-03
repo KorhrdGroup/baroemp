@@ -30,7 +30,7 @@ export interface SupportAnalyticsSnapshot {
 }
 
 /**
- * /admin/analytics "지원금 지표" 섹션용 (스펙 23번).
+ * 관리자 대시보드(/admin)의 지원금 조회 수 카드용.
  * job-analytics.service.ts와 동일한 철학: Mock 배열이 아닌 실제 activity_events /
  * support_assessment_sessions / leads를 집계한다.
  */

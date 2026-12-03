@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAuthAnalyticsSnapshot } from "@/services/auth-analytics.service";
 import { getSupportAnalyticsSnapshot } from "@/services/support-analytics.service";
@@ -75,7 +74,7 @@ export default async function AdminDashboardPage() {
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div>
         <Card className="rounded-xl border-0 bg-white py-0 shadow-none ring-1 ring-slate-200">
           <CardHeader className="border-b border-slate-100 px-4 py-3">
             <CardTitle className="text-label-1">최근 활동</CardTitle>
@@ -93,31 +92,6 @@ export default async function AdminDashboardPage() {
                 ))}
               </ul>
             )}
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-xl border-0 bg-white py-0 shadow-none ring-1 ring-slate-200">
-          <CardHeader className="border-b border-slate-100 px-4 py-3">
-            <CardTitle className="text-label-1">바로가기</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 py-3">
-            <ul className="space-y-2 text-label-1">
-              {(
-                [
-                  ["/admin/assessments", "내게 맞는 직업찾기 — 문항별 연령대 응답 분포"],
-                  ["/admin/jobs", "전국 채용공고 — 공고 관리·동기화·클릭 분석"],
-                  ["/admin/support", "지원금찾기 — 지원제도 동기화·관리"],
-                  ["/admin/resumes", "이력서·자소서 첨삭 — 작성 현황"],
-                  ["/admin/analytics", "전체 분석 — 퍼널·세그먼트 상세"],
-                ] as const
-              ).map(([href, label]) => (
-                <li key={href}>
-                  <Link href={href} className="text-brand-blue-600 hover:underline">
-                    {label} →
-                  </Link>
-                </li>
-              ))}
-            </ul>
           </CardContent>
         </Card>
       </div>

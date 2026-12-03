@@ -2,12 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
-import { createContent, updateContent } from "@/services/content.service";
 import { recalculateLeadScore } from "@/services/lead-score.service";
 import { syncJobsFromProvider } from "@/services/job-sync.service";
 import { syncSupportProgramsFromProvider } from "@/services/support-sync.service";
 import { getAssessmentRepository, getJobRepository, getSupportProgramRepository } from "@/lib/repositories";
-import type { CareerContentInput, ContentType, JobSyncSummary, PublishStatus, SupportSyncSummary } from "@/types";
+import type { JobSyncSummary, SupportSyncSummary } from "@/types";
 
 /**
  * 관리자 화면의 Server Action 은 화면 JS 에 든 action ID 만 알면 어디서든 직접 부를 수 있다.
@@ -18,51 +17,10 @@ async function assertAdmin(): Promise<void> {
   if (!user || !isAdminRole(user.role)) throw new Error("관리자만 할 수 있습니다.");
 }
 
-export async function saveContentAction(formData: FormData) {
-  await assertAdmin();
-  const id = String(formData.get("id") ?? "");
-  const input: CareerContentInput = {
-    title: String(formData.get("title") ?? "").trim(),
-    type: String(formData.get("type") ?? "OTHER") as ContentType,
-    description: String(formData.get("description") ?? ""),
-    summary: String(formData.get("summary") ?? ""),
-    category: String(formData.get("category") ?? ""),
-    price: Number(formData.get("price") ?? 0),
-    isPaid: formData.get("isPaid") === "on" || formData.get("isPaid") === "true",
-    status: String(formData.get("status") ?? "draft") as PublishStatus,
-    tags: String(formData.get("tags") ?? "")
-      .split(",")
-      .map((t) => t.trim())
-      .filter(Boolean),
-    relatedJobs: [],
-    targetAgeGroups: [],
-    targetConditions: [],
-    requiredQualifications: [],
-    recommendationRules: { weight: Number(formData.get("weight") ?? 1) || 1 },
-    externalUrl: String(formData.get("externalUrl") ?? "").trim() || undefined,
-  };
-
-  if (!input.title) {
-    return { ok: false as const, message: "제목을 입력하세요." };
-  }
-
-  if (id) {
-    await updateContent(id, input);
-    revalidatePath("/admin/contents");
-    revalidatePath(`/admin/contents/${id}`);
-    return { ok: true as const, id };
-  }
-
-  const created = await createContent(input);
-  revalidatePath("/admin/contents");
-  return { ok: true as const, id: created.id };
-}
-
 export async function recalculateLeadScoreAction(userId: string) {
   await assertAdmin();
   const result = await recalculateLeadScore(userId);
   revalidatePath(`/admin/users/${userId}`);
-  revalidatePath("/admin/leads");
   return {
     ok: true as const,
     score: result.breakdown.totalScore,

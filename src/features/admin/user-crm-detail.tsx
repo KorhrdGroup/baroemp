@@ -82,7 +82,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
           <h1 className="mt-1 text-title-3 font-bold text-slate-900">{profile.name}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-label-1 text-slate-500">
             <span>
-              Career DB 상세 · {profile.email} · {profile.phone}
+              회원 상세 · {profile.email} · {profile.phone}
             </span>
             {/* 스펙 31번: Lead Grade와 완전히 별개 축. "영업 가능"이 아니라 "마케팅 수신 동의" 상태만 나타낸다. */}
             {profile.marketingConsent ? (
@@ -159,11 +159,11 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
               </div>
             </div>
           ) : (
-            <p className="text-label-1 text-slate-500">Lead 정보 없음</p>
+            <p className="text-label-1 text-slate-500">상담 가능성 정보 없음</p>
           )}
         </SectionCard>
 
-        <SectionCard title="C. Career Profile">
+        <SectionCard title="C. 취업 정보">
           {careerProfile ? (
             <dl className="grid grid-cols-2 gap-3 text-label-1">
               <div>
@@ -196,7 +196,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
               </div>
             </dl>
           ) : (
-            <p className="text-label-1 text-slate-500">Career Profile 없음</p>
+            <p className="text-label-1 text-slate-500">취업 정보 없음</p>
           )}
         </SectionCard>
 
@@ -531,7 +531,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
         title="H. 이력서/자소서"
         action={
           <Button size="sm" variant="outline" asChild>
-            <Link href={`/admin/resumes`}>Template 관리</Link>
+            <Link href={`/admin/resumes`}>양식 관리</Link>
           </Button>
         }
       >
