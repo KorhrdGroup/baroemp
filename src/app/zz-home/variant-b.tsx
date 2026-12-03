@@ -142,7 +142,7 @@ export function VariantB({ isNew, matched, near }: { isNew: boolean; matched: Ro
               <span aria-hidden className="absolute inset-x-0 top-0 h-25 rounded-t-card bg-[#F0F6EA]" />
               <Image
                 key={sprout}
-                src={`/zz-home/sprout3d-${sprout}.png`}
+                src={`/zz-home/sprout25d-${sprout}.png`}
                 alt=""
                 width={384}
                 height={384}
