@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { Briefcase, KeyRound } from "lucide-react";
+import Link from "next/link";
+import { Briefcase, KeyRound, Map as MapIcon } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
 import { compareUserToJobsRequirements } from "@/services/job-requirement-comparison.service";
 import { readinessFromComparison } from "@/features/jobs/job-readiness";
@@ -151,6 +152,14 @@ export default async function JobsPage({
     return `/jobs${qs ? `?${qs}` : ""}`;
   };
 
+  const mapParams = new URLSearchParams();
+  // 급여(pay · payMin)는 지도에 걸리지 않지만 함께 넘겨, 지도가 그렇다고 알리고 "목록"으로 돌아올 때 되살린다.
+  for (const k of ["keyword", "region", "sgg", "category", "beginner", "closingSoon", "pay", "payMin"] as const) {
+    if (sp[k]) mapParams.set(k, sp[k]!);
+  }
+  mapParams.set("from", "list"); // 지도 "목록" 단추가 뒤로 가기로 돌아오게(지도는 첫 주소 갱신 때 이 표시를 지운다).
+  const mapHref = `/jobs/map?${mapParams}`;
+
   return (
     /*
       비로그인은 첫 화면을 둘러볼 수 있지만, 공고를 열거나 조건을 바꾸는 순간 회원이 되어야 한다.
@@ -174,12 +183,23 @@ export default async function JobsPage({
         }}
         jobCategoryLabel={jobCategoryLabel}
         profileRegion={careerProfile?.region}
+        mapHref={mapHref}
         /* 건수를 정렬 줄 왼쪽에 둔다 - 같은 목록을 다루는 정보라 한 줄로 읽히게. */
         summary={
-          <h2 className="text-title-3 font-bold text-slate-900">
-            전체 공고 <span className="ml-1">{result.total.toLocaleString()}</span>
-            <span className="ml-0.5 text-body-1 font-medium text-slate-600">건</span>
-          </h2>
+          <div className="flex items-center gap-3">
+            <h2 className="text-title-3 font-bold text-slate-900">
+              전체 공고 <span className="ml-1">{result.total.toLocaleString()}</span>
+              <span className="ml-0.5 text-body-1 font-medium text-slate-600">건</span>
+            </h2>
+            {/* 같은 조건 그대로 지도로(지우님 확정안 12/4). 휴대폰은 검색바 아래 "지도" 칸이 대신한다. 지도는 보이는 네모가 지역을 대신하고, 처음 자리만 고른 지역으로 잡는다. */}
+            <Link
+              href={mapHref}
+              className="hidden h-9 shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 text-body-3 font-semibold text-slate-800 sm:flex"
+            >
+              <MapIcon className="size-4 text-baro-blue" aria-hidden />
+              지도로 보기
+            </Link>
+          </div>
         }
         /* 검사 기반 "맞춤 공고"는 큐레이션의 맞춤 추천 탭이 담당한다 - job-curation.service. */
         curation={
