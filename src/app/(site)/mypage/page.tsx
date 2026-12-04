@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { formatPhone } from "@/lib/utils/phone";
 import type { JobApplication } from "@/types";
 import { JobApplicationStatusControl } from "@/features/jobs/job-application-status-control";
-import { getJobAlertSettings, listMyJobAlerts } from "@/services/job-alert.service";
+import { getJobAlertSettings } from "@/services/job-alert.service";
 import { signOutAction } from "@/features/auth/auth-actions";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 
@@ -196,17 +196,12 @@ function MenuRow({
  * 회원 화면에 안 쓰는 리드·지원제도 전체·추천 매칭은 빼서 가볍게 간다.
  *
  * 주 이용층인 5060 이 정신없지 않게 세 덩이로만 짠다:
- * ① 인사 · 진행 막대 · 다음 할 일 한 장  ② 나의 취업 준비 - 막대와 같은 다섯 단계를 한 줄씩(넓은 화면은 카드 다섯 장)  ③ 알림 - 공고 알림 한 줄.
+ * ① 인사 · 진행 막대 · 다음 할 일 한 장  ② 나의 취업 준비 - 막대와 같은 다섯 단계를 한 줄씩(넓은 화면은 카드 다섯 장)  ③ 알림 - 공고 알림 · 교육 과정 · 이벤트 소식 두 줄과 "모두 받기".
  * 진단 결과 · 공고 · 서류 목록은 여기 늘어놓지 않고 각 화면으로 보낸다. 줄마다 현황 한 줄이면 된다.
  */
 export default async function MyPage() {
   const user = await requireUser("/mypage");
-  const [jobAlertSettings, myJobAlerts, inApp, showPoints] = await Promise.all([
-    getJobAlertSettings(user.id),
-    listMyJobAlerts(user.id),
-    isAppRequest(),
-    pointsVisible(),
-  ]);
+  const [jobAlertSettings, inApp, showPoints] = await Promise.all([getJobAlertSettings(user.id), isAppRequest(), pointsVisible()]);
   const points = showPoints ? await getPointsBadge(user.id) : null;
   // 프로필 행이 아직 없어도(가입 직후, Mock 로그인 등) 인증 정보로 최소 프로필을 만들어 화면을 연다.
   const detail = await getMyPageDetail(user.id, {
@@ -543,7 +538,7 @@ export default async function MyPage() {
 
         {/*
           내 계정: 내 정보(이름 · 연락처 · 마케팅 소식 받기 · 탈퇴). 희망 조건(취업 프로필)과 나눠, 희망 조건을 채우기 전에도 늘 보인다.
-          마케팅(광고성) 소식 받기 스위치와 탈퇴는 여기 두지 않고 내 정보 화면에만 둔다.
+          탈퇴는 여기 두지 않고 내 정보 화면에만 둔다. 마케팅(광고성) 소식 받기는 아래 "알림" 카드에도 둔다.
         */}
         <section aria-labelledby="mypage-account" className="mp-rise mt-11" style={{ ["--mp-d" as string]: "800ms" }}>
           <h2 id="mypage-account" className="mb-3.5 text-title-3 font-bold text-slate-900">
@@ -577,36 +572,9 @@ export default async function MyPage() {
             <AppPushSetting />
             <JobAlertPanel
               settings={jobAlertSettings}
-              phone={profile.phone ? formatPhone(profile.phone) : undefined}
+              marketingConsent={profile.marketingConsent}
               suggestedRegion={careerProfile?.region}
-            >
-              {/* 최근 받은 알림. 무엇을 보냈는지 회원도 알아야 "왜 이 공고가 왔지"가 풀린다. */}
-              {myJobAlerts.length > 0 && (
-                <div>
-                  <p className="text-body-2 font-semibold text-slate-700">최근 받은 알림</p>
-                  <ul className="mt-2 space-y-2">
-                    {myJobAlerts.map((a) => (
-                      <li key={`${a.sentAt}-${a.jobId ?? ""}`} className="flex items-start justify-between gap-3 text-body-3 font-medium">
-                        <span className="min-w-0">
-                          {a.jobId ? (
-                            <Link href={`/jobs/${a.jobId}`} className="line-clamp-1 text-slate-800">
-                              {a.jobTitle ?? "채용공고"}
-                            </Link>
-                          ) : (
-                            <span className="line-clamp-1 text-slate-800">{a.jobTitle ?? "채용공고"}</span>
-                          )}
-                          {a.companyName && <span className="block text-slate-600">{a.companyName}</span>}
-                        </span>
-                        <span className="shrink-0 text-slate-600">
-                          {a.sentAt.slice(5, 10).replace("-", ".")}
-                          {a.status === "failed" ? " · 문자 대체" : ""}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </JobAlertPanel>
+            />
           </div>
         </section>
 
