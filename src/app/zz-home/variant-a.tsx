@@ -54,9 +54,29 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
   const checked = useCheckedIn();
   const earned = useEarned();
 
+  const activity = (
+    <ActivityStrip
+      isNew={isNew}
+      from={v}
+      points={POINTS + earned}
+      className="mt-2"
+      action={
+        <button
+          type="button"
+          onClick={checkIn}
+          disabled={checked}
+          aria-label={checked ? `오늘 출석 완료, ${STREAK + 1}일째` : `오늘 출석하고 교육포인트 받기${STREAK ? `, ${STREAK}일째` : ""}`}
+          className="h-11 shrink-0 rounded-full border border-slate-800 px-4 text-body-2 font-semibold whitespace-nowrap text-slate-900 disabled:border-slate-300 disabled:font-medium disabled:text-slate-500"
+        >
+          {checked ? `${STREAK + 1}일째` : "출석"}
+        </button>
+      }
+    />
+  );
+
   return (
     <div className="mx-auto max-w-xl bg-white pt-[env(safe-area-inset-top)]">
-      <header className="flex h-14 items-center justify-between pr-2 pl-5">
+      <header className={cn("flex h-14 items-center justify-between pr-2 pl-5", fin && "bg-baro-field")}>
         <Logo height={18} priority />
         {isNew ? (
           <Link href="/login" className="flex h-12 items-center px-3 text-body-2 font-medium text-slate-800">
@@ -97,33 +117,25 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
         </>
       )}
 
-      {/* 다음 할 일 · 구직활동 · 포인트 · 출석을 굵은 띠 하나 아래 한 구역으로(12/2 간격 다듬기). 안에서는 선 · 바탕 없이 여백으로만 나눈다.
-          출석은 구직활동 · 포인트 줄 오른쪽 끝 단추로(12/2 레이아웃 다듬기) */}
-      {/* 확정안은 머리 바로 아래라 위 굵은 띠 없이 */}
-      <section className={cn("pb-1", fin ? "pt-4" : "border-t-8 border-slate-100 pt-6")}>
-      {/* 확정안: 오늘의 추천 → 다음 할 일 → 구직활동 · 출석을 한 구역으로(12/4). 오늘의 추천은 다음 할 일과 같은 모양(flat)으로 */}
-      {fin && <TodayPick v={v} isNew={isNew} matched={matched} flat className="mb-8 px-5" />}
-      <NextStep isNew={isNew} />
-      <ActivityStrip
-        isNew={isNew}
-        from={v}
-        points={POINTS + earned}
-        className="mt-2"
-        action={
-          <button
-            type="button"
-            onClick={checkIn}
-            disabled={checked}
-            aria-label={checked ? `오늘 출석 완료, ${STREAK + 1}일째` : `오늘 출석하고 교육포인트 받기${STREAK ? `, ${STREAK}일째` : ""}`}
-            className="h-11 shrink-0 rounded-full border border-slate-800 px-4 text-body-2 font-semibold whitespace-nowrap text-slate-900 disabled:border-slate-300 disabled:font-medium disabled:text-slate-500"
-          >
-            {checked ? `${STREAK + 1}일째` : "출석"}
-          </button>
-        }
-      />
-      </section>
+      {fin ? (
+        // 확정안(12/4): B 처럼 연회색 바탕에 흰 카드 둘. 위는 B 오늘의 추천 카드 그대로, 아래는 같은 모양 카드에 다음 할 일 · 구직활동 · 출석
+        <section className="space-y-4 bg-baro-field px-5 pt-2 pb-6">
+          <TodayPick v={v} isNew={isNew} matched={matched} />
+          <div className="rounded-card bg-white pt-5 pb-1">
+            <NextStep isNew={isNew} />
+            {activity}
+          </div>
+        </section>
+      ) : (
+        // 다음 할 일 · 구직활동 · 포인트 · 출석을 굵은 띠 하나 아래 한 구역으로(12/2 간격 다듬기). 안에서는 선 · 바탕 없이 여백으로만 나눈다.
+        // 출석은 구직활동 · 포인트 줄 오른쪽 끝 단추로(12/2 레이아웃 다듬기)
+        <section className="border-t-8 border-slate-100 pt-6 pb-1">
+          <NextStep isNew={isNew} />
+          {activity}
+        </section>
+      )}
 
-      <section className="border-t-8 border-slate-100 pt-6 pb-6">
+      <section className={cn("pt-6 pb-6", !fin && "border-t-8 border-slate-100")}>
         <h2 className="px-5 text-title-2 font-bold tracking-[-0.02em] text-slate-900">{isNew ? "수원시 일자리" : fin ? "조건별로 둘러보기" : "김영희님께 맞는 일자리"}</h2>
         <div className="scrollbar-hidden mt-3 flex gap-1.5 overflow-x-auto px-5">
           {tabs.map((t) => (
