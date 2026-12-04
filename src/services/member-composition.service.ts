@@ -174,7 +174,7 @@ export async function getMemberComposition(days: number): Promise<MemberComposit
     client.rpc("admin_support_region_counts", { p_since: sinceIso }),
     client.rpc("admin_daily_signups", { p_since: sinceIso }),
     client.rpc("admin_event_actor_split", { p_since: sinceIso }),
-    client.from("profiles").select("id", { count: "exact", head: true }),
+    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER").eq("is_test", false),
     client
       .from("consultation_requests")
       .select("id", { count: "exact", head: true })
@@ -184,6 +184,8 @@ export async function getMemberComposition(days: number): Promise<MemberComposit
   ]);
 
   if (composition.error) return { ...EMPTY, error: composition.error.message };
+  // 회원 수를 못 세면 "0명"으로 조용히 보이지 않게 오류로 알린다.
+  if (members.error) return { ...EMPTY, error: members.error.message };
 
   const compositionRows = (composition.data ?? []) as CompositionRow[];
   const ageGroups = toSlices(compositionRows, "age_group", AGE_GROUP_LABELS);

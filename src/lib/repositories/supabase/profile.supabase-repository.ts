@@ -17,6 +17,7 @@ function mapRow(row: Record<string, unknown>): Profile {
     marketingConsent: Boolean(row.marketing_consent),
     marketingConsentAt: (row.marketing_consent_at as string | null) ?? undefined,
     privacyConsentAt: (row.privacy_consent_at as string | null) ?? undefined,
+    isTestAccount: Boolean(row.is_test),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
     lastActiveAt: (row.last_active_at as string | null) ?? undefined,

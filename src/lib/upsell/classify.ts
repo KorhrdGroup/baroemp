@@ -10,9 +10,9 @@ export type UpsellSegment = "course_now" | "course_short" | "job_now" | "nurture
 export const UPSELL_SEGMENTS: { key: UpsellSegment; label: string; offer: string; tone: string }[] = [
   { key: "course_now", label: "과정 상담 우선", offer: "자격 · 교육 과정 상담 바로 연락", tone: "bg-rose-50 text-rose-700" },
   { key: "course_short", label: "단기 과정 추천", offer: "짧은 과정 · 국비 과정 안내", tone: "bg-amber-50 text-amber-700" },
-  { key: "job_now", label: "바로 취업 연결", offer: "맞춤 공고 · 채용 연결(교육 제안 X)", tone: "bg-emerald-50 text-emerald-700" },
+  { key: "job_now", label: "공고만 연결", offer: "맞춤 공고 · 채용 연결(교육 제안 안 함)", tone: "bg-emerald-50 text-emerald-700" },
   { key: "nurture", label: "천천히 관리", offer: "알림 · 콘텐츠로 관계 유지", tone: "bg-blue-50 text-blue-700" },
-  { key: "unknown", label: "분류 전", offer: "직업진단 권유", tone: "bg-slate-100 text-slate-600" },
+  { key: "unknown", label: "분류 전", offer: "직업진단(필수 문항) 권유", tone: "bg-slate-100 text-slate-600" },
 ];
 
 export type TrainingIntent = "high" | "short" | "none";
@@ -107,9 +107,20 @@ export function classifyUpsell(r: UpsellRow): UpsellMember {
 
   let segment: UpsellSegment;
   let reason: string;
-  if (!r.assessed_at && !training && !timing) {
+  if (!r.assessed_at && (estimated || !training)) {
+    // 진단을 안 받았으면 취업 시기 · 가입 때 교육 참여 답이 있어도 "직업진단 전"으로 센다.
     segment = "unknown";
     reason = "직업진단 전";
+  } else if (estimated || !training) {
+    // 이사님 요청 7번: 교육 의향을 직접 답하지 않은 회원(성향 점수로 추정했거나 아예 정보가 없음)은
+    // 묶음에 넣지 않고 "분류 전"으로. 추정으로 교육 상담을 걸거나, 답한 적 없는데 "공고만 연결"로
+    // 교육 제안을 막으면 헛걸음이 된다 → 필수 문항부터 받게 한다.
+    segment = "unknown";
+    reason = !training
+      ? "교육 의향 답 없음"
+      : r.education_score != null
+        ? `교육 의향 답 없음 · 성향으로는 "${TRAINING_LABELS[training]}"`
+        : "교육 의향 답 없음 · 가입 때 교육 참여 \"예\"";
   } else if (training === "high" && !later) {
     segment = "course_now";
     reason = missing.length ? `교육 의향 높음 · 필요한 자격 ${missing.length}개 없음` : "교육받아서라도 원하는 일을 하려 함";
@@ -125,17 +136,16 @@ export function classifyUpsell(r: UpsellRow): UpsellMember {
           ? `짧은 교육 가능 · 필요한 자격 ${missing.length}개 없음`
           : "짧은 교육 가능";
   } else if (now) {
+    // 이사님 요청 8번: 곧 취업 + 교육 의향 없음은 교육을 권하지 않고 공고만 연결한다.
+    // (여기부터 training 은 직접 답한 "none" 뿐이다 — 답 없음 · 추정은 위에서 "분류 전"으로 빠졌다.)
     segment = "job_now";
-    reason = training === "none" ? "교육 없이 바로 취업 희망" : "바로 취업 희망";
+    reason = "교육 없이 바로 취업 희망";
   } else if (later) {
     segment = "nurture";
     reason = timing === "undecided" ? "취업 시기 미정" : "6개월 안 취업 희망";
-  } else if (training === "none") {
+  } else {
     segment = "job_now";
     reason = "교육 의향 낮음";
-  } else {
-    segment = "nurture";
-    reason = "교육 의향 · 시기 정보 부족";
   }
 
   return {

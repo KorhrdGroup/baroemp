@@ -17,6 +17,7 @@ import { EMPLOYMENT_STATUS_LABELS, REGION_LABELS } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import type { EmploymentStatus, LeadGrade, Region } from "@/types";
 import { assertAdminPage } from "@/lib/auth/admin-page-guard";
+import { formatPhone } from "@/lib/utils/phone";
 
 function gradeClass(grade: string): string {
   if (grade === "A") return "bg-red-50 text-red-600";
@@ -45,6 +46,8 @@ interface AdminUsersSearchParams {
   region?: string;
   marketing?: string;
   page?: string;
+  /** "show" 면 테스트 · 직원 · 관리자 계정도 보인다(기본 숨김) */
+  test?: string;
 }
 
 function buildHref(sp: AdminUsersSearchParams, patch: Partial<AdminUsersSearchParams>): string {
@@ -67,7 +70,9 @@ export default async function AdminUsersPage({
   const segment = (sp.supportSegment as SupportSegment) ?? "all";
   const page = Math.max(1, Number(sp.page ?? "1") || 1);
 
-  const { items: users, total } = await listAdminUsersPaged({
+  const showTest = sp.test === "show";
+  const { items: users, total, hiddenTest } = await listAdminUsersPaged({
+    includeTest: showTest,
     page,
     pageSize: PAGE_SIZE,
     keyword: sp.q,
@@ -99,7 +104,7 @@ export default async function AdminUsersPage({
   return (
     <AdminPageShell
       title="회원 관리"
-      description={`가입 회원과 취업 정보를 봅니다 (총 ${total}명).`}
+      description={`가입 회원과 취업 정보를 봅니다 (총 ${total.toLocaleString("ko-KR")}명${showTest ? " · 테스트 계정 포함" : ""}).`}
       icon={Users}
     >
       <form className="mb-3 flex flex-wrap items-center gap-2" action="/admin/users" method="get">
@@ -143,6 +148,7 @@ export default async function AdminUsersPage({
           <option value="y">동의</option>
           <option value="n">미동의</option>
         </select>
+        {showTest && <input type="hidden" name="test" value="show" />}
         <button type="submit" className="h-9 rounded-md bg-brand-blue-400 px-4 text-label-1 font-semibold text-white">
           검색
         </button>
@@ -154,6 +160,17 @@ export default async function AdminUsersPage({
       </form>
 
       <div className="mb-3 flex flex-wrap items-center gap-2 text-label-2">
+        {/* 테스트 · 직원 · 관리자 계정은 지우지 않고 기본으로 숨긴다(통계 · 영업 리드 · 업셀링 숫자에서도 빠짐). */}
+        <Link
+          href={buildHref(sp, { test: showTest ? undefined : "show", page: undefined })}
+          aria-pressed={showTest}
+          className={cn(
+            "mr-2 rounded-full px-2.5 py-1 font-semibold",
+            showTest ? "bg-rose-50 text-rose-600" : "bg-slate-100 text-slate-500 hover:bg-slate-200",
+          )}
+        >
+          {showTest ? "테스트 계정 숨기기" : `테스트 계정 보기${hiddenTest ? ` (${hiddenTest})` : ""}`}
+        </Link>
         <span className="text-slate-400">지원금 세그먼트:</span>
         {(Object.keys(SEGMENT_LABEL) as SupportSegment[]).map((key) => (
           <Link
@@ -206,14 +223,18 @@ export default async function AdminUsersPage({
                         {user.isTestAccount && (
                           <Badge
                             className="rounded-md border-0 bg-rose-50 text-label-2 text-rose-600"
-                            title="0015_seed.sql / e2e·smoke 스크립트가 생성한 개발용 테스트 계정입니다. 운영 전 정리 대상 (@baro.local)."
+                            title={
+                              user.isStaff
+                                ? "직원 · 관리자 계정이라 통계 · 영업 숫자에서 빠집니다."
+                                : "테스트 계정으로 표시돼 통계 · 영업 숫자에서 빠집니다. 회원 상세에서 해제할 수 있어요."
+                            }
                           >
-                            테스트
+                            {user.isStaff ? "직원" : "테스트"}
                           </Badge>
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="text-slate-600">{user.phone}</TableCell>
+                    <TableCell className="whitespace-nowrap text-slate-600 tabular-nums">{user.phone === "-" ? "-" : formatPhone(user.phone)}</TableCell>
                     <TableCell>{user.region}</TableCell>
                     <TableCell>{user.employmentStatus}</TableCell>
                     <TableCell>{user.primaryInterest ? labelInterest(user.primaryInterest) : "-"}</TableCell>

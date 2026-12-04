@@ -4,6 +4,8 @@ import { labelAgeGroup, labelEmploymentStatus, labelRegion } from "@/lib/labels"
 import type { AgeGroup, EmploymentStatus, Region } from "@/types";
 import { kstDate } from "@/lib/utils/kst-time";
 import type { PostgrestError } from "@supabase/supabase-js";
+import { computeSalesPriority, SALES_ACTION_EVENTS, SALES_ACTION_LABELS, type SalesAction } from "@/lib/leads/sales-priority";
+import { CONSULTATION_STATUS_LABELS, isConsultationStatus } from "@/lib/consultation/constants";
 
 /**
  * 영업 리드 뷰 (어드민 전용).
@@ -36,14 +38,18 @@ export interface SalesLeadRow {
   /** 영업 태그: 훈련의향높음 / 고용보험없음 / 국민취업지원후보 등 */
   tags: string[];
   /**
-   * 전달 등급. 1이 가장 먼저 컨택할 리드다.
-   * 1순위: 훈련의향 4점 이상 + 자격 필수 직업이 1위 + 해당 자격 미보유 → "자격증 따면 취업" 스토리 완성
-   * 2순위: 고용보험 없음 + 소득 낮음 → 국민취업지원 Ⅰ유형 안내로 시작 (내일배움카드로 교육비 부담 해소)
-   * 3: 그 외 일반 리드
+   * 전달 등급. 1이 가장 먼저 컨택할 리드다. 규칙은 src/lib/leads/sales-priority.ts.
+   * 지원금 진단을 안 했어도 직업진단 · 행동 · 보유 자격으로 매기고, 지원금 진단 답이 있으면 더한다(이사님 요청 4번).
    */
   priority: 1 | 2 | 3;
   /** 첫 통화에서 꺼낼 상담 각도. 등급 판정 근거를 영업 멘트 형태로 풀어둔다. */
   salesAngle?: string;
+  /** 등급 근거(짧은 말 여러 개) */
+  priorityReasons: string[];
+  /** 최근 90일 행동(과정 조회 · 찜 · 지원 클릭 · 상담 신청) */
+  actions: string[];
+  /** 회원이 직접 낸 상담 신청 중 아직 끝나지 않은 가장 오래된 것(이사님 요청 2번 "상담 리드") */
+  openConsultation?: { requestedAt: string; status: string; statusLabel: string; topic: string };
 }
 
 export const PRIORITY_LABELS: Record<SalesLeadRow["priority"], string> = {
@@ -62,7 +68,10 @@ export function labelIncomeBand(v?: SalesLeadRow["incomeBand"]): string {
   return v ? INCOME_LABELS[v] : "-";
 }
 
-/** 영업 리드 화면 · 엑셀 · 통계 > 영업 표가 모두 같은 범위(최근 가입 회원 이만큼)를 본다. */
+/**
+ * 영업 리드 화면 · 엑셀 · 통계 > 영업 표가 모두 같은 범위를 본다:
+ * 최근 가입 회원 이만큼 + 그 밖이라도 처리 중인 상담 신청이 있는 회원.
+ */
 export const SALES_LEADS_LIMIT = 1000;
 
 const PAGE_SIZE = 1000; // 서버 한 번 조회 최대 줄 수
@@ -97,21 +106,39 @@ type CareerRow = { user_id: string; age_group: string | null; preferred_region: 
 type SupportRow = { user_id: string; answers: Record<string, unknown> | null; status: string | null; updated_at: string };
 type MatchRow = { user_id: string; target_id: string; score: number };
 type QualRow = { user_id: string; qualifications: { name: string } | { name: string }[] | null };
+type CareerIntentRow = CareerRow & { training_intent: string | null };
+type EventRow = { user_id: string; event_type: string; entity_type: string | null; entity_id: string | null; occurred_at: string };
+/** 찜 해제. 찜했다가 지운 것은 "찜" 행동으로 치지 않는다. */
+const UNBOOKMARK_EVENTS: Record<string, true> = { job_unbookmarked: true, support_unbookmarked: true };
+type ConsultRow = { user_id: string; status: string; topic: string; created_at: string };
+type ProfileRow = { id: string; name: string | null; phone: string | null; created_at: string; marketing_consent: boolean | null; role: string; is_test: boolean };
+
+/** 등급에 쓰는 행동은 최근 이만큼만 본다. */
+const ACTION_WINDOW_DAYS = 90;
+/** 아직 처리 중인 상담 신청(상담 리드 탭에 남는 것) */
+const OPEN_CONSULT_STATUSES = ["new", "contacted", "scheduled"];
+const PROFILE_COLUMNS = "id, name, phone, created_at, marketing_consent, role, is_test";
 
 export async function getSalesLeads(limit = SALES_LEADS_LIMIT): Promise<SalesLeadRow[]> {
   const admin = createAdminSupabaseClient();
   if (!admin) return [];
 
-  const [profilesRes, careerRows, supportRows, matchRows, occRes, qualRows] = await Promise.all([
-    // 관리자 계정은 DB 에서 미리 뺀다. 서버는 한 번에 1,000줄까지만 주므로 limit*2 로 넉넉히 받아 거르는 방식은 1,000명을 넘으면 깎인다.
+  const actionSince = new Date(Date.now() - ACTION_WINDOW_DAYS * 86_400_000).toISOString();
+  const [profilesRes, careerRows, supportRows, matchRows, occRes, qualRows, eventRows, consultRows] = await Promise.all([
+    // 관리자 · 테스트 계정은 DB 에서 미리 뺀다. 서버는 한 번에 1,000줄까지만 주므로 limit*2 로 넉넉히 받아 거르는 방식은 1,000명을 넘으면 깎인다.
     admin
       .from("profiles")
-      .select("id, name, phone, created_at, marketing_consent, role")
+      .select(PROFILE_COLUMNS)
       .eq("role", "USER")
+      .eq("is_test", false)
       .order("created_at", { ascending: false })
       .limit(Math.min(limit, PAGE_SIZE)),
-    fetchAllPages<CareerRow>("취업 정보", (from, to) =>
-      admin.from("career_profiles").select("user_id, age_group, preferred_region, employment_status").order("id").range(from, to),
+    fetchAllPages<CareerIntentRow>("취업 정보", (from, to) =>
+      admin
+        .from("career_profiles")
+        .select("user_id, age_group, preferred_region, employment_status, training_intent")
+        .order("id")
+        .range(from, to),
     ),
     fetchAllPages<SupportRow>("지원금 진단", (from, to) =>
       admin.from("support_assessment_sessions").select("user_id, answers, status, updated_at").not("user_id", "is", null).order("id").range(from, to),
@@ -130,12 +157,87 @@ export async function getSalesLeads(limit = SALES_LEADS_LIMIT): Promise<SalesLea
     fetchAllPages<QualRow>("보유 자격", (from, to) =>
       admin.from("user_qualifications").select("user_id, qualifications(name)").eq("status", "held").order("id").range(from, to),
     ),
+    fetchAllPages<EventRow>("최근 행동", (from, to) =>
+      admin
+        .from("activity_events")
+        .select("user_id, event_type, entity_type, entity_id, occurred_at")
+        .in("event_type", [...Object.keys(SALES_ACTION_EVENTS), ...Object.keys(UNBOOKMARK_EVENTS)])
+        .not("user_id", "is", null)
+        .gte("occurred_at", actionSince)
+        .order("id")
+        .range(from, to),
+    ),
+    // 회원이 낸 상담 신청(비회원 신청은 관리자 > 상담 신청에서 본다). 장난 · 취소는 뺀다.
+    fetchAllPages<ConsultRow>("상담 신청", (from, to) =>
+      admin
+        .from("consultation_requests")
+        .select("user_id, status, topic, created_at")
+        .not("user_id", "is", null)
+        .not("status", "in", "(spam,cancelled)")
+        .order("id")
+        .range(from, to),
+    ),
   ]);
 
   if (profilesRes.error) throw new Error(`회원 조회 실패: ${profilesRes.error.message}`);
   if (occRes.error) throw new Error(`직업 조회 실패: ${occRes.error.message}`);
 
   const careers = new Map(careerRows.map((c) => [c.user_id, c]));
+  const actionsByUser = new Map<string, Set<SalesAction>>();
+  const addAction = (userId: string, a: SalesAction) => {
+    const set = actionsByUser.get(userId) ?? new Set<SalesAction>();
+    set.add(a);
+    actionsByUser.set(userId, set);
+  };
+  // 찜은 일어난 순서대로 더하고 빼서, 기간 끝에 아직 찜해 둔 것이 있을 때만 센다.
+  const bookmarked = new Map<string, Set<string>>();
+  for (const e of [...eventRows].sort((a, b) => a.occurred_at.localeCompare(b.occurred_at))) {
+    const key = `${e.entity_type ?? e.event_type.split("_")[0]}:${e.entity_id ?? ""}`;
+    if (UNBOOKMARK_EVENTS[e.event_type]) {
+      bookmarked.get(e.user_id)?.delete(key);
+      continue;
+    }
+    const a = SALES_ACTION_EVENTS[e.event_type];
+    if (a === "bookmark") {
+      const set = bookmarked.get(e.user_id) ?? new Set<string>();
+      set.add(key);
+      bookmarked.set(e.user_id, set);
+    } else if (a) {
+      addAction(e.user_id, a);
+    }
+  }
+  for (const [userId, set] of bookmarked) if (set.size > 0) addAction(userId, "bookmark");
+
+  // 상담 신청: 처리 중이거나 최근 90일 안에 낸 것만 행동으로 친다(오래전에 끝난 상담으로 계속 1순위에 남지 않게).
+  // 처리 중인 것 중 가장 오래된 신청을 "상담 리드"에 보인다.
+  const openConsultByUser = new Map<string, ConsultRow>();
+  for (const c of consultRows) {
+    const open = OPEN_CONSULT_STATUSES.includes(c.status);
+    if (open || c.created_at >= actionSince) addAction(c.user_id, "consult");
+    if (!open) continue;
+    // 아직 아무도 연락 안 한 "새 신청"이 있으면 그중 가장 오래된 것을, 없으면 처리 중인 것 중 가장 오래된 것을 보인다
+    // (연락이 끝난 옛 신청이 새 신청을 가리지 않게).
+    const prev = openConsultByUser.get(c.user_id);
+    const isNew = c.status === "new";
+    const prevNew = prev?.status === "new";
+    if (!prev || (isNew && !prevNew) || (isNew === prevNew && c.created_at < prev.created_at)) openConsultByUser.set(c.user_id, c);
+  }
+
+  // 최근 가입 1,000명 밖이라도 상담 신청한 회원은 명단에 넣는다(상담 리드 탭에서 빠지면 안 된다).
+  const profiles = (profilesRes.data ?? []) as ProfileRow[];
+  const seen = new Set(profiles.map((p) => p.id));
+  const extraIds = [...openConsultByUser.keys()].filter((id) => !seen.has(id));
+  for (let i = 0; i < extraIds.length; i += 200) {
+    const { data, error } = await admin
+      .from("profiles")
+      .select(PROFILE_COLUMNS)
+      .in("id", extraIds.slice(i, i + 200))
+      .eq("role", "USER")
+      .eq("is_test", false);
+    if (error) throw new Error(`상담 신청 회원 조회 실패: ${error.message}`);
+    profiles.push(...((data ?? []) as ProfileRow[]));
+  }
+
   const occById = new Map((occRes.data ?? []).map((o) => [o.id as string, o]));
   const heldByUser = new Map<string, string[]>();
   for (const q of qualRows) {
@@ -160,8 +262,8 @@ export async function getSalesLeads(limit = SALES_LEADS_LIMIT): Promise<SalesLea
   }
 
   const rows: SalesLeadRow[] = [];
-  for (const p of profilesRes.data ?? []) {
-    if (p.role !== "USER") continue; // 관리자 계정 제외
+  for (const p of profiles) {
+    if (p.role !== "USER" || p.is_test) continue; // 관리자 · 테스트 계정 제외
     const career = careers.get(p.id as string);
     const support = supportByUser.get(p.id as string)?.answers;
     const top = topOccByUser.get(p.id as string);
@@ -176,6 +278,9 @@ export async function getSalesLeads(limit = SALES_LEADS_LIMIT): Promise<SalesLea
     const trainingWillingness =
       typeof support?.trainingWillingness === "number" ? (support.trainingWillingness as number) : undefined;
 
+    const actions = actionsByUser.get(p.id) ?? new Set<SalesAction>();
+    const consult = openConsultByUser.get(p.id);
+
     const tags: string[] = [];
     if ((trainingWillingness ?? 0) >= 4) tags.push("훈련의향 높음");
     if (insurance === "no") tags.push("고용보험 없음");
@@ -183,19 +288,18 @@ export async function getSalesLeads(limit = SALES_LEADS_LIMIT): Promise<SalesLea
     if (missingQuals.length > 0 && occ) tags.push("자격 취득 제안 가능");
     if (p.marketing_consent) tags.push("마케팅 동의");
 
-    // 전달 등급. 두 조건을 다 만족하면 자격 스토리(1순위)로 열고 국취Ⅰ은 교육비 해소 멘트로 붙인다.
-    const qualStory = (trainingWillingness ?? 0) >= 4 && Boolean(occ) && missingQuals.length > 0;
-    const kuaCandidate = insurance === "no" && incomeBand === "low";
-    let priority: SalesLeadRow["priority"] = 3;
-    let salesAngle: string | undefined;
-    if (qualStory) {
-      priority = 1;
-      salesAngle = `${missingQuals[0]} 취득 → ${occ!.name} 취업 제안`;
-      if (kuaCandidate) salesAngle += " (교육비는 국취Ⅰ·내일배움카드로 해소)";
-    } else if (kuaCandidate) {
-      priority = 2;
-      salesAngle = "국민취업지원 Ⅰ유형 안내로 시작, 내일배움카드로 교육비 부담 해소";
-    }
+    if (career?.training_intent === "high" && !tags.includes("훈련의향 높음")) tags.push("훈련의향 높음");
+    if (actions.has("consult")) tags.push("상담 신청");
+
+    const graded = computeSalesPriority({
+      occupationName: occ?.name as string | undefined,
+      missingQualifications: missingQuals,
+      trainingIntent: career?.training_intent,
+      supportTrainingWillingness: trainingWillingness,
+      insurance,
+      incomeBand,
+      actions,
+    });
 
     rows.push({
       userId: String(p.id),
@@ -216,10 +320,19 @@ export async function getSalesLeads(limit = SALES_LEADS_LIMIT): Promise<SalesLea
       incomeBand,
       trainingWillingness,
       tags,
-      priority,
-      salesAngle,
+      priority: graded.priority,
+      salesAngle: graded.salesAngle,
+      priorityReasons: graded.reasons,
+      actions: (["consult", "apply", "bookmark", "content_view"] as const).filter((a) => actions.has(a)).map((a) => SALES_ACTION_LABELS[a]),
+      openConsultation: consult
+        ? {
+            requestedAt: consult.created_at,
+            status: consult.status,
+            statusLabel: isConsultationStatus(consult.status) ? CONSULTATION_STATUS_LABELS[consult.status] : consult.status,
+            topic: consult.topic,
+          }
+        : undefined,
     });
-    if (rows.length >= limit) break;
   }
 
   // 영업 우선순위: 전달 등급 → 태그 많은 순 → 최근 가입 순

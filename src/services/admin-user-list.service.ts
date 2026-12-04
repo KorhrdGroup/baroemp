@@ -21,11 +21,15 @@ export interface AdminUserListFilter {
   assessmentCompleted?: boolean;
   /** 지원금검사 완료 여부 */
   supportCompleted?: boolean;
+  /** 테스트 · 직원 · 관리자 계정도 보일지(기본은 숨김) */
+  includeTest?: boolean;
 }
 
 export interface AdminUserListResult {
   items: AdminUserListItem[];
   total: number;
+  /** 숨겨 둔 테스트 · 직원 · 관리자 계정 수(includeTest 가 아닐 때만 셈) */
+  hiddenTest?: number;
   page: number;
   pageSize: number;
 }
@@ -52,6 +56,17 @@ function intersectIdSets(sets: string[][]): string[] | null {
  * 화면에 필요한 부가 정보(취업상태/지역/Lead/유입경로)는 "현재 페이지에 표시될 회원 id들"에 대해서만
  * batch(`in`) 조회한다.
  */
+/**
+ * 숨겨진 테스트 · 직원 계정 수. 검색어가 있으면 그 검색어에 걸리는 것만 센다
+ * ("이름으로 찾았는데 0명"일 때 "테스트 계정 보기 (1)"로 단서가 되게).
+ */
+function hiddenTestQuery(client: NonNullable<ReturnType<typeof createAdminSupabaseClient>>, keyword?: string) {
+  let q = client.from("profiles").select("id", { count: "exact", head: true }).or("role.neq.USER,is_test.eq.true");
+  const kw = keyword?.trim().replace(/[%,]/g, "");
+  if (kw) q = q.or(`name.ilike.%${kw}%,email.ilike.%${kw}%,phone.ilike.%${kw}%`);
+  return q;
+}
+
 export async function listAdminUsersPaged(filter: AdminUserListFilter = {}): Promise<AdminUserListResult> {
   const page = Math.max(1, filter.page ?? 1);
   const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, filter.pageSize ?? DEFAULT_PAGE_SIZE));
@@ -125,8 +140,11 @@ export async function listAdminUsersPaged(filter: AdminUserListFilter = {}): Pro
 
   let query = client
     .from("profiles")
-    .select("id,name,email,phone,marketing_consent,created_at,last_active_at", { count: "exact" })
+    .select("id,name,email,phone,marketing_consent,created_at,last_active_at,role,is_test", { count: "exact" })
     .order("created_at", { ascending: false });
+
+  // 테스트 · 직원 · 관리자 계정은 기본으로 숨긴다(지우지는 않음). "테스트 계정 보기"를 켜면 함께 보인다.
+  if (!filter.includeTest) query = query.eq("role", "USER").eq("is_test", false);
 
   if (filter.keyword?.trim()) {
     const kw = filter.keyword.trim().replace(/[%,]/g, "");
@@ -140,8 +158,14 @@ export async function listAdminUsersPaged(filter: AdminUserListFilter = {}): Pro
   }
 
   const offset = (page - 1) * pageSize;
-  const { data, error, count } = await query.range(offset, offset + pageSize - 1);
+  const [{ data, error, count }, hiddenRes] = await Promise.all([
+    query.range(offset, offset + pageSize - 1),
+    filter.includeTest
+      ? Promise.resolve({ count: undefined, error: null })
+      : hiddenTestQuery(client, filter.keyword),
+  ]);
   if (error) throwDataSourceError("listAdminUsersPaged.profiles", error);
+  if (hiddenRes.error) throwDataSourceError("listAdminUsersPaged.hiddenTest", hiddenRes.error);
 
   const rows = (data ?? []) as Record<string, unknown>[];
   const ids = rows.map((r) => String(r.id));
@@ -193,11 +217,12 @@ export async function listAdminUsersPaged(filter: AdminUserListFilter = {}): Pro
       primaryInterest: lead?.primary_interest ?? undefined,
       marketingConsent: Boolean(row.marketing_consent),
       lastActiveAt: (row.last_active_at as string | null) ?? undefined,
-      isTestAccount: String(row.email ?? "").toLowerCase().endsWith("@baro.local"),
+      isTestAccount: Boolean(row.is_test) || row.role !== "USER",
+      isStaff: row.role !== "USER",
     };
   });
 
-  return { items, total: count ?? items.length, page, pageSize };
+  return { items, total: count ?? items.length, page, pageSize, hiddenTest: hiddenRes.count ?? undefined };
 }
 
 /**

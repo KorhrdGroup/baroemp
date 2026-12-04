@@ -3,6 +3,7 @@ import type { LeadFilter, LeadInput, LeadRepository } from "../lead-repository";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { throwDataSourceError } from "@/lib/data/errors";
 import { unwrapList, unwrapMaybe } from "./query-helpers";
+import { getLeadScoringRule } from "@/lib/leads/scoring-rules";
 
 type SupabaseClientLike = ReturnType<typeof createAdminSupabaseClient>;
 
@@ -58,7 +59,8 @@ async function enrichLeads(client: NonNullable<SupabaseClientLike>, rows: Record
         totalScore: Number(row.score ?? 0),
         grade: row.grade as LeadScoreBreakdown["grade"],
         signals: Object.entries((row.score_breakdown as Record<string, number> | null) ?? {}).map(
-          ([key, points]) => ({ key, label: key, active: true, points }),
+          // DB 에는 영문 규칙 키만 저장된다 → 관리자 화면에는 규칙표의 한글 이름으로 보인다(이사님 요청 15번).
+          ([key, points]) => ({ key, label: getLeadScoringRule(key)?.label ?? key, active: true, points }),
         ),
       },
       lastActivityAt: String(row.last_activity_at ?? row.created_at),

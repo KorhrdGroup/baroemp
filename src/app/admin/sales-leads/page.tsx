@@ -2,6 +2,14 @@ import { getSalesLeads } from "@/services/sales-leads.service";
 import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 import { LoadError } from "@/features/admin/stats/ui/section";
 import { SalesLeadsView, type LeadItem } from "@/features/admin/sales-leads-view";
+import { kstDate } from "@/lib/utils/kst-time";
+
+/** 한국 날짜로 며칠 지났는지(오늘 신청 = 0). 서버에서 한 번만 계산해 화면 시계와 어긋나지 않게 한다. */
+function kstDaysSince(iso: string): number {
+  const today = Date.parse(kstDate(new Date().toISOString()));
+  const day = Date.parse(kstDate(iso));
+  return Number.isNaN(today) || Number.isNaN(day) ? 0 : Math.max(0, Math.round((today - day) / 86_400_000));
+}
 
 export default async function AdminSalesLeadsPage({ searchParams }: { searchParams: Promise<{ course?: string }> }) {
   await assertAdminPage();
@@ -40,6 +48,16 @@ export default async function AdminSalesLeadsPage({ searchParams }: { searchPara
     jobScore: l.topOccupationScore,
     proposedCourse: l.proposedCourse,
     salesAngle: l.salesAngle,
+    reasons: l.priorityReasons,
+    consult: l.openConsultation
+      ? {
+          requestedAt: l.openConsultation.requestedAt,
+          isNew: l.openConsultation.status === "new",
+          statusLabel: l.openConsultation.statusLabel,
+          topic: l.openConsultation.topic,
+          days: kstDaysSince(l.openConsultation.requestedAt),
+        }
+      : undefined,
     insurance: l.insurance,
     incomeBand: l.incomeBand,
     trainingWillingness: l.trainingWillingness,

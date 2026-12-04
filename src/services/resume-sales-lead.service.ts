@@ -1,6 +1,6 @@
 import { activityEventLogger } from "@/lib/activity/event-logger";
 import { getResumeRepository } from "@/lib/repositories";
-import { listAdminUsersPaged } from "./admin-user-list.service";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import type { ActivityEvent } from "@/types";
 
 /** 영업 담당자가 바로 연락할 수 있도록, 사람 + 근거 + 시점만 담는다. 이력서 원문은 절대 담지 않는다. */
@@ -26,6 +26,33 @@ export interface ResumeSalesLeads {
   stalled: ResumeSalesLead[];
 }
 
+type MemberProfile = { name?: string; email?: string; phone?: string };
+
+/**
+ * 일반 회원(USER · 테스트 아님)만 id → 이름 · 연락처. 한 번에 너무 긴 주소가 되지 않게 나눠 동시에 읽는다.
+ * 서버 키가 없으면(로컬 mock) null.
+ */
+async function loadMemberProfiles(ids: string[]): Promise<Map<string, MemberProfile> | null> {
+  const client = createAdminSupabaseClient();
+  if (!client) return null;
+  const out = new Map<string, MemberProfile>();
+  const CHUNK = 200;
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += CHUNK) chunks.push(ids.slice(i, i + CHUNK));
+  const results = await Promise.all(
+    chunks.map((chunk) =>
+      client.from("profiles").select("id,name,email,phone").in("id", chunk).eq("role", "USER").eq("is_test", false),
+    ),
+  );
+  for (const { data, error } of results) {
+    if (error) throw new Error(`이력서 영업 대상 회원 조회 실패: ${error.message}`);
+    for (const r of (data ?? []) as { id: string; name: string | null; email: string | null; phone: string | null }[]) {
+      out.set(r.id, { name: r.name ?? undefined, email: r.email ?? undefined, phone: r.phone ?? undefined });
+    }
+  }
+  return out;
+}
+
 /** 이 점수 미만이면 첨삭 도움이 필요하다고 본다. */
 const LOW_SCORE_THRESHOLD = 70;
 /** 완성도가 이 값 미만이면 "작성하다 멈춤"으로 본다. */
@@ -47,14 +74,11 @@ function toNumber(value: unknown): number | undefined {
  * ③ 쓰다 만 사람(이탈 직전)
  */
 export async function getResumeSalesLeads(): Promise<ResumeSalesLeads> {
-  const [events, resumes, profiles] = await Promise.all([
+  const [events, resumes] = await Promise.all([
     activityEventLogger.getRecentEvents(3000),
     getResumeRepository().findAll({}),
-    // ProfileRepository에는 목록 조회가 없어, 관리자 회원목록 서비스를 그대로 재사용한다.
-    listAdminUsersPaged({ page: 1, pageSize: 500 }),
   ]);
 
-  const profileById = new Map(profiles.items.map((p) => [p.id, p]));
   const resumesByUser = new Map<string, (typeof resumes)[number][]>();
   for (const r of resumes) {
     const list = resumesByUser.get(r.userId) ?? [];
@@ -67,60 +91,69 @@ export async function getResumeSalesLeads(): Promise<ResumeSalesLeads> {
     return list.find((r) => r.isPrimary) ?? list[0];
   }
 
-  function toLead(userId: string, reason: string, occurredAt: string): ResumeSalesLead {
-    const profile = profileById.get(userId);
-    const resume = primaryResume(userId);
+  type Hit = { userId: string; reason: string; occurredAt: string };
+  const withUser = (e: ActivityEvent): e is ActivityEvent & { userId: string } => Boolean(e.userId);
+
+  // ① AI 점검 점수가 낮은 회원 - 점수는 이벤트 metadata.score 에 저장돼 있다.
+  const lowScoreHits: Hit[] = events
+    .filter(withUser)
+    .filter((e) => e.eventType === "resume_ai_reviewed" || e.eventType === "cover_letter_ai_reviewed")
+    .map((e) => ({ e, score: toNumber(e.metadata?.score) }))
+    .filter((x): x is { e: ActivityEvent & { userId: string }; score: number } =>
+      x.score !== undefined && x.score < LOW_SCORE_THRESHOLD,
+    )
+    .map(({ e, score }) => ({ userId: e.userId, reason: `AI 점검 ${score}점`, occurredAt: e.occurredAt }));
+
+  // ② 이력서를 내보낸 회원
+  const exportedHits: Hit[] = events
+    .filter(withUser)
+    .filter((e) => e.eventType === "resume_exported")
+    .map((e) => ({ userId: e.userId, reason: "이력서 내보내기", occurredAt: e.occurredAt }));
+
+  // ③ 작성하다 멈춘 회원 - 완성도가 낮은데 최근 수정이 없는 이력서
+  const staleBefore = new Date(Date.now() - STALLED_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const stalledHits: Hit[] = resumes
+    .filter((r) => r.completeness < STALLED_COMPLETENESS && r.updatedAt < staleBefore)
+    .map((r) => ({ userId: r.userId, reason: `완성도 ${r.completeness}%`, occurredAt: r.updatedAt }));
+
+  // ①②③에 걸린 회원만 이름 · 연락처를 읽는다(회원 목록 100명 한도에 걸리지 않게).
+  // 일반 회원(USER)이면서 테스트 표시가 없는 사람만 남긴다 → 테스트 · 직원 계정과 지워진 회원은 빠진다.
+  const candidateIds = [...new Set([...lowScoreHits, ...exportedHits, ...stalledHits].map((h) => h.userId))];
+  const profileById = await loadMemberProfiles(candidateIds);
+
+  function toLead(h: Hit): ResumeSalesLead {
+    const profile = profileById?.get(h.userId);
+    const resume = primaryResume(h.userId);
     return {
-      userId,
+      userId: h.userId,
       name: profile?.name,
       email: profile?.email,
       phone: profile?.phone,
-      reason,
-      occurredAt,
+      reason: h.reason,
+      occurredAt: h.occurredAt,
       resumeTitle: resume?.title,
       desiredJobTitle: resume?.desiredJobTitle,
     };
   }
 
-  /** 회원당 가장 최근 1건만 남긴다 (같은 사람이 목록을 채우지 않도록). */
-  function dedupeByUser(leads: ResumeSalesLead[]): ResumeSalesLead[] {
-    const byUser = new Map<string, ResumeSalesLead>();
-    for (const lead of leads) {
-      const prev = byUser.get(lead.userId);
-      if (!prev || prev.occurredAt < lead.occurredAt) byUser.set(lead.userId, lead);
+  /** 회원당 가장 최근 1건만 남긴다 (같은 사람이 목록을 채우지 않도록). 회원이 아닌 사람은 먼저 뺀다. */
+  function dedupeByUser(hits: Hit[]): ResumeSalesLead[] {
+    const byUser = new Map<string, Hit>();
+    for (const h of hits) {
+      // 서버 키가 없는 환경(로컬 mock)에서는 회원 표를 못 읽으므로 거르지 않는다.
+      if (profileById && !profileById.has(h.userId)) continue;
+      const prev = byUser.get(h.userId);
+      if (!prev || prev.occurredAt < h.occurredAt) byUser.set(h.userId, h);
     }
-    return [...byUser.values()].sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1)).slice(0, LIST_LIMIT);
+    return [...byUser.values()]
+      .sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1))
+      .slice(0, LIST_LIMIT)
+      .map(toLead);
   }
 
-  const withUser = (e: ActivityEvent): e is ActivityEvent & { userId: string } => Boolean(e.userId);
-
-  // ① AI 점검 점수가 낮은 회원 - 점수는 이벤트 metadata.score 에 저장돼 있다.
-  const lowScore = dedupeByUser(
-    events
-      .filter(withUser)
-      .filter((e) => e.eventType === "resume_ai_reviewed" || e.eventType === "cover_letter_ai_reviewed")
-      .map((e) => ({ e, score: toNumber(e.metadata?.score) }))
-      .filter((x): x is { e: ActivityEvent & { userId: string }; score: number } =>
-        x.score !== undefined && x.score < LOW_SCORE_THRESHOLD,
-      )
-      .map(({ e, score }) => toLead(e.userId, `AI 점검 ${score}점`, e.occurredAt)),
-  );
-
-  // ② 이력서를 내보낸 회원
-  const exported = dedupeByUser(
-    events
-      .filter(withUser)
-      .filter((e) => e.eventType === "resume_exported")
-      .map((e) => toLead(e.userId, "이력서 내보내기", e.occurredAt)),
-  );
-
-  // ③ 작성하다 멈춘 회원 - 완성도가 낮은데 최근 수정이 없는 이력서
-  const staleBefore = new Date(Date.now() - STALLED_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  const stalled = dedupeByUser(
-    resumes
-      .filter((r) => r.completeness < STALLED_COMPLETENESS && r.updatedAt < staleBefore)
-      .map((r) => toLead(r.userId, `완성도 ${r.completeness}%`, r.updatedAt)),
-  );
-
-  return { lowScore, exported, stalled };
+  return {
+    lowScore: dedupeByUser(lowScoreHits),
+    exported: dedupeByUser(exportedHits),
+    stalled: dedupeByUser(stalledHits),
+  };
 }
