@@ -43,11 +43,14 @@ const LICENSES = ["요양보호사", "사회복지사", "조리사", "간호조�
  */
 export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew: boolean; matched: Row[]; jobs: Row[] }) {
   const fin = v === "final";
-  const tabs = aTabs(isNew);
+  // 확정안 회원(12/4): 위 오늘의 추천과 겹치지 않게 "집 근처"부터 열고 "추천"은 맨 뒤로, 추천 탭엔 카드에 이미 보인 2건을 뺀다.
+  // 처음 온 사람은 오늘의 추천에 공고가 없어 겹칠 일이 없으니 A 그대로.
+  const finMember = fin && !isNew;
+  const tabs = finMember ? [...aTabs(isNew).slice(1), aTabs(isNew)[0]] : aTabs(isNew);
   const [tab, setTab] = useState(tabs[0].id);
   // 회원의 추천 = 희망 지역 · 직종에 맞춘 5건. 집 근처는 가까운 순.
   const matchedTab = tab === "rec" && !isNew;
-  const shown = matchedTab ? matched : (tab === "near" ? nearFirst(byTab(jobs, tab)) : byTab(jobs, tab, isNew)).slice(0, 5);
+  const shown = matchedTab ? (finMember ? matched.slice(2) : matched) : (tab === "near" ? nearFirst(byTab(jobs, tab)) : byTab(jobs, tab, isNew)).slice(0, 5);
   const checked = useCheckedIn();
   const earned = useEarned();
 
@@ -115,7 +118,7 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
       </section>
 
       <section className="border-t-8 border-slate-100 pt-6 pb-6">
-        <h2 className="px-5 text-title-2 font-bold tracking-[-0.02em] text-slate-900">{isNew ? "수원시 일자리" : "김영희님께 맞는 일자리"}</h2>
+        <h2 className="px-5 text-title-2 font-bold tracking-[-0.02em] text-slate-900">{isNew ? "수원시 일자리" : fin ? "조건별로 둘러보기" : "김영희님께 맞는 일자리"}</h2>
         <div className="scrollbar-hidden mt-3 flex gap-1.5 overflow-x-auto px-5">
           {tabs.map((t) => (
             <button
