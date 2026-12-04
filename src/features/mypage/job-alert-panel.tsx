@@ -1,60 +1,117 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { BellRing, Loader2, X } from "lucide-react";
-import { REGION_LABELS } from "@/lib/labels";
+import { BellRing, Megaphone, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { JobAlertSettingsForm, jobAlertSummary } from "./job-alert-settings-form";
 import { saveJobAlertSettingsAction } from "./job-alert-actions";
+import { setMarketingConsentAction } from "@/features/profile/marketing-consent-actions";
 import type { JobAlertSettings } from "@/services/job-alert.service";
 
 /**
- * 마이페이지 "공고 알림" 카드.
- * - 꺼진 회원: 희망 조건 지역이 있으면 "충남 공고 받기" 단추 한 번에 켠다. 다른 지역은 "지역 바꾸기"로 판을 연다.
- * - 켜진 회원: 무엇을 받는지 한 줄로 보이고, 스위치로 바로 끈다. 고칠 땐 "바꾸기".
- * 판(JobAlertSettingsForm)은 카드 안에서 열리고, 저장하면 닫힌다.
+ * 마이페이지 "알림" 카드. 세 줄 모두 스위치 - 누르면 바로 저장한다.
+ * 맨 위 "알림 모두 받기"로 두 칸(카카오톡 공고 알림 · 교육 과정 · 이벤트 소식(광고))을 한 번에 켜도록 이끈다.
+ * - 공고 알림을 켤 때 희망 조건 지역(또는 저장된 지역)이 있으면 바로 켜고, 없으면 판(JobAlertSettingsForm)을 연다.
+ *   "모두 받기"도 같다 - 지역이 없으면 소식 동의만 저장하고 판을 연다.
+ * - 스위치는 저장을 기다리지 않고 먼저 움직인다(실패하면 서버 값으로 돌아온다).
  */
 export function JobAlertPanel({
   settings,
+  marketingConsent,
   phone,
   suggestedRegion,
-  children,
 }: {
   settings: JobAlertSettings;
+  /** 교육 과정 · 이벤트(마케팅) 소식 수신 동의. 내 정보 화면의 스위치와 같은 값. */
+  marketingConsent: boolean;
   phone?: string;
-  /** 희망 조건의 지역 코드. 꺼진 회원에게 바로 켜기 단추를 보이는 데 쓴다. */
+  /** 희망 조건의 지역 코드. 지역을 묻지 않고 바로 켜는 데 쓴다. */
   suggestedRegion?: string;
-  /** 켜진 회원에게 카드 아래 보일 최근 받은 알림. */
-  children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** 저장 중인 동안 스위치에 먼저 보일 값. */
+  const [optimistic, setOptimistic] = useState<{ job?: boolean; marketing?: boolean }>({});
   const [pending, startSave] = useTransition();
   const quickRegion = settings.region ?? suggestedRegion;
-  const quickLabel = quickRegion ? (quickRegion === "all" ? "전국" : REGION_LABELS[quickRegion as keyof typeof REGION_LABELS]) : undefined;
+  const jobOn = optimistic.job ?? settings.enabled;
+  const marketingOn = optimistic.marketing ?? marketingConsent;
 
-  function save(enabled: boolean, region?: string) {
+  function run(next: { job?: boolean; marketing?: boolean }, task: () => Promise<string | null>) {
     setError(null);
+    setOptimistic(next);
     startSave(async () => {
-      const result = await saveJobAlertSettingsAction({
-        enabled,
-        region: region ?? settings.region,
-        regionSigungu: settings.regionSigungu,
-        jobCategories: settings.jobCategories,
+      try {
+        const message = await task();
+        if (message) setError(message);
+      } catch {
+        setError("저장하지 못했어요. 잠시 후 다시 시도해주세요.");
+      } finally {
+        setOptimistic({});
+      }
+    });
+  }
+
+  async function saveJob(enabled: boolean): Promise<string | null> {
+    const result = await saveJobAlertSettingsAction({
+      enabled,
+      region: enabled ? quickRegion : settings.region,
+      regionSigungu: settings.regionSigungu,
+      jobCategories: settings.jobCategories,
+    });
+    return result.ok ? null : result.error;
+  }
+
+  async function saveMarketing(consent: boolean): Promise<null> {
+    await setMarketingConsentAction({ consent });
+    return null;
+  }
+
+  function toggleJob() {
+    if (jobOn) run({ job: false }, () => saveJob(false));
+    else if (quickRegion) run({ job: true }, () => saveJob(true));
+    else setOpen(true);
+  }
+
+  function toggleAll() {
+    if (jobOn && marketingOn) {
+      run({ job: false, marketing: false }, async () => {
+        await saveMarketing(false);
+        return saveJob(false);
       });
-      if (!result.ok) setError(result.error);
+      return;
+    }
+    const jobNow = jobOn || Boolean(quickRegion);
+    run({ job: jobNow, marketing: true }, async () => {
+      if (!marketingOn) await saveMarketing(true);
+      if (jobOn) return null;
+      if (quickRegion) return saveJob(true);
+      setOpen(true);
+      return null;
     });
   }
 
   return (
-    <div className="rounded-card bg-white">
-      <div className="flex flex-wrap items-center gap-4 p-5 sm:flex-nowrap sm:px-7 sm:py-6">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
+    <div className="overflow-hidden rounded-card bg-white">
+      {/* 알림 모두 받기 */}
+      <div className="flex items-center gap-4 border-b border-slate-100 p-5 sm:px-7">
+        <div className="min-w-0 flex-1">
+          <p id="alert-all" className="text-body-1 font-bold text-slate-900">
+            알림 모두 받기
+          </p>
+          <p className="mt-0.5 text-body-2 font-medium break-keep text-slate-600">새 공고와 교육 · 이벤트 소식을 한 번에 받아요.</p>
+        </div>
+        <Switch checked={jobOn && marketingOn} labelledBy="alert-all" disabled={pending} onClick={toggleAll} />
+      </div>
+
+      {/* 카카오톡 공고 알림 */}
+      <div className="flex items-center gap-4 p-5 sm:px-7 sm:py-6">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
           <BellRing className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-body-1 font-semibold text-slate-900">
-            {open ? "어떤 공고를 받을까요?" : settings.enabled ? "공고 알림 · 받는 중" : "공고 알림 · 꺼져 있어요"}
+          <p id="alert-job" className="text-body-1 font-semibold text-slate-900">
+            {open ? "어떤 공고를 받을까요?" : "카카오톡 공고 알림"}
           </p>
           <p className="mt-0.5 text-body-2 font-medium break-keep text-slate-600">
             {open
@@ -62,10 +119,17 @@ export function JobAlertPanel({
               : settings.enabled
                 ? `${jobAlertSummary(settings)} · 매일 아침 10시`
                 : "집 근처 새 공고를 카카오톡으로 하루 1건 보내드려요."}
+            {!open && settings.enabled && (
+              <button
+                type="button"
+                onClick={() => setOpen(true)}
+                className="ml-2 font-semibold text-slate-700 underline underline-offset-4"
+              >
+                바꾸기
+              </button>
+            )}
           </p>
-          {error && <p className="mt-1 text-body-3 font-medium text-red-600">{error}</p>}
         </div>
-
         {open ? (
           <button
             type="button"
@@ -75,57 +139,70 @@ export function JobAlertPanel({
           >
             <X className="size-5" />
           </button>
-        ) : settings.enabled ? (
-          <div className="flex w-full items-center justify-end gap-3 sm:w-auto">
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              className="h-11 shrink-0 rounded-xl border border-slate-300 bg-white px-4 text-body-2 font-semibold text-slate-800"
-            >
-              바꾸기
-            </button>
-            <button
-              type="button"
-              role="switch"
-              aria-checked
-              aria-label="공고 알림 끄기"
-              disabled={pending}
-              onClick={() => save(false)}
-              className="relative tap-44 h-7 w-12 shrink-0 rounded-full bg-baro-blue disabled:opacity-60"
-            >
-              <span aria-hidden className="absolute top-1 right-1 size-5 rounded-full bg-white" />
-            </button>
-          </div>
         ) : (
-          <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              className={cn(
-                "h-11 shrink-0 rounded-xl px-3 text-body-2 font-semibold",
-                quickLabel ? "text-slate-600 underline underline-offset-4" : "border border-slate-300 bg-white px-4 text-slate-800",
-              )}
-            >
-              {quickLabel ? "지역 바꾸기" : "켜기"}
-            </button>
-            {quickLabel && (
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => save(true, quickRegion)}
-                className="flex h-11 shrink-0 items-center gap-2 rounded-xl bg-baro-blue px-5 text-body-2 font-semibold text-white disabled:opacity-60"
-              >
-                {pending && <Loader2 className="size-4 animate-spin" />}
-                {quickLabel} 공고 알림 켜기
-              </button>
-            )}
-          </div>
+          <Switch checked={jobOn} labelledBy="alert-job" disabled={pending} onClick={toggleJob} />
         )}
       </div>
 
       {open && <JobAlertSettingsForm initial={settings} suggestedRegion={suggestedRegion} onSaved={() => setOpen(false)} />}
 
-      {!open && settings.enabled && children && <div className="border-t border-slate-100 px-5 py-4 sm:px-7">{children}</div>}
+      {/* 교육 과정 · 이벤트 소식 (광고성 정보 수신 동의) */}
+      <div className="flex items-center gap-4 border-t border-slate-100 p-5 sm:px-7 sm:py-6">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+          <Megaphone className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p id="alert-marketing" className="text-body-1 font-semibold break-keep text-slate-900">
+            교육 과정 · 이벤트 소식 받기
+          </p>
+          <p className="mt-0.5 text-body-2 font-medium break-keep text-slate-600">
+            광고성 정보 수신에 동의하면 자격증 과정, 할인, 이벤트 소식을 카카오톡 · 문자 · 앱 알림으로 보내드려요.
+          </p>
+        </div>
+        <Switch
+          checked={marketingOn}
+          labelledBy="alert-marketing"
+          disabled={pending}
+          onClick={() => run({ marketing: !marketingOn }, () => saveMarketing(!marketingOn))}
+        />
+      </div>
+
+      {error && <p className="px-5 pb-5 text-body-3 font-medium text-red-600 sm:px-7">{error}</p>}
     </div>
+  );
+}
+
+function Switch({
+  checked,
+  labelledBy,
+  disabled,
+  onClick,
+}: {
+  checked: boolean;
+  labelledBy: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-labelledby={labelledBy}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "relative tap-44 h-7 w-12 shrink-0 rounded-full transition-colors duration-200",
+        checked ? "bg-baro-blue" : "bg-slate-300",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "absolute top-1 left-1 size-5 rounded-full bg-white transition-transform duration-200 motion-reduce:transition-none",
+          checked && "translate-x-5",
+        )}
+      />
+    </button>
   );
 }
