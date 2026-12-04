@@ -271,6 +271,30 @@ export async function listRecentJobAlertLogs(limit = 200): Promise<JobAlertLogRo
   });
 }
 
+/**
+ * 마이페이지 "알림 모두 받기" 줄에 적을 숫자: 이 조건으로 최근 일주일 동안 올라온 새 공고 수.
+ * 켜면 받을 공고와 맞게 매일 발송(runDailyJobAlerts)과 같은 기준으로 센다 - 시도(전국이면 전체) · 직종 앞자리 · 올라온 날짜 7일.
+ * 시군구를 골랐으면 그 안에서만 센다(줄에 시군구 이름까지 적으므로).
+ */
+export async function countRecentJobsForAlert(input: {
+  region?: string;
+  regionSigungu?: string;
+  jobCategories: string[];
+}): Promise<number> {
+  const admin = createAdminSupabaseClient();
+  if (!admin || !input.region) return 0;
+  const postedSince = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
+  let q = admin.from("jobs").select("id", { count: "exact", head: true }).eq("is_active", true).gte("posted_at", postedSince);
+  if (input.region !== "all") {
+    q = q.eq("region", input.region);
+    if (input.regionSigungu) q = q.eq("region_sigungu", input.regionSigungu);
+  }
+  const patterns = toJobCategoryPatterns(input.jobCategories);
+  if (patterns.length > 0) q = q.or(patterns.map((p) => `job_category.like.${p}%`).join(","));
+  const { count, error } = await q;
+  return error ? 0 : (count ?? 0);
+}
+
 export async function countJobAlertSubscribers(): Promise<number> {
   const admin = createAdminSupabaseClient();
   if (!admin) return 0;
