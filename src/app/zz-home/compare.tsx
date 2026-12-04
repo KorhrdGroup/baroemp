@@ -98,9 +98,9 @@ export function Compare() {
       <div className="mx-auto mt-10 max-w-[1320px]">
         <Image
           src="/zz-home/characters.webp"
-          alt="시안별 캐릭터. A 바로취업 새(3D)와 평면 오리(2D), B 새싹 화분(3D · 2D, 출석한 날만큼 다섯 단계로 자람), C 다람쥐(3D · 2D)와 각 시안에서 놓인 자리"
+          alt="시안별 캐릭터. A 바로취업 새(3D)와 평면 오리(2D, 둘 다 출석한 날만큼 알에서 다섯 단계로 자람), B 새싹 화분(3D · 2D, 출석한 날만큼 다섯 단계로 자람), C 다람쥐(3D · 2D)와 각 시안에서 놓인 자리"
           width={3200}
-          height={2335}
+          height={2337}
           sizes="(min-width: 1360px) 1320px, 100vw"
           className="h-auto w-full rounded-card"
         />
