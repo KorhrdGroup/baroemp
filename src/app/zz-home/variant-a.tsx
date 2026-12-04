@@ -100,9 +100,9 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
       {/* 다음 할 일 · 구직활동 · 포인트 · 출석을 굵은 띠 하나 아래 한 구역으로(12/2 간격 다듬기). 안에서는 선 · 바탕 없이 여백으로만 나눈다.
           출석은 구직활동 · 포인트 줄 오른쪽 끝 단추로(12/2 레이아웃 다듬기) */}
       {/* 확정안은 머리 바로 아래라 위 굵은 띠 없이 */}
-      <section className={cn("pb-1", fin ? "pt-2" : "border-t-8 border-slate-100 pt-6")}>
-      {/* 확정안: 오늘의 추천 → 다음 할 일 → 구직활동 · 출석을 한 구역으로(12/4). 흰 바탕이라 카드에 테두리 */}
-      {fin && <TodayPick v={v} isNew={isNew} matched={matched} className="mx-5 mb-7 border border-border" />}
+      <section className={cn("pb-1", fin ? "pt-4" : "border-t-8 border-slate-100 pt-6")}>
+      {/* 확정안: 오늘의 추천 → 다음 할 일 → 구직활동 · 출석을 한 구역으로(12/4). 오늘의 추천은 다음 할 일과 같은 모양(flat)으로 */}
+      {fin && <TodayPick v={v} isNew={isNew} matched={matched} flat className="mb-8 px-5" />}
       <NextStep isNew={isNew} />
       <ActivityStrip
         isNew={isNew}
