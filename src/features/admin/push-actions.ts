@@ -1,8 +1,9 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { requireSessionUser, isAdminRole } from "@/lib/auth/session";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { isPushConfigured, sendPushToTokens, sendPushToUsers } from "@/lib/push/fcm";
+import { isPushConfigured, listPushTokens, sendPushToTokens, type PushTokenRow } from "@/lib/push/fcm";
 import { normalizePhone } from "@/lib/utils/phone";
 import { sanitizeNextPath } from "@/lib/auth/redirect";
 
@@ -41,12 +42,15 @@ export async function sendAdminPushAction(input: SendPushInput): Promise<{ ok: b
   const admin = createAdminSupabaseClient();
   if (!admin) return { ok: false, message: "저장소 설정이 없습니다." };
 
-  const msg = { title, body, url };
-  let result;
+  // 1) 누구에게 보낼지(기기 목록)를 먼저 정한다.
+  let rows: PushTokenRow[] | null;
   let who: string;
 
+  if (input.target !== "me" && input.target !== "member" && input.target !== "all") {
+    return { ok: false, message: "보낼 대상을 골라 주세요." };
+  }
   if (input.target === "me") {
-    result = await sendPushToUsers([user.id], msg);
+    rows = await listPushTokens([user.id]);
     who = "내 기기";
   } else if (input.target === "member") {
     const q = (input.member ?? "").trim();
@@ -62,22 +66,29 @@ export async function sendAdminPushAction(input: SendPushInput): Promise<{ ok: b
       : await query.eq("phone", phone ?? "").limit(6);
     if (!found || found.length === 0) return { ok: false, message: "그 이메일 · 번호로 가입한 회원을 찾지 못했어요." };
     if (found.length > 5) return { ok: false, message: "같은 값으로 찾은 계정이 너무 많아요. 이메일을 정확히 넣어 주세요." };
-    result = await sendPushToUsers(
-      found.map((f) => f.id as string),
-      msg,
-    );
+    rows = await listPushTokens(found.map((f) => f.id as string));
     const name = found.map((f) => f.name as string | null).find(Boolean) ?? "회원";
     who = found.length > 1 ? `${name}님 계정 ${found.length}개의 기기` : `${name}님 기기`;
   } else {
-    const tokens: string[] = [];
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await admin.from("push_tokens").select("token").range(from, from + 999);
-      if (error) return { ok: false, message: "기기 목록을 읽지 못했어요." };
-      tokens.push(...(data ?? []).map((r) => r.token as string));
-      if (!data || data.length < 1000) break;
-    }
-    result = await sendPushToTokens(tokens, msg);
+    rows = await listPushTokens();
     who = "전체 기기";
+  }
+  if (!rows) return { ok: false, message: "기기 목록을 읽지 못했어요." };
+
+  // 2) 발송 기록을 먼저 만들어 번호를 알림에 싣는다(앱이 알림을 열 때 이 번호를 남겨 "어느 푸시를 열었는지" 센다).
+  //    기록을 못 남겨도(표가 아직 없는 등) 발송은 그대로 한다 — 그 푸시는 통계에서 "어느 푸시인지 모름"으로 잡힌다.
+  const campaignId = rows.length > 0 ? await createCampaign(admin, { title, body, url, target: input.target, sentBy: user.id }) : null;
+
+  const result = await sendPushToTokens(
+    rows.map((r) => r.token),
+    { title, body, url, campaignId: campaignId ?? undefined },
+  );
+
+  // 3) 결과와 실제로 간 기기(회원 번호 · 비로그인)를 남긴다.
+  if (campaignId) {
+    await finishCampaign(admin, campaignId, rows, result.delivered, result.sent, result.failed);
+    // 아래 "푸시별 반응" 표에 방금 보낸 줄이 바로 보이게.
+    revalidatePath("/admin/push");
   }
 
   if (result.sent + result.failed === 0) {
@@ -91,4 +102,55 @@ export async function sendAdminPushAction(input: SendPushInput): Promise<{ ok: b
     ok: result.sent > 0,
     message: `${who}: ${result.sent}대 보냄${result.failed ? ` · ${result.failed}대 실패` : ""}${extra}`,
   };
+}
+
+type AdminClient = NonNullable<ReturnType<typeof createAdminSupabaseClient>>;
+
+/** 발송 기록 한 건을 만든다. 실패하면 null(발송은 막지 않는다). */
+async function createCampaign(
+  admin: AdminClient,
+  c: { title: string; body: string; url: string; target: PushTarget; sentBy: string },
+): Promise<string | null> {
+  const { data, error } = await admin
+    .from("push_campaigns")
+    .insert({ title: c.title, body: c.body, url: c.url, target: c.target, sent_by: c.sentBy })
+    .select("id")
+    .single();
+  if (error || !data) {
+    console.error("[push] campaign insert failed", { code: error?.code });
+    return null;
+  }
+  return data.id as string;
+}
+
+/** 보낸 결과와, 실제로 간 기기마다 회원 번호(비로그인 기기는 비움)를 적는다. 토큰은 적지 않는다. */
+async function finishCampaign(
+  admin: AdminClient,
+  campaignId: string,
+  rows: PushTokenRow[],
+  delivered: string[],
+  sent: number,
+  failed: number,
+) {
+  const { error } = await admin.from("push_campaigns").update({ devices_sent: sent, devices_failed: failed }).eq("id", campaignId);
+  if (error) console.error("[push] campaign update failed", { code: error.code });
+  const owner = new Map(rows.map((r) => [r.token, r.userId]));
+  // 기기 주인(push_tokens.user_id)은 로그인 계정 번호라 회원 정보(profiles)가 없을 수 있다(발송 중 탈퇴 등).
+  // 받은 명단은 profiles 를 가리키므로, 회원 정보가 있는 사람만 적는다(없는 번호 하나 때문에 500줄 묶음이 통째로 실패하지 않게).
+  const ownerIds = [...new Set(delivered.map((t) => owner.get(t)).filter((id): id is string => !!id))];
+  const known = new Set<string>();
+  for (let i = 0; i < ownerIds.length; i += 200) {
+    const { data, error: pe } = await admin.from("profiles").select("id").in("id", ownerIds.slice(i, i + 200));
+    if (pe) console.error("[push] recipient profile check failed", { code: pe.code });
+    for (const r of data ?? []) known.add(String(r.id));
+  }
+  const recipients = delivered
+    .map((t) => owner.get(t) ?? null)
+    .filter((uid) => uid === null || known.has(uid))
+    .map((uid) => ({ campaign_id: campaignId, user_id: uid }));
+  for (let i = 0; i < recipients.length; i += 500) {
+    const { error: e } = await admin.from("push_campaign_recipients").insert(recipients.slice(i, i + 500));
+    // 한 묶음이 실패해도(발송 중 탈퇴 등) 다음 묶음은 계속 적는다 — 멈추면 "받은 사람"이 줄어 열람 비율이 부풀어 보인다.
+    if (e) console.error("[push] campaign recipients insert failed", { code: e.code, from: i });
+  }
 }

@@ -29,6 +29,33 @@ import { formatPhone } from "@/lib/utils/phone";
 import { UserActivityTimeline } from "./user-activity-timeline";
 import { kstDate, kstDateTime } from "@/lib/utils/kst-time";
 import { labelActivityEvent } from "@/lib/activity/event-labels";
+import { MemberNotes } from "./member-notes";
+import type { MemberAssessmentAnswers, MemberNote } from "@/services/member-extras.service";
+
+/** 영업 리드와 같은 규칙으로 매긴 이 회원의 영업 등급 · 권할 상품(이사님 요청 9 · 13번). */
+export interface MemberSalesSummary {
+  priority: 1 | 2 | 3;
+  salesAngle?: string;
+  reasons: string[];
+  actions: string[];
+  ageLabel?: string;
+  regionLabel?: string;
+  employmentLabel?: string;
+  topOccupationName?: string;
+  topOccupationScore?: number;
+  heldQualifications: string[];
+  /** 등록 상품이 안 맞을 때 참고로 보이는 "1순위 직업에 필요한데 없는 자격" */
+  proposedCourse?: string;
+  product?: { name: string; reason: string; cautions: string[] };
+  productNote?: string;
+  jobOnly?: boolean;
+}
+
+const PRIORITY_LOOK: Record<1 | 2 | 3, { label: string; cls: string }> = {
+  1: { label: "1순위", cls: "bg-[#FDECEC] text-[#D93036]" },
+  2: { label: "2순위", cls: "bg-[#FFF1E3] text-[#C2560C]" },
+  3: { label: "일반", cls: "bg-slate-100 text-slate-500" },
+};
 
 // 상담관리 화면과 같은 이름(신청 표의 원래 상태)을 쓴다. 원래 상태가 없는 예전(mock) 데이터만 아래 이름으로.
 const CONSULTATION_FALLBACK_LABELS: Record<string, string> = {
@@ -101,7 +128,98 @@ function ConsentBadge({
   );
 }
 
-export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
+/** 회원 상세 맨 위 세 줄 요약 + 권할 상품 한 줄(이사님 요청 13번). */
+function SummaryBox({ sales, error, isStaffOrTest }: { sales: MemberSalesSummary | null; error?: string; isStaffOrTest: boolean }) {
+  if (error) return <p className="rounded-lg bg-rose-50 px-3 py-2 text-label-1 text-rose-700">{error}</p>;
+  if (!sales) {
+    return (
+      <p className="rounded-xl bg-slate-50 px-4 py-3 text-label-1 text-slate-500">
+        {isStaffOrTest ? "직원 · 테스트 계정은 영업 대상에서 빠져 요약이 없습니다." : "영업 요약을 만들 자료가 없습니다."}
+      </p>
+    );
+  }
+  const who = [sales.ageLabel, sales.regionLabel, sales.employmentLabel].filter(Boolean).join(" · ") || "연령 · 지역 · 취업상태 답 없음";
+  const held = sales.heldQualifications.length ? `보유 자격 ${sales.heldQualifications.join(", ")}` : "보유 자격 없음";
+  const want = sales.topOccupationName
+    ? `직업진단 1순위 ${sales.topOccupationName}${sales.topOccupationScore != null ? ` (${sales.topOccupationScore}점)` : ""}`
+    : "직업진단 전";
+  const recent = sales.actions.length ? `최근 행동 ${sales.actions.slice(0, 3).join(", ")}` : "최근 90일 행동 없음";
+  const look = PRIORITY_LOOK[sales.priority];
+  return (
+    <div className="space-y-2 rounded-xl bg-white px-4 py-3 text-label-1 ring-1 ring-slate-200">
+      <p className="text-slate-700">
+        <b className="mr-2 font-semibold text-slate-400">누구</b>
+        {who} · {held}
+      </p>
+      <p className="text-slate-700">
+        <b className="mr-2 font-semibold text-slate-400">원함</b>
+        {want} · {recent}
+      </p>
+      <p className="flex flex-wrap items-center gap-2 text-slate-700">
+        <b className="font-semibold text-slate-400">영업</b>
+        <Badge className={cn("rounded-md border-0 font-bold", look.cls)}>{look.label}</Badge>
+        <span>{sales.reasons.join(", ") || "근거 없음"}</span>
+      </p>
+      <p className="border-t border-slate-100 pt-2 text-slate-800">
+        <b className="mr-2 font-semibold text-brand-blue-600">권할 상품</b>
+        {sales.product ? (
+          <>
+            <span className="font-semibold">{sales.product.name}</span> · {sales.product.reason}
+            {sales.product.cautions.length > 0 && <span className="ml-1 text-[#C2560C]">({sales.product.cautions.join(", ")})</span>}
+          </>
+        ) : (
+          <span className="text-slate-500">
+            {sales.productNote ? <b className="font-semibold text-[#C2560C]">{sales.productNote} · </b> : null}
+            맞는 등록 상품 없음{sales.proposedCourse && !sales.jobOnly ? ` — 참고: 1순위 직업에 필요한 자격 ${sales.proposedCourse} (등록 상품 아님)` : ""}
+          </span>
+        )}
+      </p>
+    </div>
+  );
+}
+
+/** 회원이 직업진단에서 고른 답(이사님 요청 14번). 묶음(기본 정보 · 경력 …)마다 질문 → 답. */
+function AssessmentAnswersList({ data, error }: { data?: MemberAssessmentAnswers; error?: string }) {
+  if (error) return <p className="rounded-lg bg-rose-50 px-3 py-2 text-label-1 text-rose-700">{error}</p>;
+  if (!data || data.lines.length === 0)
+    return (
+      <p className="text-label-1 text-slate-500">
+        {data?.completedAt ? `직업진단을 끝냈지만(${kstDateTime(data.completedAt)}) 보여 줄 답이 없습니다.` : "끝낸 직업진단이 없습니다."}
+      </p>
+    );
+  const groups = new Map<string, MemberAssessmentAnswers["lines"]>();
+  for (const l of data.lines) groups.set(l.sectionLabel, [...(groups.get(l.sectionLabel) ?? []), l]);
+  return (
+    <div className="space-y-4">
+      {data.completedAt && <p className="text-label-2 text-slate-400">최근 진단 {kstDateTime(data.completedAt)} · 다시 한 진단에서 건너뛴 문항은 앞선 답을 보여 줍니다</p>}
+      {[...groups].map(([section, lines]) => (
+        <div key={section}>
+          <p className="mb-1.5 text-label-2 font-semibold text-slate-500">{section}</p>
+          <dl className="divide-y divide-slate-100 rounded-lg ring-1 ring-slate-100">
+            {lines.map((l, i) => (
+              <div key={i} className="grid grid-cols-1 gap-1 px-3 py-2 text-label-1 sm:grid-cols-[1fr_1fr] sm:gap-4">
+                <dt className="text-slate-500">{l.question}</dt>
+                <dd className="font-semibold text-slate-800">{l.answer}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function UserCrmDetailView({
+  detail,
+  sales,
+  answers,
+  notes,
+}: {
+  detail: UserCrmDetail;
+  sales: { data: MemberSalesSummary | null; error?: string };
+  answers: { data?: MemberAssessmentAnswers; error?: string };
+  notes: { list: MemberNote[]; error?: string };
+}) {
   const { profile, careerProfile, lead, acquisition } = detail;
 
   return (
@@ -158,9 +276,14 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
         </div>
         <div className="flex flex-wrap items-start gap-2">
           {profile.role === "USER" && <TestAccountToggle userId={profile.id} isTest={Boolean(profile.isTestAccount)} />}
-          {lead && <RecalculateLeadButton userId={profile.id} />}
         </div>
       </div>
+
+      <SummaryBox sales={sales.data} error={sales.error} isStaffOrTest={profile.role !== "USER" || Boolean(profile.isTestAccount)} />
+
+      <SectionCard title="관리자 메모">
+        <MemberNotes userId={profile.id} notes={notes.list} loadError={notes.error} />
+      </SectionCard>
 
       <div className="grid gap-4 xl:grid-cols-2">
         <SectionCard title="기본 정보">
@@ -200,32 +323,47 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
           </dl>
         </SectionCard>
 
-        <SectionCard title="상담 가능성 (영업 등급)">
-          {lead ? (
-            <div className="space-y-3 text-label-1">
-              <div className="flex items-center gap-3">
-                <Badge className={cn("rounded-md border-0 px-2 font-bold", gradeClass(lead.score.grade))}>
-                  {lead.score.grade}
-                </Badge>
-                <span className="text-title-2 font-bold text-slate-900">{lead.score.totalScore}점</span>
-                <span className="text-slate-500">{labelLeadStatus(lead.status)}</span>
-              </div>
-              <p className="text-slate-600">최근행동: {labelActivityEvent(lead.recentActionLabel)}</p>
-              <div className="space-y-1 rounded-lg bg-slate-50 p-3">
-                <p className="text-label-2 font-semibold text-slate-500">점수가 붙은 이유</p>
-                {lead.score.signals
-                  .filter((s) => s.active)
-                  .map((s) => (
-                    <div key={s.key} className="flex justify-between">
-                      <span>{s.label}</span>
-                      <span className="font-semibold text-brand-blue-600">+{s.points}</span>
-                    </div>
+        <SectionCard title="영업 등급 (영업 리드와 같은 기준)">
+          <div className="space-y-3 text-label-1">
+            {sales.data ? (
+              <>
+                <div className="flex items-center gap-2">
+                  <Badge className={cn("rounded-md border-0 px-2 font-bold", PRIORITY_LOOK[sales.data.priority].cls)}>
+                    {PRIORITY_LOOK[sales.data.priority].label}
+                  </Badge>
+                  {sales.data.salesAngle && <span className="text-slate-700">{sales.data.salesAngle}</span>}
+                </div>
+                <div className="space-y-1 rounded-lg bg-slate-50 p-3">
+                  <p className="text-label-2 font-semibold text-slate-500">등급 근거</p>
+                  {sales.data.reasons.length === 0 && <p className="text-slate-500">근거 없음</p>}
+                  {sales.data.reasons.map((r) => (
+                    <p key={r}>· {r}</p>
                   ))}
-              </div>
-            </div>
-          ) : (
-            <p className="text-label-1 text-slate-500">상담 가능성 정보 없음</p>
-          )}
+                </div>
+              </>
+            ) : (
+              <p className="text-slate-500">{sales.error ? "영업 등급을 불러오지 못했습니다." : "영업 대상이 아닙니다."}</p>
+            )}
+            {lead && (
+              <details className="text-label-2 text-slate-500">
+                <summary className="cursor-pointer">참고: 예전 활동 점수 {lead.score.totalScore}점 ({lead.score.grade}) · {labelLeadStatus(lead.status)}</summary>
+                <div className="mt-2 space-y-1">
+                  <p>최근행동: {labelActivityEvent(lead.recentActionLabel)}</p>
+                  {lead.score.signals
+                    .filter((sig) => sig.active)
+                    .map((sig) => (
+                      <div key={sig.key} className="flex justify-between">
+                        <span>{sig.label}</span>
+                        <span>+{sig.points}</span>
+                      </div>
+                    ))}
+                  <div className="pt-1">
+                    <RecalculateLeadButton userId={profile.id} />
+                  </div>
+                </div>
+              </details>
+            )}
+          </div>
         </SectionCard>
 
         <SectionCard title="취업 정보">
@@ -514,8 +652,20 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
         </SectionCard>
       )}
 
+      <SectionCard title="직업진단 답 (회원이 고른 답)">
+        <AssessmentAnswersList data={answers.data} error={answers.error} />
+      </SectionCard>
+
+      {/* 길어서 접어 둔다(이사님 요청 13번). 누르면 펼친다. */}
       <SectionCard title="활동 기록 (무엇을 보고 · 무엇을 눌렀나)">
-        <UserActivityTimeline actions={detail.activityLog} uiEvents={detail.uiEvents} />
+        <details>
+          <summary className="cursor-pointer text-label-1 font-semibold text-brand-blue-600">
+            펼쳐 보기 · 주요 행동 {detail.activityLog.length}건 · 화면 기록 {detail.uiEvents.length}건
+          </summary>
+          <div className="mt-3">
+            <UserActivityTimeline actions={detail.activityLog} uiEvents={detail.uiEvents} />
+          </div>
+        </details>
       </SectionCard>
 
       <div className="grid gap-4 xl:grid-cols-3">

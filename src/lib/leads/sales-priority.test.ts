@@ -47,7 +47,16 @@ test("직업진단 결과가 없으면 자격 스토리는 없고, 국취Ⅰ 후
 });
 
 test("직업진단 답과 지원금 진단 답이 다르면 높은 쪽을 쓴다", () => {
-  const r = computeSalesPriority(base({ trainingIntent: "none", supportTrainingWillingness: 5 }));
+  const r = computeSalesPriority(base({ trainingIntent: "short", supportTrainingWillingness: 5 }));
   assert.equal(r.priority, 1);
   assert.ok(r.reasons.includes("교육 의향 높음(지원금 진단)"));
+});
+
+test("직업진단에서 '교육 없이 바로'를 직접 고르면 지원금 진단 훈련의향보다 그 답을 따른다(공고만 연결과 같은 기준)", () => {
+  const r = computeSalesPriority(base({ trainingIntent: "none", supportTrainingWillingness: 5 }));
+  assert.equal(r.priority, 3);
+  assert.ok(r.reasons.includes("교육 의향 없음(직업진단)"));
+  const kua = computeSalesPriority(base({ trainingIntent: "none", supportTrainingWillingness: 5, insurance: "no", incomeBand: "low" }));
+  assert.equal(kua.priority, 2);
+  assert.ok(!kua.salesAngle?.includes("내일배움카드"));
 });

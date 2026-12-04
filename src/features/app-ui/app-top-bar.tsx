@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft, Search, User } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
+import { MY_POINT_TITLE } from "@/lib/points/labels";
 
 /*
   앱 전용 위쪽 줄. 웹의 큰 머리글(메뉴 · 로그인 단추) 대신:
@@ -22,7 +23,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/cover-letter/, "자기소개서"],
   [/^\/assessment/, "직업진단"],
   [/^\/consulting/, "취업 상담"],
-  [/^\/mypage\/points/, "내 교육포인트"],
+  [/^\/mypage\/points/, MY_POINT_TITLE],
   [/^\/mypage\//, "마이"],
   [/^\/login/, "로그인"],
   [/^\/signup/, "회원가입"],

@@ -8,6 +8,7 @@
   - 토큰은 앱이 켜질 때마다 /api/push/register 로 보낸다(회원 연결 · 마지막 사용 시각 갱신).
   - 알림 허용 창은 사용자가 "알림 받기"를 눌렀을 때만 띄운다(아이폰은 묻는 기회가 사실상 한 번이다).
   - 알림 데이터에 url 이 있으면, 알림을 눌렀을 때 그 화면으로 간다(예: { url: "/jobs/123" }).
+  - 알림 데이터의 cid(관리자 발송 기록 번호)는 열기 기록에 함께 남겨, 관리자 > 앱 푸시의 "푸시별 반응"에서 센다.
 */
 
 import { sanitizeNextPath } from "@/lib/auth/redirect";
@@ -127,8 +128,8 @@ let listenersReady = false;
  */
 export async function attachPushListeners(
   navigate: (url: string) => void,
-  /** 알림을 눌러 열었을 때(활동 기록용). */
-  onPushOpened?: (url: string) => void,
+  /** 알림을 눌러 열었을 때(활동 기록용). campaignId 는 관리자 발송 기록 번호(알림 데이터의 cid, 없으면 undefined). */
+  onPushOpened?: (url: string, campaignId?: string) => void,
 ): Promise<void> {
   const m = messaging();
   if (!m || listenersReady) return;
@@ -138,11 +139,16 @@ export async function attachPushListeners(
       if (e.token) void sendToken(e.token);
     });
     await m.addListener("notificationActionPerformed", (e) => {
-      const url = e.notification?.data?.url;
+      const data = e.notification?.data;
+      const url = data?.url;
+      const cid = typeof data?.cid === "string" ? data.cid : undefined;
       // 우리 사이트 안 경로만 따른다(알림 데이터로 엉뚱한 곳에 보내지 못하게).
       if (typeof url === "string" && url && sanitizeNextPath(url, "") === url) {
-        onPushOpened?.(url);
+        onPushOpened?.(url, cid);
         navigate(url);
+      } else {
+        // 이동할 곳이 없는 알림도 "열어 봄"은 센다(앱은 지금 화면 그대로 열린다).
+        onPushOpened?.("/", cid);
       }
     });
   } catch {

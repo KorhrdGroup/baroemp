@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { CONSULTATION_CHANNEL_LABELS } from "@/lib/consultation/constants";
 import { ACTIVITY_EVENT_LABELS as ACTION_LABEL } from "@/lib/activity/event-labels";
 import { cn } from "@/lib/utils";
+import { POINT_NAME } from "@/lib/points/labels";
 import type { ActivityEvent, UiEvent } from "@/types";
 
 /*
@@ -63,7 +64,7 @@ const SCREEN_NAMES: [RegExp, string][] = [
   [/^\/assessment/, "직업진단"],
   [/^\/consulting/, "취업 상담"],
   [/^\/mypage\/account/, "내 정보"],
-  [/^\/mypage\/points/, "교육포인트"],
+  [/^\/mypage\/points/, POINT_NAME],
   [/^\/mypage/, "마이"],
   [/^\/login/, "로그인"],
   [/^\/signup/, "회원가입"],

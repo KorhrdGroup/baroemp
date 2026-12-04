@@ -12,6 +12,8 @@ import type { CertDemandRow } from "./cert-demand.service";
 export interface OpportunityInput {
   requiredQualifications: string[];
   missingQualifications: string[];
+  /** 직업진단에서 "교육 없이 바로 취업"을 고른 회원 — 영업 대상(자격 과정 제안)으로 세지 않는다 */
+  jobOnly?: boolean;
 }
 
 export const OPPORTUNITY_COLUMNS: RankTableMetric["columns"] = [
@@ -40,7 +42,7 @@ export function buildOpportunities(
     for (const name of new Set(lead.requiredQualifications)) {
       const c = counts.get(name) ?? { interested: 0, targets: 0 };
       c.interested += 1;
-      if (missing.has(name)) c.targets += 1;
+      if (missing.has(name) && !lead.jobOnly) c.targets += 1;
       counts.set(name, c);
     }
   }

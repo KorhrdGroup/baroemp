@@ -1,13 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { channelLabel, pathChainLabel, screenLabel } from "./labels";
+import { POINT_NAME } from "../points/labels";
 
 test("화면 경로 → 한글, 아이디는 묶고 모르는 경로는 첫 단계로", () => {
   assert.equal(screenLabel("/"), "홈");
   assert.equal(screenLabel("/jobs/:id"), "공고 상세");
   assert.equal(screenLabel("/assessment/result/:id"), "진단 결과");
   assert.equal(screenLabel("/resume/:id/edit"), "이력서 쓰기");
-  assert.equal(screenLabel("/mypage/points"), "교육포인트");
+  assert.equal(screenLabel("/mypage/points"), POINT_NAME);
   assert.equal(screenLabel("/something/new"), "/something");
 });
 
