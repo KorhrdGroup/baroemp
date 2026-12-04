@@ -69,32 +69,38 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
         )}
       </header>
 
-      <form action={`/zz-home/${v}/jobs`} className="px-5 pt-2">
-        {isNew && <input type="hidden" name="who" value="new" />}
-        {!fin && <input type="hidden" name="t" value="rec" />}
-        <label className="flex h-14 items-center gap-2 rounded-2xl bg-baro-field px-4">
-          <Search className="size-6 shrink-0 text-slate-600" aria-hidden />
-          <span className="sr-only">일자리 검색</span>
-          <input name="q" placeholder="예: 요양보호사, 경비" className="h-full min-w-0 flex-1 bg-transparent text-body-1 font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none" />
-        </label>
-      </form>
+      {/* 확정안(12/4): 검색 칸과 서비스 여섯을 뺀다. 일자리 찾기는 아래 탭 · 오늘의 추천으로 들어간다 */}
+      {!fin && (
+        <>
+          <form action={`/zz-home/${v}/jobs`} className="px-5 pt-2">
+            {isNew && <input type="hidden" name="who" value="new" />}
+            <input type="hidden" name="t" value="rec" />
+            <label className="flex h-14 items-center gap-2 rounded-2xl bg-baro-field px-4">
+              <Search className="size-6 shrink-0 text-slate-600" aria-hidden />
+              <span className="sr-only">일자리 검색</span>
+              <input name="q" placeholder="예: 요양보호사, 경비" className="h-full min-w-0 flex-1 bg-transparent text-body-1 font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none" />
+            </label>
+          </form>
 
-      <ul className="grid grid-cols-3 gap-y-1 px-3 pt-4 pb-2">
-        {SERVICES.map((s) => (
-          <li key={s.id}>
-            <Link href={s.href || zzUrl(v, isNew, {})} className="flex flex-col items-center gap-2 py-3">
-              <span className="flex size-15 items-center justify-center rounded-2xl bg-baro-field [&>svg]:size-10">
-                <ServiceIcon id={s.id} />
-              </span>
-              <span className="text-body-2 font-medium text-slate-800">{s.label}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+          <ul className="grid grid-cols-3 gap-y-1 px-3 pt-4 pb-2">
+            {SERVICES.map((s) => (
+              <li key={s.id}>
+                <Link href={s.href || zzUrl(v, isNew, {})} className="flex flex-col items-center gap-2 py-3">
+                  <span className="flex size-15 items-center justify-center rounded-2xl bg-baro-field [&>svg]:size-10">
+                    <ServiceIcon id={s.id} />
+                  </span>
+                  <span className="text-body-2 font-medium text-slate-800">{s.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       {/* 다음 할 일 · 구직활동 · 포인트 · 출석을 굵은 띠 하나 아래 한 구역으로(12/2 간격 다듬기). 안에서는 선 · 바탕 없이 여백으로만 나눈다.
           출석은 구직활동 · 포인트 줄 오른쪽 끝 단추로(12/2 레이아웃 다듬기) */}
-      <section className="border-t-8 border-slate-100 pt-6 pb-1">
+      {/* 확정안은 머리 바로 아래라 위 굵은 띠 없이 */}
+      <section className={cn("pb-1", fin ? "pt-2" : "border-t-8 border-slate-100 pt-6")}>
       {/* 확정안: 오늘의 추천 → 다음 할 일 → 구직활동 · 출석을 한 구역으로(12/4). 흰 바탕이라 카드에 테두리 */}
       {fin && <TodayPick v={v} isNew={isNew} matched={matched} className="mx-5 mb-7 border border-border" />}
       <NextStep isNew={isNew} />
