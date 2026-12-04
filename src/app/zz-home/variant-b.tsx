@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Award, Bell, Check, ChevronRight, MapPin, X } from "lucide-react";
+import { ArrowRight, Award, Bell, Check, ChevronRight, GraduationCap, MapPin, X } from "lucide-react";
 import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { cn } from "@/lib/utils";
 import { COUPON, MISSIONS, POINTS, STREAK } from "./activity";
@@ -225,10 +225,22 @@ function ResumeNudge() {
   );
 }
 
-/** 포인트 쓰는 곳: 설계안의 한 가지(자격증 쿠폰)만. 시안이라 바꾸기는 하지 않는다. 확정안 홈도 쓴다(12/4). */
-/** missions = 이번 주 미션이 있는 홈인지. 확정안엔 미션이 없어 모으는 길에서 뺀다 */
-export function UseSheet({ points, onClose, missions = true }: { points: number; onClose: () => void; missions?: boolean }) {
+/** 확정안 쓰는 곳 두 곳(12/4 사용자 결정). 둘 다 1만P 단위 */
+const USE_UNIT = 10_000;
+const USE_PLACES = [
+  { label: "민간자격증 발급비", where: "한직훈에서 써요", icon: Award },
+  { label: "학점은행제 수강료", where: "한평생원격교육원에서 써요", icon: GraduationCap },
+];
+
+/**
+ * 포인트 쓰는 곳: 설계안의 한 가지(자격증 쿠폰)만. 시안이라 바꾸기는 하지 않는다.
+ * final = 확정안 홈(12/4): 민간자격증 발급비 · 학점은행제 수강료 두 곳에 1만P 단위로 쓴다(사용자 결정). 확정안엔 이번 주 미션이 없어 모으는 길에서 뺀다.
+ */
+export function UseSheet({ points, onClose, final = false }: { points: number; onClose: () => void; final?: boolean }) {
   const left = Math.max(0, COUPON.cost - points);
+  // 확정안: 1만P 단위. 지금 쓸 수 있는 만큼(1만P 아래면 1만P까지 남은 만큼)
+  const usable = Math.floor(points / USE_UNIT) * USE_UNIT;
+  const toNext = USE_UNIT - (points % USE_UNIT);
   return (
     <SheetFrame label="교육포인트 쓰는 곳" onClose={onClose} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       {(close) => (
@@ -236,7 +248,9 @@ export function UseSheet({ points, onClose, missions = true }: { points: number;
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-title-3 font-semibold text-slate-900">교육포인트 쓰는 곳</h2>
-            <p className="mt-1 text-body-2 break-keep text-slate-600">모은 교육포인트는 자격증 쿠폰으로 바꿀 수 있어요. 1P는 1원이에요.</p>
+            <p className="mt-1 text-body-2 break-keep text-slate-600">
+              {final ? "모은 교육포인트는 1만P 단위로 아래 두 곳에서 쓸 수 있어요. 1P는 1원이에요." : "모은 교육포인트는 자격증 쿠폰으로 바꿀 수 있어요. 1P는 1원이에요."}
+            </p>
           </div>
           <button type="button" onClick={close} aria-label="닫기" className="-mt-2 -mr-2 flex size-11 shrink-0 items-center justify-center text-slate-600">
             <X className="size-6" aria-hidden />
@@ -246,6 +260,31 @@ export function UseSheet({ points, onClose, missions = true }: { points: number;
           <span className="text-body-1 text-slate-700">내 교육포인트</span>
           <span className="text-title-2 font-bold text-slate-900">{n(points)}P</span>
         </p>
+        {final ? (
+          <>
+            {usable ? (
+              <p className="mt-1 flex items-baseline justify-between text-body-2 text-slate-700">
+                지금 쓸 수 있는 교육포인트
+                <span className="font-semibold text-slate-900">{n(usable)}P</span>
+              </p>
+            ) : (
+              <p className="mt-1 text-body-2 text-slate-700">{n(toNext)}P 더 모으면 쓸 수 있어요</p>
+            )}
+            <ul className="mt-4 divide-y divide-border rounded-card border border-border px-5">
+              {USE_PLACES.map(({ label, where, icon: Icon }) => (
+                <li key={label} className="flex items-center gap-4 py-4">
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
+                    <Icon className="size-7 text-slate-800" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-body-1 font-semibold break-keep text-slate-900">{label}</span>
+                    <span className="mt-0.5 block text-body-2 break-keep text-slate-600">{where}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
         <div className="mt-4 rounded-card border border-border p-5">
           <div className="flex items-center gap-4">
             <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
@@ -266,7 +305,8 @@ export function UseSheet({ points, onClose, missions = true }: { points: number;
             {left ? "아직 바꿀 수 없어요" : "쿠폰으로 바꾸기"}
           </button>
         </div>
-        <p className="mt-4 text-body-2 break-keep text-slate-600">교육포인트는 출석 · {missions && "이번 주 미션 · "}공고 찜 · 지원으로 모여요.</p>
+        )}
+        <p className="mt-4 text-body-2 break-keep text-slate-600">교육포인트는 출석 · {!final && "이번 주 미션 · "}공고 찜 · 지원으로 모여요.</p>
       </>
       )}
     </SheetFrame>

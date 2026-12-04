@@ -221,7 +221,7 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
         </Link>
       </section>
       <TabBar v={v} isNew={isNew} />
-      {useSheet && <UseSheet points={POINTS + earned} missions={false} onClose={() => setUseSheet(false)} />}
+      {useSheet && <UseSheet points={POINTS + earned} final onClose={() => setUseSheet(false)} />}
     </div>
   );
 }
