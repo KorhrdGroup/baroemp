@@ -1,19 +1,39 @@
 /*
   업셀링 분류 규칙(순수 함수). 관리자 > 업셀링 분류(src/services/upsell-segments.service.ts)가 쓴다.
-  근거: AI 직업진단 필수 2문항(교육 의향 · 취업 시기, 0086) + 최근 진단 1순위 직업의 필요 자격 vs 보유 자격.
+  2026-12-04 이사님 요청 6번: 묶음을 "상품 기준"으로 —
+    [등록한 상품마다 "○○ 대상"] / 공고만 연결 / 해당 없음 / 분류 전
+  근거: AI 직업진단 필수 문항(교육 의향 · 취업 시기, 0086) + 최근 진단 1순위 직업 + 보유 자격 + 학력,
+        상품 조건은 관리자 > 권할 상품(src/lib/products/match.ts — 영업 리드 · 회원 상세와 같은 함수).
 */
 
 import { isPreferredQualification } from "@/lib/qualification";
+import { matchProducts, type SalesProduct } from "@/lib/products/match";
 
-export type UpsellSegment = "course_now" | "course_short" | "job_now" | "nurture" | "unknown";
+/** "product:<상품 id>" · 공고만 연결 · 해당 없음 · 분류 전 */
+export type UpsellSegment = `product:${string}` | "job_now" | "none" | "unknown";
 
-export const UPSELL_SEGMENTS: { key: UpsellSegment; label: string; offer: string; tone: string }[] = [
-  { key: "course_now", label: "과정 상담 우선", offer: "자격 · 교육 과정 상담 바로 연락", tone: "bg-rose-50 text-rose-700" },
-  { key: "course_short", label: "단기 과정 추천", offer: "짧은 과정 · 국비 과정 안내", tone: "bg-amber-50 text-amber-700" },
-  { key: "job_now", label: "공고만 연결", offer: "맞춤 공고 · 채용 연결(교육 제안 안 함)", tone: "bg-emerald-50 text-emerald-700" },
-  { key: "nurture", label: "천천히 관리", offer: "알림 · 콘텐츠로 관계 유지", tone: "bg-blue-50 text-blue-700" },
-  { key: "unknown", label: "분류 전", offer: "직업진단(필수 문항) 권유", tone: "bg-slate-100 text-slate-600" },
-];
+export interface UpsellSegmentInfo {
+  key: UpsellSegment;
+  label: string;
+  offer: string;
+}
+
+/** 묶음 목록: 상품(권하는 순서대로) → 공고만 연결 → 해당 없음 → 분류 전 */
+export function upsellSegments(products: SalesProduct[]): UpsellSegmentInfo[] {
+  return [
+    ...[...products]
+      .filter((p) => p.active)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+      .map((p) => ({
+        key: `product:${p.id}` as const,
+        label: `${p.name} 대상`,
+        offer: p.requiresExistingStudent ? `${p.name} 안내 · 기존 수강생(오피스 연동 뒤 채워짐)` : `${p.name} 과정 상담`,
+      })),
+    { key: "job_now", label: "공고만 연결", offer: "맞춤 공고 · 채용 연결(교육 제안 안 함)" },
+    { key: "none", label: "해당 없음", offer: "등록한 상품과 맞지 않음 · 상품 추가 검토" },
+    { key: "unknown", label: "분류 전", offer: "직업진단(필수 문항) 권유" },
+  ];
+}
 
 export type TrainingIntent = "high" | "short" | "none";
 
@@ -29,6 +49,10 @@ export interface UpsellMember {
   segment: UpsellSegment;
   /** 분류 이유 한 줄. */
   reason: string;
+  /** 권할 상품 이름(상품 묶음일 때) */
+  productName?: string;
+  /** 확인이 필요한 점(학력 정보 없음 등) */
+  cautions: string[];
   training?: TrainingIntent;
   /** 필수 문항 답이 없어 성향 점수로 추정했는지. */
   trainingEstimated: boolean;
@@ -57,11 +81,9 @@ export interface UpsellRow {
   held_qualifications: unknown;
   education_score: number | null;
   consulted: boolean;
+  /** career_profiles.education_level(서비스가 따로 붙인다) */
+  education_level?: string | null;
 }
-
-const SOON = new Set(["immediately", "within_1_month", "within_3_months"]);
-const NOW = new Set(["immediately", "within_1_month"]);
-const LATER = new Set(["within_6_months", "undecided"]);
 
 function names(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -93,7 +115,7 @@ function intentOf(r: UpsellRow): { training?: TrainingIntent; estimated: boolean
   return { estimated: false };
 }
 
-export function classifyUpsell(r: UpsellRow): UpsellMember {
+export function classifyUpsell(r: UpsellRow, products: SalesProduct[]): UpsellMember {
   const { training, estimated } = intentOf(r);
   const held = names(r.held_qualifications);
   // 우대 자격("(우대)")은 없어도 지원할 수 있어 빼고, 필수 자격만 센다.
@@ -101,12 +123,11 @@ export function classifyUpsell(r: UpsellRow): UpsellMember {
     .filter((q) => !isPreferredQualification(q))
     .filter((q) => !holds(held, q));
   const timing = r.desired_start_timing ?? undefined;
-  const soon = Boolean(timing && SOON.has(timing));
-  const now = Boolean(timing && NOW.has(timing));
-  const later = Boolean(timing && LATER.has(timing));
 
   let segment: UpsellSegment;
   let reason: string;
+  let productName: string | undefined;
+  let cautions: string[] = [];
   if (!r.assessed_at && (estimated || !training)) {
     // 진단을 안 받았으면 취업 시기 · 가입 때 교육 참여 답이 있어도 "직업진단 전"으로 센다.
     segment = "unknown";
@@ -121,31 +142,31 @@ export function classifyUpsell(r: UpsellRow): UpsellMember {
       : r.education_score != null
         ? `교육 의향 답 없음 · 성향으로는 "${TRAINING_LABELS[training]}"`
         : "교육 의향 답 없음 · 가입 때 교육 참여 \"예\"";
-  } else if (training === "high" && !later) {
-    segment = "course_now";
-    reason = missing.length ? `교육 의향 높음 · 필요한 자격 ${missing.length}개 없음` : "교육받아서라도 원하는 일을 하려 함";
-  } else if (training === "short" && soon && missing.length > 0) {
-    segment = "course_now";
-    reason = `곧 취업 희망 · 필요한 자격 ${missing.length}개 없음`;
-  } else if (training === "high" || training === "short") {
-    segment = "course_short";
-    reason =
-      training === "high"
-        ? "교육 의향 높음 · 취업은 천천히"
-        : missing.length
-          ? `짧은 교육 가능 · 필요한 자격 ${missing.length}개 없음`
-          : "짧은 교육 가능";
-  } else if (now) {
-    // 이사님 요청 8번: 곧 취업 + 교육 의향 없음은 교육을 권하지 않고 공고만 연결한다.
-    // (여기부터 training 은 직접 답한 "none" 뿐이다 — 답 없음 · 추정은 위에서 "분류 전"으로 빠졌다.)
+  } else if (training === "none") {
+    // 이사님 요청 8번: 교육 의향 없음은 교육을 권하지 않고 공고만 연결한다(취업 시기와 상관없이).
     segment = "job_now";
     reason = "교육 없이 바로 취업 희망";
-  } else if (later) {
-    segment = "nurture";
-    reason = timing === "undecided" ? "취업 시기 미정" : "6개월 안 취업 희망";
   } else {
-    segment = "job_now";
-    reason = "교육 의향 낮음";
+    const [match] = matchProducts(
+      {
+        topOccupation: r.top_occupation ?? undefined,
+        topScore: r.top_score ?? undefined,
+        heldQualifications: held,
+        educationLevel: r.education_level,
+        trainingIntent: training,
+      },
+      products,
+    );
+    if (match) {
+      segment = `product:${match.product.id}`;
+      productName = match.product.name;
+      reason = match.reasons.join(", ");
+      cautions = match.cautions;
+    } else {
+      segment = "none";
+      reason = r.top_occupation ? `${r.top_occupation} — 맞는 등록 상품 없음` : "1순위 추천 직업 없음";
+      if (missing.length) reason += ` · 필요 자격 ${missing.join(", ")}`;
+    }
   }
 
   return {
@@ -153,6 +174,8 @@ export function classifyUpsell(r: UpsellRow): UpsellMember {
     name: r.name?.trim() || "(이름 없음)",
     segment,
     reason,
+    productName,
+    cautions,
     training,
     trainingEstimated: estimated,
     startTiming: timing,
@@ -165,4 +188,3 @@ export function classifyUpsell(r: UpsellRow): UpsellMember {
     joinedAt: r.created_at,
   };
 }
-

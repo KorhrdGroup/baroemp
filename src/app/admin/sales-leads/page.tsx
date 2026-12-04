@@ -24,7 +24,8 @@ export default async function AdminSalesLeadsPage({ searchParams }: { searchPara
   }
   // 통계 > 영업 > "어떤 자격증을 팔 수 있나"의 "명단 →"에서 오면 그 자격이 없는 회원만 보인다.
   const courseFilter = course?.trim() || undefined;
-  const leads = courseFilter ? allLeads.filter((l) => l.missingQualifications.includes(courseFilter)) : allLeads;
+  // "공고만 연결" 회원은 과정 제안 대상이 아니라 뺀다(통계 숫자 · 엑셀 요약과 같은 기준).
+  const leads = courseFilter ? allLeads.filter((l) => !l.jobOnly && l.missingQualifications.includes(courseFilter)) : allLeads;
 
   // 같은 번호 중복은 거르기 전 전체 명단으로 센다(자격 필터 화면에서도 중복이 보이게).
   const digits = (p?: string) => (p ? p.replace(/[^0-9]/g, "") : "");
@@ -49,6 +50,10 @@ export default async function AdminSalesLeadsPage({ searchParams }: { searchPara
     proposedCourse: l.proposedCourse,
     salesAngle: l.salesAngle,
     reasons: l.priorityReasons,
+    product: l.recommendedProduct,
+    productNote: l.productNote,
+    jobOnly: l.jobOnly,
+    held: l.heldQualifications,
     consult: l.openConsultation
       ? {
           requestedAt: l.openConsultation.requestedAt,

@@ -14,6 +14,11 @@ export interface AdminUserListFilter {
   /** 이름/이메일/전화번호 검색어 (스펙 25번) */
   keyword?: string;
   leadGrade?: LeadGrade;
+  /**
+   * 영업 등급(1순위 · 2순위 · 일반)으로 거르기. 영업 리드와 같은 계산(getSalesLeads)을 쓴다(이사님 요청 9번 — 분류를 하나로).
+   * 영업 리드 명단 범위(최근 가입 1,000명 + 처리 중인 상담 신청 회원) 밖의 회원은 이 거르기에 걸리지 않는다.
+   */
+  salesPriority?: 1 | 2 | 3;
   employmentStatus?: EmploymentStatus;
   region?: Region;
   marketingConsent?: boolean;
@@ -87,6 +92,16 @@ export async function listAdminUsersPaged(filter: AdminUserListFilter = {}): Pro
       (async () => {
         const leads = await getLeadRepository().findAll({ grade: filter.leadGrade });
         return leads.map((l) => l.userId);
+      })(),
+    );
+  }
+  if (filter.salesPriority) {
+    restrictionQueries.push(
+      (async () => {
+        // 필요할 때만 불러온다(server-only 모듈이라 정적으로 불러오면 이 파일을 쓰는 점검 스크립트가 tsx 로 안 돈다).
+        const { getSalesLeads } = await import("./sales-leads.service");
+        const leads = await getSalesLeads();
+        return leads.filter((l) => l.priority === filter.salesPriority).map((l) => l.userId);
       })(),
     );
   }

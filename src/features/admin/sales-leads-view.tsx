@@ -40,6 +40,13 @@ export interface LeadItem {
   marketingConsent: boolean;
   /** 등급 근거(짧은 말 여러 개) */
   reasons: string[];
+  /** 권할 상품(관리자 > 권할 상품에서 등록, 이사님 요청 1번) */
+  product?: { name: string; line: string; reason: string; cautions: string[] };
+  /** 교육 의향 때문에 상품을 안 권한 경우 그 까닭 */
+  productNote?: string;
+  jobOnly?: boolean;
+  /** 보유 자격(5번) */
+  held: string[];
   /** 처리 중인 상담 신청 중 가장 오래된 것 */
   consult?: { requestedAt: string; isNew: boolean; statusLabel: string; topic: string; days: number };
 }
@@ -77,7 +84,8 @@ function consultAge(c: NonNullable<LeadItem["consult"]>): string {
 const INSURANCE = { yes: "있음", no: "없음", unknown: "모름" } as const;
 const INCOME = { low: "낮음", middle: "보통", high: "높음", unknown: "모름" } as const;
 
-const COLS = "grid-cols-[64px_150px_116px_120px_172px_minmax(0,1fr)_76px_56px_92px_52px]";
+// 이름 바로 옆에 "권할 상품 + 이유"(이사님 요청 1번). 고용보험 · 소득 · 훈련의향은 뒤쪽으로(국비 과정 조건이라 지우지 않음).
+const COLS = "grid-cols-[64px_150px_minmax(260px,1fr)_160px_140px_116px_110px_76px_56px_92px_52px]";
 const digits = (s: string) => s.replace(/[^0-9]/g, "");
 const Empty = () => <span className="text-[#C4C8CF]">—</span>;
 
@@ -218,7 +226,7 @@ export function SalesLeadsView({
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-[#E6E8EC] bg-white">
-        <div className="min-w-[1180px]">
+        <div className="min-w-[1420px]">
           <div
             className={cn(
               "grid h-10 items-center gap-x-3 border-b border-[#ECEEF1] bg-[#F6F7F9] px-5 text-xs font-semibold text-[#6B7280]",
@@ -227,10 +235,11 @@ export function SalesLeadsView({
           >
             <span>등급</span>
             <span>이름 · 연락처</span>
+            <span>권할 상품 · 이유</span>
+            <span>추천 직업</span>
+            <span>보유 자격</span>
             <span>연령 · 지역</span>
             <span>취업상태</span>
-            <span>추천 직업</span>
-            <span>제안 과정 · 상담 각도</span>
             <span>고용보험</span>
             <span>소득</span>
             <span>훈련의향</span>
@@ -268,16 +277,6 @@ export function SalesLeadsView({
                   </span>
                   <span className="text-xs text-[#6B7280] tabular-nums">{l.phone ? formatPhone(l.phone) : "번호 없음"}</span>
                 </span>
-                <span className="truncate">{ar || <Empty />}</span>
-                <span className="truncate">{l.employmentLabel || <Empty />}</span>
-                <span className="flex min-w-0 items-center gap-2">
-                  {l.jobName ? <span className="truncate">{l.jobName}</span> : <Empty />}
-                  {l.jobScore != null && (
-                    <span className="flex-none rounded-[5px] bg-[#EEF2FF] px-1.5 py-0.5 text-[11.5px] font-semibold text-[#3B5BDB]">
-                      {l.jobScore}점
-                    </span>
-                  )}
-                </span>
                 <span className="flex min-w-0 flex-col gap-0.5">
                   {l.consult && (
                     <span
@@ -287,17 +286,55 @@ export function SalesLeadsView({
                       상담 {l.consult.statusLabel} · {consultAge(l.consult)}
                     </span>
                   )}
-                  {l.proposedCourse && <span className="truncate font-semibold text-[#1F5EFF]">{l.proposedCourse}</span>}
-                  {l.salesAngle && (
-                    <span title={l.salesAngle} className="line-clamp-2 text-[12.5px] leading-snug break-keep text-[#4B5260]">
-                      {l.salesAngle}
-                    </span>
+                  {l.product ? (
+                    <>
+                      <span title={l.product.line} className="truncate">
+                        <b className="font-semibold text-[#1F5EFF]">{l.product.name}</b>
+                        <span className="text-[12.5px] text-[#4B5260]"> · {l.product.reason}</span>
+                      </span>
+                      {l.product.cautions.length > 0 && (
+                        <span className="truncate text-[11.5px] text-[#C2560C]">{l.product.cautions.join(" · ")}</span>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {l.productNote && <span className="truncate text-[12px] font-semibold text-[#C2560C]">{l.productNote}</span>}
+                      {l.proposedCourse && !l.jobOnly && (
+                        <span className="truncate font-semibold text-[#4B5260]" title="등록한 상품에는 없고, 1순위 직업에 필요한 자격">
+                          {l.proposedCourse} <span className="text-[11.5px] font-normal text-[#9AA1AD]">(등록 상품 아님)</span>
+                        </span>
+                      )}
+                      {l.salesAngle && (
+                        <span title={l.salesAngle} className="line-clamp-2 text-[12.5px] leading-snug break-keep text-[#4B5260]">
+                          {l.salesAngle}
+                        </span>
+                      )}
+                    </>
                   )}
                   {l.reasons.length > 0 && (
-                    <span className="truncate text-[11.5px] text-[#9AA1AD]">근거: {l.reasons.join(" · ")}</span>
+                    <span className="truncate text-[11.5px] text-[#9AA1AD]">등급 근거: {l.reasons.join(" · ")}</span>
                   )}
-                  {!l.consult && !l.proposedCourse && !l.salesAngle && l.reasons.length === 0 && <Empty />}
+                  {!l.consult && !l.product && !l.productNote && (!l.proposedCourse || l.jobOnly) && !l.salesAngle && l.reasons.length === 0 && <Empty />}
                 </span>
+                <span className="flex min-w-0 items-center gap-2">
+                  {l.jobName ? <span className="truncate">{l.jobName}</span> : <Empty />}
+                  {l.jobScore != null && (
+                    <span className="flex-none rounded-[5px] bg-[#EEF2FF] px-1.5 py-0.5 text-[11.5px] font-semibold text-[#3B5BDB]">
+                      {l.jobScore}점
+                    </span>
+                  )}
+                </span>
+                <span title={l.held.join(", ") || undefined} className="flex min-w-0 flex-wrap items-center gap-1">
+                  {l.held.slice(0, 2).map((t) => (
+                    <span key={t} className="truncate rounded-[5px] bg-[#F1F2F4] px-1.5 py-[2px] text-xs text-[#4B5260]">
+                      {t}
+                    </span>
+                  ))}
+                  {l.held.length > 2 && <span className="text-xs text-[#6B7280]">+{l.held.length - 2}</span>}
+                  {l.held.length === 0 && <Empty />}
+                </span>
+                <span className="truncate">{ar || <Empty />}</span>
+                <span className="truncate">{l.employmentLabel || <Empty />}</span>
                 {diagnosed(l) ? (
                   <>
                     <span className={cn(l.insurance === "no" && "font-semibold text-[#C2560C]")}>{INSURANCE[l.insurance!]}</span>

@@ -26,6 +26,7 @@ import { JobApplicationStatusControl } from "@/features/jobs/job-application-sta
 import { countRecentJobsForAlert, getJobAlertSettings } from "@/services/job-alert.service";
 import { signOutAction } from "@/features/auth/auth-actions";
 import { isAppRequest } from "@/lib/app-shell/is-app";
+import { MY_POINT_TITLE, POINT_NAME_SUBJ } from "@/lib/points/labels";
 
 interface MyPageSupportData {
   latestSessionId?: string;
@@ -402,14 +403,15 @@ export default async function MyPage() {
               <Coins className="size-5" aria-hidden />
             </span>
             <span className="min-w-0">
-              <span className="block text-body-1 font-bold text-slate-900">내 교육포인트</span>
+              <span className="block text-body-1 font-bold text-slate-900">{MY_POINT_TITLE}</span>
               <span className="block truncate text-body-3 text-slate-600">
-                {points && !points.verified ? "휴대폰 인증하면 교육포인트가 쌓여요" : "자격증 · 교육 과정 할인에 써요"}
+                {points && !points.verified ? `휴대폰 인증하면 ${POINT_NAME_SUBJ} 쌓여요` : "자격증 · 교육 과정 할인에 써요"}
               </span>
             </span>
           </span>
           <span className="shrink-0 text-title-3 font-extrabold text-baro-blue-600">
-            {points?.verified ? `${points.balance.toLocaleString("ko-KR")}P` : "인증하기 ›"}
+            {/* 인증 전이라도 관리자가 지급한 잔액이 있으면 보여 준다 */}
+            {points?.verified || (points?.balance ?? 0) > 0 ? `${(points?.balance ?? 0).toLocaleString("ko-KR")}P` : "인증하기 ›"}
           </span>
         </Link>
         )}

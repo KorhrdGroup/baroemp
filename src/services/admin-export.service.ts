@@ -318,7 +318,9 @@ async function leadSheets(): Promise<AnySheetSpec[]> {
         { header: "지역", width: 10, value: (r: SalesLeadRow) => r.regionLabel ?? "" },
         { header: "취업상태", width: 14, value: (r: SalesLeadRow) => r.employmentLabel ?? "" },
         { header: "추천 직업", width: 26, value: (r: SalesLeadRow) => r.topOccupation ?? "" },
-        { header: "제안 과정", width: 26, value: (r: SalesLeadRow) => r.proposedCourse ?? "" },
+        { header: "권할 상품 · 이유", width: 48, value: (r: SalesLeadRow) => r.recommendedProduct?.line ?? r.productNote ?? "" },
+        { header: "보유 자격", width: 26, value: (r: SalesLeadRow) => r.heldQualifications.join(", ") },
+        { header: "제안 과정", width: 26, value: (r: SalesLeadRow) => (r.jobOnly ? "" : (r.proposedCourse ?? "")) },
         { header: "상담 각도", width: 48, value: (r: SalesLeadRow) => r.salesAngle ?? "" },
         { header: "등급 근거", width: 48, value: (r: SalesLeadRow) => r.priorityReasons.join(" · ") },
         {
@@ -347,7 +349,8 @@ async function leadSheets(): Promise<AnySheetSpec[]> {
         { header: "이름", width: 12, value: (r: SalesLeadRow) => r.name },
         { header: "연령대", width: 10, value: (r: SalesLeadRow) => r.ageLabel ?? "" },
         { header: "추천 직업", width: 26, value: (r: SalesLeadRow) => r.topOccupation ?? "" },
-        { header: "제안 과정", width: 26, value: (r: SalesLeadRow) => r.proposedCourse ?? "" },
+        { header: "권할 상품", width: 26, value: (r: SalesLeadRow) => r.recommendedProduct?.name ?? r.productNote ?? "" },
+        { header: "제안 과정", width: 26, value: (r: SalesLeadRow) => (r.jobOnly ? "" : (r.proposedCourse ?? "")) },
         { header: "등급 근거", width: 48, value: (r: SalesLeadRow) => r.priorityReasons.join(" · ") },
         { header: "가입일", width: 12, value: (r: SalesLeadRow) => r.joinedAt },
         { header: "안내", width: 40, value: () => "연락하지 말고 앱 안에서 마케팅 동의부터 받기" },
@@ -375,7 +378,7 @@ async function leadSheets(): Promise<AnySheetSpec[]> {
     {
       name: "요약 - 제안과정별",
       rows: countBy(
-        rows.filter((r) => r.proposedCourse),
+        rows.filter((r) => r.proposedCourse && !r.jobOnly), // "공고만 연결" 회원은 과정 제안에서 뺀다(화면과 같게)
         (r) => r.proposedCourse ?? "",
       ),
       columns: COUNT_COLUMNS,

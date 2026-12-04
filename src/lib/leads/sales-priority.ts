@@ -55,12 +55,17 @@ export interface SalesPriorityResult {
 
 type Intent = "high" | "short" | "none" | undefined;
 
-/** 교육 의향: 지원금 진단 훈련의향(4점 이상 높음 · 3점 짧게 · 2점 이하 없음)과 직업진단 답 중 높은 쪽. */
+/**
+ * 교육 의향: 지원금 진단 훈련의향(4점 이상 높음 · 3점 짧게 · 2점 이하 없음)과 직업진단 답 중 높은 쪽.
+ * 단, 직업진단에서 "교육 없이 바로 취업"(none)을 직접 고른 회원은 그 답을 따른다 — 권할 상품 · 업셀링이
+ * "공고만 연결"로 보는 회원에게 등급만 자격 취득을 제안하면 영업 안내가 서로 반대가 된다(이사님 요청 8번).
+ */
 function intentOf(input: SalesPriorityInput): { intent: Intent; source?: string } {
   const tw = input.supportTrainingWillingness;
   const fromSupport: Intent = tw == null ? undefined : tw >= 4 ? "high" : tw === 3 ? "short" : "none";
   const ti = input.trainingIntent;
   const fromCareer: Intent = ti === "high" || ti === "short" || ti === "none" ? ti : undefined;
+  if (fromCareer === "none") return { intent: "none", source: "직업진단" };
   const rank = (i: Intent) => (i === "high" ? 3 : i === "short" ? 2 : i === "none" ? 1 : 0);
   if (rank(fromCareer) >= rank(fromSupport) && fromCareer) return { intent: fromCareer, source: "직업진단" };
   if (fromSupport) return { intent: fromSupport, source: "지원금 진단" };
@@ -96,13 +101,16 @@ export function computeSalesPriority(input: SalesPriorityInput): SalesPriorityRe
 
   // 2순위: 국민취업지원 Ⅰ유형 후보, 또는 필수 자격이 없고 관심을 조금 보였거나, 자격과 상관없이 직접 움직인 회원.
   if (kua) {
-    return { priority: 2, salesAngle: "국민취업지원 Ⅰ유형 안내로 시작, 내일배움카드로 교육비 부담 해소", reasons };
+    // 교육 없이 바로 취업을 고른 회원에게는 교육비 이야기를 빼고 취업 지원만 안내한다.
+    const salesAngle =
+      intent === "none" ? "국민취업지원 Ⅰ유형 안내로 시작(구직촉진수당 · 취업 알선)" : "국민취업지원 Ⅰ유형 안내로 시작, 내일배움카드로 교육비 부담 해소";
+    return { priority: 2, salesAngle, reasons };
   }
   if (qualGap && intent !== "none" && (intent === "short" || behaviors.length >= 1)) {
     return { priority: 2, salesAngle: `${missing[0]} 과정 안내로 시작`, reasons };
   }
   if (consult || behaviors.length >= 2) {
-    return { priority: 2, salesAngle: consult ? "상담 신청 내용 확인부터" : "관심 보인 공고 · 과정 중심으로 연락", reasons };
+    return { priority: 2, salesAngle: consult ? "상담 신청 내용 확인부터" : intent === "none" ? "관심 보인 공고 중심으로 연락" : "관심 보인 공고 · 과정 중심으로 연락", reasons };
   }
 
   return { priority: 3, reasons };
