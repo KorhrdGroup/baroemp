@@ -63,8 +63,9 @@ export const AUTH_ROUTE_PATHS = ["/login", "/signup", "/find-id", "/find-passwor
  *
  * /jobs 는 목록 첫 화면까지 열어 둔다 - 어떤 공고가 있는지 못 보면 가입할 이유도 생기지 않는다.
  * 공고 상세(/jobs/{id})와 두 번째 쪽부터는 페이지에서 다시 로그인을 요구한다.
+ * 일자리 지도(/jobs/map)도 목록 첫 화면처럼 둘러보는 곳이라 열어 둔다(지도에서 공고를 열면 상세가 로그인을 요구한다).
  */
-const PUBLIC_LANDING_PATHS: readonly string[] = ["/assessment", "/support", "/jobs"];
+const PUBLIC_LANDING_PATHS: readonly string[] = ["/assessment", "/support", "/jobs", "/jobs/map"];
 
 export function isProtectedPath(pathname: string): boolean {
   if (PUBLIC_LANDING_PATHS.includes(pathname)) return false;

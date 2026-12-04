@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
  * 자식 컴포넌트를 고치지 않는다 - 누르는 순간을 캡처 단계에서 가로채, 로그인이 필요한 것만 막는다.
  * (캡처 단계라 자식의 onClick·<Link> 이동보다 먼저 실행된다.)
  */
-export function GuestGate({ active, children }: { active: boolean; children: ReactNode }) {
+export function GuestGate({ active, children, next = "/jobs" }: { active: boolean; children: ReactNode; /** 가입 · 로그인 뒤 돌아올 곳 */ next?: string }) {
   const [open, setOpen] = useState(false);
 
   /** 로그인이 필요한 동작인지. 필터 창을 열어 보는 것까지 막으면 둘러볼 수조차 없다. */
@@ -25,7 +25,8 @@ export function GuestGate({ active, children }: { active: boolean; children: Rea
     const link = target.closest("a[href]");
     if (link) {
       const href = link.getAttribute("href") ?? "";
-      return /^\/jobs\/[^/]/.test(href) || href.includes("page=");
+      // 일자리 지도(/jobs/map)는 목록 첫 쪽처럼 둘러보는 화면이라 막지 않는다(지도 안에서 공고를 열 때 로그인한다).
+      return /^\/jobs\/(?!map(?:[/?#]|$))[^/]/.test(href) || href.includes("page=");
     }
     // 검색·적용하기(조건을 걸어 목록을 다시 부르는 것), 찜하기, 회원에게만 열리는 탭
     const button = target.closest("button");
@@ -67,10 +68,10 @@ export function GuestGate({ active, children }: { active: boolean; children: Rea
           </DialogHeader>
           <div className="flex flex-col gap-1">
             <Button size="lg" className="w-full rounded-xl bg-baro-blue text-body-2 font-semibold text-white hover:bg-baro-blue" asChild>
-              <Link href="/signup?next=/jobs">무료로 회원가입</Link>
+              <Link href={`/signup?next=${encodeURIComponent(next)}`}>무료로 회원가입</Link>
             </Button>
             <Button variant="ghost" className="h-10 w-full text-body-3 font-medium text-slate-600 hover:bg-transparent hover:text-slate-600" asChild>
-              <Link href="/login?next=/jobs">이미 회원이에요 · 로그인</Link>
+              <Link href={`/login?next=${encodeURIComponent(next)}`}>이미 회원이에요 · 로그인</Link>
             </Button>
           </div>
         </DialogContent>

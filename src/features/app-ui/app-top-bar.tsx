@@ -17,6 +17,7 @@ import { MY_POINT_TITLE } from "@/lib/points/labels";
 const TAB_ROOTS = new Set(["/jobs", "/support", "/resume", "/mypage"]);
 
 const TITLES: [RegExp, string][] = [
+  [/^\/jobs\/map$/, "일자리 지도"],
   [/^\/jobs\//, "공고 상세"],
   [/^\/support\//, "지원금"],
   [/^\/resume\//, "이력서"],
