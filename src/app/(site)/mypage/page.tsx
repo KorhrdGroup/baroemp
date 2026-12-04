@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { formatPhone } from "@/lib/utils/phone";
 import type { JobApplication } from "@/types";
 import { JobApplicationStatusControl } from "@/features/jobs/job-application-status-control";
-import { getJobAlertSettings } from "@/services/job-alert.service";
+import { countRecentJobsForAlert, getJobAlertSettings } from "@/services/job-alert.service";
 import { signOutAction } from "@/features/auth/auth-actions";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 import { MY_POINT_TITLE, POINT_NAME_SUBJ } from "@/lib/points/labels";
@@ -226,7 +226,7 @@ export default async function MyPage() {
   */
   const { profile, careerProfile, assessmentResults } = detail;
   const latestResult = assessmentResults[0];
-  const [jobBookmarkIds, supportBookmarkIds, supportData, applications] = await Promise.all([
+  const [jobBookmarkIds, supportBookmarkIds, supportData, applications, alertJobCount] = await Promise.all([
     getUserJobBookmarkIdsAction().catch(() => [] as string[]),
     getUserSupportBookmarkIdsAction().catch(() => [] as string[]),
     loadMyPageSupportData(user.id),
@@ -234,6 +234,12 @@ export default async function MyPage() {
     getJobApplicationRepository()
       .findAllByUser(user.id)
       .catch(() => [] as JobApplication[]),
+    // 알림 카드 "모두 받기" 줄의 숫자. 저장된 알림 조건, 없으면 희망 조건 지역으로 센다(카드가 켤 때 쓰는 지역과 같게).
+    countRecentJobsForAlert({
+      region: jobAlertSettings.region ?? careerProfile?.region,
+      regionSigungu: jobAlertSettings.region ? jobAlertSettings.regionSigungu : undefined,
+      jobCategories: jobAlertSettings.jobCategories,
+    }).catch(() => 0),
   ]);
   /* "지원한 공고" 칸에 쓸 공고 제목 · 회사. 회원이 손으로 표시한 것이라 건수가 적어 한 건씩 불러온다. 공고가 지워졌으면 뺀다. */
   const appliedJobs = (
@@ -576,6 +582,7 @@ export default async function MyPage() {
               settings={jobAlertSettings}
               marketingConsent={profile.marketingConsent}
               suggestedRegion={careerProfile?.region}
+              recentJobCount={alertJobCount}
             />
           </div>
         </section>
