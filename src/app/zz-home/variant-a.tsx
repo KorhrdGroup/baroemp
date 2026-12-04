@@ -16,7 +16,7 @@ import { zzUrl } from "./categories";
 import { nearFirst, type Row } from "./data";
 import { aTabs, byTab } from "./lists";
 import { JobItem, TabBar } from "./parts";
-import { checkIn, useCheckedIn, useEarned } from "./toast";
+import { CHECK_IN, checkIn, useCheckedIn, useEarned } from "./toast";
 import { TodayPick, UseSheet } from "./variant-b";
 
 const SERVICES = [
@@ -68,7 +68,9 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
       points={points}
       onPoints={fin ? () => setUseSheet(true) : undefined}
       className="mt-2"
+      // 확정안은 출석을 카드 맨 아래 한 줄 단추로 내린다(12/4): 교육포인트 › 와 붙어 헷갈렸다
       action={
+        fin ? undefined : (
         <button
           type="button"
           onClick={checkIn}
@@ -78,6 +80,7 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
         >
           {checked ? `${STREAK + 1}일째` : "출석"}
         </button>
+        )
       }
     />
   );
@@ -129,9 +132,22 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
         // 확정안(12/4): B 처럼 연회색 바탕에 흰 카드 둘. 위는 B 오늘의 추천 카드 그대로, 아래는 같은 모양 카드에 다음 할 일 · 구직활동 · 출석
         <section className="space-y-4 bg-baro-field px-5 pt-2 pb-6">
           <TodayPick v={v} isNew={isNew} matched={matched} />
-          <div className="rounded-card bg-white pt-5 pb-1">
+          <div className={cn("rounded-card bg-white pt-5", isNew ? "pb-1" : "pb-5")}>
             <NextStep isNew={isNew} />
             {activity}
+            {/* 출석: 카드 폭 가득한 한 줄 단추. 받는 교육포인트를 단추에 적는다. 처음 온 사람은 위 줄이 가입 안내라 없음 */}
+            {!isNew && (
+              <div className="px-5 pt-2">
+                <button
+                  type="button"
+                  onClick={checkIn}
+                  disabled={checked}
+                  className="h-13 w-full rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900 disabled:border-slate-300 disabled:font-medium disabled:text-slate-500"
+                >
+                  {checked ? `출석 완료 · ${STREAK + 1}일째` : `오늘 출석하고 ${CHECK_IN}P 받기`}
+                </button>
+              </div>
+            )}
           </div>
         </section>
       ) : (
