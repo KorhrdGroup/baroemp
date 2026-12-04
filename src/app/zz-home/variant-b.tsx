@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Award, Bell, Check, ChevronRight, GraduationCap, MapPin, X } from "lucide-react";
+import { ArrowRight, Award, Bell, Check, ChevronRight, GraduationCap, MapPin, Minus, Plus, X } from "lucide-react";
 import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { cn } from "@/lib/utils";
 import { COUPON, MISSIONS, POINTS, STREAK } from "./activity";
@@ -228,9 +228,129 @@ function ResumeNudge() {
 /** 확정안 쓰는 곳 두 곳(12/4 사용자 결정). 둘 다 1만P 단위 */
 const USE_UNIT = 10_000;
 const USE_PLACES = [
-  { label: "민간자격증 발급비", where: "한직훈에서 써요", icon: Award },
-  { label: "학점은행제 수강료", where: "한평생원격교육원에서 써요", icon: GraduationCap },
+  { label: "민간자격증 발급비", org: "한직훈", icon: Award },
+  { label: "학점은행제 수강료", org: "한평생원격교육원", icon: GraduationCap },
 ];
+
+/**
+ * 확정안 쓰는 곳 본문(12/4): 두 곳 줄마다 "쓰기" → 쓸 만큼 고르기(1만P씩, 쓸 수 있는 만큼까지) → 다 쓴 화면.
+ * 시안이라 실제 잔액은 줄이지 않고, 다 쓴 화면의 잔액 줄에서만 남는 교육포인트를 보인다. 시트를 닫았다 열면 처음부터.
+ */
+function FinalUse({ points }: { points: number }) {
+  const usable = Math.floor(points / USE_UNIT) * USE_UNIT;
+  const toNext = USE_UNIT - (points % USE_UNIT);
+  const [pick, setPick] = useState<number | null>(null);
+  const [amount, setAmount] = useState(USE_UNIT);
+  const [done, setDone] = useState(false);
+  const place = pick === null ? null : USE_PLACES[pick];
+  const reset = () => {
+    setPick(null);
+    setDone(false);
+    setAmount(USE_UNIT);
+  };
+  const head = (p: (typeof USE_PLACES)[number]) => (
+    <>
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
+        <p.icon className="size-7 text-slate-800" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-body-1 font-semibold break-keep text-slate-900">{p.label}</span>
+        <span className="mt-0.5 block text-body-2 break-keep text-slate-600">{p.org}에서 써요</span>
+      </span>
+    </>
+  );
+
+  // 잔액 줄은 쓰고 나면 남은 만큼으로 바뀐다
+  const balance = (
+    <p className="mt-5 flex items-baseline justify-between">
+      <span className="text-body-1 text-slate-700">내 교육포인트</span>
+      <span className="text-title-2 font-bold text-slate-900">{n(points - (done ? amount : 0))}P</span>
+    </p>
+  );
+
+  if (place && done)
+    return (
+      <>
+      {balance}
+      <div aria-live="polite" className="zz-swap mt-4">
+        <div className="flex flex-col items-center rounded-card bg-baro-field px-5 py-6 text-center">
+          <span className="flex size-12 items-center justify-center rounded-full bg-slate-800 text-white">
+            <Check className="size-6" strokeWidth={2.6} aria-hidden />
+          </span>
+          <p className="mt-3 text-title-3 font-semibold text-slate-900">{n(amount)}P를 썼어요</p>
+          <p className="mt-1 text-body-2 break-keep text-slate-700">
+            {place.org}에서 {place.label}를 낼 때 {n(amount)}원이 빠져요
+          </p>
+        </div>
+        <button type="button" onClick={reset} className="mt-4 h-13 w-full rounded-xl border border-slate-300 text-body-1 font-medium text-slate-800">
+          쓰는 곳 다시 보기
+        </button>
+      </div>
+      </>
+    );
+
+  if (place)
+    return (
+      <>
+      {balance}
+      <div className="zz-swap mt-4 rounded-card border border-border p-5">
+        <div className="flex items-center gap-4">{head(place)}</div>
+        <div className="mt-5 flex items-center justify-between">
+          <span className="text-body-1 text-slate-700">쓸 교육포인트</span>
+          <span className="flex items-center gap-2">
+            <button type="button" aria-label="1만P 줄이기" disabled={amount <= USE_UNIT} onClick={() => setAmount((a) => a - USE_UNIT)} className="flex size-11 items-center justify-center rounded-full border border-slate-300 text-slate-800 disabled:text-slate-300">
+              <Minus className="size-5" aria-hidden />
+            </button>
+            <span aria-live="polite" className="min-w-22 text-center text-title-3 font-semibold text-slate-900">
+              {n(amount)}P
+            </span>
+            <button type="button" aria-label="1만P 늘리기" disabled={amount + USE_UNIT > usable} onClick={() => setAmount((a) => a + USE_UNIT)} className="flex size-11 items-center justify-center rounded-full border border-slate-300 text-slate-800 disabled:text-slate-300">
+              <Plus className="size-5" aria-hidden />
+            </button>
+          </span>
+        </div>
+        <p className="mt-2 text-right text-body-2 text-slate-600">남는 교육포인트 {n(points - amount)}P</p>
+        <div className="mt-5 grid grid-cols-[auto_1fr] gap-2">
+          <button type="button" onClick={reset} className="h-13 rounded-xl border border-slate-300 px-5 text-body-1 font-medium text-slate-800">
+            뒤로
+          </button>
+          <button type="button" onClick={() => setDone(true)} className="h-13 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+            {n(amount)}P 쓰기
+          </button>
+        </div>
+      </div>
+      </>
+    );
+
+  return (
+    <>
+      {balance}
+      {usable ? (
+        <p className="mt-1 flex items-baseline justify-between text-body-2 text-slate-700">
+          지금 쓸 수 있는 교육포인트
+          <span className="font-semibold text-slate-900">{n(usable)}P</span>
+        </p>
+      ) : (
+        <p className="mt-1 text-body-2 text-slate-700">{n(toNext)}P 더 모으면 쓸 수 있어요</p>
+      )}
+      <ul className="mt-4 divide-y divide-border rounded-card border border-border px-5">
+        {USE_PLACES.map((p, i) => (
+          <li key={p.label} className="flex items-center gap-4 py-4">
+            {head(p)}
+            <button
+              type="button"
+              disabled={!usable}
+              onClick={() => setPick(i)}
+              className="h-11 shrink-0 rounded-full border border-slate-800 px-4 text-body-2 font-semibold text-slate-900 disabled:border-slate-300 disabled:font-medium disabled:text-slate-500"
+            >
+              쓰기
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 /**
  * 포인트 쓰는 곳: 설계안의 한 가지(자격증 쿠폰)만. 시안이라 바꾸기는 하지 않는다.
@@ -238,9 +358,6 @@ const USE_PLACES = [
  */
 export function UseSheet({ points, onClose, final = false }: { points: number; onClose: () => void; final?: boolean }) {
   const left = Math.max(0, COUPON.cost - points);
-  // 확정안: 1만P 단위. 지금 쓸 수 있는 만큼(1만P 아래면 1만P까지 남은 만큼)
-  const usable = Math.floor(points / USE_UNIT) * USE_UNIT;
-  const toNext = USE_UNIT - (points % USE_UNIT);
   return (
     <SheetFrame label="교육포인트 쓰는 곳" onClose={onClose} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       {(close) => (
@@ -256,34 +373,14 @@ export function UseSheet({ points, onClose, final = false }: { points: number; o
             <X className="size-6" aria-hidden />
           </button>
         </div>
-        <p className="mt-5 flex items-baseline justify-between">
-          <span className="text-body-1 text-slate-700">내 교육포인트</span>
-          <span className="text-title-2 font-bold text-slate-900">{n(points)}P</span>
-        </p>
+        {!final && (
+          <p className="mt-5 flex items-baseline justify-between">
+            <span className="text-body-1 text-slate-700">내 교육포인트</span>
+            <span className="text-title-2 font-bold text-slate-900">{n(points)}P</span>
+          </p>
+        )}
         {final ? (
-          <>
-            {usable ? (
-              <p className="mt-1 flex items-baseline justify-between text-body-2 text-slate-700">
-                지금 쓸 수 있는 교육포인트
-                <span className="font-semibold text-slate-900">{n(usable)}P</span>
-              </p>
-            ) : (
-              <p className="mt-1 text-body-2 text-slate-700">{n(toNext)}P 더 모으면 쓸 수 있어요</p>
-            )}
-            <ul className="mt-4 divide-y divide-border rounded-card border border-border px-5">
-              {USE_PLACES.map(({ label, where, icon: Icon }) => (
-                <li key={label} className="flex items-center gap-4 py-4">
-                  <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
-                    <Icon className="size-7 text-slate-800" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-body-1 font-semibold break-keep text-slate-900">{label}</span>
-                    <span className="mt-0.5 block text-body-2 break-keep text-slate-600">{where}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
+          <FinalUse points={points} />
         ) : (
         <div className="mt-4 rounded-card border border-border p-5">
           <div className="flex items-center gap-4">
