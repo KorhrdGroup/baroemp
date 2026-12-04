@@ -192,6 +192,9 @@ function NextStep({ isNew }: { isNew: boolean }) {
   const doneCount = steps.filter((s) => s.done).length;
   const next = steps.find((s) => !s.done);
   const char = useCharStyle();
+  // 오리는 B 새싹처럼 이번 주 출석한 날만큼 자란다(12/4): 알 0일 · 깨는 중 1~2 · 아기 3~4 · 어린 오리 5~6 · 다 자람 7일
+  const checked = useCheckedIn();
+  const duck = [0, 1, 1, 2, 2, 3, 3, 4][Math.min(STREAK + (checked ? 1 : 0), 7)];
   if (!next) return null;
   return (
     <div className="px-5">
@@ -207,17 +210,21 @@ function NextStep({ isNew }: { isNew: boolean }) {
         ))}
       </ol>
       {/* 캐릭터 시안(12/3): 옅은 하늘색 카드 오른쪽 아래에(앱처럼 카드의 그림으로). 글은 왼쪽에 자리를 비워 둔다.
-          3D = 바로취업 앱 새(파란 모자 · 가방) 그림체에 3D 오리의 손 흔드는 자세, 2D = 평면 오리(char-style.tsx 토글) */}
+          3D = 바로취업 앱 새(파란 모자 · 가방) 그림체에 3D 오리의 손 흔드는 자세, 2D = 평면 오리(char-style.tsx 토글).
+          두 벌 다섯 단계는 크기 · 바닥선을 같게 맞춰 두어 자리 값이 하나다 */}
       <Link href={next.href} className="relative mt-3 flex min-h-29 items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28">
         <span className="min-w-0 flex-1">
           <span className="block text-body-1 font-semibold break-keep text-slate-900">{next.label}</span>
           <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">{next.why}</span>
         </span>
-        {char === "3d" ? (
-          <Image key="3d" src="/zz-home/char-barobird-hello.png" alt="" width={384} height={384} className="zz-swap pointer-events-none absolute right-0 -bottom-3 size-30" />
-        ) : (
-          <Image key="2d" src="/zz-home/char-duckflat.png" alt="" width={384} height={384} className="zz-swap pointer-events-none absolute right-0 -bottom-7 size-30" />
-        )}
+        <Image
+          key={`${char}-${duck}`}
+          src={`/zz-home/duck${char}-${duck}.png`}
+          alt=""
+          width={384}
+          height={384}
+          className="zz-swap pointer-events-none absolute right-0 -bottom-2 size-30"
+        />
       </Link>
     </div>
   );
