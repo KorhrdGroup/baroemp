@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { Megaphone, MessageCircle, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -30,8 +30,14 @@ export function JobAlertPanel({
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** 저장 중인 동안 스위치에 먼저 보일 값. */
-  const [optimistic, setOptimistic] = useState<{ job?: boolean; marketing?: boolean }>({});
+  /*
+    저장 중인 동안 스위치에 먼저 보일 값. useOptimistic 은 저장(transition)이 끝나 새 서버 값이 화면에 들어올 때까지 이 값을 쥐고 있다.
+    저장이 끝나자마자 지우면 새 값이 오기 전 잠깐 옛 값으로 돌아가 스위치가 켜짐 → 꺼짐 → 켜짐으로 깜빡였다.
+  */
+  const [optimistic, setOptimistic] = useOptimistic<{ job?: boolean; marketing?: boolean }, { job?: boolean; marketing?: boolean }>(
+    {},
+    (current, next) => ({ ...current, ...next }),
+  );
   const [pending, startSave] = useTransition();
   const quickRegion = settings.region ?? suggestedRegion;
   const jobOn = optimistic.job ?? settings.enabled;
@@ -39,15 +45,13 @@ export function JobAlertPanel({
 
   function run(next: { job?: boolean; marketing?: boolean }, task: () => Promise<string | null>) {
     setError(null);
-    setOptimistic(next);
     startSave(async () => {
+      setOptimistic(next);
       try {
         const message = await task();
         if (message) setError(message);
       } catch {
         setError("저장하지 못했어요. 잠시 후 다시 시도해주세요.");
-      } finally {
-        setOptimistic({});
       }
     });
   }
