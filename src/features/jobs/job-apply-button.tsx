@@ -22,8 +22,11 @@ export function JobApplyButton({
 }) {
   const isPhone = Boolean(sourceUrl?.startsWith("tel:"));
   const tel = isPhone ? formatTelUrl(sourceUrl ?? "") : "";
-  const handleClick = async () => {
-    await trackJobApplyClickAction({ jobId, anonymousId: getOrCreateAnonymousId() });
+  const handleClick = () => {
+    // 기록은 기다리지 않고 보내 두고, 이동은 누른 그 순간에 바로 한다.
+    // 기록을 기다린 뒤에 열면 아이폰 앱(WKWebView)·모바일 사파리가 "누른 동작"이 끝났다고 보고 새 창을 조용히 막는다
+    // (앱에서 지원하러 가기가 무반응이던 원인).
+    void trackJobApplyClickAction({ jobId, anonymousId: getOrCreateAnonymousId() }).catch(() => {});
     if (sourceUrl?.startsWith("tel:")) {
       // 사회복지시설 공고처럼 원문 주소가 없는 공고는 담당 전화로 잇는다.
       window.location.href = sourceUrl;
@@ -38,7 +41,7 @@ export function JobApplyButton({
       size="lg"
       // 글이 길어도(전화번호) 버튼이 옆 찜하기 버튼을 화면 밖으로 밀지 않게 줄어들 수 있게 한다.
       className={cn("min-w-0", className ?? "w-full bg-brand-blue-400 hover:bg-brand-blue-600")}
-      onClick={() => void handleClick()}
+      onClick={handleClick}
     >
       {isPhone ? <Phone className="size-4 shrink-0" /> : <ExternalLink className="size-4 shrink-0" />}
       {isPhone ? (

@@ -15,8 +15,10 @@ export function SupportApplyButton({
   sourceUrl?: string;
   className?: string;
 }) {
-  const handleClick = async () => {
-    await trackSupportApplyClickAction({ supportProgramId, anonymousId: getOrCreateAnonymousId() });
+  const handleClick = () => {
+    // 기록은 기다리지 않고 보내 두고, 이동은 누른 그 순간에 바로 한다.
+    // 기록을 기다린 뒤에 열면 아이폰 앱(WKWebView)·모바일 사파리가 새 창을 조용히 막는다.
+    void trackSupportApplyClickAction({ supportProgramId, anonymousId: getOrCreateAnonymousId() }).catch(() => {});
     if (sourceUrl) {
       window.open(sourceUrl, "_blank", "noopener,noreferrer");
     }
@@ -27,7 +29,7 @@ export function SupportApplyButton({
       type="button"
       size="lg"
       className={className ?? "h-12 w-full bg-atomic-blue-600 font-semibold"}
-      onClick={() => void handleClick()}
+      onClick={handleClick}
     >
       <ExternalLink className="size-4" />
       공식 신청페이지 보기
