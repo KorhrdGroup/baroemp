@@ -3,7 +3,8 @@ import { loadJob, loadNearby } from "../../../data";
 import { DetailA, DetailB, DetailC } from "../../../detail-views";
 
 /** 시안 전용 공고 상세. 실제 상세(/jobs/ID)는 로그인이 필요하고 시안이 건드리지 않으므로, 테스트용으로 따로 둔다. 생김새는 시안마다. */
-const VIEWS: Record<string, typeof DetailA> = { a: DetailA, b: DetailB, c: DetailC };
+// 확정안(final, 12/4)은 B 상세.
+const VIEWS: Record<string, typeof DetailA> = { a: DetailA, b: DetailB, c: DetailC, final: DetailB };
 
 export default async function Page({ params }: { params: Promise<{ v: string; id: string }> }) {
   const { v, id } = await params;

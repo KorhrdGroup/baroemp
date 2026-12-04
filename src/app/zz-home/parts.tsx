@@ -151,12 +151,12 @@ export const ageText = (age: number) => (age <= 0 ? "오늘" : age === 1 ? "어�
  * A 안의 공고 한 줄: 지금 일자리 찾기 카드를 다듬은 것. 근무시간 · 출처를 더했다.
  * brief = 홈에서 쓰는 가벼운 줄(12/2 글자 줄이기): 거리 뒤 도로명과 출처(고용24)를 뺀다. 목록에서는 그대로 보인다.
  */
-export function JobItem({ job, brief = false }: { job: Row; brief?: boolean }) {
+export function JobItem({ job, brief = false, v = "a" }: { job: Row; brief?: boolean; v?: string }) {
   const time = workTime(job);
   return (
     <li className="relative">
       {/* 묶음 넷(제목 / 회사 · 거리 / 급여 · 근무시간 · 마감 / 꼬리표)을 같은 간격(8px)으로(12/2 간격 다듬기) */}
-      <Link href={`/zz-home/a/jobs/${job.id}`} className="block py-5 pr-12">
+      <Link href={`/zz-home/${v}/jobs/${job.id}`} className="block py-5 pr-12">
         <p className="line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</p>
         <p className="mt-2 flex min-w-0 gap-1 text-body-2 whitespace-nowrap text-slate-600">
           <span className="truncate">{job.company}</span>
@@ -195,7 +195,7 @@ const WonCoin = createLucideIcon("won-coin", [
 ]);
 
 /** B 안의 공고 카드: 회사 · 동네 위에, 제목, 꼬리표, 급여 · 요일 · 시간을 그림과 한 줄씩. 아래에 찜하기 · 자세히 보기 단추 둘. */
-export function JobCard({ job }: { job: Row }) {
+export function JobCard({ job, v = "b" }: { job: Row; v?: string }) {
   const tags = [job.workType, job.category ? categoryLabel(job.category) : "", job.isPublic ? "공공 일자리" : "", job.beginner ? "경력 무관" : ""].filter(Boolean);
   return (
     <article className="rounded-card border border-border bg-white p-6">
@@ -232,7 +232,7 @@ export function JobCard({ job }: { job: Row }) {
       </ul>
       <div className="mt-5 grid grid-cols-[auto_1fr] gap-2">
         <SaveButton jobId={job.id} />
-        <Link href={`/zz-home/b/jobs/${job.id}`} className="flex h-13 items-center justify-center rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-900">
+        <Link href={`/zz-home/${v}/jobs/${job.id}`} className="flex h-13 items-center justify-center rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-900">
           자세히 보기
         </Link>
       </div>
@@ -306,11 +306,11 @@ export function Sheet({
 
 /** C 안의 공고 한 줄(홈 · 목록 · 지도 공용, 당근 글 줄 모양): 왼쪽 큰 직종 그림, 오른쪽 제목 · 동네 · 거리 · 언제 · 급여 · 근무시간, 오른쪽 아래 하트. */
 /** town = 머리에 이미 보이는 동네. 그 동네 공고면 구 이름을 빼고 거리 · 언제만(12/2 글자 줄이기). */
-export function FeedItem({ job, town }: { job: Row; town?: string | null }) {
+export function FeedItem({ job, town, v = "c" }: { job: Row; town?: string | null; v?: string }) {
   const time = workTime(job);
   return (
     <div className="relative">
-      <Link href={`/zz-home/c/jobs/${job.id}`} className="flex gap-4 py-5">
+      <Link href={`/zz-home/${v}/jobs/${job.id}`} className="flex gap-4 py-5">
         <span className="flex size-26 shrink-0 items-center justify-center rounded-xl bg-baro-field">
           <CategoryIcon id={job.category} className="size-12" />
         </span>

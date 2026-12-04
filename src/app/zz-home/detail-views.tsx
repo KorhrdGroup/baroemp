@@ -103,7 +103,7 @@ export function DetailA({ v, job, row }: Props) {
           <Description job={job} className="mt-3" />
         </section>
       )}
-      <Bar v={v} job={job} row={row} />
+      <Bar v={v === "final" ? "b" : v} job={job} row={row} />
     </div>
   );
 }
@@ -229,7 +229,7 @@ export function DetailB({ v, job, row }: Props) {
           </section>
         )}
       </div>
-      <Bar v={v} job={job} row={row} />
+      <Bar v={v === "final" ? "b" : v} job={job} row={row} />
     </div>
   );
 }
@@ -327,7 +327,7 @@ export function DetailC({ v, job, row, near = [], sameCompany = 0 }: Props & { n
           </ul>
         </section>
       )}
-      <Bar v={v} job={job} row={row} />
+      <Bar v={v === "final" ? "b" : v} job={job} row={row} />
     </div>
   );
 }

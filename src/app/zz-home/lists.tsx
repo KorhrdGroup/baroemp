@@ -16,6 +16,8 @@ export interface ListProps {
   jobs: Row[];
   city: string;
   districts: string[];
+  /** 주소의 시안 이름. 확정안(final)은 B 목록 · C 지도를 쓰면서 링크는 final 에 머문다 */
+  v?: string;
 }
 
 const PAGE = 12;
@@ -527,8 +529,8 @@ function FilterSheet({ props, f, onApply, onClose }: { props: ListProps; f: Filt
  * 정렬은 네 칸 나눔 단추. 검색은 머리의 돋보기를 눌러 연다. 공고는 큰 카드(급여 · 요일 · 시간, 찜하기 · 자세히 보기).
  */
 export function ListB(props: ListProps) {
-  const { isNew, jobs, city } = props;
-  const { get, f, s, pick, search, reset, limit, more, sheetEl } = useFilters("b", props, { s: "near" });
+  const { isNew, jobs, city, v = "b" } = props;
+  const { get, f, s, pick, search, reset, limit, more, sheetEl } = useFilters(v, props, { s: "near" });
   const [filter, setFilter] = useState(false);
   const [searching, setSearching] = useState(Boolean(f.q));
   const rows = sortRows(applyFilters(jobs, f), s);
@@ -549,6 +551,8 @@ export function ListB(props: ListProps) {
     />
   );
 
+  // 확정안(12/4)의 지도는 C 지도. 같은 주소 조건(동네 · 직종 · 시간 · 검색어)을 그대로 이어 받는다
+  if (map.on && v === "final") return <ListC {...props} />;
   // 지도: 위에 "내 조건" 막대 하나(‹ · 고른 조건 · 바꾸기). 판은 회색 바탕에 큰 카드.
   if (map.on)
     return (
@@ -577,13 +581,13 @@ export function ListB(props: ListProps) {
           list={(shown) => (
             <div className="space-y-3 px-4">
               {shown.map((job) => (
-                <JobCard key={job.id} job={job} />
+                <JobCard key={job.id} job={job} v={v} />
               ))}
             </div>
           )}
           empty={<Empty text="조건에 맞는 공고가 없어요" onReset={reset} />}
         />
-        <TabBar v="b" isNew={isNew} current="일자리" />
+        <TabBar v={v} isNew={isNew} current="일자리" />
         {sheetEl}
         {filterSheet}
       </>
@@ -646,13 +650,13 @@ export function ListB(props: ListProps) {
       ) : (
         <div key={`${s}-${JSON.stringify(f)}`} className="zz-swap space-y-4 px-5 pt-4 pb-8">
           {rows.slice(0, limit).map((job) => (
-            <JobCard key={job.id} job={job} />
+            <JobCard key={job.id} job={job} v={v} />
           ))}
           {rows.length > limit && <More onClick={more} />}
         </div>
       )}
       <ToTop />
-      <TabBar v="b" isNew={isNew} current="일자리" />
+      <TabBar v={v} isNew={isNew} current="일자리" />
       {sheetEl}
       {filterSheet}
     </div>
@@ -695,8 +699,8 @@ function FoldHeader({ top, children }: { top: ReactNode; children: ReactNode }) 
  * 펼치는 고르기 판 없이 눌러서 바로 거른다(근무시간 · 공공 일자리). 건수 대신 "가까운 순 ▾"만 작게. 피드는 그림 · 제목 · 동네 · 거리.
  */
 export function ListC(props: ListProps) {
-  const { isNew, jobs, city } = props;
-  const { get, f, s, pick, search, reset, limit, more, setSheet, sheetEl } = useFilters("c", props, { s: "near" });
+  const { isNew, jobs, city, v = "c" } = props;
+  const { get, f, s, pick, search, reset, limit, more, setSheet, sheetEl } = useFilters(v, props, { s: "near" });
   const [searching, setSearching] = useState(Boolean(f.q));
   const rows = sortRows(applyFilters(jobs, f), s);
   const map = useMapMode(get, pick);
@@ -782,14 +786,14 @@ export function ListC(props: ListProps) {
             <ul className="border-t border-border px-5">
               {shown.map((job, i) => (
                 <li key={job.id} className={cn(i > 0 && "border-t border-border")}>
-                  <FeedItem job={job} />
+                  <FeedItem job={job} v={v} />
                 </li>
               ))}
             </ul>
           )}
           empty={<Empty text="조건에 맞는 공고가 없어요" onReset={reset} />}
         />
-        <TabBar v="c" isNew={isNew} current="일자리" />
+        <TabBar v={v} isNew={isNew} current="일자리" />
         {sheetEl}
       </>
     );
@@ -858,7 +862,7 @@ export function ListC(props: ListProps) {
         <ul key={`${s}-${JSON.stringify(f)}`} className="zz-swap px-5 pb-24">
           {rows.slice(0, limit).map((job, i) => (
             <li key={job.id} className={cn(i > 0 && "border-t border-border")}>
-              <FeedItem job={job} />
+              <FeedItem job={job} v={v} />
             </li>
           ))}
         </ul>
@@ -870,8 +874,13 @@ export function ListC(props: ListProps) {
           지도
         </button>
       </div>
-      <TabBar v="c" isNew={isNew} current="일자리" />
+      <TabBar v={v} isNew={isNew} current="일자리" />
       {sheetEl}
     </div>
   );
+}
+
+/** 확정안(12/4): 공고 목록은 B, 지도는 C(ListB 안에서 지도로 바꾸면 ListC 지도를 띄운다). */
+export function ListFinal(props: ListProps) {
+  return <ListB {...props} v="final" />;
 }

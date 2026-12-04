@@ -75,56 +75,7 @@ export function VariantB({ isNew, matched, near }: { isNew: boolean; matched: Ro
       <div className="space-y-4 px-5 pb-8">
         {/* 포인트 쓰는 곳까지 얼마나 남았는지(12/2). 누르면 쓰는 곳 판 */}
         {!isNew && <ResumeNudge />}
-        {/* 오늘의 추천 */}
-        <section className="rounded-card bg-white p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-body-2 font-medium text-slate-600">오늘의 추천</p>
-              <h1 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
-                {isNew ? (
-                  <>
-                    집 근처 일자리를
-                    <br />
-                    골라 드려요
-                  </>
-                ) : (
-                  <>
-                    김영희님께 맞는
-                    <br />
-                    공고 {matched.length}건이 왔어요
-                  </>
-                )}
-              </h1>
-            </div>
-            <span className="flex size-18 shrink-0 items-center justify-center rounded-full bg-baro-field [&>svg]:size-11">
-              <ServiceIcon id="jobs" />
-            </span>
-          </div>
-          {top.length > 0 && (
-            <ul className="mt-4 divide-y divide-border border-y border-border">
-              {top.map((job) => (
-                <li key={job.id}>
-                  <Link href={`/zz-home/b/jobs/${job.id}`} className="flex items-center gap-3 py-3.5">
-                    <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</span>
-                      <span className="mt-0.5 block truncate text-body-2 text-slate-600">
-                        집에서 약 {job.km}km · {job.salaryType} <span className="font-semibold text-slate-900">{job.salary}</span>
-                      </span>
-                    </span>
-                    <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          <Link
-            href={isNew ? "/onboarding/profile" : zzUrl("b", isNew, { c: "care_worker", s: "rec" })}
-            className="mt-4 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white"
-          >
-            {isNew ? "희망 지역 · 직종 고르기" : `추천 공고 ${matched.length}건 모두 보기`}
-            <ArrowRight className="size-5" aria-hidden />
-          </Link>
-        </section>
+        <TodayPick v="b" isNew={isNew} matched={matched} />
 
         {isNew ? (
           <Link href="/signup" className="flex items-center gap-4 rounded-card bg-white p-5">
@@ -318,5 +269,65 @@ function UseSheet({ points, onClose }: { points: number; onClose: () => void }) 
       </>
       )}
     </SheetFrame>
+  );
+}
+
+/**
+ * 오늘의 추천 카드: 맞춤 공고 2건과 "모두 보기". B 홈과 확정안(final, 12/4) 홈이 함께 쓴다.
+ * 확정안은 흰 바탕 홈이라 className 으로 테두리를 더한다.
+ */
+export function TodayPick({ v, isNew, matched, className }: { v: string; isNew: boolean; matched: Row[]; className?: string }) {
+  // 과제("집 근처 요양보호사 공고 찾아 지원")의 답이 첫 화면에 보이게, 추천 카드 안에 맞춤 공고 2건을 바로 둔다(12/2).
+  const top = isNew ? [] : matched.slice(0, 2);
+  return (
+    <section className={cn("rounded-card bg-white p-5", className)}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-body-2 font-medium text-slate-600">오늘의 추천</p>
+          <h1 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
+            {isNew ? (
+              <>
+                집 근처 일자리를
+                <br />
+                골라 드려요
+              </>
+            ) : (
+              <>
+                김영희님께 맞는
+                <br />
+                공고 {matched.length}건이 왔어요
+              </>
+            )}
+          </h1>
+        </div>
+        <span className="flex size-18 shrink-0 items-center justify-center rounded-full bg-baro-field [&>svg]:size-11">
+          <ServiceIcon id="jobs" />
+        </span>
+      </div>
+      {top.length > 0 && (
+        <ul className="mt-4 divide-y divide-border border-y border-border">
+          {top.map((job) => (
+            <li key={job.id}>
+              <Link href={`/zz-home/${v}/jobs/${job.id}`} className="flex items-center gap-3 py-3.5">
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</span>
+                  <span className="mt-0.5 block truncate text-body-2 text-slate-600">
+                    집에서 약 {job.km}km · {job.salaryType} <span className="font-semibold text-slate-900">{job.salary}</span>
+                  </span>
+                </span>
+                <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link
+        href={isNew ? "/onboarding/profile" : zzUrl(v, isNew, { c: "care_worker", s: "rec" })}
+        className="mt-4 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white"
+      >
+        {isNew ? "희망 지역 · 직종 고르기" : `추천 공고 ${matched.length}건 모두 보기`}
+        <ArrowRight className="size-5" aria-hidden />
+      </Link>
+    </section>
   );
 }

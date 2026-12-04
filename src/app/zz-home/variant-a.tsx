@@ -15,6 +15,7 @@ import { nearFirst, type Row } from "./data";
 import { aTabs, byTab } from "./lists";
 import { JobItem, TabBar } from "./parts";
 import { checkIn, useCheckedIn, useEarned } from "./toast";
+import { TodayPick } from "./variant-b";
 
 const SERVICES = [
   { id: "jobs", label: "일자리 찾기", href: "" },
@@ -25,6 +26,9 @@ const SERVICES = [
   { id: "consulting", label: "취업 상담", href: "/consulting" },
 ];
 
+/** 확정안에서 맞춤 일자리 탭의 "더 보기"가 여는 B 목록 조건. B 목록엔 탭이 없어 가장 가까운 조건으로 옮긴다 */
+const FINAL_TAB: Record<string, Record<string, string>> = { rec: { s: "rec" }, near: { s: "near" }, part: { w: "파트타임" }, public: { p: "1" } };
+
 const LICENSES = ["요양보호사", "사회복지사", "조리사", "간호조무사", "지게차", "전기기사"];
 
 /**
@@ -33,8 +37,12 @@ const LICENSES = ["요양보호사", "사회복지사", "조리사", "간호조�
  * - 지금 홈 차례 그대로: 서비스 여섯 → 다음 할 일 → 구직활동 · 출석 → 맞춤 공고 5건 → 지원금 → 자격증 → 상담.
  *   맞춤 공고를 검색 아래로 올려 봤다가(12/2) 사용자 판단으로 되돌렸다. 상황별 서비스는 서비스 여섯과 겹쳐 뺐다
  * - 다음 할 일(12/2): 기록만 보여 주던 자리에 지금 할 한 가지를. 서비스 여섯이 따로 놀지 않고 차례로 이어지게
+ *
+ * 확정안(v = "final", 12/4): 이 홈에 B 의 오늘의 추천 카드를 다음 할 일 위에 한 구역으로 묶었다.
+ * 공고 목록은 B, 지도는 C, 상세는 B 로 이어진다. 그래서 목록으로 가는 링크는 B 목록의 조건(s · w · p · q)으로 바꿔 건다.
  */
-export function VariantA({ isNew, matched, jobs }: { isNew: boolean; matched: Row[]; jobs: Row[] }) {
+export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew: boolean; matched: Row[]; jobs: Row[] }) {
+  const fin = v === "final";
   const tabs = aTabs(isNew);
   const [tab, setTab] = useState(tabs[0].id);
   // 회원의 추천 = 희망 지역 · 직종에 맞춘 5건. 집 근처는 가까운 순.
@@ -58,9 +66,9 @@ export function VariantA({ isNew, matched, jobs }: { isNew: boolean; matched: Ro
         )}
       </header>
 
-      <form action="/zz-home/a/jobs" className="px-5 pt-2">
+      <form action={`/zz-home/${v}/jobs`} className="px-5 pt-2">
         {isNew && <input type="hidden" name="who" value="new" />}
-        <input type="hidden" name="t" value="rec" />
+        {!fin && <input type="hidden" name="t" value="rec" />}
         <label className="flex h-14 items-center gap-2 rounded-2xl bg-baro-field px-4">
           <Search className="size-6 shrink-0 text-slate-600" aria-hidden />
           <span className="sr-only">일자리 검색</span>
@@ -71,7 +79,7 @@ export function VariantA({ isNew, matched, jobs }: { isNew: boolean; matched: Ro
       <ul className="grid grid-cols-3 gap-y-1 px-3 pt-4 pb-2">
         {SERVICES.map((s) => (
           <li key={s.id}>
-            <Link href={s.href || zzUrl("a", isNew, {})} className="flex flex-col items-center gap-2 py-3">
+            <Link href={s.href || zzUrl(v, isNew, {})} className="flex flex-col items-center gap-2 py-3">
               <span className="flex size-15 items-center justify-center rounded-2xl bg-baro-field [&>svg]:size-10">
                 <ServiceIcon id={s.id} />
               </span>
@@ -84,10 +92,12 @@ export function VariantA({ isNew, matched, jobs }: { isNew: boolean; matched: Ro
       {/* 다음 할 일 · 구직활동 · 포인트 · 출석을 굵은 띠 하나 아래 한 구역으로(12/2 간격 다듬기). 안에서는 선 · 바탕 없이 여백으로만 나눈다.
           출석은 구직활동 · 포인트 줄 오른쪽 끝 단추로(12/2 레이아웃 다듬기) */}
       <section className="border-t-8 border-slate-100 pt-6 pb-1">
+      {/* 확정안: 오늘의 추천 → 다음 할 일 → 구직활동 · 출석을 한 구역으로(12/4). 흰 바탕이라 카드에 테두리 */}
+      {fin && <TodayPick v={v} isNew={isNew} matched={matched} className="mx-5 mb-7 border border-border" />}
       <NextStep isNew={isNew} />
       <ActivityStrip
         isNew={isNew}
-        from="a"
+        from={v}
         points={POINTS + earned}
         className="mt-2"
         action={
@@ -121,12 +131,12 @@ export function VariantA({ isNew, matched, jobs }: { isNew: boolean; matched: Ro
         </div>
         <ul key={tab} aria-live="polite" className="zz-swap mt-2 divide-y divide-border px-5">
           {shown.map((job) => (
-            <JobItem key={job.id} job={job} brief />
+            <JobItem key={job.id} job={job} v={v} brief />
           ))}
         </ul>
         <div className="px-5">
           <Link
-            href={zzUrl("a", isNew, { t: tab })}
+            href={fin ? zzUrl(v, isNew, FINAL_TAB[tab]) : zzUrl("a", isNew, { t: tab })}
             className="mt-2 flex h-14 items-center justify-center gap-1 rounded-xl border border-slate-300 text-body-1 font-medium text-slate-800"
           >
             {/* 보고 있는 탭에 맞춘 말(12/2). "같은 조건"은 무엇과 같다는 건지 모호했다 */}
@@ -161,7 +171,7 @@ export function VariantA({ isNew, matched, jobs }: { isNew: boolean; matched: Ro
         <ul className="mt-3 flex flex-wrap gap-2">
           {LICENSES.map((l) => (
             <li key={l}>
-              <Link href={zzUrl("a", isNew, { t: "rec", q: l })} className="flex h-11 items-center rounded-full border border-slate-300 px-4 text-body-2 font-medium text-slate-800">
+              <Link href={fin ? zzUrl(v, isNew, { q: l }) : zzUrl("a", isNew, { t: "rec", q: l })} className="flex h-11 items-center rounded-full border border-slate-300 px-4 text-body-2 font-medium text-slate-800">
                 {l}
               </Link>
             </li>
@@ -181,7 +191,7 @@ export function VariantA({ isNew, matched, jobs }: { isNew: boolean; matched: Ro
           <ChevronRight className="size-5 shrink-0 text-slate-600" aria-hidden />
         </Link>
       </section>
-      <TabBar v="a" isNew={isNew} />
+      <TabBar v={v} isNew={isNew} />
     </div>
   );
 }

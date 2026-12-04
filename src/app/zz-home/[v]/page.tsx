@@ -18,9 +18,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 }
 
 async function renderVariant(v: string, isNew: boolean) {
-  if (v === "a") {
+  // 확정안(final, 12/4)은 A 홈에 B 의 오늘의 추천을 더한 것
+  if (v === "a" || v === "final") {
     const [matched, jobs] = await Promise.all([loadMatchedJobs(), loadTownJobs()]);
-    return <VariantA isNew={isNew} matched={matched} jobs={jobs} />;
+    return <VariantA v={v} isNew={isNew} matched={matched} jobs={jobs} />;
   }
   if (v === "b") {
     const [matched, jobs] = await Promise.all([loadMatchedJobs(), loadTownJobs()]);

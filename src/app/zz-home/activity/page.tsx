@@ -5,7 +5,7 @@ import { ACTIVITY_COUNT, RECENT } from "../activity";
 /** 홈의 구직활동을 누르면 열리는 화면. 포인트는 홈에서 잔액만 보여 주므로 여기 없다. */
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   const { from } = await searchParams;
-  const home = from === "b" || from === "c" ? from : "a";
+  const home = from === "b" || from === "c" || from === "final" ? from : "a";
   return (
     <div className="mx-auto min-h-dvh max-w-xl bg-white pt-[env(safe-area-inset-top)]">
       <header className="flex h-16 items-center pr-5 pl-2">
