@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
 import { trackSupportApplyClickAction } from "@/features/support/support-actions";
+import { openExternalUrl } from "@/lib/app-shell/open-external";
 
 /** [공식 신청페이지 보기] 버튼. sourceUrl로 이동하기 전에 반드시 Activity Event를 기록한다. */
 export function SupportApplyButton({
@@ -20,7 +21,7 @@ export function SupportApplyButton({
     // 기록을 기다린 뒤에 열면 아이폰 앱(WKWebView)·모바일 사파리가 새 창을 조용히 막는다.
     void trackSupportApplyClickAction({ supportProgramId, anonymousId: getOrCreateAnonymousId() }).catch(() => {});
     if (sourceUrl) {
-      window.open(sourceUrl, "_blank", "noopener,noreferrer");
+      openExternalUrl(sourceUrl);
     }
   };
 

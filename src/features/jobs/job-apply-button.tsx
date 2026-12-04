@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
 import { trackJobApplyClickAction } from "@/features/jobs/job-actions";
 import { formatTelUrl } from "@/lib/utils/phone";
+import { openExternalUrl } from "@/lib/app-shell/open-external";
 
 /**
  * [지원하러 가기] 버튼. sourceUrl로 이동하기 전에 반드시 Activity Event를 기록한다.
@@ -31,7 +32,7 @@ export function JobApplyButton({
       // 사회복지시설 공고처럼 원문 주소가 없는 공고는 담당 전화로 잇는다.
       window.location.href = sourceUrl;
     } else if (sourceUrl) {
-      window.open(sourceUrl, "_blank", "noopener,noreferrer");
+      openExternalUrl(sourceUrl);
     }
   };
 
