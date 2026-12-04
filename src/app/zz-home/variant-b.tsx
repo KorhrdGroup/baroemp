@@ -225,8 +225,9 @@ function ResumeNudge() {
   );
 }
 
-/** 포인트 쓰는 곳: 설계안의 한 가지(자격증 쿠폰)만. 시안이라 바꾸기는 하지 않는다. */
-function UseSheet({ points, onClose }: { points: number; onClose: () => void }) {
+/** 포인트 쓰는 곳: 설계안의 한 가지(자격증 쿠폰)만. 시안이라 바꾸기는 하지 않는다. 확정안 홈도 쓴다(12/4). */
+/** missions = 이번 주 미션이 있는 홈인지. 확정안엔 미션이 없어 모으는 길에서 뺀다 */
+export function UseSheet({ points, onClose, missions = true }: { points: number; onClose: () => void; missions?: boolean }) {
   const left = Math.max(0, COUPON.cost - points);
   return (
     <SheetFrame label="교육포인트 쓰는 곳" onClose={onClose} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
@@ -265,7 +266,7 @@ function UseSheet({ points, onClose }: { points: number; onClose: () => void }) 
             {left ? "아직 바꿀 수 없어요" : "쿠폰으로 바꾸기"}
           </button>
         </div>
-        <p className="mt-4 text-body-2 break-keep text-slate-600">교육포인트는 출석 · 이번 주 미션 · 공고 찜 · 지원으로 모여요.</p>
+        <p className="mt-4 text-body-2 break-keep text-slate-600">교육포인트는 출석 · {missions && "이번 주 미션 · "}공고 찜 · 지원으로 모여요.</p>
       </>
       )}
     </SheetFrame>

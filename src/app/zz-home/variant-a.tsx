@@ -17,7 +17,7 @@ import { nearFirst, type Row } from "./data";
 import { aTabs, byTab } from "./lists";
 import { JobItem, TabBar } from "./parts";
 import { checkIn, useCheckedIn, useEarned } from "./toast";
-import { TodayPick } from "./variant-b";
+import { TodayPick, UseSheet } from "./variant-b";
 
 const SERVICES = [
   { id: "jobs", label: "일자리 찾기", href: "" },
@@ -55,12 +55,14 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
   const shown = matchedTab ? (finMember ? matched.slice(2) : matched) : (tab === "near" ? nearFirst(byTab(jobs, tab)) : byTab(jobs, tab, isNew)).slice(0, 5);
   const checked = useCheckedIn();
   const earned = useEarned();
+  const [useSheet, setUseSheet] = useState(false);
 
   const activity = (
     <ActivityStrip
       isNew={isNew}
       from={v}
       points={POINTS + earned}
+      onPoints={fin ? () => setUseSheet(true) : undefined}
       className="mt-2"
       action={
         <button
@@ -219,6 +221,7 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
         </Link>
       </section>
       <TabBar v={v} isNew={isNew} />
+      {useSheet && <UseSheet points={POINTS + earned} missions={false} onClose={() => setUseSheet(false)} />}
     </div>
   );
 }

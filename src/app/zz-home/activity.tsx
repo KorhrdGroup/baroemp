@@ -55,7 +55,8 @@ export const STREAK = (new Date().getDay() + 6) % 7;
 
 /** A 안의 한 줄: 왼쪽 구직활동, 오른쪽 포인트(잔액만 보여 주고 누르는 곳은 없다). 처음 온 사람에게는 무엇이 생기는지만 알린다. */
 /** action = 오른쪽 끝에 붙는 단추(A 출석, 12/2 레이아웃 다듬기: 출석 줄을 이 줄에 합쳐 맞춤 공고 제목이 첫 화면에 걸리게). */
-export function ActivityStrip({ isNew, from, points = POINTS, action, className }: { isNew: boolean; from: string; points?: number; action?: ReactNode; className?: string }) {
+/** onPoints = 포인트 칸을 누르면 할 일(확정안: B 의 교육포인트 쓰는 곳 시트, 12/4). 주면 구직활동 칸처럼 › 가 붙는다. */
+export function ActivityStrip({ isNew, from, points = POINTS, action, onPoints, className }: { isNew: boolean; from: string; points?: number; action?: ReactNode; onPoints?: () => void; className?: string }) {
   if (isNew) {
     return (
       <Link href="/signup" className={cn("flex min-h-16 items-center justify-between gap-3 px-5 py-3", className)}>
@@ -78,8 +79,15 @@ export function ActivityStrip({ isNew, from, points = POINTS, action, className 
           <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
         </Link>
       </li>
-      <li className="relative flex min-h-18 items-center py-3 pr-3 pl-5 before:absolute before:inset-y-4 before:left-0 before:w-px before:bg-slate-300">
-        {cell("내 교육포인트", `${n(points)}P`)}
+      <li className="relative flex min-h-18 items-center before:absolute before:inset-y-4 before:left-0 before:w-px before:bg-slate-300">
+        {onPoints ? (
+          <button type="button" onClick={onPoints} className="flex min-h-18 w-full items-center justify-between py-3 pr-3 pl-5 text-left">
+            {cell("내 교육포인트", `${n(points)}P`)}
+            <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
+          </button>
+        ) : (
+          <span className="py-3 pr-3 pl-5">{cell("내 교육포인트", `${n(points)}P`)}</span>
+        )}
       </li>
       {action && <li className="flex items-center pr-5">{action}</li>}
     </ul>
