@@ -542,7 +542,6 @@ export default async function MyPage() {
             <JobAlertPanel
               settings={jobAlertSettings}
               marketingConsent={profile.marketingConsent}
-              phone={profile.phone ? formatPhone(profile.phone) : undefined}
               suggestedRegion={careerProfile?.region}
             />
           </div>

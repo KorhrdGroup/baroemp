@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { BellRing, Megaphone, X } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { JobAlertSettingsForm, jobAlertSummary } from "./job-alert-settings-form";
 import { saveJobAlertSettingsAction } from "./job-alert-actions";
@@ -11,20 +12,18 @@ import type { JobAlertSettings } from "@/services/job-alert.service";
 /**
  * 마이페이지 "알림" 카드. 세 줄 모두 스위치 - 누르면 바로 저장한다.
  * 맨 위 "알림 모두 받기"로 두 칸(카카오톡 공고 알림 · 교육 과정 · 이벤트 소식(광고))을 한 번에 켜도록 이끈다.
- * - 공고 알림을 켤 때 희망 조건 지역(또는 저장된 지역)이 있으면 바로 켜고, 없으면 판(JobAlertSettingsForm)을 연다.
- *   "모두 받기"도 같다 - 지역이 없으면 소식 동의만 저장하고 판을 연다.
+ * - 공고 알림을 켤 때 희망 조건 지역(또는 저장된 지역)이 있으면 바로 켜고, 없으면 조건 고르는 팝업(JobAlertSettingsForm)을 연다.
+ *   "모두 받기"도 같다 - 지역이 없으면 소식 동의만 저장하고 팝업을 연다.
  * - 스위치는 저장을 기다리지 않고 먼저 움직인다(실패하면 서버 값으로 돌아온다).
  */
 export function JobAlertPanel({
   settings,
   marketingConsent,
-  phone,
   suggestedRegion,
 }: {
   settings: JobAlertSettings;
   /** 교육 과정 · 이벤트(마케팅) 소식 수신 동의. 내 정보 화면의 스위치와 같은 값. */
   marketingConsent: boolean;
-  phone?: string;
   /** 희망 조건의 지역 코드. 지역을 묻지 않고 바로 켜는 데 쓴다. */
   suggestedRegion?: string;
 }) {
@@ -111,40 +110,50 @@ export function JobAlertPanel({
         </span>
         <div className="min-w-0 flex-1">
           <p id="alert-job" className="text-body-1 font-semibold text-slate-900">
-            {open ? "어떤 공고를 받을까요?" : "카카오톡 공고 알림"}
+            카카오톡 공고 알림
           </p>
           <p className="mt-0.5 text-body-2 font-medium break-keep text-slate-600">
-            {open
-              ? `고른 조건의 새 공고를 매일 아침 10시, 카카오톡${phone ? `(${phone})` : ""}으로 하루 1건 보내드려요.`
-              : settings.enabled
-                ? `${jobAlertSummary(settings)} · 매일 아침 10시`
-                : "집 근처 새 공고를 카카오톡으로 하루 1건 보내드려요."}
-            {!open && settings.enabled && (
-              <button
-                type="button"
-                onClick={() => setOpen(true)}
-                className="ml-2 font-semibold text-slate-700 underline underline-offset-4"
-              >
-                바꾸기
-              </button>
-            )}
+            {settings.enabled ? `매일 아침 10시 · ${jobAlertSummary(settings)}` : "집 근처 새 공고를 카카오톡으로 하루 1건 보내드려요."}
           </p>
         </div>
-        {open ? (
+        {/* 시간은 못 바꾸니, "바꾸기"를 설명 줄(10시) 옆이 아니라 스위치 옆에 둔다. */}
+        {settings.enabled && (
           <button
             type="button"
-            aria-label="설정 닫기"
-            onClick={() => setOpen(false)}
-            className="flex size-11 shrink-0 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100"
+            aria-label="지역 · 직종 바꾸기"
+            onClick={() => setOpen(true)}
+            className="-mr-1 h-11 shrink-0 px-1 text-body-2 font-semibold text-slate-700 underline underline-offset-4"
           >
-            <X className="size-5" />
+            바꾸기
           </button>
-        ) : (
-          <Switch checked={jobOn} labelledBy="alert-job" disabled={pending} onClick={toggleJob} />
         )}
+        <Switch checked={jobOn} labelledBy="alert-job" disabled={pending} onClick={toggleJob} />
       </div>
 
-      {open && <JobAlertSettingsForm initial={settings} suggestedRegion={suggestedRegion} onSaved={() => setOpen(false)} />}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          showCloseButton={false}
+          className="flex max-h-[min(90dvh,760px)] max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden rounded-card bg-white p-0 sm:max-w-2xl"
+        >
+          <div className="flex items-start gap-4 px-5 pt-6 pb-5 sm:px-7">
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="text-title-3 font-bold text-slate-900">어떤 공고를 받을까요?</DialogTitle>
+              <DialogDescription className="mt-2 text-body-1 leading-normal font-medium break-keep text-slate-700">
+                고른 조건의 새 공고를 매일 아침 10시에 카카오톡으로 하루 1건 보내드려요.
+              </DialogDescription>
+            </div>
+            <button
+              type="button"
+              aria-label="닫기"
+              onClick={() => setOpen(false)}
+              className="-mt-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100"
+            >
+              <X className="size-5" />
+            </button>
+          </div>
+          <JobAlertSettingsForm initial={settings} suggestedRegion={suggestedRegion} onSaved={() => setOpen(false)} />
+        </DialogContent>
+      </Dialog>
 
       {/* 교육 과정 · 이벤트 소식 (광고성 정보 수신 동의) */}
       <div className="flex items-center gap-4 border-t border-slate-100 p-5 sm:px-7 sm:py-6">
