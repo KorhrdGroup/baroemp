@@ -341,7 +341,8 @@ function FinalUse({ points }: { points: number }) {
               type="button"
               disabled={!usable}
               onClick={() => setPick(i)}
-              className="h-11 shrink-0 rounded-full border border-slate-800 px-4 text-body-2 font-semibold text-slate-900 disabled:border-slate-300 disabled:font-medium disabled:text-slate-500"
+              // 연한 파랑 채운 단추(12/4): 홈 출석(테두리 알약)과 갈리게, 다음 단계 파란 "○P 쓰기"와 이어지게
+              className="h-11 shrink-0 rounded-xl bg-baro-blue-50 px-4 text-body-2 font-semibold text-baro-blue disabled:bg-slate-100 disabled:font-medium disabled:text-slate-500"
             >
               쓰기
             </button>
