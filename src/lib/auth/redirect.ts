@@ -11,25 +11,36 @@ const UNSAFE_CHARS = /[\\<>"']/;
 export function sanitizeNextPath(next: string | null | undefined, fallback = "/mypage"): string {
   if (!next) return fallback;
 
-  let value: string;
-  try {
-    value = decodeURIComponent(next);
-  } catch {
-    return fallback;
-  }
-
-  if (!value.startsWith("/")) return fallback;
-  // "//evil.com" 또는 "/\evil.com" 같은 프로토콜 상대 URL 차단
-  if (value.startsWith("//") || value.startsWith("/\\")) return fallback;
   /*
+   * 받은 값과 한 번 더 푼 값을 둘 다 검사하고, 돌려줄 때는 받은 값을 그대로 쓴다.
+   * (풀린 값을 돌려주면 검색어 속 %26(&) · %23(#) 이 진짜 & · # 로 바뀌어 주소가 망가진다.)
    * 예전에는 ASCII 화이트리스트로 걸렀는데, next에 한글이 들어오면
    * (예: /jobs?keyword=요양) 통째로 fallback으로 떨어져 로그인 후 엉뚱한 곳으로 갔다.
    * 허용 문자를 열거하는 대신 위험한 문자만 막는다.
-   * 외부 도메인으로 나가는 건 위의 "/" 검사가 이미 차단한다.
    */
-  if (CONTROL_CHARS.test(value) || UNSAFE_CHARS.test(value)) return fallback;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(next);
+  } catch {
+    // "100%" 처럼 통째로 풀 수 없는 값도 풀 수 있는 %XX 는 풀어서 검사한다
+    // (끝에 % 하나만 붙여 두 번째 검사를 건너뛰지 못하게).
+    decoded = next.replace(/%[0-9a-f]{2}/gi, (m) => String.fromCharCode(parseInt(m.slice(1), 16)));
+  }
+  return isSafeInternalPath(next) && isSafeInternalPath(decoded) ? next : fallback;
+}
 
-  return value;
+function isSafeInternalPath(value: string): boolean {
+  if (!value.startsWith("/")) return false;
+  // "//evil.com" 또는 "/\evil.com" 같은 프로토콜 상대 URL 차단
+  if (value.startsWith("//") || value.startsWith("/\\")) return false;
+  if (CONTROL_CHARS.test(value) || UNSAFE_CHARS.test(value)) return false;
+  // "/..//evil.com" 처럼 정리하면 "//" 로 시작하거나 바깥 주소가 되는 값 차단
+  try {
+    const url = new URL(value, "http://internal.invalid");
+    return url.origin === "http://internal.invalid" && !url.pathname.startsWith("//");
+  } catch {
+    return false;
+  }
 }
 
 export const PROTECTED_ROUTE_PREFIXES = [

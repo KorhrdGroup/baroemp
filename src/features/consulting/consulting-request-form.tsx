@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
-import { trackActivityAction } from "@/features/activity/activity-actions";
+import { submitConsultingRequestAction } from "@/features/consulting/consulting-actions";
 import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
 
 export function ConsultingRequestForm({ defaultName = "", defaultPhone = "" }: { defaultName?: string; defaultPhone?: string }) {
@@ -16,24 +16,33 @@ export function ConsultingRequestForm({ defaultName = "", defaultPhone = "" }: {
   const [phone, setPhone] = useState(defaultPhone);
   const [topic, setTopic] = useState("");
   const [channel, setChannel] = useState("phone");
+  // 사람에게는 보이지 않는 칸(자동 입력 프로그램 걸러내기).
+  const [website, setWebsite] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
+    setError(null);
 
-    void trackActivityAction({
-      anonymousId: getOrCreateAnonymousId(),
-      eventType: "consultation_requested",
-      entityType: "consultation",
-      metadata: {
-        name,
-        phone,
-        topic,
-        channel,
-        isPaid: true,
-      },
+    // 저장이 끝난 뒤에만 "받았어요"를 보여 준다. 예전에는 저장 결과를 기다리지 않아 실패해도 접수된 것처럼 보였다.
+    startTransition(async () => {
+      try {
+        const result = await submitConsultingRequestAction({
+          name,
+          phone,
+          channel,
+          topic,
+          website,
+          anonymousId: getOrCreateAnonymousId(),
+        });
+        if (result.ok) setSubmitted(true);
+        else setError(result.error);
+      } catch {
+        setError("신청을 보내지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.");
+      }
     });
-
-    setSubmitted(true);
   }
 
   if (submitted) {
@@ -64,7 +73,7 @@ export function ConsultingRequestForm({ defaultName = "", defaultPhone = "" }: {
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-5 rounded-card bg-white p-6 sm:p-8"
+      className="relative space-y-5 rounded-card bg-white p-6 sm:p-8"
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
@@ -72,6 +81,7 @@ export function ConsultingRequestForm({ defaultName = "", defaultPhone = "" }: {
           <Input
             id="name"
             required
+            maxLength={50}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="홍길동"
@@ -83,6 +93,8 @@ export function ConsultingRequestForm({ defaultName = "", defaultPhone = "" }: {
           <Input
             id="phone"
             required
+            maxLength={20}
+            inputMode="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="010-0000-0000"
@@ -92,8 +104,8 @@ export function ConsultingRequestForm({ defaultName = "", defaultPhone = "" }: {
       </div>
 
       <div className="space-y-2">
-        <Label className="text-body-3">상담 채널</Label>
-        <NativeSelect className="h-12 rounded-xl border-slate-300 bg-white text-body-2 font-medium md:text-body-2" value={channel} onChange={(e) => setChannel(e.target.value)}>
+        <Label htmlFor="channel" className="text-body-3">상담 채널</Label>
+        <NativeSelect id="channel" className="h-12 rounded-xl border-slate-300 bg-white text-body-2 font-medium md:text-body-2" value={channel} onChange={(e) => setChannel(e.target.value)}>
           <option value="phone">전화 상담</option>
           <option value="video">화상 상담</option>
           <option value="in_person">방문 상담</option>
@@ -106,6 +118,7 @@ export function ConsultingRequestForm({ defaultName = "", defaultPhone = "" }: {
         <Textarea
           id="topic"
           required
+          maxLength={2000}
           value={topic}
           onChange={(e) => setTopic(e.target.value)}
           placeholder="관심 직종, 경력, 취업 희망 시기 등을 자유롭게 적어주세요."
@@ -119,11 +132,35 @@ export function ConsultingRequestForm({ defaultName = "", defaultPhone = "" }: {
         1:1 취업컨설팅은 유료 서비스예요. 상담을 시작하기 전에 결제를 안내해 드려요.
       </div>
 
+      {/* 사람에게는 보이지 않는 칸: 화면 밖에 두고 읽기 프로그램 · 탭 이동에서도 뺀다. */}
+      <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+        <label htmlFor="hp_field">비워 두세요</label>
+        <input
+          id="hp_field"
+          name="hp_field"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          data-1p-ignore
+          data-lpignore="true"
+          value={website}
+          onChange={(e) => setWebsite(e.target.value)}
+        />
+      </div>
+
+      {error ? (
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-center text-body-3 font-medium break-keep text-red-700">
+          {error}
+        </p>
+      ) : null}
+
       <Button
         type="submit"
+        disabled={pending}
+        aria-busy={pending}
         className="h-14 w-full rounded-xl bg-atomic-blue-600 text-body-1 font-semibold text-white"
       >
-        상담 신청하기
+        {pending ? "신청을 보내는 중..." : "상담 신청하기"}
       </Button>
     </form>
   );

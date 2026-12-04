@@ -10,6 +10,7 @@ import {
   SupportTable,
 } from "@/features/home-draft2/draft2-lower-sections";
 import { JobsBoard } from "@/features/home-draft2/jobs-board";
+import { notFound } from "next/navigation";
 
 /*
   둘째 시안의 홈. /draft(둥근 카드 · 회색 판)와 처음부터 끝까지 달라 보이게, 정부 누리집처럼
@@ -18,6 +19,8 @@ import { JobsBoard } from "@/features/home-draft2/jobs-board";
   게시판은 공고를 줄로 보여 주지 찜 단추가 없어 회원 정보는 읽지 않는다.
 */
 export default async function Draft2HomePage() {
+  // layout 이 막아도 page 는 따로 실행돼 데이터를 읽는다(Next 16). 운영에서는 page 에서도 바로 멈춘다.
+  if (process.env.VERCEL_ENV === "production") notFound();
   const [featuredTabs, activeCount, midlifeSupport] = await Promise.all([
     loadFeaturedTabs(),
     loadActiveJobCount(),

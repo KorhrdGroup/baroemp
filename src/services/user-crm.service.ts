@@ -1,3 +1,4 @@
+import { listUiEventsForUser } from "./ui-events.service";
 import { activityEventLogger } from "@/lib/activity/event-logger";
 import { isSupabaseMode } from "@/lib/data/mode";
 import { matchingEngine } from "@/lib/matching/engine";
@@ -173,7 +174,15 @@ export async function getUserCrmDetail(
   // 전체 jobs findAll(6만+건)은 statement timeout을 유발한다 - 매칭에 쓸 후보군 500건만 가져온다.
   const jobs = careerProfile ? await getCandidateJobsForUser(userId) : [];
   const supports = await getSupportProgramRepository().findAll();
-  const consultations = await getConsultationRepository().findAll({ userId });
+  // 상담 이력 조회가 실패해도 회원 상세의 나머지는 보이게 한다.
+  let consultationsError = false;
+  const consultations = await getConsultationRepository()
+    .findAll({ userId })
+    .catch((e) => {
+      console.error("[user-crm] consultations failed", e);
+      consultationsError = true;
+      return [];
+    });
   const assessmentResults = (await getAssessmentResultRepository().findAll({ userId })).sort((a, b) =>
     a.completedAt < b.completedAt ? 1 : -1,
   );
@@ -232,6 +241,8 @@ export async function getUserCrmDetail(
       source: "AI_RECOMMENDATION",
     })),
     activities,
+    activityLog: allActivities.slice(0, 200),
+    uiEvents: await listUiEventsForUser(userId),
     recommendedContents: contentMatches.map((m) => ({
       id: m.targetId,
       title: titleByContent.get(m.targetId) ?? m.targetId,
@@ -257,6 +268,7 @@ export async function getUserCrmDetail(
       reasons: m.reasons,
     })),
     consultations,
+    consultationsError,
     matchResults: [...contentMatches, ...jobMatches, ...supportMatches],
     assessmentResults,
     jobBehavior,

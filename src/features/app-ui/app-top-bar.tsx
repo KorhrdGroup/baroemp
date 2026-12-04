@@ -1,0 +1,86 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { ChevronLeft, Search, User } from "lucide-react";
+import { Logo } from "@/components/layout/logo";
+
+/*
+  앱 전용 위쪽 줄. 웹의 큰 머리글(메뉴 · 로그인 단추) 대신:
+  - 홈: 로고 + 검색 · 마이
+  - 아래 탭 첫 화면(일자리 · 지원금 · 이력서 · 마이): 화면 안 제목을 쓰고 위쪽 줄은 비움
+  - 그 밖의 화면: ← 뒤로 + 제목
+  모바일웹에는 그리지 않는다(레이아웃이 앱 요청일 때만 넣는다).
+  고정(sticky)하지 않는다 — 편집기 · 진단처럼 화면 안에 자기 고정 줄이 있는 곳과 겹치지 않게(웹 머리글도 휴대폰에서는 고정이 아니다).
+*/
+const TAB_ROOTS = new Set(["/jobs", "/support", "/resume", "/mypage"]);
+
+const TITLES: [RegExp, string][] = [
+  [/^\/jobs\//, "공고 상세"],
+  [/^\/support\//, "지원금"],
+  [/^\/resume\//, "이력서"],
+  [/^\/cover-letter/, "자기소개서"],
+  [/^\/assessment/, "직업진단"],
+  [/^\/consulting/, "취업 상담"],
+  [/^\/mypage\/points/, "내 교육포인트"],
+  [/^\/mypage\//, "마이"],
+  [/^\/login/, "로그인"],
+  [/^\/signup/, "회원가입"],
+  [/^\/find-/, "계정 찾기"],
+  [/^\/onboarding/, "내 정보 입력"],
+  [/^\/privacy/, "개인정보처리방침"],
+  [/^\/terms/, "이용약관"],
+  [/^\/marketing-consent/, "마케팅 수신 동의"],
+];
+
+export function AppTopBar() {
+  const pathname = usePathname();
+  const router = useRouter();
+
+  if (pathname === "/") {
+    return (
+      <header data-track-zone="상단바" className="bg-baro-page pt-[env(safe-area-inset-top)]">
+        <div className="flex h-14 items-center justify-between px-4.5">
+          <Link href="/" aria-label="홈">
+            <Logo height={24} priority />
+          </Link>
+          <div className="flex items-center gap-1">
+            <Link href="/jobs" aria-label="일자리 검색" className="flex size-11 items-center justify-center rounded-full text-slate-800">
+              <Search className="size-6" strokeWidth={2} />
+            </Link>
+            <Link href="/mypage" aria-label="마이" className="flex size-11 items-center justify-center rounded-full text-slate-800">
+              <User className="size-6" strokeWidth={2} />
+            </Link>
+          </div>
+        </div>
+      </header>
+    );
+  }
+
+  // 아래 탭 첫 화면(일자리 · 지원금 · 이력서 · 마이)은 화면 안에 이미 큰 제목(PageHead)이 있어 위쪽 줄은 상태바 자리만 비운다.
+  if (TAB_ROOTS.has(pathname)) {
+    return <div aria-hidden className="bg-white pt-[env(safe-area-inset-top)]" />;
+  }
+
+  const title = TITLES.find(([re]) => re.test(pathname))?.[1] ?? "";
+  const goBack = () => {
+    // 알림이나 바깥 링크로 바로 들어와 돌아갈 곳이 없으면 홈으로.
+    if (window.history.length > 1) router.back();
+    else router.push("/");
+  };
+  return (
+    <header data-track-zone="상단바" className="border-b border-slate-100 bg-white pt-[env(safe-area-inset-top)]">
+      <div className="relative flex h-14 items-center justify-center px-14">
+        <button
+          type="button"
+          onClick={goBack}
+          aria-label="뒤로"
+          className="absolute left-1.5 flex size-11 items-center justify-center rounded-full text-slate-900"
+        >
+          <ChevronLeft className="size-7" strokeWidth={2} />
+        </button>
+        <p className="truncate text-body-1 font-bold text-slate-900">{title}</p>
+      </div>
+    </header>
+  );
+}

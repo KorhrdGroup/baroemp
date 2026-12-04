@@ -1,5 +1,6 @@
 "use server";
 
+import { relinkPushToken } from "@/lib/push/link";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -37,8 +38,10 @@ async function getAnonymousIdFromCookie(): Promise<string | undefined> {
   return store.get("baro_anonymous_id")?.value || undefined;
 }
 
-/** 로그인/회원가입 성공 직후 공통 마무리 작업: anonymous 데이터 병합 + last_active_at 갱신은 profile UPDATE 트리거에 위임. */
+/** 로그인/회원가입 성공 직후 공통 마무리 작업: anonymous 데이터 병합. last_active_at 은 활동 기록이 쌓일 때 DB 트리거(0103)가 채운다. */
 async function afterAuthSuccess(userId: string): Promise<void> {
+  // 앱이면 이 기기의 푸시 알림을 방금 로그인한 회원으로 잇는다.
+  await relinkPushToken(userId);
   const anonymousId = await getAnonymousIdFromCookie();
   if (anonymousId) {
     await linkAnonymousCareraDataToUserSafe(anonymousId, userId);
@@ -181,6 +184,12 @@ export async function signUpAction(_prev: SignUpFormState, formData: FormData): 
     privacyConsentAt,
   });
 
+  // 가입 때 휴대폰 문자 인증을 통과했으면 그 번호를 포인트 계정에도 등록한다(가입 축하 포인트 지급).
+  if (smsEnabled && phone) {
+    const { registerPointPhone } = await import("@/services/points.service");
+    await registerPointPhone(user.id, phone).catch(() => undefined);
+  }
+
   const cookieStore = await cookies();
   const { firstTouch, lastTouch } = readAcquisitionCookiesServer((n) => cookieStore.get(n)?.value);
   await applyAcquisitionTouch({ userId: user.id, firstTouch, lastTouch });
@@ -268,6 +277,8 @@ export async function signOutAction(): Promise<void> {
       await logActivityEvent({ userId: data.user.id, eventType: "logout", entityType: "career_profile", metadata: {} });
     }
     await supabase.auth.signOut();
+    // 앱이면 이 기기를 회원에서 떼어, 로그아웃한 사람의 개인 알림이 더 오지 않게 한다.
+    await relinkPushToken(null);
   }
   redirect("/");
 }

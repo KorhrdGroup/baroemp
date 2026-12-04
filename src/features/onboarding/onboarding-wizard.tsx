@@ -395,7 +395,7 @@ export function OnboardingWizard({
         {error && <p className="mt-6 text-center text-body-3 font-medium text-red-500">{error}</p>}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-white via-white to-transparent pt-6">
+      <div className="fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-white via-white to-transparent pt-6 pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto max-w-xl px-4 pb-8">
           <Button
             onClick={handleNext}

@@ -5,6 +5,7 @@ import { requireSessionUser } from "@/lib/auth/session";
 import { getJobApplicationRepository } from "@/lib/repositories";
 import { logActivityEvent } from "@/lib/activity/event-logger";
 import { JOB_APPLICATION_STATUS_ORDER, type JobApplicationStatus } from "@/types";
+import { grantApplyPoints } from "@/services/points.service";
 
 /**
  * 회원이 공고에 대해 "지원했어요 / 면접 봤어요 / 취업했어요"를 직접 표시한다.
@@ -22,8 +23,10 @@ export async function reportJobApplicationAction(input: { jobId: string; status:
     entityId: input.jobId,
     metadata: { status: input.status },
   }).catch(() => {});
+  // 교육포인트: 지원 1건 500(마감 전 공고 · 공고당 1번 · 하루 3 · 월 40건) + 첫 지원 보너스.
+  const pointsGranted = await grantApplyPoints(user.id, input.jobId);
   revalidatePath("/mypage");
-  return { status: application.status };
+  return { status: application.status, pointsGranted };
 }
 
 /** 잘못 눌렀을 때 되돌린다. 표시 자체를 지운다. */

@@ -9,4 +9,8 @@ export class ConsoleSmsProvider implements SmsProvider {
   async sendVerificationCode(phone: string, code: string): Promise<void> {
     console.log(`[SMS:console] ${phone} 인증번호 ${code}`);
   }
+
+  async sendText(phone: string, content: string): Promise<void> {
+    console.log(`[SMS:console] ${phone} ${content}`);
+  }
 }

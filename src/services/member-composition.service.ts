@@ -2,6 +2,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { AGE_GROUP_LABELS, EMPLOYMENT_STATUS_LABELS, REGION_LABELS } from "@/lib/labels";
 import { getJobInterestReport } from "./job-interest-report.service";
 import type { Region } from "@/types";
+import { DAY_MS, kstDate, kstMidnightDaysAgo } from "@/lib/utils/kst-time";
 
 /**
  * 통계 > 회원 구성 탭이 쓰는 집계.
@@ -99,11 +100,9 @@ function toSlices(rows: CompositionRow[], dimension: string, labels: Record<stri
 function dailySeries(rows: SignupRow[], days: number): number[] {
   const byDay = new Map(rows.map((r) => [r.day, Number(r.signup_count)]));
   const series: number[] = [];
-  const today = new Date();
+  const now = Date.now();
   for (let i = days - 1; i >= 0; i -= 1) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    series.push(byDay.get(d.toISOString().slice(0, 10)) ?? 0);
+    series.push(byDay.get(kstDate(new Date(now - i * DAY_MS).toISOString())) ?? 0);
   }
   return series;
 }
@@ -168,10 +167,7 @@ export async function getMemberComposition(days: number): Promise<MemberComposit
   const client = createAdminSupabaseClient();
   if (!client) return { ...EMPTY, error: "Supabase 관리자 키가 설정되지 않았습니다." };
 
-  const since = new Date();
-  since.setDate(since.getDate() - (days - 1));
-  since.setHours(0, 0, 0, 0);
-  const sinceIso = since.toISOString();
+  const sinceIso = kstMidnightDaysAgo(days - 1).toISOString();
 
   const [composition, regions, signups, actors, members, consultations, jobInterest] = await Promise.all([
     client.rpc("admin_member_composition"),
@@ -179,7 +175,11 @@ export async function getMemberComposition(days: number): Promise<MemberComposit
     client.rpc("admin_daily_signups", { p_since: sinceIso }),
     client.rpc("admin_event_actor_split", { p_since: sinceIso }),
     client.from("profiles").select("id", { count: "exact", head: true }),
-    client.from("consultations").select("id", { count: "exact", head: true }).gte("created_at", sinceIso),
+    client
+      .from("consultation_requests")
+      .select("id", { count: "exact", head: true })
+      .neq("status", "spam")
+      .gte("created_at", sinceIso),
     getJobInterestReport(days),
   ]);
 
@@ -239,10 +239,10 @@ export async function getMemberComposition(days: number): Promise<MemberComposit
       caption: supportRegions[0] ? `${supportRegions[0].label} 비중 ${topRegionShare}%` : "데이터 없음",
     },
     {
-      label: "상담 배정",
-      value: String(consultations.count ?? 0),
+      label: "상담 신청",
+      value: consultations.error ? "-" : String(consultations.count ?? 0),
       unit: "건",
-      caption: `최근 ${days}일 기준`,
+      caption: consultations.error ? "집계 실패" : `최근 ${days}일 기준`,
       captionTone: "muted",
     },
     {

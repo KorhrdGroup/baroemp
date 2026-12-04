@@ -1,0 +1,272 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { cn } from "@/lib/utils";
+import { formatPhone } from "@/lib/utils/phone";
+import { useRowOpen } from "./use-row-open";
+
+/*
+  관리자 > 영업 리드. 2026-12-03 디자인 시안(SalesLeadsPage) 기준.
+  등급 탭 · 이름/연락처 검색 · 같은 번호 중복 표시. 줄을 누르면 회원 상세로 간다
+  (글자를 끌어 고르는 중이면 이동하지 않고, Cmd/Ctrl · 휠 클릭은 새 탭).
+  자료는 서버(sales-leads.service)가 만든 것에서 화면에 쓰는 칸만 받는다.
+  영업 태그 · 가입일은 화면에선 뺐고 엑셀에 담긴다.
+*/
+
+export interface LeadItem {
+  userId: string;
+  name: string;
+  phone?: string;
+  /** 같은 번호로 가입한 회원이 더 있는지(서버가 거르기 전 전체 명단으로 계산) */
+  dupPhone: boolean;
+  priority: 1 | 2 | 3;
+  ageLabel?: string;
+  regionLabel?: string;
+  employmentLabel?: string;
+  jobName?: string;
+  jobScore?: number;
+  proposedCourse?: string;
+  salesAngle?: string;
+  insurance?: "yes" | "no" | "unknown";
+  incomeBand?: "low" | "middle" | "high" | "unknown";
+  trainingWillingness?: number;
+  marketingConsent: boolean;
+}
+
+type Tab = "all" | "p1" | "p2" | "gen" | "todo";
+
+const GRADE: Record<1 | 2 | 3, { label: string; cls: string }> = {
+  1: { label: "1순위", cls: "bg-[#FDECEC] text-[#D93036]" },
+  2: { label: "2순위", cls: "bg-[#FFF1E3] text-[#C2560C]" },
+  3: { label: "일반", cls: "bg-[#F1F2F4] text-[#8A909A]" },
+};
+
+/** 지원금 진단의 고용보험 문항 답이 없으면 "지원금 진단 전"으로 본다. */
+const diagnosed = (l: LeadItem) => !!l.insurance;
+
+const TABS: { key: Tab; label: string; test: (l: LeadItem) => boolean }[] = [
+  { key: "all", label: "전체", test: () => true },
+  { key: "p1", label: "1순위", test: (l) => l.priority === 1 },
+  { key: "p2", label: "2순위", test: (l) => l.priority === 2 },
+  { key: "gen", label: "일반", test: (l) => l.priority === 3 },
+  { key: "todo", label: "지원금 진단 전", test: (l) => !diagnosed(l) },
+];
+
+const INSURANCE = { yes: "있음", no: "없음", unknown: "모름" } as const;
+const INCOME = { low: "낮음", middle: "보통", high: "높음", unknown: "모름" } as const;
+
+const COLS = "grid-cols-[64px_150px_116px_120px_172px_minmax(0,1fr)_76px_56px_92px_52px]";
+const digits = (s: string) => s.replace(/[^0-9]/g, "");
+const Empty = () => <span className="text-[#C4C8CF]">—</span>;
+
+function TrainingDots({ value }: { value: number }) {
+  return (
+    <span className="flex items-center gap-[3px]">
+      {[1, 2, 3, 4, 5].map((i) => (
+        <span key={i} aria-hidden className={cn("size-2 rounded-full", i <= value ? "bg-[#1F5EFF]" : "bg-[#E2E5EA]")} />
+      ))}
+      <span className="ml-1 text-xs text-[#6B7280]">{value}점</span>
+    </span>
+  );
+}
+
+export function SalesLeadsView({
+  leads,
+  courseFilter,
+  loadFailed,
+}: {
+  leads: LeadItem[];
+  /** 통계 > 영업의 "명단 →"에서 왔을 때 그 자격 이름 */
+  courseFilter?: string;
+  /** 명단을 못 불러왔으면 "0명" · "리드 없음"으로 읽히지 않게 문구를 바꾼다 */
+  loadFailed: boolean;
+}) {
+  const rowOpen = useRowOpen();
+  const [tab, setTab] = useState<Tab>("all");
+  const [q, setQ] = useState("");
+
+  const counts = useMemo(() => Object.fromEntries(TABS.map((t) => [t.key, leads.filter(t.test).length])), [leads]);
+
+  // 등급 순 → 같은 등급이면 지원금 진단 끝낸 회원 먼저(바로 상담할 정보가 있는 쪽). 나머지는 서버 순서 유지.
+  const sorted = useMemo(
+    () => [...leads].sort((a, b) => a.priority - b.priority || Number(diagnosed(b)) - Number(diagnosed(a))),
+    [leads],
+  );
+
+  const term = q.trim().toLowerCase();
+  const termDigits = digits(term);
+  const test = TABS.find((t) => t.key === tab)!.test;
+  const rows = sorted.filter(
+    (l) =>
+      test(l) &&
+      (!term || l.name.toLowerCase().includes(term) || (!!termDigits && !!l.phone && digits(l.phone).includes(termDigits))),
+  );
+
+  const emptyText = loadFailed
+    ? "명단을 불러오지 못해 비어 보입니다. 잠시 뒤 새로고침해 주세요."
+    : term
+      ? "검색 결과가 없습니다"
+      : leads.length === 0
+        ? "아직 리드가 없습니다. 회원이 진단을 마치면 여기에 쌓입니다."
+        : "해당하는 리드가 없습니다";
+
+  return (
+    <div className="flex flex-col gap-5 text-[#191C22]">
+      <header className="flex flex-wrap items-end justify-between gap-6">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-2xl font-bold tracking-tight">영업 리드</h1>
+          <div className="flex flex-wrap gap-4 text-[13px] text-[#6B7280]">
+            <span>
+              <b className="font-semibold text-[#E5484D]">1순위</b> 훈련의향 높음 + 필수 자격 없음
+            </span>
+            <span>
+              <b className="font-semibold text-[#D9730D]">2순위</b> 고용보험 없음 + 소득 낮음
+            </span>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          {courseFilter && <span className="text-xs text-[#9AA1AD]">엑셀에는 전체 명단이 담겨요</span>}
+          {/* 영업단 전달용 한 파일(목록 + 요약 시트 · 영업 태그 · 가입일 포함). 화면 거르기와 상관없이 전체가 담긴다. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 파일 내려받기(API)라 화면 이동이 아님 */}
+          <a
+            href="/api/admin/export/leads"
+            className="flex h-10 items-center rounded-lg bg-[#1F5EFF] px-[18px] text-sm font-semibold text-white hover:bg-[#1A4FD6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F5EFF]"
+          >
+            엑셀로 내보내기
+          </a>
+        </div>
+      </header>
+
+      {courseFilter && (
+        <p className="flex items-center gap-2 text-[13px] text-[#4B5260]">
+          <span className="rounded-md bg-[#EEF2FF] px-2 py-1 font-semibold text-[#1F5EFF]">
+            {courseFilter} 없는 회원만 보는 중{loadFailed ? "" : ` · ${leads.length.toLocaleString("ko-KR")}명`}
+          </span>
+          <Link href="/admin/sales-leads" className="text-[#6B7280] hover:text-[#191C22]">
+            전체 보기 ✕
+          </Link>
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex gap-1 rounded-[10px] bg-[#EEF0F3] p-1" role="group" aria-label="등급으로 거르기">
+          {TABS.map((t) => {
+            const on = t.key === tab;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setTab(t.key)}
+                className={cn(
+                  "flex gap-1.5 rounded-[7px] px-3.5 py-[7px] text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-[#1F5EFF]",
+                  on ? "bg-white text-[#191C22] shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "text-[#6B7280] hover:text-[#191C22]",
+                )}
+              >
+                {t.label}
+                {!loadFailed && <span className="text-[#9AA1AD] tabular-nums">{counts[t.key].toLocaleString("ko-KR")}</span>}
+              </button>
+            );
+          })}
+        </div>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="이름, 연락처 검색"
+          aria-label="이름 또는 연락처로 찾기"
+          className="h-9 w-[260px] rounded-lg border border-[#E2E5EA] bg-white px-3 text-[13px] outline-none focus:border-[#1F5EFF]"
+        />
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-[#E6E8EC] bg-white">
+        <div className="min-w-[1180px]">
+          <div
+            className={cn(
+              "grid h-10 items-center gap-x-3 border-b border-[#ECEEF1] bg-[#F6F7F9] px-5 text-xs font-semibold text-[#6B7280]",
+              COLS,
+            )}
+          >
+            <span>등급</span>
+            <span>이름 · 연락처</span>
+            <span>연령 · 지역</span>
+            <span>취업상태</span>
+            <span>추천 직업</span>
+            <span>제안 과정 · 상담 각도</span>
+            <span>고용보험</span>
+            <span>소득</span>
+            <span>훈련의향</span>
+            <span className="text-center">마케팅</span>
+          </div>
+          {rows.map((l) => {
+            const g = GRADE[l.priority];
+            const ar = [l.ageLabel, l.regionLabel].filter(Boolean).join(" · ");
+            return (
+              <div
+                key={l.userId}
+                {...rowOpen(`/admin/users/${l.userId}`)}
+                className={cn(
+                  "grid min-h-[60px] cursor-pointer items-center gap-x-3 border-b border-[#F0F1F4] px-5 py-2 text-[13.5px] text-[#2B2F36] last:border-b-0 hover:bg-[#F5F8FF] focus-visible:bg-[#F5F8FF] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1F5EFF]",
+                  COLS,
+                )}
+              >
+                <span className={cn("justify-self-start rounded-md px-2 py-[3px] text-xs font-semibold whitespace-nowrap", g.cls)}>
+                  {g.label}
+                </span>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="flex items-center gap-1.5 font-semibold text-[#191C22]">
+                    <span className="truncate">{l.name}</span>
+                    {l.dupPhone && (
+                      <span
+                        title="같은 번호로 가입한 회원이 더 있어요"
+                        className="flex-none rounded bg-[#FFF1E6] px-[5px] py-px text-[10.5px] font-semibold text-[#C2410C]"
+                      >
+                        중복
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-xs text-[#6B7280] tabular-nums">{l.phone ? formatPhone(l.phone) : "번호 없음"}</span>
+                </span>
+                <span className="truncate">{ar || <Empty />}</span>
+                <span className="truncate">{l.employmentLabel || <Empty />}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  {l.jobName ? <span className="truncate">{l.jobName}</span> : <Empty />}
+                  {l.jobScore != null && (
+                    <span className="flex-none rounded-[5px] bg-[#EEF2FF] px-1.5 py-0.5 text-[11.5px] font-semibold text-[#3B5BDB]">
+                      {l.jobScore}점
+                    </span>
+                  )}
+                </span>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  {l.proposedCourse && <span className="truncate font-semibold text-[#1F5EFF]">{l.proposedCourse}</span>}
+                  {l.salesAngle && (
+                    <span title={l.salesAngle} className="line-clamp-2 text-[12.5px] leading-snug break-keep text-[#4B5260]">
+                      {l.salesAngle}
+                    </span>
+                  )}
+                  {!l.proposedCourse && !l.salesAngle && <Empty />}
+                </span>
+                {diagnosed(l) ? (
+                  <>
+                    <span className={cn(l.insurance === "no" && "font-semibold text-[#C2560C]")}>{INSURANCE[l.insurance!]}</span>
+                    <span className={cn(l.incomeBand === "low" && "font-semibold text-[#C2560C]")}>
+                      {l.incomeBand ? INCOME[l.incomeBand] : <Empty />}
+                    </span>
+                    {l.trainingWillingness ? <TrainingDots value={l.trainingWillingness} /> : <Empty />}
+                  </>
+                ) : (
+                  <span className="col-span-3 text-xs text-[#9AA1AD]">지원금 진단 전</span>
+                )}
+                <span className={cn("justify-self-center", l.marketingConsent ? "text-[#1A9D5C]" : "text-[#C4C8CF]")}>
+                  <span aria-hidden>{l.marketingConsent ? "✓" : "—"}</span>
+                  <span className="sr-only">{l.marketingConsent ? "마케팅 동의" : "마케팅 미동의"}</span>
+                </span>
+              </div>
+            );
+          })}
+          {rows.length === 0 && <div className="p-10 text-center text-[13px] text-[#9AA1AD]">{emptyText}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}

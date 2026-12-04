@@ -13,6 +13,8 @@ import { isAlimtalkConfigured } from "@/lib/alimtalk";
 import { JobAlertTestForm } from "@/features/admin/job-alert-test-form";
 import { formatPhone } from "@/lib/utils/phone";
 import { cn } from "@/lib/utils";
+import { assertAdminPage } from "@/lib/auth/admin-page-guard";
+import { kstDate, kstDateTime, kstToday } from "@/lib/utils/kst-time";
 
 const STATUS_CLASS: Record<string, string> = {
   sent: "bg-emerald-50 text-emerald-700",
@@ -23,9 +25,11 @@ const STATUS_LABEL: Record<string, string> = { sent: "발송", failed: "실패",
 const CHANNEL_LABEL: Record<string, string> = { console: "기록만(알리고 미연결)", aligo_alimtalk: "알림톡", "-": "-" };
 
 export default async function AdminJobAlertsPage() {
+  await assertAdminPage();
   const [subscribers, logs] = await Promise.all([countJobAlertSubscribers(), listRecentJobAlertLogs()]);
-  const today = new Date().toISOString().slice(0, 10);
-  const todayLogs = logs.filter((l) => l.createdAt.startsWith(today));
+  // "오늘"은 한국 날짜 기준(UTC로 자르면 오전 9시 전 발송이 어제로 빠진다).
+  const today = kstToday();
+  const todayLogs = logs.filter((l) => kstDate(l.createdAt) === today);
   const todaySent = todayLogs.filter((l) => l.status === "sent").length;
 
   return (
@@ -76,7 +80,7 @@ export default async function AdminJobAlertsPage() {
                 logs.map((l) => (
                   <TableRow key={l.id} className="text-label-1">
                     <TableCell className="whitespace-nowrap text-slate-500">
-                      {l.createdAt.slice(0, 10)} {l.createdAt.slice(11, 16)}
+                      {kstDateTime(l.createdAt)}
                     </TableCell>
                     <TableCell className="font-semibold text-slate-900">{l.userName}</TableCell>
                     <TableCell className="whitespace-nowrap">{formatPhone(l.phone)}</TableCell>

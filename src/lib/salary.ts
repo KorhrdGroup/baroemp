@@ -12,6 +12,8 @@ const SALARY_TYPE_LABELS: Record<string, string> = {
   annual: "연봉",
 };
 
+const TYPE_PREFIX = /^(시급|일급|주급|월급|연봉)(?=[\s(:·\d]|$)\s*:?\s*/;
+
 /**
  * 카드·상세에 쓰는 급여. 종류와 금액을 갈라 돌려준다.
  * 카드에서 금액만 파랗게 두려면 "시급"과 "10,320원"이 따로 필요하다.
@@ -24,16 +26,20 @@ export function splitSalary(job: Pick<Job, "salaryType" | "salaryText">): {
   typeLabel?: string;
   amount: string;
 } {
-  const text = job.salaryText?.trim();
-  if (!text) return { amount: "급여 협의" };
+  const raw = job.salaryText?.trim();
+  if (!raw) return { amount: "급여 협의" };
+
+  // 일부 출처(사회복지시설 공고 등)는 원문이 "월급 3090000원 이상"처럼 종류로 시작한다.
+  // 그대로 두면 앞에 종류를 또 붙여 "월급 월급 …"이 되므로 원문의 종류를 떼어 내 그 값을 종류로 쓴다.
+  const prefixed = raw.match(TYPE_PREFIX);
+  const text = prefixed ? raw.slice(prefixed[0].length).trim() : raw;
+  const typeLabel = prefixed?.[1] ?? (job.salaryType ? SALARY_TYPE_LABELS[job.salaryType] : undefined);
+  if (!text) return { typeLabel, amount: "급여 협의" };
 
   const [from, to] = text.split("~").map((part) => part.trim());
   const amount = to && from === to ? from : text;
 
-  return {
-    typeLabel: job.salaryType ? SALARY_TYPE_LABELS[job.salaryType] : undefined,
-    amount: withThousands(amount),
-  };
+  return { typeLabel, amount: withThousands(amount) };
 }
 
 /** 한 줄 텍스트가 필요한 곳(상세 정보행 등)에서 쓴다. */

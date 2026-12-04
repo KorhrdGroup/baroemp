@@ -14,7 +14,7 @@ export function percent(part: number, total: number): number {
 }
 
 export function StatsCard({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("rounded-xl bg-white p-5 ring-1 ring-slate-200", className)}>{children}</div>;
+  return <div className={cn("rounded-2xl border border-[#ECEEF1] bg-white p-5", className)}>{children}</div>;
 }
 
 export function CardHead({ title, meta }: { title: string; meta?: string }) {
@@ -61,7 +61,9 @@ export function Bar({ pct, color, className }: { pct: number; color: string; cla
 }
 
 export function EmptyLine({ text = "데이터가 없습니다." }: { text?: string }) {
-  return <p className="py-10 text-center text-label-1 text-slate-400">{text}</p>;
+  return (
+    <p className="rounded-xl border-[1.5px] border-dashed border-[#DDE1E6] p-9 text-center text-[13px] text-[#8B95A1]">{text}</p>
+  );
 }
 
 /** 한 축의 분포. 지역·상태·템플릿처럼 "무엇이 몇 건"이면 전부 이 모양이다. */

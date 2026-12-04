@@ -26,7 +26,7 @@ export interface JobAnalyticsSnapshot {
 }
 
 /**
- * /admin/analytics "채용 지표" 섹션용. 실제 activity_events / user_job_interests / assessment_results를
+ * 관리자 대시보드(/admin)의 채용공고 조회 카드용. 실제 activity_events / user_job_interests / assessment_results를
  * 집계한다 (analytics.service.ts의 나머지 KPI와 달리 Mock 배열이 아닌 실제 Repository/Logger를 사용).
  */
 export async function getJobAnalyticsSnapshot(): Promise<JobAnalyticsSnapshot> {

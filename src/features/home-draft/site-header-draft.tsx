@@ -70,7 +70,7 @@ export function SiteHeaderDraft({ user, look }: { user: SiteHeaderUser | null; l
       창이 아주 넓지 않으면(1400px 미만) 메뉴와 단추가 오른쪽으로 넘쳐 잘리므로, 그 구간에서는 머리글만 확대를 되돌려 원래 크기로 둔다.
       휴대폰도 같다 - 로고와 로그인 단추가 한 줄에 빠듯해 키우면 넘친다. 덕분에 "가 가" 단추가 누른 자리에 그대로 있다.
     */}
-    <header className="z-50 w-full border-b border-border/70 bg-white lg:sticky lg:top-0 max-[1399px]:[zoom:calc(1/var(--screen-scale,1))]">
+    <header className="z-50 w-full border-b border-border/70 bg-white pt-[env(safe-area-inset-top)] lg:sticky lg:top-0 max-[1399px]:[zoom:calc(1/var(--screen-scale,1))]">
       <div className={cn("mx-auto flex h-16 max-w-7xl items-center gap-6 px-4.5 lg:gap-4 lg:px-6 xl:gap-8 xl:px-8", d3 ? "lg:h-20" : "lg:h-[72px]")}>
         <Link href="/" aria-label={siteConfig.name} className="flex shrink-0 items-center">
           {/* 같은 그림 한 장이라 두 번 그려도 요청은 하나다. 좁은 화면에서는 한 단계 작게. */}
@@ -262,7 +262,7 @@ function SearchPanel({ open, onClose }: { open: boolean; onClose: () => void }) 
         aria-modal="true"
         aria-label="일자리 검색"
         className={cn(
-          "absolute inset-x-0 top-0 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.12)] transition-transform duration-300 ease-out",
+          "absolute inset-x-0 top-0 bg-white pt-[env(safe-area-inset-top)] shadow-[0_8px_24px_rgba(15,23,42,0.12)] transition-transform duration-300 ease-out",
           open ? "translate-y-0" : "-translate-y-full",
         )}
       >
@@ -367,7 +367,7 @@ function MenuPanel({
         aria-modal="true"
         aria-label="메뉴"
         className={cn(
-          "absolute inset-x-0 top-0 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.12)] transition-transform duration-300 ease-out motion-reduce:transition-none",
+          "absolute inset-x-0 top-0 bg-white pt-[env(safe-area-inset-top)] shadow-[0_8px_24px_rgba(15,23,42,0.12)] transition-transform duration-300 ease-out motion-reduce:transition-none",
           open ? "translate-y-0" : "-translate-y-full",
         )}
       >

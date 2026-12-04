@@ -666,3 +666,76 @@
     block-size: auto;
   }
 }
+
+/*
+ * 앱 시작 화면 (src/features/app-shell/app-launch.tsx). 앱 안에서 이번 실행에 처음일 때만
+ * <html class="app-launch"> 가 붙어 보인다. 웹 브라우저에서는 늘 숨김.
+ */
+.app-launch-splash {
+  display: none;
+}
+html.app-launch .app-launch-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  animation: splash-out 400ms ease-in 1100ms forwards;
+}
+/* 띠는 옆으로 흐르며 나타난 뒤, 끝없이 천천히 오간다. */
+html.app-launch .app-launch-splash .splash-wave {
+  animation:
+    splash-wave 900ms ease-out both,
+    splash-drift 3200ms ease-in-out 900ms infinite alternate;
+}
+@keyframes splash-wave {
+  from { opacity: 0; transform: translateX(-6%) scale(1.15); }
+  to { opacity: 0.85; transform: translateX(0) scale(1.15); }
+}
+@keyframes splash-drift {
+  from { transform: translateX(0) scale(1.15); }
+  to { transform: translateX(5%) scale(1.15); }
+}
+@keyframes splash-out {
+  to { opacity: 0; visibility: hidden; }
+}
+/* 첫 설치: 온보딩이 깨어나기 전까지 홈이 비치지 않게 흰 덮개(온보딩 z-200 아래, 스플래시 z-300 아래). */
+.app-onboard-cover {
+  display: none;
+}
+html.app-onboard .app-onboard-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 190;
+  display: block;
+  background: #fff;
+  /* 안전장치: 스크립트가 깨어나지 못해 온보딩이 끝내 안 뜨면, 흰 덮개에 갇히지 않게 8초 뒤 스스로 걷힌다. */
+  animation: onboard-cover-out 0s linear 8s forwards;
+}
+@keyframes onboard-cover-out {
+  to { visibility: hidden; }
+}
+.onboard-slide {
+  animation: onboard-in 350ms ease-out both;
+}
+.onboard-slide.onboard-back {
+  animation-name: onboard-in-back;
+}
+@keyframes onboard-in-back {
+  from { opacity: 0; transform: translateX(-24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes onboard-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.app-launch .app-launch-splash .splash-wave,
+  .onboard-slide {
+    animation: none !important;
+    opacity: 1;
+  }
+}

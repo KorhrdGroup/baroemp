@@ -11,6 +11,7 @@ import { promoteAssessmentQualifications } from "@/services/career-profile-merge
 import { sanitizeNextPath } from "@/lib/auth/redirect";
 import { normalizePhone, isValidKoreanPhone } from "@/lib/utils/phone";
 import type { DesiredStartTiming, EmploymentStatus, Region, WorkType } from "@/types";
+import { syncOneTimePoints } from "@/services/points.service";
 
 export interface OnboardingProfileInput {
   next: string;
@@ -107,6 +108,8 @@ export async function saveOnboardingProfileAction(
   });
 
   await recalculateLeadScore(user.id);
+  // 교육포인트: 희망조건 입력(1회, 값이 하나라도 있을 때).
+  await syncOneTimePoints(user.id);
   revalidatePath("/mypage");
   redirect(next);
 }

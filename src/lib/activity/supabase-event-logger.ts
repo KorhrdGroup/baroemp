@@ -1,4 +1,6 @@
+import { headers } from "next/headers";
 import type { ActivityEvent, ActivityEventInput } from "@/types";
+import { eventSourceFromUserAgent, type EventSource } from "./ui-event-source";
 import type { ActivityEventLogger } from "./event-logger";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { throwDataSourceError } from "@/lib/data/errors";
@@ -14,6 +16,7 @@ function mapRow(row: Record<string, unknown>): ActivityEvent {
     entityId: (row.entity_id as string | null) ?? undefined,
     metadata: (row.metadata as Record<string, unknown> | undefined) ?? undefined,
     occurredAt: String(row.occurred_at),
+    source: (row.source as string | null) ?? undefined,
   };
 }
 
@@ -26,6 +29,18 @@ function mapRow(row: Record<string, unknown>): ActivityEvent {
  * 환경에서 사실상 항상 빈 배열을 반환했다. 이번 수정으로 insert/조회 모두 실제 DB를 사용하고,
  * 에러는 DataSourceError로 던진다.
  */
+/**
+ * 이 기록이 어디서 왔는지(웹 · 아이폰 앱 · 안드로이드 앱). 기록은 모두 서버에서 쓰므로 그 요청의 User-Agent 로 나눈다.
+ * 요청 밖(크론 · 스크립트)에서 쓴 기록은 "server".
+ */
+async function resolveEventSource(): Promise<EventSource | "server"> {
+  try {
+    return eventSourceFromUserAgent((await headers()).get("user-agent"));
+  } catch {
+    return "server";
+  }
+}
+
 export function createSupabaseActivityEventLogger(): ActivityEventLogger | null {
   const client = createAdminSupabaseClient();
   if (!client) return null;
@@ -43,7 +58,7 @@ export function createSupabaseActivityEventLogger(): ActivityEventLogger | null 
           entity_type: input.entityType ?? null,
           entity_id: input.entityId ?? null,
           metadata: input.metadata ?? {},
-          source: "web",
+          source: await resolveEventSource(),
           occurred_at: occurredAt,
         })
         .select("*")
@@ -82,6 +97,13 @@ export function createSupabaseActivityEventLogger(): ActivityEventLogger | null 
     },
 
     async linkAnonymousToUser(anonymousId: string, userId: string): Promise<number> {
+      // 화면 · 누름 기록(ui_events)도 같은 회원으로 이어 붙인다. 실패해도 주된 기록 연결은 계속한다.
+      await client
+        .from("ui_events")
+        .update({ user_id: userId, anonymous_id: null })
+        .eq("anonymous_id", anonymousId)
+        .is("user_id", null)
+        .then(() => undefined, () => undefined);
       const { data, error } = await client
         .from("activity_events")
         .update({ user_id: userId, anonymous_id: null })

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { sanitizeNextPath } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/session";
 import { LoginView } from "@/features/auth/login-view";
+import { isSocialProviderConfigured } from "@/lib/auth/social-oauth";
 
 export const metadata: Metadata = { title: "로그인 | 한평생 바로취업" };
 
@@ -21,10 +22,11 @@ export default async function LoginPage({
   const user = await getCurrentUser();
   if (user) redirect(next);
 
-  return <LoginView next={next} notice={notice} />;
+  // 애플 키가 서버에 없으면 버튼을 숨긴다. 눌렀다가 "준비 중"을 보는 것보다 낫고, 앱 심사에서도 "안 되는 버튼"으로 보이지 않는다.
+  return <LoginView next={next} notice={notice} appleEnabled={isSocialProviderConfigured("apple")} />;
 }
 
-const PROVIDER_LABELS: Record<string, string> = { kakao: "카카오", naver: "네이버" };
+const PROVIDER_LABELS: Record<string, string> = { kakao: "카카오", naver: "네이버", apple: "Apple" };
 
 /**
  * 소셜 로그인 콜백이 붙여 보낸 error 를 사람 말로 바꾼다.
@@ -34,7 +36,8 @@ const PROVIDER_LABELS: Record<string, string> = { kakao: "카카오", naver: "�
 function describeLoginError(error?: string, provider?: string, reason?: string): string | null {
   if (!error) return null;
   const who = PROVIDER_LABELS[provider ?? ""] ?? "소셜";
-  const code = reason && reason !== "token" && reason !== "profile" ? ` (오류 코드 ${reason})` : "";
+  // token · profile · exception 은 우리 쪽 구분값이라 회원에게 "오류 코드"로 보일 만한 것이 아니다.
+  const code = reason && !["token", "profile", "exception"].includes(reason) ? ` (오류 코드 ${reason})` : "";
   switch (error) {
     case "social_cancelled":
       return `${who} 로그인을 취소하셨어요. 다시 시도하시려면 아래 버튼을 눌러 주세요.`;

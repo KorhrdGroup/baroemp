@@ -1,158 +1,199 @@
-import { cn } from "@/lib/utils";
-import {
-  Bar,
-  CardHead,
-  CountBreakdown,
-  EmptyLine,
-  Stat,
-  StatsCard,
-} from "./stats-primitives";
 import type { JobStats } from "@/services/service-stats.service";
+import { EmptyLine } from "./stats-primitives";
+import { C, Card, Insight, Legend, RankNo, StackBar, fmt, paletteAt, paletteText, pct, topWithOther } from "./stats/ui/kit";
 
 /**
- * 통계 > 채용공고 화면.
+ * 통계 > 서비스별 > 채용공고.
  *
- * 공고는 며칠이면 마감돼 사라진다. 그래서 이 탭은 기간 선택을 따르지 않고 항상 최근 7일만 본다 -
+ * 공고는 며칠이면 마감돼 사라진다. 그래서 이 화면은 기간 선택을 따르지 않고 항상 최근 7일만 본다 -
  * 90일치를 섞으면 이미 지원할 수 없는 공고가 순위 위를 차지한다.
  */
 
-function JobRanking({ rows, windowDays, viewedCount }: {
-  rows: JobStats["topJobs"];
-  windowDays: number;
-  viewedCount: number;
-}) {
-  const max = Math.max(...rows.map((r) => r.uniqueViewers), 1);
-
+/** 많이 본 지역: 1위는 큰 칸, 2위는 중간 칸, 나머지는 작은 칸 */
+function RegionTiles({ rows }: { rows: { label: string; count: number }[] }) {
+  const total = rows.reduce((s, r) => s + r.count, 0);
+  if (rows.length === 0 || total === 0) return <EmptyLine text="이 기간 본 공고가 없어요." />;
+  const [first, second, ...rest] = rows;
+  const small = rest.slice(0, 6);
   return (
-    <StatsCard className="xl:col-span-2">
-      <CardHead
-        title={`많이 본 공고 TOP ${rows.length}`}
-        meta={`최근 ${windowDays}일 · 조회된 공고 ${viewedCount}건 중`}
-      />
-      {rows.length === 0 ? (
-        <EmptyLine text="이 기간에 열린 공고가 없습니다." />
-      ) : (
-        <>
-          <div className="mt-3 hidden items-center gap-3 px-1 pb-1.5 text-label-2 text-slate-400 sm:flex">
-            <span className="w-5" />
-            <span className="flex-1">공고</span>
-            <span className="w-16 text-right">순방문자</span>
-            <span className="w-14 text-right">조회수</span>
-            <span className="w-16 text-right">1인당</span>
-            <span className="w-14 text-right">지원</span>
-            <span className="w-[90px]" />
+    <div className="flex h-[196px] gap-1.5">
+      <div className="flex flex-[7] flex-col justify-between rounded-xl p-4 text-white" style={{ background: C.blueD }}>
+        <span className="text-base font-bold">{first.label}</span>
+        <span className="text-[28px] font-bold">
+          {pct(first.count, total)}
+          <span className="text-[13px]">%</span>
+          <span className="text-xs font-medium opacity-80"> · {fmt(first.count)}명</span>
+        </span>
+      </div>
+      {second && (
+        <div className="flex flex-[6] flex-col gap-1.5">
+          <div
+            className="flex flex-[2] items-end justify-between rounded-xl px-3.5 py-3 text-white"
+            style={{ background: C.blueM }}
+          >
+            <span className="text-sm font-bold">{second.label}</span>
+            <span className="text-[13px] font-semibold">
+              {fmt(second.count)} · {pct(second.count, total)}%
+            </span>
           </div>
-          <ul>
-            {rows.map((row, i) => (
-              <li
-                key={row.jobId}
-                className={cn(
-                  "flex flex-wrap items-center gap-3 py-2",
-                  i !== rows.length - 1 && "border-b border-slate-100",
-                )}
-              >
-                <span
-                  className={cn(
-                    "w-5 shrink-0 text-label-2 font-bold",
-                    i === 0 ? "text-brand-blue-600" : "text-slate-400",
-                  )}
+          {small.length > 0 && (
+            <div className="grid flex-[2] grid-cols-2 gap-1.5">
+              {small.map((r) => (
+                <div
+                  key={r.label}
+                  className="flex items-end justify-between rounded-[10px] px-3 py-2.5 text-[13px] text-[#1E3A8A]"
+                  style={{ background: C.blueXL }}
                 >
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span
-                    title={row.title}
-                    className={cn(
-                      "block truncate text-label-1",
-                      i === 0 ? "font-medium text-slate-900" : "text-slate-700",
-                    )}
-                  >
-                    {row.title}
-                    {/* 마감된 공고가 위에 올라오면 왜 지원이 안 붙었는지가 설명된다. */}
-                    {!row.isActive && (
-                      <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-label-2 text-slate-500">
-                        마감
-                      </span>
-                    )}
+                  <b className="truncate">{r.label}</b>
+                  <span className="shrink-0 text-[11px]">
+                    {fmt(r.count)} · {pct(r.count, total)}%
                   </span>
-                  <span className="mt-0.5 block truncate text-label-2 text-slate-400">
-                    {row.companyName} · {row.jobCategory || "직종 미분류"} · {row.region || "지역 미상"}
-                  </span>
-                </span>
-                <span className="w-16 shrink-0 text-right text-label-1 font-bold text-slate-900">
-                  {row.uniqueViewers}
-                </span>
-                <span className="w-14 shrink-0 text-right text-label-1 text-slate-500">{row.viewCount}</span>
-                {/* 1인당 조회가 1을 크게 넘으면 다시 열어본 공고 - "유심히 본"에 가장 가까운 값이다. */}
-                <span
-                  className={cn(
-                    "w-16 shrink-0 text-right text-label-1",
-                    row.viewsPerViewer >= 2 ? "font-bold text-brand-blue-600" : "text-slate-500",
-                  )}
-                >
-                  {row.viewsPerViewer}회
-                </span>
-                <span
-                  className={cn(
-                    "w-14 shrink-0 text-right text-label-1",
-                    row.applyClickCount > 0 ? "font-bold text-emerald-600" : "text-slate-300",
-                  )}
-                >
-                  {row.applyClickCount}
-                </span>
-                <Bar
-                  pct={(row.uniqueViewers / max) * 100}
-                  color={i === 0 ? "#1d4ed8" : "#93b4f0"}
-                  className="w-[90px] shrink-0"
-                />
-              </li>
-            ))}
-          </ul>
-        </>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
-    </StatsCard>
+    </div>
   );
 }
 
 export function JobStatsView({ data }: { data: JobStats }) {
-  const applyRate =
-    data.totalUniqueViewers > 0
-      ? Math.round((data.totalApplyClicks / data.totalUniqueViewers) * 1000) / 10
-      : 0;
+  const perViewer = data.totalUniqueViewers > 0 ? Math.round((data.totalViews / data.totalUniqueViewers) * 10) / 10 : 0;
+  const top = data.topJobs[0];
+  const maxViews = Math.max(1, ...data.topJobs.map((r) => r.viewCount));
+  // 6번째 직종부터는 "기타"로 묶는다(색이 모자라 빈 칸처럼 보이지 않게).
+  const cats = topWithOther(data.byCategory.map((r) => ({ label: r.key, count: r.uniqueViewers })));
+  const catTotal = cats.reduce((s, r) => s + r.count, 0);
+  const regions = data.byRegion.map((r) => ({ label: r.key, count: r.uniqueViewers }));
+  const window = `최근 ${data.windowDays}일`;
+
+  const tiles = [
+    ["조회된 공고", data.viewedJobCount, "건", "상세를 연 공고"],
+    // 공고마다 순방문자를 세어 더한 값이라, 공고 5개를 본 1명은 5로 잡힌다.
+    ["공고별 순방문자 합", data.totalUniqueViewers, "명", "한 공고 안에서만 같은 사람을 한 번으로"],
+    ["총 조회", data.totalViews, "회", `공고 하나당 한 사람이 평균 ${perViewer}회`],
+    ["지원 버튼 클릭", data.totalApplyClicks, "번", "누른 횟수 · 한 사람이 여러 번 누르면 여러 번"],
+  ] as const;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat
-          label="조회된 공고"
-          value={String(data.viewedJobCount)}
-          unit="건"
-          caption={`최근 ${data.windowDays}일 · 상세를 연 공고만`}
-        />
-        <Stat label="순방문자" value={String(data.totalUniqueViewers)} unit="명" caption="같은 사람은 한 번만" />
-        <Stat label="총 조회" value={String(data.totalViews)} unit="회" />
-        <Stat
-          label="지원 클릭"
-          value={String(data.totalApplyClicks)}
-          unit="건"
-          caption={`순방문자 대비 ${applyRate}%`}
-        />
-      </div>
+    <div className="flex flex-col gap-5">
+      <Card title="공고 → 지원까지" desc={`${window} · 상세를 연 공고만`}>
+        <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]">
+          {tiles.map(([label, n, unit, note], i) => {
+            const hl = i === tiles.length - 1;
+            return (
+              <div key={label} className="flex flex-col gap-1 rounded-xl p-4" style={{ background: hl ? C.blue : C.panel }}>
+                <span className="text-xs" style={{ color: hl ? "rgba(255,255,255,.85)" : C.muted }}>
+                  {label}
+                </span>
+                <span className="text-[30px] font-bold tracking-tight" style={{ color: hl ? "#fff" : C.ink }}>
+                  {n.toLocaleString("ko-KR")}
+                  <span className="text-[13px] font-medium"> {unit}</span>
+                </span>
+                <span className="text-[11px]" style={{ color: hl ? "rgba(255,255,255,.85)" : C.muted }}>
+                  {note}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        {data.totalUniqueViewers > 0 && (
+          <Insight>
+            공고별 순방문자 합 {fmt(data.totalUniqueViewers)}명 · 지원 버튼 클릭 <b>{fmt(data.totalApplyClicks)}번</b>이 있었어요.
+            {top && top.viewsPerViewer >= 2 && (
+              <>
+                {" "}
+                1위 공고는 한 사람이 평균 <b>{top.viewsPerViewer}번</b> 다시 봤어요 — 망설이는 신호일 수 있어요.
+              </>
+            )}
+          </Insight>
+        )}
+      </Card>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <JobRanking rows={data.topJobs} windowDays={data.windowDays} viewedCount={data.viewedJobCount} />
-        <CountBreakdown
-          title="많이 본 직종"
-          meta={`최근 ${data.windowDays}일`}
-          rows={data.byCategory.map((r) => ({ label: r.key, count: r.uniqueViewers }))}
-          unit="명"
-        />
-        <CountBreakdown
-          title="많이 본 지역"
-          meta={`최근 ${data.windowDays}일`}
-          rows={data.byRegion.map((r) => ({ label: r.key, count: r.uniqueViewers }))}
-          unit="명"
-        />
+      <Card title={`많이 본 공고 TOP ${data.topJobs.length}`} meta={`${window} · 조회된 공고 ${fmt(data.viewedJobCount)}건 중`}>
+        {data.topJobs.length === 0 ? (
+          <EmptyLine text="이 기간에 열린 공고가 없어요." />
+        ) : (
+          <div className="flex flex-col">
+            <div className="grid grid-cols-[28px_minmax(0,1.3fr)_minmax(0,1fr)_56px] gap-3.5 pb-1.5 text-[11px] text-[#8B95A1]">
+              <span />
+              <span>공고</span>
+              <span>조회수 · 순방문자</span>
+              <span className="text-right">지원</span>
+            </div>
+            {data.topJobs.map((row, i) => (
+              <div
+                key={row.jobId}
+                className="grid grid-cols-[28px_minmax(0,1.3fr)_minmax(0,1fr)_56px] items-center gap-3.5 border-t border-[#F2F4F6] py-2.5"
+              >
+                <RankNo i={i} />
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span title={row.title} className="truncate text-sm font-semibold text-[#191F28]">
+                    {row.title}
+                    {/* 마감된 공고가 위에 올라오면 왜 지원이 안 붙었는지가 설명된다. */}
+                    {!row.isActive && (
+                      <span className="ml-1.5 rounded bg-[#F2F4F6] px-1.5 py-0.5 text-[11px] font-medium text-[#6B7684]">마감</span>
+                    )}
+                  </span>
+                  <span className="truncate text-xs text-[#8B95A1]">
+                    {row.companyName} · {row.jobCategory || "직종 미분류"} · {row.region || "지역 미상"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="h-2.5 flex-1 rounded-[5px] bg-[#F2F4F6]">
+                    <div
+                      className="h-full rounded-[5px]"
+                      style={{
+                        width: `${(row.viewCount / maxViews) * 100}%`,
+                        minWidth: 4,
+                        background: i === 0 ? C.blueD : row.viewsPerViewer >= 2 ? C.blueM : C.blueL,
+                      }}
+                    />
+                  </div>
+                  <span className="w-[72px] text-right text-[13px] tabular-nums">
+                    <b style={{ color: row.viewsPerViewer >= 2 ? C.blue : C.sub }}>{fmt(row.viewCount)}회</b>
+                    <span className="text-[11px] text-[#8B95A1]"> · {fmt(row.uniqueViewers)}명</span>
+                  </span>
+                </div>
+                <div className="flex justify-end">
+                  <span
+                    className="rounded-xl px-2 py-1 text-[11px] font-bold"
+                    style={{
+                      background: row.applyClickCount ? C.greenBg : "transparent",
+                      color: row.applyClickCount ? C.green : "#C9CFD8",
+                    }}
+                  >
+                    {row.applyClickCount ? `지원 ${fmt(row.applyClickCount)}` : "—"}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <div className="grid items-start gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))]">
+        <Card title="많이 본 직종" meta={`${window} · 직종별 순방문자 합`}>
+          {catTotal === 0 ? (
+            <EmptyLine text="이 기간 본 공고가 없어요." />
+          ) : (
+            <>
+              <StackBar
+                parts={cats.map((r, i) => ({
+                  n: r.count,
+                  bg: paletteAt(i),
+                  fg: paletteText(i),
+                  label: r.count / catTotal >= 0.12 ? `${pct(r.count, catTotal)}%` : "",
+                }))}
+              />
+              <Legend items={cats.map((r, i) => ({ name: r.label, n: r.count, bg: paletteAt(i), share: `${pct(r.count, catTotal)}%` }))} />
+            </>
+          )}
+        </Card>
+        <Card title="많이 본 지역" meta={`${window} · 지역별 순방문자 합`}>
+          <RegionTiles rows={regions} />
+        </Card>
       </div>
     </div>
   );

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "930313105509",
+    "project_id": "baro-job",
+    "storage_bucket": "baro-job.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:930313105509:android:cda5f38b31741b8446168c",
+        "android_client_info": {
+          "package_name": "kr.co.job24.baro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA9la87dsb4dWMSOUTNCVAvB-QXGbmlmOI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

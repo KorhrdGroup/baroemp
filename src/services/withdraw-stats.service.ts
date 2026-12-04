@@ -1,4 +1,5 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { kstMidnightDaysAgo } from "@/lib/utils/kst-time";
 
 /**
  * 통계 > 회원 구성 탭의 "탈퇴 사유".
@@ -39,9 +40,8 @@ export async function getWithdrawStats(days: number): Promise<WithdrawStats> {
   const client = createAdminSupabaseClient();
   if (!client) return { ...EMPTY, error: "Supabase 관리자 키가 설정되지 않았습니다." };
 
-  const since = new Date();
-  since.setDate(since.getDate() - (days - 1));
-  since.setHours(0, 0, 0, 0);
+  // 다른 통계 칸과 같게 한국 자정부터 센다(서버는 UTC).
+  const since = kstMidnightDaysAgo(days - 1);
 
   const { data, error } = await client
     .from("activity_events")

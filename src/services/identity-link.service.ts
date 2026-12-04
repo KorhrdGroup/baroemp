@@ -125,6 +125,22 @@ export async function linkAnonymousCareerDataToUser(
     }
   }
 
+  /*
+   * 비회원으로 남긴 상담 신청도 회원 것으로 옮긴다. 그래야 탈퇴할 때 신청서(이름 · 연락처)도 함께 지워진다
+   * (consultation_requests.user_id → profiles ON DELETE CASCADE). 보조 기능이라 실패해도 링크는 유지한다.
+   */
+  if (isSupabaseMode()) {
+    const admin = createAdminSupabaseClient();
+    if (admin) {
+      const { error } = await admin
+        .from("consultation_requests")
+        .update({ user_id: userId })
+        .eq("anonymous_id", anonymousId)
+        .is("user_id", null);
+      if (error) console.error("[linkAnonymousCareerDataToUser] 상담 신청 연결 실패:", error);
+    }
+  }
+
   await activityEventLogger.log({
     userId,
     eventType: "anonymous_identity_linked",

@@ -1,6 +1,7 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { throwDataSourceError } from "@/lib/data/errors";
 import { isSupabaseMode } from "@/lib/data/mode";
+import { NOT_AI_TEST_RESULT } from "@/lib/assessment/ai-test";
 
 export interface AuthAnalyticsSnapshot {
   /** 전체 가입 회원 수 (profiles 전체) */
@@ -56,14 +57,16 @@ function daysAgoIso(days: number): string {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 }
 
-function countDistinctUserIdsFromRows(table: string, rows: unknown, error: unknown): number {
+function countDistinctUserIdsFromRows(table: string, rows: unknown, error: unknown, exclude?: Set<string>): number {
   if (error) throwDataSourceError(`authAnalytics.${table}`, error);
   const list = (rows ?? []) as Array<{ user_id: string }>;
-  return new Set(list.map((r) => String(r.user_id))).size;
+  const ids = new Set(list.map((r) => String(r.user_id)));
+  if (exclude) for (const id of exclude) ids.delete(id);
+  return ids.size;
 }
 
 /**
- * STEP 6 [30] /admin/analytics Auth 관련 지표.
+ * 관리자 대시보드(/admin)의 회원 · 가입 · 활성 카드용.
  *
  * 회원가입/로그인/활성회원/신규회원 수와 Member-first Funnel(방문→가입→직업진단→채용조회→지원금진단)을
  * 실제 Supabase 데이터(profiles, activity_events, assessment 관련 테이블, support_assessment_sessions, user_acquisition)로 집계한다.
@@ -91,9 +94,10 @@ export async function getAuthAnalyticsSnapshot(): Promise<AuthAnalyticsSnapshot>
     signupCompleted30dRes,
     acquisitionRes,
   ] = await Promise.all([
-    client.from("profiles").select("id", { count: "exact", head: true }),
-    client.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", since7d),
-    client.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", since30d),
+    // 회원 수 · 신규 · 활성은 일반 회원(USER)만 센다. 관리자 · 직원이 사이트를 둘러봐도 활성회원으로 잡히지 않게(12-04).
+    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER"),
+    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER").gte("created_at", since7d),
+    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER").gte("created_at", since30d),
     client
       .from("activity_events")
       .select("id", { count: "exact", head: true })
@@ -104,8 +108,8 @@ export async function getAuthAnalyticsSnapshot(): Promise<AuthAnalyticsSnapshot>
       .select("id", { count: "exact", head: true })
       .eq("event_type", "login_completed")
       .gte("occurred_at", since30d),
-    client.from("profiles").select("id", { count: "exact", head: true }).gte("last_active_at", since7d),
-    client.from("profiles").select("id", { count: "exact", head: true }).gte("last_active_at", since30d),
+    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER").gte("last_active_at", since7d),
+    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER").gte("last_active_at", since30d),
     client
       .from("activity_events")
       .select("id", { count: "exact", head: true })
@@ -128,10 +132,12 @@ export async function getAuthAnalyticsSnapshot(): Promise<AuthAnalyticsSnapshot>
     if (res.error) throwDataSourceError(`getAuthAnalyticsSnapshot.${label}`, res.error);
   }
 
-  const [assessmentSessionsRes, assessmentResultsRes, jobInterestsRes, supportSessionsRes, supportCompletedRes] =
+  const [staffRes, assessmentSessionsRes, assessmentResultsRes, jobInterestsRes, supportSessionsRes, supportCompletedRes] =
     await Promise.all([
+      // 관리자 · 직원(USER 가 아닌 계정)은 진단 · 조회 수에서도 뺀다(위 회원 · 활성 카드와 같은 기준).
+      client.from("profiles").select("id").neq("role", "USER"),
       client.from("assessment_sessions").select("user_id").not("user_id", "is", null),
-      client.from("assessment_results").select("user_id").not("user_id", "is", null),
+      client.from("assessment_results").select("user_id").not("user_id", "is", null).or(NOT_AI_TEST_RESULT),
       client.from("user_job_interests").select("user_id").not("user_id", "is", null),
       client.from("support_assessment_sessions").select("user_id").not("user_id", "is", null),
       client
@@ -141,26 +147,32 @@ export async function getAuthAnalyticsSnapshot(): Promise<AuthAnalyticsSnapshot>
         .not("user_id", "is", null),
     ]);
 
+  if (staffRes.error) throwDataSourceError("authAnalytics.staff", staffRes.error);
+  const staff = new Set((staffRes.data ?? []).map((r) => String((r as { id: string }).id)));
   const assessmentStarted = countDistinctUserIdsFromRows(
     "assessment_sessions",
     assessmentSessionsRes.data,
     assessmentSessionsRes.error,
+    staff,
   );
   const assessmentCompleted = countDistinctUserIdsFromRows(
     "assessment_results",
     assessmentResultsRes.data,
     assessmentResultsRes.error,
+    staff,
   );
-  const jobViewed = countDistinctUserIdsFromRows("user_job_interests", jobInterestsRes.data, jobInterestsRes.error);
+  const jobViewed = countDistinctUserIdsFromRows("user_job_interests", jobInterestsRes.data, jobInterestsRes.error, staff);
   const supportStarted = countDistinctUserIdsFromRows(
     "support_assessment_sessions",
     supportSessionsRes.data,
     supportSessionsRes.error,
+    staff,
   );
   const supportCompleted = countDistinctUserIdsFromRows(
     "support_assessment_sessions.completed",
     supportCompletedRes.data,
     supportCompletedRes.error,
+    staff,
   );
 
   const utmSourceCounts = new Map<string, number>();

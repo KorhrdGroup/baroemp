@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { BellRing, Megaphone, X } from "lucide-react";
+import { Megaphone, MessageCircle, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { JobAlertSettingsForm, jobAlertSummary } from "./job-alert-settings-form";
@@ -11,6 +11,7 @@ import type { JobAlertSettings } from "@/services/job-alert.service";
 
 /**
  * 마이페이지 "알림" 카드. 세 줄 모두 스위치 - 누르면 바로 저장한다.
+ * 공고 알림은 앱 푸시("휴대폰 알림", AppPushSetting)와 헷갈리지 않게 이름에 카카오톡을 붙이고 말풍선 아이콘을 쓴다.
  * 맨 위 "알림 모두 받기"로 두 칸(카카오톡 공고 알림 · 교육 과정 · 이벤트 소식(광고))을 한 번에 켜도록 이끈다.
  * - 공고 알림을 켤 때 희망 조건 지역(또는 저장된 지역)이 있으면 바로 켜고, 없으면 조건 고르는 팝업(JobAlertSettingsForm)을 연다.
  *   "모두 받기"도 같다 - 지역이 없으면 소식 동의만 저장하고 팝업을 연다.
@@ -106,7 +107,7 @@ export function JobAlertPanel({
       {/* 카카오톡 공고 알림 */}
       <div className="flex items-center gap-4 p-5 sm:px-7 sm:py-6">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
-          <BellRing className="size-5" />
+          <MessageCircle className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
           <p id="alert-job" className="text-body-1 font-semibold text-slate-900">

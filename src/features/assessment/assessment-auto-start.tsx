@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
 import { startAssessmentSessionAction } from "./assessment-actions";
+import { USE_LEGACY_ASSESSMENT } from "./start-assessment-button";
 
 /**
  * /assessment?start=1 로 들어오면 소개 화면을 건너뛰고 바로 검사를 시작한다.
@@ -27,6 +28,11 @@ export function AssessmentAutoStart() {
 
     (async () => {
       try {
+        if (!USE_LEGACY_ASSESSMENT) {
+          // 2026-12-02: 새 직업진단(/assessment/ai)으로 바로 보낸다.
+          router.replace("/assessment/ai");
+          return;
+        }
         const anonymousId = getOrCreateAnonymousId();
         const { sessionId } = await startAssessmentSessionAction({ anonymousId: anonymousId || undefined });
         router.replace(`/assessment/${sessionId}`);

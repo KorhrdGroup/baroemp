@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { formatPhoneInput } from "@/lib/utils/phone";
 import { sendPhoneCodeAction, verifyPhoneCodeAction } from "./phone-verification-actions";
 import type { PhoneVerificationPurpose } from "@/types";
+import { isNativeLoginAvailable, loginWithNative, type NativeLoginProvider } from "@/features/app-shell/app-native-login";
 
 /* 인증 화면 공통 UI. 모바일: 카드가 화면 폭에 맞춰 늘어나고 좌우 여백만 유지 */
 
@@ -197,14 +198,106 @@ export function PrimaryButton({
   );
 }
 
-export function SocialButtons({ next }: { next?: string }) {
+/**
+ * 앱 안이면 카카오톡 · 네이버 앱으로 바로 로그인한다(다른 앱들처럼 "동의" 한 번). 웹 브라우저이거나 그 로그인이 든
+ * 앱 빌드가 아니면 onClick 이 아무것도 하지 않아 링크(웹 로그인)가 그대로 열린다.
+ */
+function useNativeLogin(provider: NativeLoginProvider, q: string) {
+  const [busy, setBusy] = React.useState(false);
+  // 토큰을 받아 서버 확인 중이면 true. 이때는 아래 타이머가 단추를 풀지 않는다(두 번 로그인 방지).
+  const serverStep = React.useRef(false);
+  // 누를 때마다 번호를 올린다. 잠금이 타이머로 풀린 뒤 늦게 돌아온 이전 요청의 실패 · 대체 결과는 무시한다.
+  const attempt = React.useRef(0);
+
+  /*
+    카카오톡 · 네이버 앱으로 넘어갔다가 "동의"도 "취소"도 없이 그냥 돌아오면 SDK 가 결과를 주지 않을 수 있다.
+    그러면 버튼이 계속 잠기므로, 화면으로 돌아오고 2초가 지나도 결과가 없으면 잠금을 푼다.
+  */
+  React.useEffect(() => {
+    if (!busy) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!serverStep.current) {
+          attempt.current += 1;
+          setBusy(false);
+        }
+      }, 2000);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      clearTimeout(timer);
+    };
+  }, [busy]);
+
+  const onClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!isNativeLoginAvailable(provider)) return;
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    serverStep.current = false;
+    const mine = ++attempt.current;
+    void loginWithNative(provider, () => {
+      serverStep.current = true;
+    }).then((outcome) => {
+      serverStep.current = false;
+      // 로그인이 실제로 됐으면(세션 쿠키가 생김) 늦게 왔어도 이동한다. 그 밖의 늦은 결과는 버린다.
+      if (outcome.kind === "done") {
+        window.location.assign(outcome.redirect);
+        return;
+      }
+      if (mine !== attempt.current) return;
+      if (outcome.kind === "fallback") {
+        window.location.assign(`/auth/login/${provider}${q}`);
+        return;
+      }
+      setBusy(false);
+      if (outcome.kind === "failed") {
+        window.location.assign(
+          outcome.reason === "signin"
+            ? `/login?error=social_signin_failed&provider=${provider}`
+            : `/login?error=social_profile_failed&provider=${provider}&reason=${encodeURIComponent(outcome.reason)}`,
+        );
+      }
+    });
+  };
+
+  return { busy, onClick };
+}
+
+export function SocialButtons({ next, apple = false }: { next?: string; apple?: boolean }) {
   const q = next ? `?next=${encodeURIComponent(next)}` : "";
+  const kakaoLogin = useNativeLogin("kakao", q);
+  const naverLogin = useNativeLogin("naver", q);
+  const appleLogin = useNativeLogin("apple", q);
+  // 한쪽 로그인이 진행 중이면 다른 쪽 단추도 막는다(둘이 겹쳐 나중 결과로 엉뚱하게 이동하지 않게).
+  const anyBusy = kakaoLogin.busy || naverLogin.busy || appleLogin.busy;
+  const guard =
+    (onClick: (e: React.MouseEvent<HTMLAnchorElement>) => void) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+      if (anyBusy) {
+        e.preventDefault();
+        return;
+      }
+      onClick(e);
+    };
+  const kakao = { busy: kakaoLogin.busy, onClick: guard(kakaoLogin.onClick) };
+  const naver = { busy: naverLogin.busy, onClick: guard(naverLogin.onClick) };
+  const appleBtn = { busy: appleLogin.busy, onClick: guard(appleLogin.onClick) };
+
   return (
     // OAuth 시작은 서버 라우트로 이동하는 전체 페이지 네비게이션이라 <a>가 맞다.
     <div className="mt-4 flex flex-col gap-2">
       <a
         href={`/auth/login/naver${q}`}
-        className="flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#03C75A] text-body-3 font-semibold text-white transition-colors hover:bg-[#02B351]"
+        onClick={naver.onClick}
+        aria-busy={naver.busy}
+        className={cn(
+          "flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#03C75A] text-body-3 font-semibold text-white transition-colors hover:bg-[#02B351]",
+          naver.busy && "pointer-events-none opacity-60",
+        )}
       >
         <svg viewBox="0 0 20 20" aria-hidden="true" className="size-3.5" fill="currentColor">
           <path d="M13.5 10.7 6.2 0H0v20h6.5V9.3L13.8 20H20V0h-6.5z" />
@@ -213,7 +306,12 @@ export function SocialButtons({ next }: { next?: string }) {
       </a>
       <a
         href={`/auth/login/kakao${q}`}
-        className="flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#FEE500] text-body-3 font-semibold text-[#191600] transition-colors hover:bg-[#F2DA00]"
+        onClick={kakao.onClick}
+        aria-busy={kakao.busy}
+        className={cn(
+          "flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#FEE500] text-body-3 font-semibold text-[#191600] transition-colors hover:bg-[#F2DA00]",
+          kakao.busy && "pointer-events-none opacity-60",
+        )}
       >
         {/*
           네이버 N 은 상자를 꽉 채우고 카카오 말풍선은 위쪽에 몰려 있어, 같은 크기로 두면
@@ -224,6 +322,26 @@ export function SocialButtons({ next }: { next?: string }) {
         </svg>
         카카오 로그인/회원가입
       </a>
+      {/*
+        애플 로그인: 앱스토어 심사가 카카오 · 네이버와 함께 요구한다. 애플 안내서대로 검은 바탕 · 흰 사과.
+        서버에 애플 키가 없으면(apple=false) 보이지 않는다.
+      */}
+      {apple && (
+        <a
+          href={`/auth/login/apple${q}`}
+          onClick={appleBtn.onClick}
+          aria-busy={appleBtn.busy}
+          className={cn(
+            "flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-black text-body-3 font-semibold text-white transition-colors hover:bg-slate-800",
+            appleBtn.busy && "pointer-events-none opacity-60",
+          )}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="size-[18px] -translate-y-[1px]" fill="currentColor">
+            <path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.18-1.73-1.35-.14-2.64.8-3.33.8-.69 0-1.74-.78-2.86-.76-1.47.02-2.83.86-3.59 2.17-1.53 2.66-.39 6.6 1.1 8.76.73 1.06 1.6 2.24 2.73 2.2 1.1-.04 1.51-.71 2.84-.71 1.32 0 1.7.71 2.86.69 1.18-.02 1.93-1.07 2.65-2.13.84-1.22 1.18-2.41 1.2-2.47-.03-.01-2.3-.88-2.32-3.51zM14.2 6.13c.6-.73 1.01-1.75.9-2.76-.87.04-1.92.58-2.54 1.31-.56.65-1.05 1.68-.92 2.67.97.08 1.96-.49 2.56-1.22z" />
+          </svg>
+          Apple로 로그인/회원가입
+        </a>
+      )}
     </div>
   );
 }
@@ -276,11 +394,14 @@ export function Checkbox({
 
 export function BottomLinks({
   items,
+  className,
 }: {
   items: { label: string; href: string; strong?: boolean }[];
+  /** 기본(mt-6 · text-body-3) 대신 쓸 여백 · 글자 크기. */
+  className?: string;
 }) {
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-center gap-x-[14px] gap-y-1.5 text-body-3">
+    <div className={className ?? "mt-6 flex flex-wrap items-center justify-center gap-x-[14px] gap-y-1.5 text-body-3"}>
       {items.map((it, i) => (
         <React.Fragment key={it.href + it.label}>
           {i > 0 ? <span className="text-slate-300">·</span> : null}

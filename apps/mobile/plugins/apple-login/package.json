@@ -1,0 +1,9 @@
+{
+  "name": "baro-apple-login",
+  "version": "0.1.0",
+  "private": true,
+  "description": "바로취업 앱 전용 애플 로그인(아이폰 시스템 창). 사이트는 window.Capacitor.Plugins.BaroAppleLogin 으로 부른다. 안드로이드는 없음(웹 애플 로그인 사용).",
+  "capacitor": {
+    "ios": { "src": "ios" }
+  }
+}

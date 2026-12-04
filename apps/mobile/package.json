@@ -1,0 +1,31 @@
+{
+  "name": "baro-job-mobile",
+  "private": true,
+  "version": "0.1.0",
+  "description": "한평생 바로취업 앱 껍데기 (Capacitor). job24.co.kr 을 그대로 띄운다.",
+  "scripts": {
+    "sync": "cap sync && npm run clean:dupes",
+    "ios": "cap open ios",
+    "android": "cap open android",
+    "run:ios": "cap run ios",
+    "run:android": "cap run android",
+    "assets": "capacitor-assets generate --iconBackgroundColor \"#ffffff\" --splashBackgroundColor \"#000A24\" --splashBackgroundColorDark \"#000A24\"",
+    "clean:dupes": "find android ios www resources plugins -name '* [2-9]*' -not -path '*/node_modules/*' -delete"
+  },
+  "dependencies": {
+    "@capacitor-firebase/messaging": "^8.6.0",
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3",
+    "@capacitor/splash-screen": "^8.0.2",
+    "baro-apple-login": "file:plugins/apple-login",
+    "baro-kakao-login": "file:./plugins/kakao-login",
+    "baro-naver-login": "file:plugins/naver-login",
+    "firebase": "^12.19.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "8.6.3"
+  }
+}

@@ -24,6 +24,7 @@ import type {
 import { getActiveDefaultAssessment, loadAssessment, type LoadedAssessment } from "./question-loader";
 import { normalizeAnswer, type RawAnswerInput } from "./answer-normalizer";
 import { buildAssessmentResult, ENGINE_VERSION } from "./result-builder";
+import { syncOneTimePoints } from "@/services/points.service";
 
 function toGrade(score: number): "A" | "B" | "C" | "D" {
   if (score >= 60) return "A";
@@ -162,7 +163,7 @@ export async function submitAssessmentAnswer(params: SubmitAnswerParams): Promis
   return updated ?? session;
 }
 
-async function loadOccupationContext(): Promise<{
+export async function loadOccupationContext(): Promise<{
   occupations: Awaited<ReturnType<typeof listActiveOccupations>>;
   rulesByOccupation: Map<string, OccupationMatchingRule[]>;
   contents: CareerContent[];
@@ -216,6 +217,20 @@ export async function completeAssessmentSession(sessionId: string): Promise<Asse
 
   await sessionRepo.update(sessionId, { status: "completed", completedAt: result.completedAt });
 
+  await finalizeAssessmentResult(session, result);
+
+  return result;
+}
+
+/**
+ * 진단 결과가 저장된 뒤 공통 후처리(예전 28문항 진단 · 새 직업진단 둘 다).
+ * 관심 직업 · 매칭 결과 기록, 회원 프로필 · 보유 자격 반영, 완료 이벤트, 리드 점수, 교육포인트.
+ */
+export async function finalizeAssessmentResult(
+  session: Pick<AssessmentSession, "id" | "userId" | "anonymousId" | "assessmentId">,
+  result: AssessmentResult,
+): Promise<void> {
+  const sessionId = session.id;
   const ownerId = session.userId ?? session.anonymousId;
   const jobInterestRepo = getJobInterestRepository();
   const matchResultRepo = getMatchResultRepository();
@@ -269,9 +284,10 @@ export async function completeAssessmentSession(sessionId: string): Promise<Asse
 
   if (session.userId) {
     await recalculateLeadScore(session.userId);
+    // 교육포인트: 직업진단 완료(1회). 휴대폰 인증 전이면 적립 안 됨 — 인증할 때 한꺼번에 준다.
+    await syncOneTimePoints(session.userId);
   }
 
-  return result;
 }
 
 export async function getAssessmentResultBySession(

@@ -31,7 +31,13 @@ export async function recalculateLeadScore(userId: string): Promise<{
     a.completedAt < b.completedAt ? 1 : -1,
   )[0];
   const jobInterests = await getJobInterestRepository().findAll({ userId });
-  const consultations = await getConsultationRepository().findAll({ userId });
+  // 상담 목록은 관심 직업 라벨에만 쓴다. 조회가 실패해도 점수 계산(프로필 저장 등)은 막지 않는다.
+  const consultations = await getConsultationRepository()
+    .findAll({ userId })
+    .catch((e) => {
+      console.error("[lead-score] consultations failed", e);
+      return [];
+    });
 
   const signalInput = buildLeadSignalInput({
     profile: profile ?? undefined,
