@@ -94,10 +94,10 @@ export async function getAuthAnalyticsSnapshot(): Promise<AuthAnalyticsSnapshot>
     signupCompleted30dRes,
     acquisitionRes,
   ] = await Promise.all([
-    // 회원 수 · 신규 · 활성은 일반 회원(USER)만 센다. 관리자 · 직원이 사이트를 둘러봐도 활성회원으로 잡히지 않게(12-04).
-    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER"),
-    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER").gte("created_at", since7d),
-    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER").gte("created_at", since30d),
+    // 회원 수 · 신규 · 활성은 일반 회원(USER)만, 테스트 계정(is_test, 0104)도 빼고 센다. 관리자 · 직원이 사이트를 둘러봐도 활성회원으로 잡히지 않게(12-04).
+    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER").eq("is_test", false),
+    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER").eq("is_test", false).gte("created_at", since7d),
+    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER").eq("is_test", false).gte("created_at", since30d),
     client
       .from("activity_events")
       .select("id", { count: "exact", head: true })
@@ -108,8 +108,8 @@ export async function getAuthAnalyticsSnapshot(): Promise<AuthAnalyticsSnapshot>
       .select("id", { count: "exact", head: true })
       .eq("event_type", "login_completed")
       .gte("occurred_at", since30d),
-    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER").gte("last_active_at", since7d),
-    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER").gte("last_active_at", since30d),
+    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER").eq("is_test", false).gte("last_active_at", since7d),
+    client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "USER").eq("is_test", false).gte("last_active_at", since30d),
     client
       .from("activity_events")
       .select("id", { count: "exact", head: true })
@@ -134,8 +134,8 @@ export async function getAuthAnalyticsSnapshot(): Promise<AuthAnalyticsSnapshot>
 
   const [staffRes, assessmentSessionsRes, assessmentResultsRes, jobInterestsRes, supportSessionsRes, supportCompletedRes] =
     await Promise.all([
-      // 관리자 · 직원(USER 가 아닌 계정)은 진단 · 조회 수에서도 뺀다(위 회원 · 활성 카드와 같은 기준).
-      client.from("profiles").select("id").neq("role", "USER"),
+      // 관리자 · 직원 · 테스트 계정은 진단 · 조회 수에서도 뺀다(위 회원 · 활성 카드와 같은 기준).
+      client.from("profiles").select("id").or("role.neq.USER,is_test.eq.true"),
       client.from("assessment_sessions").select("user_id").not("user_id", "is", null),
       client.from("assessment_results").select("user_id").not("user_id", "is", null).or(NOT_AI_TEST_RESULT),
       client.from("user_job_interests").select("user_id").not("user_id", "is", null),

@@ -78,6 +78,7 @@ export function UpsellView({ members }: { members: UpsellMember[] }) {
     .sort((a, b) => SEG[a.segment].order - SEG[b.segment].order || timingRank(a.startTiming) - timingRank(b.startTiming));
   const pending = members.filter((m) => m.segment === "unknown" && match(m));
   const showPending = (!seg || seg === "unknown") && pending.length > 0;
+  const pendingNoAssess = pending.filter((m) => !m.assessedAt).length;
 
   return (
     <div className="flex flex-col gap-5 text-[#191C22]">
@@ -85,8 +86,8 @@ export function UpsellView({ members }: { members: UpsellMember[] }) {
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-bold tracking-tight">업셀링 분류</h1>
           <p className="text-[13px] text-[#6B7280]">
-            교육 의향 · 취업 희망 시기 · 1순위 직업 필요 자격 기준. <span className="text-[#9AA1AD]">추정</span> 표시는 필수 문항
-            이전 진단(성향 점수 기반)입니다.
+            교육 의향 · 취업 희망 시기 · 1순위 직업 필요 자격 기준. 교육 의향을 직접 답하지 않은 회원(성향 점수로만 추정)은
+            &lsquo;분류 전&rsquo;에 모읍니다.
           </p>
         </div>
         <input
@@ -176,14 +177,6 @@ export function UpsellView({ members }: { members: UpsellMember[] }) {
                   </span>
                   <span className="flex items-center gap-1.5">
                     {m.training ? TRAINING_LABELS[m.training] : <Empty />}
-                    {m.trainingEstimated && (
-                      <span
-                        title="필수 문항 전에 진단해 성향 점수로 추정"
-                        className="rounded border border-[#E2E5EA] px-[5px] text-[10.5px] leading-4 text-[#8A909A]"
-                      >
-                        추정
-                      </span>
-                    )}
                   </span>
                   <span className={soon ? "font-semibold text-[#191C22]" : "text-[#4B5260]"}>
                     {timingLabel(m.startTiming) ?? <Empty />}
@@ -233,7 +226,11 @@ export function UpsellView({ members }: { members: UpsellMember[] }) {
           <div className="flex flex-wrap items-center gap-3">
             <Badge seg="unknown" />
             <span className="text-[13.5px] text-[#2B2F36]">
-              직업진단 전 <b>{pending.length.toLocaleString("ko-KR")}명</b>
+              <b>{pending.length.toLocaleString("ko-KR")}명</b>
+              <span className="ml-1 text-xs text-[#6B7280]">
+                (진단 전 {pendingNoAssess.toLocaleString("ko-KR")} · 교육 의향 답 없음{" "}
+                {(pending.length - pendingNoAssess).toLocaleString("ko-KR")})
+              </span>
             </span>
             <div className="flex flex-wrap gap-1.5">
               {pending.slice(0, PENDING_SHOWN).map((m) => (
@@ -241,6 +238,7 @@ export function UpsellView({ members }: { members: UpsellMember[] }) {
                   key={m.id}
                   href={`/admin/users/${m.id}`}
                   prefetch={false}
+                  title={m.reason}
                   className="rounded-[5px] bg-[#F6F7F9] px-[9px] py-[3px] text-[13px] text-[#4B5260] hover:bg-[#ECEEF1]"
                 >
                   {m.name}

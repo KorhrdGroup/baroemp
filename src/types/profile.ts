@@ -15,6 +15,8 @@ export interface Profile {
   marketingConsent: boolean;
   marketingConsentAt?: ISODateString;
   privacyConsentAt?: ISODateString;
+  /** 테스트 계정 표시(profiles.is_test). 통계 · 영업 리드 · 업셀링 숫자에서 빠진다. */
+  isTestAccount?: boolean;
   createdAt: ISODateString;
   updatedAt: ISODateString;
   lastActiveAt?: ISODateString;
@@ -52,9 +54,10 @@ export interface AdminUserListItem {
   marketingConsent?: boolean;
   lastActiveAt?: string;
   /**
-   * 스펙 36번: 개발/시드용 테스트 계정 여부 (email이 `@baro.local`로 끝나는 계정).
-   * 0015_seed.sql의 seed01~20@baro.local, 각 e2e/smoke 스크립트가 생성하는 임시 계정이 해당된다.
-   * 실제 회원과 구분 표시하기 위한 용도이며, 이 값만으로 데이터를 자동 삭제하지 않는다.
+   * 테스트 계정 여부: profiles.is_test(관리자가 회원 상세에서 표시, @baro.local 시드는 처음부터 true) 이거나 직원 · 관리자.
+   * 통계 · 영업 리드 · 업셀링 숫자에서 빠지고, 회원 목록에서는 기본으로 숨긴다. 데이터를 지우지는 않는다.
    */
   isTestAccount?: boolean;
+  /** 직원 · 관리자 계정(role 이 USER 가 아님) */
+  isStaff?: boolean;
 }

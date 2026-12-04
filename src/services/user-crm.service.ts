@@ -13,9 +13,16 @@ import {
 } from "@/lib/repositories";
 import { attachRecommendationRulesToAll } from "@/lib/content/with-rules";
 import { mockActivityEvents } from "@/mocks/activity-events.mock";
-import { mockContents } from "@/mocks/contents.mock";
 import { mockJobRoles } from "@/mocks/job-roles.mock";
-import type { ActivityEvent, AppRole, Profile, RecommendedItem, UserCrmDetail, UserResumeSummary } from "@/types";
+import type {
+  ActivityEvent,
+  AppRole,
+  Profile,
+  RecommendedItem,
+  UserContactConsents,
+  UserCrmDetail,
+  UserResumeSummary,
+} from "@/types";
 import { listContents } from "./content.service";
 import { getCandidateJobsForUser } from "./job-curation.service";
 import { getUserJobBehaviorSummary } from "./job-behavior-summary.service";
@@ -24,6 +31,55 @@ import { listAdminUsersPaged } from "./admin-user-list.service";
 import { listResumesForUser } from "./resume.service";
 import { listCoverLettersForUser } from "./cover-letter.service";
 import { listCareerGapSummariesForUser } from "./career-gap-engine.service";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** 앱 알림 허용 기기로 셀 기준: 최근 이 기간 안에 앱을 연 기기만(오래된 토큰은 알림을 꺼도 남아 있다). */
+const PUSH_RECENT_DAYS = 60;
+
+/** 활동 기록의 대상(공고 · 콘텐츠 · 이력서 · 자소서)이 번호로만 남은 경우 제목을 찾아 붙일 표(이사님 요청 15번). */
+const ENTITY_TITLE_TABLES: Record<string, string> = {
+  job: "jobs",
+  content: "contents",
+  resume: "resumes",
+  cover_letter: "cover_letters",
+};
+
+/**
+ * 활동 기록 중 제목 없이 번호(entity_id)만 남은 것에 제목을 붙인다.
+ * 화면은 metadata.title 을 먼저 보여 주므로 거기에 채운다. 못 찾으면(지워진 공고 등) 그대로 둔다.
+ */
+async function attachEntityTitles(events: ActivityEvent[]): Promise<ActivityEvent[]> {
+  const client = createAdminSupabaseClient();
+  if (!client) return events;
+  const idsByType = new Map<string, Set<string>>();
+  for (const e of events) {
+    if (!e.entityId || !e.entityType || !ENTITY_TITLE_TABLES[e.entityType]) continue;
+    if (typeof e.metadata?.title === "string" && e.metadata.title.trim()) continue;
+    // 찾는 표의 id 는 uuid 다. 예전 mock id 같은 값이 하나라도 섞이면 .in() 전체가 실패하므로 걸러 둔다.
+    if (!UUID_RE.test(e.entityId)) continue;
+    if (!idsByType.has(e.entityType)) idsByType.set(e.entityType, new Set());
+    idsByType.get(e.entityType)!.add(e.entityId);
+  }
+  if (idsByType.size === 0) return events;
+  const titles = new Map<string, string>();
+  await Promise.all(
+    [...idsByType].map(async ([type, ids]) => {
+      const { data, error } = await client.from(ENTITY_TITLE_TABLES[type]).select("id,title").in("id", [...ids]);
+      if (error) {
+        console.error("[user-crm] entity titles failed", type, error.message);
+        return;
+      }
+      for (const row of (data ?? []) as { id: string; title: string | null }[]) {
+        if (row.title?.trim()) titles.set(`${type}:${row.id}`, row.title.trim());
+      }
+    }),
+  );
+  return events.map((e) => {
+    const title = e.entityType && e.entityId ? titles.get(`${e.entityType}:${e.entityId}`) : undefined;
+    return title ? { ...e, metadata: { ...(e.metadata ?? {}), title } } : e;
+  });
+}
 
 /**
  * 관리자 회원상세("이력서/자소서" 섹션, 스펙 38번) + 마이페이지(스펙 51번)에서 공유하는 요약.
@@ -68,6 +124,39 @@ async function buildUserResumeSummary(userId: string, allActivities: ActivityEve
     lastCoverLetterUpdatedAt: coverLetters[0]?.updatedAt,
     lastAiReviewedAt: lastAiReview?.occurredAt,
     targetJobIds: [...new Set(resumes.map((r) => r.targetJobId).filter((v): v is string => Boolean(v)))],
+  };
+}
+
+/** 연락 동의를 종류별로 모은다(이사님 요청 18번). 표를 못 읽으면 "동의 없음"으로 보인다(연락 쪽으로 틀리지 않게). */
+async function loadContactConsents(profile: Profile): Promise<UserContactConsents> {
+  const base: UserContactConsents = {
+    marketing: profile.marketingConsent,
+    marketingAt: profile.marketingConsentAt,
+    jobAlert: false,
+    push: false,
+    pushPlatforms: [],
+  };
+  const client = createAdminSupabaseClient();
+  if (!client) return base;
+  const [alertRes, pushRes] = await Promise.all([
+    client.from("job_alert_settings").select("enabled,consented_at").eq("user_id", profile.id).maybeSingle(),
+    client
+      .from("push_tokens")
+      .select("platform")
+      .eq("user_id", profile.id)
+      .gte("last_seen_at", new Date(Date.now() - PUSH_RECENT_DAYS * 86_400_000).toISOString()),
+  ]);
+  if (alertRes.error) console.error("[user-crm] job_alert_settings failed", alertRes.error.message);
+  if (pushRes.error) console.error("[user-crm] push_tokens failed", pushRes.error.message);
+  const alert = alertRes.data as { enabled: boolean | null; consented_at: string | null } | null;
+  const platforms = [...new Set(((pushRes.data ?? []) as { platform: string | null }[]).map((r) => r.platform ?? "기타"))];
+  return {
+    ...base,
+    // 실제 발송(job-alert.service)과 같은 기준: 켜져 있고 동의 시각도 있어야 보낸다.
+    jobAlert: Boolean(alert?.enabled && alert?.consented_at),
+    jobAlertAt: alert?.consented_at ?? undefined,
+    push: platforms.length > 0,
+    pushPlatforms: platforms,
   };
 }
 
@@ -197,7 +286,7 @@ export async function getUserCrmDetail(
     ? matchingEngine.matchSupportProgramsForProfile(careerProfile, supports, 5)
     : [];
 
-  const titleByContent = new Map(mockContents.map((c) => [c.id, c.title]));
+  const titleByContent = new Map(contents.map((c) => [c.id, c.title]));
   const titleByJob = new Map(jobs.map((j) => [j.id, j.title]));
   const titleBySupport = new Map(supports.map((s) => [s.id, s.title]));
 
@@ -241,7 +330,7 @@ export async function getUserCrmDetail(
       source: "AI_RECOMMENDATION",
     })),
     activities,
-    activityLog: allActivities.slice(0, 200),
+    activityLog: isSupabaseMode() ? await attachEntityTitles(allActivities.slice(0, 200)) : allActivities.slice(0, 200),
     uiEvents: await listUiEventsForUser(userId),
     recommendedContents: contentMatches.map((m) => ({
       id: m.targetId,
@@ -275,5 +364,6 @@ export async function getUserCrmDetail(
     supportBehavior,
     resumeSummary,
     careerGapSummaries,
+    consents: await loadContactConsents(profile),
   };
 }

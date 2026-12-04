@@ -295,9 +295,16 @@ async function resumeSheets(client: AdminClient, days: number): Promise<AnySheet
   ];
 }
 
-/** 영업 리드. 진단 데이터를 영업 관점으로 합친 행이라 기간 필터 없이 전체를 담는다. */
+/**
+ * 영업 리드. 진단 데이터를 영업 관점으로 합친 행이라 기간 필터 없이 전체를 담는다.
+ * 이사님 요청 3번: 마케팅 미동의 회원은 연락 대상이 아니라 앱 안에서 동의를 받아 낼 대상이다.
+ *  → "영업 리드" 시트에는 마케팅 동의 회원과 직접 상담 신청한 회원만 담고,
+ *    나머지는 "마케팅 미동의" 시트에 연락처 없이 따로 담는다.
+ */
 async function leadSheets(): Promise<AnySheetSpec[]> {
-  const rows = await getSalesLeads();
+  const all = await getSalesLeads();
+  const rows = all.filter((r) => r.marketingConsent || r.openConsultation);
+  const noConsent = all.filter((r) => !r.marketingConsent && !r.openConsultation);
 
   return [
     {
@@ -313,6 +320,13 @@ async function leadSheets(): Promise<AnySheetSpec[]> {
         { header: "추천 직업", width: 26, value: (r: SalesLeadRow) => r.topOccupation ?? "" },
         { header: "제안 과정", width: 26, value: (r: SalesLeadRow) => r.proposedCourse ?? "" },
         { header: "상담 각도", width: 48, value: (r: SalesLeadRow) => r.salesAngle ?? "" },
+        { header: "등급 근거", width: 48, value: (r: SalesLeadRow) => r.priorityReasons.join(" · ") },
+        {
+          header: "처리 중인 상담 신청",
+          width: 22,
+          value: (r: SalesLeadRow) =>
+            r.openConsultation ? `${kstDate(r.openConsultation.requestedAt)} · ${r.openConsultation.statusLabel}` : "",
+        },
         { header: "고용보험", width: 10, value: (r: SalesLeadRow) => (r.insurance ? labelInsurance(r.insurance) : "") },
         { header: "소득", width: 10, value: (r: SalesLeadRow) => (r.incomeBand ? labelIncomeBand(r.incomeBand) : "") },
         {
@@ -323,6 +337,20 @@ async function leadSheets(): Promise<AnySheetSpec[]> {
         { header: "영업 태그", width: 44, value: (r: SalesLeadRow) => r.tags.join(", ") },
         { header: "마케팅 동의", width: 12, value: (r: SalesLeadRow) => (r.marketingConsent ? "Y" : "N") },
         { header: "가입일", width: 12, value: (r: SalesLeadRow) => r.joinedAt },
+      ],
+    },
+    {
+      name: "마케팅 미동의",
+      rows: noConsent,
+      columns: [
+        { header: "전달등급", width: 10, value: (r: SalesLeadRow) => PRIORITY_LABELS[r.priority] },
+        { header: "이름", width: 12, value: (r: SalesLeadRow) => r.name },
+        { header: "연령대", width: 10, value: (r: SalesLeadRow) => r.ageLabel ?? "" },
+        { header: "추천 직업", width: 26, value: (r: SalesLeadRow) => r.topOccupation ?? "" },
+        { header: "제안 과정", width: 26, value: (r: SalesLeadRow) => r.proposedCourse ?? "" },
+        { header: "등급 근거", width: 48, value: (r: SalesLeadRow) => r.priorityReasons.join(" · ") },
+        { header: "가입일", width: 12, value: (r: SalesLeadRow) => r.joinedAt },
+        { header: "안내", width: 40, value: () => "연락하지 말고 앱 안에서 마케팅 동의부터 받기" },
       ],
     },
     {

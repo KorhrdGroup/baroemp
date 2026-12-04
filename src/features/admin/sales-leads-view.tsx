@@ -9,6 +9,12 @@ import { useRowOpen } from "./use-row-open";
 /*
   관리자 > 영업 리드. 2026-12-03 디자인 시안(SalesLeadsPage) 기준.
   등급 탭 · 이름/연락처 검색 · 같은 번호 중복 표시. 줄을 누르면 회원 상세로 간다
+  2026-12-04 이사님 요청:
+   - 2번 "상담 리드" 탭을 맨 앞에. 회원이 직접 낸 상담 신청 중 처리 중인 것.
+     아직 아무도 연락 안 한 새 신청 먼저, 그 안에서 신청한 지 오래된 순.
+   - 3번 마케팅 미동의 회원은 등급 탭(전체 · 1순위 · 2순위 · 일반 · 지원금 진단 전)에서 빼고 "마케팅 미동의" 탭에 따로.
+     앱 안에서 마케팅 동의를 받아 낼 대상이다. 단, 직접 상담 신청했으면 미동의 탭이 아니라 상담 리드에 보인다
+     (엑셀도 같은 기준: 상담 신청자는 "영업 리드" 시트, 나머지 미동의는 "마케팅 미동의" 시트).
   (글자를 끌어 고르는 중이면 이동하지 않고, Cmd/Ctrl · 휠 클릭은 새 탭).
   자료는 서버(sales-leads.service)가 만든 것에서 화면에 쓰는 칸만 받는다.
   영업 태그 · 가입일은 화면에선 뺐고 엑셀에 담긴다.
@@ -32,9 +38,13 @@ export interface LeadItem {
   incomeBand?: "low" | "middle" | "high" | "unknown";
   trainingWillingness?: number;
   marketingConsent: boolean;
+  /** 등급 근거(짧은 말 여러 개) */
+  reasons: string[];
+  /** 처리 중인 상담 신청 중 가장 오래된 것 */
+  consult?: { requestedAt: string; isNew: boolean; statusLabel: string; topic: string; days: number };
 }
 
-type Tab = "all" | "p1" | "p2" | "gen" | "todo";
+type Tab = "consult" | "all" | "p1" | "p2" | "gen" | "todo" | "noconsent";
 
 const GRADE: Record<1 | 2 | 3, { label: string; cls: string }> = {
   1: { label: "1순위", cls: "bg-[#FDECEC] text-[#D93036]" },
@@ -45,13 +55,24 @@ const GRADE: Record<1 | 2 | 3, { label: string; cls: string }> = {
 /** 지원금 진단의 고용보험 문항 답이 없으면 "지원금 진단 전"으로 본다. */
 const diagnosed = (l: LeadItem) => !!l.insurance;
 
+/** 등급 탭에는 마케팅 수신에 동의한 회원만 보인다(연락해도 되는 사람). */
+const ok = (l: LeadItem) => l.marketingConsent;
+
 const TABS: { key: Tab; label: string; test: (l: LeadItem) => boolean }[] = [
-  { key: "all", label: "전체", test: () => true },
-  { key: "p1", label: "1순위", test: (l) => l.priority === 1 },
-  { key: "p2", label: "2순위", test: (l) => l.priority === 2 },
-  { key: "gen", label: "일반", test: (l) => l.priority === 3 },
-  { key: "todo", label: "지원금 진단 전", test: (l) => !diagnosed(l) },
+  { key: "consult", label: "상담 리드", test: (l) => !!l.consult },
+  { key: "all", label: "전체", test: ok },
+  { key: "p1", label: "1순위", test: (l) => ok(l) && l.priority === 1 },
+  { key: "p2", label: "2순위", test: (l) => ok(l) && l.priority === 2 },
+  { key: "gen", label: "일반", test: (l) => ok(l) && l.priority === 3 },
+  { key: "todo", label: "지원금 진단 전", test: (l) => ok(l) && !diagnosed(l) },
+  { key: "noconsent", label: "마케팅 미동의", test: (l) => !l.marketingConsent && !l.consult },
 ];
+
+/** "3일 기다림"(아직 아무도 연락 안 한 새 신청) · "3일 전 신청"(연락함 · 일정 잡음) */
+function consultAge(c: NonNullable<LeadItem["consult"]>): string {
+  if (c.days === 0) return "오늘 신청";
+  return c.isNew ? `${c.days}일 기다림` : `${c.days}일 전 신청`;
+}
 
 const INSURANCE = { yes: "있음", no: "없음", unknown: "모름" } as const;
 const INCOME = { low: "낮음", middle: "보통", high: "높음", unknown: "모름" } as const;
@@ -83,15 +104,26 @@ export function SalesLeadsView({
   loadFailed: boolean;
 }) {
   const rowOpen = useRowOpen();
-  const [tab, setTab] = useState<Tab>("all");
+  // 처리할 상담 신청이 있으면 상담 리드 탭부터 연다.
+  const [tab, setTab] = useState<Tab>(() => (leads.some((l) => !!l.consult) ? "consult" : "all"));
   const [q, setQ] = useState("");
 
   const counts = useMemo(() => Object.fromEntries(TABS.map((t) => [t.key, leads.filter(t.test).length])), [leads]);
+  // 연락 가능 = 마케팅 동의 또는 직접 상담 신청(엑셀 "영업 리드" 시트 · 통계 > 영업 기회와 같은 기준)
+  const contactable = useMemo(() => leads.filter((l) => l.marketingConsent || !!l.consult).length, [leads]);
 
   // 등급 순 → 같은 등급이면 지원금 진단 끝낸 회원 먼저(바로 상담할 정보가 있는 쪽). 나머지는 서버 순서 유지.
+  // 상담 리드 탭은 아직 아무도 연락 안 한 새 신청 먼저, 그 안에서 신청한 지 오래된 순(오래 기다린 사람부터).
   const sorted = useMemo(
-    () => [...leads].sort((a, b) => a.priority - b.priority || Number(diagnosed(b)) - Number(diagnosed(a))),
-    [leads],
+    () =>
+      tab === "consult"
+        ? [...leads].sort(
+            (a, b) =>
+              Number(b.consult?.isNew ?? false) - Number(a.consult?.isNew ?? false) ||
+              (a.consult?.requestedAt ?? "").localeCompare(b.consult?.requestedAt ?? ""),
+          )
+        : [...leads].sort((a, b) => a.priority - b.priority || Number(diagnosed(b)) - Number(diagnosed(a))),
+    [leads, tab],
   );
 
   const term = q.trim().toLowerCase();
@@ -109,7 +141,9 @@ export function SalesLeadsView({
       ? "검색 결과가 없습니다"
       : leads.length === 0
         ? "아직 리드가 없습니다. 회원이 진단을 마치면 여기에 쌓입니다."
-        : "해당하는 리드가 없습니다";
+        : tab === "consult"
+          ? "처리할 상담 신청이 없습니다"
+          : "해당하는 리드가 없습니다";
 
   return (
     <div className="flex flex-col gap-5 text-[#191C22]">
@@ -118,11 +152,13 @@ export function SalesLeadsView({
           <h1 className="text-2xl font-bold tracking-tight">영업 리드</h1>
           <div className="flex flex-wrap gap-4 text-[13px] text-[#6B7280]">
             <span>
-              <b className="font-semibold text-[#E5484D]">1순위</b> 훈련의향 높음 + 필수 자격 없음
+              <b className="font-semibold text-[#E5484D]">1순위</b> 필수 자격 없음 + (교육 의향 높음 · 상담 신청 · 찜/지원 클릭/과정 조회 중 2가지 · 짧은 교육 가능 + 그중 1가지)
+              <span className="text-[#9AA1AD]"> · 교육 의향 “없음”이라고 답했으면 1순위 아님</span>
             </span>
             <span>
-              <b className="font-semibold text-[#D9730D]">2순위</b> 고용보험 없음 + 소득 낮음
+              <b className="font-semibold text-[#D9730D]">2순위</b> 고용보험 없음 + 소득 낮음, 또는 자격 없음 + 관심, 또는 직접 움직임
             </span>
+            <span className="text-[#9AA1AD]">지원금 진단을 안 했어도 직업진단 · 행동으로 등급을 매겨요 · 마케팅 미동의 회원은 따로 모았어요</span>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -141,7 +177,9 @@ export function SalesLeadsView({
       {courseFilter && (
         <p className="flex items-center gap-2 text-[13px] text-[#4B5260]">
           <span className="rounded-md bg-[#EEF2FF] px-2 py-1 font-semibold text-[#1F5EFF]">
-            {courseFilter} 없는 회원만 보는 중{loadFailed ? "" : ` · ${leads.length.toLocaleString("ko-KR")}명`}
+            {courseFilter} 없는 회원만 보는 중
+            {loadFailed ? "" : ` · 연락 가능 ${contactable.toLocaleString("ko-KR")}명`}
+            {!loadFailed && counts.noconsent > 0 ? ` (마케팅 미동의 ${counts.noconsent.toLocaleString("ko-KR")}명 따로)` : ""}
           </span>
           <Link href="/admin/sales-leads" className="text-[#6B7280] hover:text-[#191C22]">
             전체 보기 ✕
@@ -210,7 +248,10 @@ export function SalesLeadsView({
                   COLS,
                 )}
               >
-                <span className={cn("justify-self-start rounded-md px-2 py-[3px] text-xs font-semibold whitespace-nowrap", g.cls)}>
+                <span
+                  title={l.reasons.length ? `근거: ${l.reasons.join(" · ")}` : undefined}
+                  className={cn("justify-self-start rounded-md px-2 py-[3px] text-xs font-semibold whitespace-nowrap", g.cls)}
+                >
                   {g.label}
                 </span>
                 <span className="flex min-w-0 flex-col gap-0.5">
@@ -238,13 +279,24 @@ export function SalesLeadsView({
                   )}
                 </span>
                 <span className="flex min-w-0 flex-col gap-0.5">
+                  {l.consult && (
+                    <span
+                      title={l.consult.topic}
+                      className="self-start rounded bg-[#E8F7EF] px-1.5 py-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#1A7F4B]"
+                    >
+                      상담 {l.consult.statusLabel} · {consultAge(l.consult)}
+                    </span>
+                  )}
                   {l.proposedCourse && <span className="truncate font-semibold text-[#1F5EFF]">{l.proposedCourse}</span>}
                   {l.salesAngle && (
                     <span title={l.salesAngle} className="line-clamp-2 text-[12.5px] leading-snug break-keep text-[#4B5260]">
                       {l.salesAngle}
                     </span>
                   )}
-                  {!l.proposedCourse && !l.salesAngle && <Empty />}
+                  {l.reasons.length > 0 && (
+                    <span className="truncate text-[11.5px] text-[#9AA1AD]">근거: {l.reasons.join(" · ")}</span>
+                  )}
+                  {!l.consult && !l.proposedCourse && !l.salesAngle && l.reasons.length === 0 && <Empty />}
                 </span>
                 {diagnosed(l) ? (
                   <>

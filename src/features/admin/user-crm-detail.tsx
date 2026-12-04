@@ -24,6 +24,8 @@ import {
   isConsultationStatus,
 } from "@/lib/consultation/constants";
 import { RecalculateLeadButton } from "./recalculate-lead-button";
+import { TestAccountToggle } from "./test-account-toggle";
+import { formatPhone } from "@/lib/utils/phone";
 import { UserActivityTimeline } from "./user-activity-timeline";
 import { kstDate, kstDateTime } from "@/lib/utils/kst-time";
 import { labelActivityEvent } from "@/lib/activity/event-labels";
@@ -69,6 +71,36 @@ function SectionCard({
   );
 }
 
+const PLATFORM_LABEL: Record<string, string> = { ios: "아이폰", android: "안드로이드", web: "웹" };
+
+/** 연락 동의를 종류별로 나눠 보여 준다(이사님 요청 18번). */
+function ConsentBadge({
+  label,
+  on,
+  title,
+  onText = "동의",
+  offText = "안 함",
+}: {
+  label: string;
+  on: boolean;
+  title?: string;
+  onText?: string;
+  offText?: string;
+}) {
+  return (
+    <Badge
+      title={title}
+      variant={on ? "default" : "outline"}
+      className={cn(
+        "rounded-md text-label-2",
+        on ? "border-0 bg-brand-blue-50 text-brand-blue-700" : "text-slate-400",
+      )}
+    >
+      {label} {on ? onText : offText}
+    </Badge>
+  );
+}
+
 export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
   const { profile, careerProfile, lead, acquisition } = detail;
 
@@ -82,23 +114,56 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
           <h1 className="mt-1 text-title-3 font-bold text-slate-900">{profile.name}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-label-1 text-slate-500">
             <span>
-              회원 상세 · {profile.email} · {profile.phone}
+              회원 상세 · {profile.email} · {formatPhone(profile.phone) || "-"}
             </span>
-            {/* 스펙 31번: Lead Grade와 완전히 별개 축. "영업 가능"이 아니라 "마케팅 수신 동의" 상태만 나타낸다. */}
-            {profile.marketingConsent ? (
-              <Badge className="rounded-md border-0 bg-brand-blue-50 text-label-2 text-brand-blue-700">마케팅 수신 동의</Badge>
-            ) : (
-              <Badge variant="outline" className="rounded-md text-label-2 text-slate-400">
-                마케팅 수신 미동의
+            {profile.role !== "USER" ? (
+              <Badge className="rounded-md border-0 bg-slate-800 text-label-2 text-white" title="직원 · 관리자 계정은 통계 · 영업 숫자에서 빠집니다">
+                직원
               </Badge>
-            )}
+            ) : profile.isTestAccount ? (
+              <Badge className="rounded-md border-0 bg-amber-100 text-label-2 text-amber-800" title="통계 · 영업 리드 · 업셀링 숫자에서 빠집니다">
+                테스트 계정
+              </Badge>
+            ) : null}
           </p>
+          {/* 연락 동의는 종류별로(이사님 요청 18번). 상담 가능성 등급과는 별개 — 동의한 수단으로만 연락한다. */}
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <ConsentBadge
+              label="문자 · 전화(마케팅 수신)"
+              on={detail.consents.marketing}
+              title={
+                detail.consents.marketingAt
+                  ? `동의일 ${kstDate(detail.consents.marketingAt)} · 문자와 전화는 가입할 때 한 번에 받습니다`
+                  : "문자와 전화는 가입할 때 '마케팅 수신 동의' 하나로 받습니다"
+              }
+            />
+            <ConsentBadge
+              label="공고 알림 문자"
+              on={detail.consents.jobAlert}
+              title={detail.consents.jobAlertAt ? `신청일 ${kstDate(detail.consents.jobAlertAt)}` : "맞춤 공고 알림 신청"}
+            />
+            {/* 앱 알림 허용은 광고성 푸시 동의가 아니다 → "동의"라고 쓰지 않는다. 광고 푸시는 마케팅 수신 동의 기준. */}
+            <ConsentBadge
+              label={
+                detail.consents.push
+                  ? `앱 알림(${detail.consents.pushPlatforms.map((p) => PLATFORM_LABEL[p] ?? p).join(" · ")})`
+                  : "앱 알림"
+              }
+              on={detail.consents.push}
+              onText="허용 기기 있음"
+              offText="허용 기기 없음"
+              title="최근 60일 안에 연 앱 기기 중 알림을 허용한 기기가 있는지. 광고성 푸시는 '마케팅 수신' 동의를 따릅니다"
+            />
+          </div>
         </div>
-        {lead && <RecalculateLeadButton userId={profile.id} />}
+        <div className="flex flex-wrap items-start gap-2">
+          {profile.role === "USER" && <TestAccountToggle userId={profile.id} isTest={Boolean(profile.isTestAccount)} />}
+          {lead && <RecalculateLeadButton userId={profile.id} />}
+        </div>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <SectionCard title="A. 기본정보">
+        <SectionCard title="기본 정보">
           <dl className="grid grid-cols-2 gap-3 text-label-1">
             <div>
               <dt className="text-slate-400">이름</dt>
@@ -116,7 +181,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
             </div>
             <div>
               <dt className="text-slate-400">연락처</dt>
-              <dd className="font-semibold">{profile.phone}</dd>
+              <dd className="font-semibold">{formatPhone(profile.phone) || "-"}</dd>
             </div>
             <div>
               <dt className="text-slate-400">가입일</dt>
@@ -135,19 +200,19 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
           </dl>
         </SectionCard>
 
-        <SectionCard title="B. Lead">
+        <SectionCard title="상담 가능성 (영업 등급)">
           {lead ? (
             <div className="space-y-3 text-label-1">
               <div className="flex items-center gap-3">
                 <Badge className={cn("rounded-md border-0 px-2 font-bold", gradeClass(lead.score.grade))}>
                   {lead.score.grade}
                 </Badge>
-                <span className="text-title-2 font-bold text-slate-900">{lead.score.totalScore}</span>
+                <span className="text-title-2 font-bold text-slate-900">{lead.score.totalScore}점</span>
                 <span className="text-slate-500">{labelLeadStatus(lead.status)}</span>
               </div>
               <p className="text-slate-600">최근행동: {labelActivityEvent(lead.recentActionLabel)}</p>
               <div className="space-y-1 rounded-lg bg-slate-50 p-3">
-                <p className="text-label-2 font-semibold text-slate-500">점수 상세 이유</p>
+                <p className="text-label-2 font-semibold text-slate-500">점수가 붙은 이유</p>
                 {lead.score.signals
                   .filter((s) => s.active)
                   .map((s) => (
@@ -163,7 +228,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
           )}
         </SectionCard>
 
-        <SectionCard title="C. 취업 정보">
+        <SectionCard title="취업 정보">
           {careerProfile ? (
             <dl className="grid grid-cols-2 gap-3 text-label-1">
               <div>
@@ -200,7 +265,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
           )}
         </SectionCard>
 
-        <SectionCard title="D. 관심">
+        <SectionCard title="관심">
           <div className="space-y-3 text-label-1">
             <div>
               <p className="mb-1 text-label-2 text-slate-400">관심직업</p>
@@ -251,7 +316,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
         </SectionCard>
       </div>
 
-      <SectionCard title="채용 관심 (Job Behavior)">
+      <SectionCard title="채용 관심 (공고를 어떻게 봤나)">
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-lg bg-slate-50 p-3 text-center">
             <p className="text-label-2 text-slate-400">최근 7일 공고조회</p>
@@ -269,7 +334,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="mb-1.5 text-label-2 font-semibold text-slate-500">TOP 관심직업 (실제 조회/찜/지원 기반)</p>
+            <p className="mb-1.5 text-label-2 font-semibold text-slate-500">많이 본 직업 (실제 조회 · 찜 · 지원 기준)</p>
             {detail.jobBehavior.topInterestOccupations.length === 0 ? (
               <p className="text-label-1 text-slate-400">아직 데이터가 없습니다.</p>
             ) : (
@@ -284,7 +349,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
             )}
           </div>
           <div>
-            <p className="mb-1.5 text-label-2 font-semibold text-slate-500">TOP 세부관심</p>
+            <p className="mb-1.5 text-label-2 font-semibold text-slate-500">많이 본 세부 관심</p>
             <div className="flex flex-wrap gap-1.5">
               {detail.jobBehavior.topDetailTags.length === 0 ? (
                 <span className="text-label-1 text-slate-400">아직 데이터가 없습니다.</span>
@@ -329,7 +394,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
 
         {detail.jobBehavior.topInterestOccupations[0] && detail.interestedJobs[0] && (
           <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-label-2 text-rose-700">
-            검사 관심(Assessment) TOP &ldquo;{detail.interestedJobs[0].label}&rdquo; vs 실제 조회(Job Behavior) TOP &ldquo;
+            진단에서 고른 직업 1위 &ldquo;{detail.interestedJobs[0].label}&rdquo; vs 실제로 많이 본 직업 1위 &ldquo;
             {detail.jobBehavior.topInterestOccupations[0].label}&rdquo;
             {detail.interestedJobs[0].label === detail.jobBehavior.topInterestOccupations[0].label
               ? " · 일치"
@@ -338,7 +403,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
         )}
       </SectionCard>
 
-      <SectionCard title="지원제도 관심 (Support Behavior)">
+      <SectionCard title="지원금 관심 (지원제도를 어떻게 봤나)">
         <div className="grid gap-4 sm:grid-cols-4">
           <div className="rounded-lg bg-slate-50 p-3 text-center">
             <p className="text-label-2 text-slate-400">지원금 검사</p>
@@ -362,7 +427,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="mb-1.5 text-label-2 font-semibold text-slate-500">TOP 관심유형</p>
+            <p className="mb-1.5 text-label-2 font-semibold text-slate-500">많이 본 지원 유형</p>
             {detail.supportBehavior.topCategories.length === 0 ? (
               <p className="text-label-1 text-slate-400">아직 데이터가 없습니다.</p>
             ) : (
@@ -377,7 +442,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
             )}
           </div>
           <div>
-            <p className="mb-1.5 text-label-2 font-semibold text-slate-500">TOP 관심제도</p>
+            <p className="mb-1.5 text-label-2 font-semibold text-slate-500">많이 본 지원제도</p>
             {detail.supportBehavior.topPrograms.length === 0 ? (
               <p className="text-label-1 text-slate-400">아직 데이터가 없습니다.</p>
             ) : (
@@ -433,7 +498,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
                 <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-5">
                   {result.recommendations.slice(0, 5).map((rec, i) => (
                     <div key={rec.occupationId} className="rounded-lg bg-white p-3 ring-1 ring-slate-100">
-                      <p className="text-label-2 text-slate-400">TOP{i + 1}</p>
+                      <p className="text-label-2 text-slate-400">{i + 1}위</p>
                       <p className="text-label-1 font-semibold text-slate-800">{rec.occupationName}</p>
                       <p className="mt-1 text-label-1 font-bold text-brand-blue-600">{rec.totalScore}점</p>
                       <p className="text-label-2 text-slate-400">준비도 {rec.readinessScore}점</p>
@@ -449,14 +514,14 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
         </SectionCard>
       )}
 
-      <SectionCard title="E. 활동 기록 (무엇을 보고 · 무엇을 눌렀나)">
+      <SectionCard title="활동 기록 (무엇을 보고 · 무엇을 눌렀나)">
         <UserActivityTimeline actions={detail.activityLog} uiEvents={detail.uiEvents} />
       </SectionCard>
 
       <div className="grid gap-4 xl:grid-cols-3">
         {(
           [
-            ["F. 추천 콘텐츠", detail.recommendedContents],
+            ["추천 교육 · 콘텐츠", detail.recommendedContents],
             ["추천 직업/채용", detail.recommendedJobs],
             ["추천 지원금", detail.recommendedSupports],
           ] as const
@@ -470,7 +535,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
                     <p className="font-semibold">{item.title}</p>
                     <Badge className={cn("border-0", gradeClass(item.grade))}>{item.grade}</Badge>
                   </div>
-                  <p className="mt-1 text-brand-blue-600">Score {item.score}</p>
+                  <p className="mt-1 text-brand-blue-600">맞춤 점수 {item.score}점</p>
                   <ul className="mt-1 text-label-2 text-slate-500">
                     {item.reasons.slice(0, 3).map((r) => (
                       <li key={r.ruleKey + r.label}>
@@ -486,7 +551,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
       </div>
 
       <SectionCard
-        title="G. 상담"
+        title="상담"
         action={
           <Button size="sm" variant="outline" asChild>
             <Link href="/admin/consultations">상담관리</Link>
@@ -528,7 +593,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
       </SectionCard>
 
       <SectionCard
-        title="H. 이력서/자소서"
+        title="이력서 · 자기소개서"
         action={
           <Button size="sm" variant="outline" asChild>
             <Link href={`/admin/resumes`}>양식 관리</Link>
@@ -565,7 +630,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
               {kstDate(detail.resumeSummary.primaryResume.updatedAt)}
             </p>
             {detail.resumeSummary.targetJobIds.length > 0 && (
-              <p className="mt-1 text-slate-400">지원대상 Job 연결 {detail.resumeSummary.targetJobIds.length}건</p>
+              <p className="mt-1 text-slate-400">지원할 공고 연결 {detail.resumeSummary.targetJobIds.length}건</p>
             )}
           </div>
         ) : (
@@ -573,7 +638,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
         )}
       </SectionCard>
 
-      <SectionCard title="I. Career Gap (취업 준비도)">
+      <SectionCard title="취업 준비도 (부족한 조건)">
         {detail.careerGapSummaries.length === 0 ? (
           <p className="text-label-1 text-slate-500">아직 취업 준비도 분석 이력이 없습니다.</p>
         ) : (
@@ -588,7 +653,7 @@ export function UserCrmDetailView({ detail }: { detail: UserCrmDetail }) {
                   <span className="text-body-1 font-bold text-brand-blue-600">{summary.readinessScore}점</span>
                 </div>
                 <p className="mt-1 text-slate-500">
-                  TOP 부족조건 · {summary.topGapName ?? "-"} · 현재 지원가능공고 {summary.currentEligibleJobCount}건 · 분석일{" "}
+                  가장 부족한 조건 · {summary.topGapName ?? "-"} · 현재 지원가능공고 {summary.currentEligibleJobCount}건 · 분석일{" "}
                   {kstDate(summary.createdAt)}
                 </p>
               </div>
