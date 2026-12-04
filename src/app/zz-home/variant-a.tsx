@@ -31,6 +31,9 @@ const SERVICES = [
 /** 확정안에서 맞춤 일자리 탭의 "더 보기"가 여는 B 목록 조건. B 목록엔 탭이 없어 가장 가까운 조건으로 옮긴다 */
 const FINAL_TAB: Record<string, Record<string, string>> = { rec: { s: "rec" }, near: { s: "near" }, part: { w: "파트타임" }, public: { p: "1" } };
 
+/** 확정안 예시 잔액을 3만P대로(12,600P → 32,600P, 12/4). 쓰는 곳 시트에서 1만P 단위 −/+ 를 써 볼 수 있게. A · B · C 는 그대로 */
+const FINAL_EXTRA_POINTS = 20_000;
+
 const LICENSES = ["요양보호사", "사회복지사", "조리사", "간호조무사", "지게차", "전기기사"];
 
 /**
@@ -56,12 +59,13 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
   const checked = useCheckedIn();
   const earned = useEarned();
   const [useSheet, setUseSheet] = useState(false);
+  const points = POINTS + earned + (fin ? FINAL_EXTRA_POINTS : 0);
 
   const activity = (
     <ActivityStrip
       isNew={isNew}
       from={v}
-      points={POINTS + earned}
+      points={points}
       onPoints={fin ? () => setUseSheet(true) : undefined}
       className="mt-2"
       action={
@@ -221,7 +225,7 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
         </Link>
       </section>
       <TabBar v={v} isNew={isNew} />
-      {useSheet && <UseSheet points={POINTS + earned} final onClose={() => setUseSheet(false)} />}
+      {useSheet && <UseSheet points={points} final onClose={() => setUseSheet(false)} />}
     </div>
   );
 }
