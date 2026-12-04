@@ -1,9 +1,11 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
-import { Megaphone, MessageCircle, X } from "lucide-react";
+import { BellRing, Megaphone, MessageCircle, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { REGION_LABELS } from "@/lib/labels";
+import { jobCategoryLabel } from "@/lib/jobs/job-category-groups";
 import { JobAlertSettingsForm, jobAlertSummary } from "./job-alert-settings-form";
 import { saveJobAlertSettingsAction } from "./job-alert-actions";
 import { setMarketingConsentAction } from "@/features/profile/marketing-consent-actions";
@@ -21,12 +23,15 @@ export function JobAlertPanel({
   settings,
   marketingConsent,
   suggestedRegion,
+  recentJobCount = 0,
 }: {
   settings: JobAlertSettings;
   /** 교육 과정 · 이벤트(마케팅) 소식 수신 동의. 내 정보 화면의 스위치와 같은 값. */
   marketingConsent: boolean;
   /** 희망 조건의 지역 코드. 지역을 묻지 않고 바로 켜는 데 쓴다. */
   suggestedRegion?: string;
+  /** 이 조건으로 최근 일주일 올라온 새 공고 수(countRecentJobsForAlert). "모두 받기" 줄에서 켤 마음이 들게 보여준다. */
+  recentJobCount?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +47,15 @@ export function JobAlertPanel({
   const quickRegion = settings.region ?? suggestedRegion;
   const jobOn = optimistic.job ?? settings.enabled;
   const marketingOn = optimistic.marketing ?? marketingConsent;
+  const allOn = jobOn && marketingOn;
+  /* "충남 요양보호사" - 숫자를 센 조건 그대로. 직종을 여럿 골랐으면 길어지니 지역만. */
+  const countLabel = [
+    quickRegion === "all" ? "전국" : quickRegion ? REGION_LABELS[quickRegion as keyof typeof REGION_LABELS] : undefined,
+    settings.region ? settings.regionSigungu : undefined,
+    settings.jobCategories.length === 1 ? jobCategoryLabel(settings.jobCategories[0]) : undefined,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   function run(next: { job?: boolean; marketing?: boolean }, task: () => Promise<string | null>) {
     setError(null);
@@ -78,7 +92,7 @@ export function JobAlertPanel({
   }
 
   function toggleAll() {
-    if (jobOn && marketingOn) {
+    if (allOn) {
       run({ job: false, marketing: false }, async () => {
         await saveMarketing(false);
         return saveJob(false);
@@ -97,16 +111,50 @@ export function JobAlertPanel({
 
   return (
     <div className="overflow-hidden rounded-card bg-white">
-      {/* 알림 모두 받기 */}
-      <div className="flex items-center gap-4 border-b border-slate-100 p-5 sm:px-7">
-        <div className="min-w-0 flex-1">
-          <p id="alert-all" className="text-body-1 font-bold text-slate-900">
-            알림 모두 받기
-          </p>
-          <p className="mt-0.5 text-body-2 font-medium break-keep text-slate-600">새 공고와 교육 · 이벤트 소식을 한 번에 받아요.</p>
-        </div>
-        <Switch checked={jobOn && marketingOn} labelledBy="alert-all" disabled={pending} onClick={toggleAll} />
-      </div>
+      {/*
+        알림 모두 받기: 누르도록 이끄는 줄. 바탕을 칠하면 회색 페이지 바탕과 겹쳐 보여, 카드 안 유일한 파랑(꽉 찬 아이콘)과 "추천" 표시로 띄운다.
+        줄 전체가 스위치 하나다 - 눈이 가는 아이콘 · 제목을 눌러도 켜진다(오른쪽 끝 작은 스위치만 누를 수 있으면 멀고 놓친다).
+        꺼져 있을 땐 스위치를 연한 파랑으로 둬 아이콘과 이어지게, "여기를 켜면 된다"가 보이게 한다.
+        마우스를 올리면 옅은 파랑. 회색(slate-50)은 페이지 바탕과 거의 같아 줄이 바탕에 녹아 보였다.
+        아이콘은 아래 두 줄과 같은 자리에 둬 글줄 시작을 맞춘다.
+      */}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={allOn}
+        aria-labelledby="alert-all"
+        disabled={pending}
+        onClick={toggleAll}
+        className="group flex w-full cursor-pointer items-center gap-4 border-b border-slate-100 p-5 text-left transition-colors hover:bg-baro-blue-50 active:bg-baro-blue-100 sm:px-7 sm:py-6"
+      >
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-blue text-white">
+          <BellRing className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2 text-title-3 font-bold text-slate-900">
+            <span id="alert-all">알림 모두 받기</span>
+            {/* 둘 다 켜지면 숨기되 자리는 남긴다. 뺐다 넣었다 하면 줄 높이가 바뀌어 제목이 들썩인다. */}
+            <span
+              className={cn(
+                // 줄에 마우스를 올리면 줄이 같은 옅은 파랑이 되므로, 표시는 흰 바탕으로 바꿔 모양을 지킨다.
+                "rounded-full bg-baro-blue-50 px-2 py-0.5 text-body-3 font-semibold text-baro-blue-600 group-hover:bg-white group-active:bg-white",
+                allOn && "invisible",
+              )}
+            >
+              추천
+            </span>
+          </span>
+          {/* 꺼져 있고 셀 공고가 있으면 내 조건의 숫자를 파랑으로. 뭉뚱그린 혜택보다 "내 지역 몇 건"이 켜게 만든다. */}
+          {!allOn && recentJobCount > 0 && countLabel ? (
+            <span className="mt-1.5 block text-body-2 font-semibold break-keep text-baro-blue-600">
+              {countLabel} 새 공고가 최근 일주일 동안 <strong className="font-bold">{recentJobCount.toLocaleString("ko-KR")}건</strong> 올라왔어요
+            </span>
+          ) : (
+            <span className="mt-1.5 block text-body-2 font-medium break-keep text-slate-600">새 공고도, 자격증 할인 소식도 놓치지 않아요.</span>
+          )}
+        </span>
+        <SwitchTrack checked={allOn} offClassName="bg-baro-blue-300/70" />
+      </button>
 
       {/* 카카오톡 공고 알림 */}
       <div className="flex items-center gap-4 p-5 sm:px-7 sm:py-6">
@@ -117,7 +165,7 @@ export function JobAlertPanel({
           <p id="alert-job" className="text-body-1 font-semibold text-slate-900">
             카카오톡 공고 알림
           </p>
-          <p className="mt-0.5 text-body-2 font-medium break-keep text-slate-600">
+          <p className="mt-1.5 text-body-2 font-medium break-keep text-slate-600">
             {settings.enabled ? `매일 아침 10시 · ${jobAlertSummary(settings)}` : "집 근처 새 공고를 카카오톡으로 하루 1건 보내드려요."}
           </p>
         </div>
@@ -169,7 +217,7 @@ export function JobAlertPanel({
           <p id="alert-marketing" className="text-body-1 font-semibold break-keep text-slate-900">
             교육 과정 · 이벤트 소식 받기
           </p>
-          <p className="mt-0.5 text-body-2 font-medium break-keep text-slate-600">
+          <p className="mt-1.5 text-body-2 font-medium break-keep text-slate-600">
             광고성 정보 수신에 동의하면 자격증 과정, 할인, 이벤트 소식을 카카오톡 · 문자 · 앱 알림으로 보내드려요.
           </p>
         </div>
@@ -205,18 +253,29 @@ function Switch({
       aria-labelledby={labelledBy}
       disabled={disabled}
       onClick={onClick}
+      className="relative tap-44 shrink-0"
+    >
+      <SwitchTrack checked={checked} />
+    </button>
+  );
+}
+
+/** 스위치 모양만. 누르는 일은 감싼 단추가 맡는다(맨 윗줄은 줄 전체가 단추). */
+function SwitchTrack({ checked, offClassName = "bg-slate-300" }: { checked: boolean; offClassName?: string }) {
+  return (
+    <span
+      aria-hidden
       className={cn(
-        "relative tap-44 h-7 w-12 shrink-0 rounded-full transition-colors duration-200",
-        checked ? "bg-baro-blue" : "bg-slate-300",
+        "relative block h-7 w-12 shrink-0 rounded-full transition-colors duration-200",
+        checked ? "bg-baro-blue" : offClassName,
       )}
     >
       <span
-        aria-hidden
         className={cn(
           "absolute top-1 left-1 size-5 rounded-full bg-white transition-transform duration-200 motion-reduce:transition-none",
           checked && "translate-x-5",
         )}
       />
-    </button>
+    </span>
   );
 }
