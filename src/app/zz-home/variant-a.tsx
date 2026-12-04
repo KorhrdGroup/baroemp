@@ -7,6 +7,8 @@ import { Bell, ChevronRight, Search } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { SUPPORT_HIGHLIGHTS } from "@/features/home-draft/support-highlights-data";
+import { LearningCardIllustration } from "@/features/home-draft3/learning-card-illustration";
+import { resolveOrganizationLogo } from "@/lib/support/organization-logo";
 import { cn } from "@/lib/utils";
 import { ActivityStrip, POINTS, STEPS, STREAK } from "./activity";
 import { useCharStyle } from "./char-style";
@@ -175,6 +177,9 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
             <ChevronRight className="size-4" aria-hidden />
           </Link>
         </div>
+        {fin ? (
+          <SupportCards />
+        ) : (
         <ul className="scrollbar-hidden mt-2 flex gap-3 overflow-x-auto px-5">
           {SUPPORT_HIGHLIGHTS.slice(0, 4).map((s) => (
             <li key={s.id} className="w-60 shrink-0">
@@ -185,6 +190,7 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
             </li>
           ))}
         </ul>
+        )}
       </section>
 
       <section className="border-t-8 border-slate-100 px-5 pt-7 pb-6">
@@ -258,5 +264,65 @@ function NextStep({ isNew }: { isNew: boolean }) {
         />
       </Link>
     </div>
+  );
+}
+
+/**
+ * 확정안 지원금 카드(12/4): 웹사이트 홈 지원금 구역(home-draft3/support-bento)을 옮겼다.
+ * - 맨 앞 대표 카드(국민내일배움카드): 옅은 파랑 바탕에 배움카드 그림을 오른쪽 아래로 잘리게, 금액은 크게 파랑
+ * - 나머지: 흰 카드에 기관 로고 · 제목 · 금액. 금액은 핵심(숫자 · 전액 · 무료)만 파랑, 꾸밈말(최대 · /년)은 검정
+ */
+const LEAD_SUPPORT = "support-002";
+
+function SupportCards() {
+  const lead = SUPPORT_HIGHLIGHTS.find((s) => s.id === LEAD_SUPPORT) ?? SUPPORT_HIGHLIGHTS[0];
+  const rest = SUPPORT_HIGHLIGHTS.filter((s) => s.id !== lead.id).slice(0, 3);
+  return (
+    <ul className="scrollbar-hidden mt-2 flex gap-3 overflow-x-auto px-5">
+      <li className="w-72 shrink-0">
+        <Link href="/support" className="relative flex h-full min-h-44 flex-col overflow-hidden rounded-card bg-baro-blue-50 p-5">
+          <LearningCardIllustration className="pointer-events-none absolute -right-9 -bottom-5 w-44" />
+          <OrgMark org={lead.org} />
+          <span className="relative mt-3 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{lead.title}</span>
+          <span className="relative mt-auto pt-3 text-title-2 font-bold tracking-[-0.02em] text-atomic-blue-600">{lead.amount}</span>
+        </Link>
+      </li>
+      {rest.map((s) => (
+        <li key={s.id} className="w-60 shrink-0">
+          <Link href="/support" className="flex h-full flex-col rounded-card border border-border p-5">
+            <OrgMark org={s.org} />
+            <span className="mt-3 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{s.title}</span>
+            <span className="mt-auto pt-3 text-title-3 font-semibold text-slate-900">
+              <AmountText amount={s.amount} />
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 기관 로고(중앙부처만 있다). 없으면 기관 이름 글자로. */
+function OrgMark({ org }: { org: string }) {
+  const logo = resolveOrganizationLogo(org);
+  return logo ? (
+    <Image src={logo} alt={org} width={96} height={24} className="relative h-6 w-auto self-start" />
+  ) : (
+    <span className="relative text-body-3 font-semibold text-slate-700">{org}</span>
+  );
+}
+
+/* 금액 글에서 핵심만 파랗게(웹사이트 support-bento 와 같은 규칙): "최대 195만원" → 195만원, "교육비 전액" → 전액 */
+const KEY_PART = /(\d[\d,]*만원|전액|무료)/;
+
+function AmountText({ amount }: { amount: string }) {
+  const [before, key, after] = amount.split(KEY_PART);
+  if (key === undefined) return amount;
+  return (
+    <>
+      {before}
+      <span className="text-atomic-blue-600">{key}</span>
+      {after}
+    </>
   );
 }
