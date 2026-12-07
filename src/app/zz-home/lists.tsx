@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowUp, Check, ChevronDown, ChevronLeft, List as ListIcon, Map as MapIcon, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, List as ListIcon, Map as MapIcon, MapPin, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CATEGORIES, categoryLabel, recommend, zzUrl } from "./categories";
-import type { Row } from "./data";
+import { type Row, WISH } from "./data";
 import { CategoryIcon, FeedItem, JobCard, JobItem, scrollToTop, Sheet, TabBar } from "./parts";
 import { MapScreen } from "./map";
 import { SheetFrame } from "./motion";
@@ -68,12 +68,15 @@ interface Filters {
   q: string;
   /** 공공 일자리만 */
   p: boolean;
+  /** 집에서 몇 km 안(확정안 회원만, 12/7 고워크 "집에서 10km"). all 이면 거리로 거르지 않는다 */
+  k: string;
 }
 
 const byTown = (jobs: Row[], d: string) => (d === "all" ? jobs : jobs.filter((j) => j.district === d));
 const byCategory = (jobs: Row[], c: string) => (c === "all" ? jobs : jobs.filter((j) => j.category === c));
 const byHours = (jobs: Row[], h: string) => (h === "all" ? jobs : h === "short" ? jobs.filter((j) => j.short) : jobs.filter((j) => j.band === h));
 const byWork = (jobs: Row[], w: string) => (w === "all" ? jobs : jobs.filter((j) => j.workType === w));
+const byKm = (jobs: Row[], k: string) => (k === "all" ? jobs : jobs.filter((j) => j.km <= Number(k)));
 const byText = (jobs: Row[], q: string) => (q ? jobs.filter((j) => `${j.title} ${j.company}`.includes(q)) : jobs);
 
 function applyFilters(jobs: Row[], f: Filters, skip?: keyof Filters): Row[] {
@@ -82,6 +85,7 @@ function applyFilters(jobs: Row[], f: Filters, skip?: keyof Filters): Row[] {
   if (skip !== "c") rows = byCategory(rows, f.c);
   if (skip !== "h") rows = byHours(rows, f.h);
   if (skip !== "w") rows = byWork(rows, f.w);
+  if (skip !== "k") rows = byKm(rows, f.k);
   if (skip !== "q") rows = byText(rows, f.q);
   if (f.p) rows = rows.filter((r) => r.isPublic);
   return rows;
@@ -98,8 +102,9 @@ function sortRows(rows: Row[], s: string): Row[] {
 const townName = (city: string, d: string) => (d === "all" ? `${city} 전체` : `${city} ${d}`);
 
 /** 고르기 판에 넣을 줄. 다른 조건은 그대로 두고 이 조건만 바꿨을 때 몇 건인지 함께 보인다. */
-function options(props: ListProps, f: Filters, key: "d" | "c" | "h" | "w") {
+function options(props: ListProps, f: Filters, key: "d" | "c" | "h" | "w" | "k") {
   const base = applyFilters(props.jobs, f, key);
+  if (key === "k") return [...KMS.map((k) => ({ id: k, label: `집에서 ${k}km 안` })), { id: "all", label: "거리 상관없이" }].map((o) => ({ ...o, count: byKm(base, o.id).length }));
   if (key === "d") return ["all", ...props.districts].map((d) => ({ id: d, label: townName(props.city, d), count: byTown(base, d).length }));
   if (key === "c") return CATEGORIES.map(({ id, label }) => ({ id, label: id === "all" ? "모든 직종" : label, count: byCategory(base, id).length }));
   if (key === "h") return HOURS.map(({ id, label }) => ({ id, label, count: byHours(base, id).length }));
@@ -107,7 +112,8 @@ function options(props: ListProps, f: Filters, key: "d" | "c" | "h" | "w") {
   return ["all", ...types].map((t) => ({ id: t, label: t === "all" ? "모든 근무 형태" : t, count: byWork(base, t).length }));
 }
 
-const SHEET_TITLE = { d: "어느 동네에서 찾을까요?", c: "어떤 일을 찾을까요?", h: "언제 일하고 싶으세요?", w: "어떤 근무 형태를 볼까요?", s: "어떤 순서로 볼까요?" };
+const KMS = ["1", "3", "5", "10"];
+const SHEET_TITLE = { k: "집에서 얼마나 먼 곳까지 볼까요?", d: "어느 동네에서 찾을까요?", c: "어떤 일을 찾을까요?", h: "언제 일하고 싶으세요?", w: "어떤 근무 형태를 볼까요?", s: "어떤 순서로 볼까요?" };
 type SheetKey = keyof typeof SHEET_TITLE;
 
 /** 세 목록이 함께 쓰는 조건 · 고르기 판. */
@@ -118,13 +124,16 @@ function useFilters(v: string, props: ListProps, defaults: { s: string | ((get: 
   const [limit, setLimit] = useState(PAGE);
   // 검색어는 글자마다 주소를 거쳐 돌아오면 한글 조합이 깨져, 화면 값을 따로 두고 주소에는 적기만 한다.
   const [q, setQ] = useState(get("q") ?? "");
+  // 확정안 회원은 동네 대신 집에서의 거리(희망 3km)로 거른다(12/7)
+  const byDistance = v === "final" && !isNew;
   const f: Filters = {
-    d: get("d") ?? (isNew ? "all" : districts[0]),
+    d: get("d") ?? (isNew || byDistance ? "all" : districts[0]),
     c: get("c") ?? "all",
     h: get("h") ?? "all",
     w: get("w") ?? "all",
     q,
     p: get("p") === "1",
+    k: get("k") ?? (byDistance ? String(WISH.km) : "all"),
   };
   const s = get("s") ?? (typeof defaults.s === "function" ? defaults.s(get) : defaults.s);
   const pick = (patch: Record<string, string | null>) => {
@@ -137,7 +146,7 @@ function useFilters(v: string, props: ListProps, defaults: { s: string | ((get: 
   };
   const reset = () => {
     setQ("");
-    pick({ d: "all", c: null, h: null, w: null, q: null, p: null });
+    pick({ d: "all", c: null, h: null, w: null, q: null, p: null, k: null });
   };
   const sheetEl =
     sheet &&
@@ -880,7 +889,130 @@ export function ListC(props: ListProps) {
   );
 }
 
-/** 확정안(12/4): 공고 목록은 B, 지도는 C(ListB 안에서 지도로 바꾸면 ListC 지도를 띄운다). */
+/* ---------- 확정안 ---------- */
+
+/** 곧 마감(7일 안)하는 공고 중 가까운 셋. 확정안 일자리 맨 위 짧은 목록 */
+const closingNear = (rows: Row[]) => rows.filter((r) => r.urgent).sort((a, b) => a.km - b.km).slice(0, 3);
+
+/** 확정안의 바로 켜고 끄는 알약(공공 일자리). 고른 조건 알약과 같은 테 */
+function Toggle({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        "flex h-11 shrink-0 items-center gap-1 rounded-full border bg-white px-4 text-body-2 whitespace-nowrap",
+        on ? "border-slate-800 font-semibold text-slate-900" : "border-slate-300 font-medium text-slate-800",
+      )}
+    >
+      {on && <Check className="-ml-1 size-4" strokeWidth={2.4} aria-hidden />}
+      {label}
+    </button>
+  );
+}
+
+/**
+ * 확정안 일자리(12/7, 고워크 일자리 화면 구성을 따름): 머리 "집에서 3km ▾"(손님은 동네) · 늘 보이는 검색 칸 →
+ * 곧 마감하는 가까운 공고 셋 → 가로 알약 줄(↻ · 업무 · 거리 · 근무시간 · 근무 형태 · 공공 일자리) → "총 ○개 일자리가 있어요" · 정렬 → 큰 카드.
+ * 내려 보면 머리 첫 줄이 접히고 검색 칸 · 알약 줄만 위에 붙는다. 지도는 C 지도.
+ */
 export function ListFinal(props: ListProps) {
-  return <ListB {...props} v="final" />;
+  const { isNew, jobs, city } = props;
+  const v = "final";
+  const { get, f, s, pick, search, reset, limit, more, setSheet, sheetEl } = useFilters(v, props, { s: "near" });
+  const rows = sortRows(applyFilters(jobs, f), s);
+  const map = useMapMode(get, pick);
+  const folded = useScrollFold();
+  const urgent = f.q ? [] : closingNear(applyFilters(jobs, f));
+  const place = isNew ? (f.d === "all" ? `${city} 전체` : f.d) : f.k === "all" ? "거리 상관없이" : `집에서 ${f.k}km`;
+
+  if (map.on) return <ListC {...props} v={v} />;
+
+  const seeClosing = () => {
+    pick({ s: "closing" });
+    document.getElementById("zz-all")?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  return (
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field pt-[env(safe-area-inset-top)]">
+      {/* 아이폰 상태 표시줄 자리. 머리 첫 줄이 접혀 올라가도 이 뒤로 숨는다 */}
+      <div aria-hidden className="fixed inset-x-0 top-0 z-40 mx-auto h-[env(safe-area-inset-top)] max-w-xl bg-white" />
+      <header
+        className="sticky z-30 bg-white transition-[top] duration-200 ease-out"
+        style={{ top: folded ? "calc(env(safe-area-inset-top) - 3rem)" : "env(safe-area-inset-top)" }}
+      >
+        <div inert={folded} className="flex h-12 items-center justify-between pr-3 pl-4">
+          <button type="button" onClick={() => setSheet(isNew ? "d" : "k")} className="flex h-12 items-center gap-1 pl-1 text-title-3 font-bold tracking-[-0.02em] text-slate-900">
+            <MapPin className="size-6 text-slate-900" strokeWidth={2.2} aria-hidden />
+            {place}
+            <ChevronDown className="size-5" aria-hidden />
+          </button>
+          <button type="button" onClick={map.toggle} className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-body-2 font-medium text-slate-800">
+            <MapIcon className="size-5" aria-hidden />
+            지도
+          </button>
+        </div>
+        <div className="px-5 pt-2 pb-3">
+          <SearchField value={f.q} onChange={search} />
+        </div>
+      </header>
+
+      {urgent.length > 0 && (
+        <section className="bg-white px-5 pt-3 pb-5">
+          <p className="text-body-3 font-semibold text-slate-600">놓치기 전에 보세요</p>
+          <h2 className="mt-0.5 text-title-3 font-bold tracking-[-0.02em] text-slate-900">{isNew ? "곧 마감하는 공고" : "곧 마감하는 가까운 공고"}</h2>
+          <ul className="mt-1 divide-y divide-border">
+            {urgent.map((job) => (
+              <JobItem key={job.id} job={job} v={v} brief />
+            ))}
+          </ul>
+          <button type="button" onClick={seeClosing} className="mt-1 flex h-12 w-full items-center justify-center gap-1 rounded-xl bg-baro-field text-body-2 font-medium text-slate-800">
+            마감 빠른 순으로 모두 보기
+            <ChevronRight className="size-4" aria-hidden />
+          </button>
+        </section>
+      )}
+
+      <div
+        className="sticky z-20 mt-2 bg-white transition-[top] duration-200 ease-out"
+        style={{ top: folded ? "calc(env(safe-area-inset-top) + 4.5rem)" : "calc(env(safe-area-inset-top) + 7.5rem)" }}
+      >
+        <div className="scrollbar-hidden flex gap-2 overflow-x-auto px-5 py-3">
+          <button type="button" aria-label="조건 모두 풀기" onClick={reset} className="flex size-11 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-800">
+            <RotateCcw className="size-5" aria-hidden />
+          </button>
+          <Pill label={f.c === "all" ? "업무" : categoryLabel(f.c)} on={f.c !== "all"} onClick={() => setSheet("c")} />
+          {!isNew && <Pill label={f.k === "all" ? "거리" : `${f.k}km 안`} on={f.k !== "all"} onClick={() => setSheet("k")} />}
+          {(isNew || f.d !== "all") && <Pill label={f.d === "all" ? "동네" : f.d} on={f.d !== "all"} onClick={() => setSheet("d")} />}
+          <Pill label={hoursLabel(f.h)} on={f.h !== "all"} onClick={() => setSheet("h")} />
+          <Pill label={f.w === "all" ? "근무 형태" : f.w} on={f.w !== "all"} onClick={() => setSheet("w")} />
+          <Toggle label="공공 일자리" on={f.p} onClick={() => pick({ p: f.p ? null : "1" })} />
+        </div>
+      </div>
+      <div id="zz-all" className="flex scroll-mt-[calc(env(safe-area-inset-top)+8.75rem)] items-center justify-between gap-3 bg-white pt-1 pr-3 pb-3 pl-5">
+        <p className="text-body-1 font-semibold text-slate-900" aria-live="polite">
+          총 <span className="text-baro-blue">{n(rows.length)}</span>개 일자리가 있어요
+        </p>
+        <button type="button" onClick={() => setSheet("s")} className="flex h-11 shrink-0 items-center gap-1 px-2 text-body-2 font-medium text-slate-700">
+          {SORTS.find((o) => o.id === s)?.label}
+          <ChevronDown className="size-4" aria-hidden />
+        </button>
+      </div>
+
+      {rows.length === 0 ? (
+        <Empty text="조건에 맞는 공고가 없어요" onReset={reset} />
+      ) : (
+        <div key={`${s}-${JSON.stringify(f)}`} className="zz-swap space-y-4 px-5 pt-4 pb-8">
+          {rows.slice(0, limit).map((job) => (
+            <JobCard key={job.id} job={job} v={v} />
+          ))}
+          {rows.length > limit && <More onClick={more} />}
+        </div>
+      )}
+      <ToTop />
+      <TabBar v={v} isNew={isNew} current="일자리" />
+      {sheetEl}
+    </div>
+  );
 }
