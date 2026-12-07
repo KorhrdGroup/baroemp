@@ -421,6 +421,7 @@ export function MapScreen({
   empty,
   sheetClassName,
   look,
+  words,
 }: {
   rows: Row[];
   showHome: boolean;
@@ -434,6 +435,8 @@ export function MapScreen({
   list: (rows: Row[]) => ReactNode;
   empty: ReactNode;
   sheetClassName?: string;
+  /** 판 글자. 공고 대신 장소를 띄울 때(확정안 장소 고르기) 바꾼다 */
+  words?: { picked: (n: number) => string; none: string; more: string; unit: string };
 }) {
   const root = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
@@ -523,7 +526,8 @@ export function MapScreen({
     setSnap(snap === "peek" ? "half" : snap === "half" ? "full" : "peek");
   };
 
-  const title = picks.length ? `고른 자리 공고 ${picks.length}건` : `${areaLabel} ${inArea.length.toLocaleString("ko-KR")}건`;
+  const w = words ?? { picked: (n: number) => `고른 자리 공고 ${n}건`, none: "이 자리에는 공고가 없어요. 지도를 옮기거나 작게 해 보세요.", more: "공고 더 보기", unit: "건" };
+  const title = picks.length ? w.picked(picks.length) : `${areaLabel} ${inArea.length.toLocaleString("ko-KR")}${w.unit}`;
   const roundBtn = "pointer-events-auto flex size-12 items-center justify-center bg-white text-slate-800 shadow-md";
 
   return (
@@ -593,12 +597,12 @@ export function MapScreen({
           ) : shown.length ? (
             list(shown)
           ) : (
-            <p className="px-5 py-8 text-center text-body-2 font-medium break-keep text-slate-600">이 자리에는 공고가 없어요. 지도를 옮기거나 작게 해 보세요.</p>
+            <p className="px-5 py-8 text-center text-body-2 font-medium break-keep text-slate-600">{w.none}</p>
           )}
           {!picks.length && inArea.length > limit && (
             <div className="px-5">
               <button type="button" onClick={() => setLimit((x) => x + PAGE)} className="mt-2 h-14 w-full rounded-xl border border-slate-300 bg-white text-body-1 font-medium text-slate-800">
-                공고 더 보기
+                {w.more}
               </button>
             </div>
           )}

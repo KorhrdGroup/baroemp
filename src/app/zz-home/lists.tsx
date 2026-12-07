@@ -10,6 +10,7 @@ import { CategoryIcon, FeedItem, JobCard, JobItem, scrollToTop, Sheet, TabBar } 
 import { MapScreen } from "./map";
 import { SheetFrame } from "./motion";
 import { LIST_KEY } from "./remember";
+import { iGa, PLACE_KINDS, placeById, placeLabel, placeNoun, placeRows } from "./places";
 
 export interface ListProps {
   isNew: boolean;
@@ -694,6 +695,20 @@ function FoldHeader({ top, children }: { top: ReactNode; children: ReactNode }) 
   );
 }
 
+/** 확정안 지도의 장소 한 줄(12/7): 이름, 종류 · 동네 · 거리, 하는 일, 여는 시간. 장소 화면은 없어 누르지 않는다. */
+function PlaceItem({ row }: { row: Row }) {
+  const p = placeById.get(row.id);
+  if (!p) return null;
+  return (
+    <div className="py-5">
+      <p className="text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{p.name}</p>
+      <p className="mt-1 truncate text-body-3 text-slate-500">{[placeLabel(p.kind), row.place, `약 ${row.km}km`].join(" · ")}</p>
+      <p className="mt-1.5 text-body-2 leading-[1.45] font-medium break-keep text-slate-800">{p.what}</p>
+      <p className="mt-0.5 text-body-3 text-slate-600">{p.open}</p>
+    </div>
+  );
+}
+
 /**
  * C. 홈과 같은 머리(동네 이름 ▾ · 돋보기)에, 직종 그림 한 줄과 바로 켜고 끄는 작은 칩 한 줄.
  * 펼치는 고르기 판 없이 눌러서 바로 거른다(근무시간 · 공공 일자리). 건수 대신 "가까운 순 ▾"만 작게. 피드는 그림 · 제목 · 동네 · 거리.
@@ -704,10 +719,18 @@ export function ListC(props: ListProps) {
   const [searching, setSearching] = useState(Boolean(f.q));
   const rows = sortRows(applyFilters(jobs, f), s);
   const map = useMapMode(get, pick);
-  const quick = [
-    ...HOURS.filter((h) => h.id !== "all").map((h) => ({ id: `h:${h.id}`, label: short(h.label), on: f.h === h.id, toggle: () => pick({ h: f.h === h.id ? null : h.id }) })),
-    { id: "p", label: "공공 일자리", on: f.p, toggle: () => pick({ p: f.p ? null : "1" }) },
-  ];
+  // 확정안 지도는 판의 그림 여덟 칸이 직종 대신 "지도에 띄울 것"(공고 · 고용센터 · 새일센터 …, 12/7). 공고가 아니면 장소 핀 · 장소 목록
+  const kind = v === "final" ? (get("pl") ?? "jobs") : "jobs";
+  const places = kind === "jobs" ? null : placeRows(kind, f.d, f.q);
+  const kindLabel = placeNoun(kind);
+  const quick = places
+    ? []
+    : [
+        // 확정안은 판에 직종 칸이 없어, 목록에서 고른 직종이 있으면 칩으로 보여 풀 수 있게 한다
+        ...(v === "final" && f.c !== "all" ? [{ id: "c", label: categoryLabel(f.c), on: true, toggle: () => pick({ c: null }) }] : []),
+        ...HOURS.filter((h) => h.id !== "all").map((h) => ({ id: `h:${h.id}`, label: short(h.label), on: f.h === h.id, toggle: () => pick({ h: f.h === h.id ? null : h.id }) })),
+        { id: "p", label: "공공 일자리", on: f.p, toggle: () => pick({ p: f.p ? null : "1" }) },
+      ];
   const town = f.d === "all" ? `${city} 전체` : f.d;
 
   // 지도: 당근 동네지도처럼 위에 둥근 검색 막대(동네 ▾ | 검색)와 떠 있는 칩, 판 맨 위에 직종 그림 칸, 판 위에 떠 있는 "목록" 단추.
@@ -716,9 +739,10 @@ export function ListC(props: ListProps) {
       <>
         <MapScreen
           look="c"
-          rows={rows}
+          rows={places ?? rows}
           showHome={!isNew}
-          areaLabel="이 근처 공고"
+          areaLabel={places ? `이 근처 ${kindLabel}` : "이 근처 공고"}
+          words={places ? { picked: (n) => `고른 자리 ${kindLabel} ${n}곳`, none: `이 자리에는 ${iGa(kindLabel)} 없어요. 지도를 옮기거나 작게 해 보세요.`, more: "더 보기", unit: "곳" } : undefined}
           top={
             <>
               <div className={cn(FLOAT, "mx-4 mt-3 flex h-14 items-center rounded-full pr-1")}>
@@ -733,7 +757,7 @@ export function ListC(props: ListProps) {
                   <input
                     value={f.q}
                     onChange={(e) => search(e.target.value)}
-                    placeholder="동네 일자리 검색"
+                    placeholder={places ? `${kindLabel} 이름 검색` : "동네 일자리 검색"}
                     className="h-full min-w-0 flex-1 bg-transparent text-body-1 font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none"
                   />
                 </label>
@@ -743,7 +767,7 @@ export function ListC(props: ListProps) {
                   </button>
                 )}
               </div>
-              <div className="scrollbar-hidden pointer-events-auto flex gap-2 overflow-x-auto px-4 pt-2.5 pb-3">
+              <div className={cn("scrollbar-hidden pointer-events-auto flex gap-2 overflow-x-auto px-4 pt-2.5 pb-3", !quick.length && "hidden")}>
                 {quick.map((q) => (
                   <button
                     key={q.id}
@@ -760,6 +784,23 @@ export function ListC(props: ListProps) {
             </>
           }
           sheetTop={
+            v === "final" ? (
+              <ul aria-label="지도에 볼 것" className="grid grid-cols-4 gap-y-3 px-3 pt-1 pb-4">
+                {PLACE_KINDS.map((k) => {
+                  const on = k.id === kind;
+                  return (
+                    <li key={k.id}>
+                      <button type="button" aria-pressed={on} onClick={() => pick({ pl: k.id === "jobs" ? null : k.id })} className="flex w-full flex-col items-center gap-1.5 py-1">
+                        <span className={cn("flex size-13 items-center justify-center rounded-2xl", on ? "bg-baro-blue-50 ring-2 ring-baro-blue" : "bg-baro-field")}>
+                          <CategoryIcon id={k.id === "jobs" ? "etc" : `place:${k.id}`} className="size-8" />
+                        </span>
+                        <span className={cn("text-body-3 whitespace-nowrap", on ? "font-semibold text-slate-900" : "font-medium text-slate-700")}>{k.label}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
             <ul aria-label="직종" className="grid grid-cols-4 gap-y-3 px-3 pt-1 pb-4">
               {CATEGORIES.map((c) => {
                 const on = c.id === f.c;
@@ -775,6 +816,7 @@ export function ListC(props: ListProps) {
                 );
               })}
             </ul>
+            )
           }
           fab={
             <button type="button" onClick={map.toggle} className="flex h-12 items-center gap-1.5 rounded-full bg-slate-800 px-5 text-body-1 font-semibold text-white shadow-lg">
@@ -782,16 +824,27 @@ export function ListC(props: ListProps) {
               목록
             </button>
           }
-          list={(shown) => (
-            <ul className="border-t border-border px-5">
-              {shown.map((job, i) => (
-                <li key={job.id} className={cn(i > 0 && "border-t border-border")}>
-                  <FeedItem job={job} v={v} />
-                </li>
-              ))}
-            </ul>
-          )}
-          empty={<Empty text="조건에 맞는 공고가 없어요" onReset={reset} />}
+          list={(shown) =>
+            places ? (
+              <ul className="border-t border-border px-5">
+                {shown.map((row, i) => (
+                  <li key={row.id} className={cn(i > 0 && "border-t border-border")}>
+                    <PlaceItem row={row} />
+                  </li>
+                ))}
+                <li className="border-t border-border py-4 text-body-3 text-slate-500">장소 이름 · 자리는 시안용 예시예요.</li>
+              </ul>
+            ) : (
+              <ul className="border-t border-border px-5">
+                {shown.map((job, i) => (
+                  <li key={job.id} className={cn(i > 0 && "border-t border-border")}>
+                    <FeedItem job={job} v={v} />
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+          empty={<Empty text={places ? `찾는 ${iGa(kindLabel)} 없어요` : "조건에 맞는 공고가 없어요"} onReset={reset} />}
         />
         <TabBar v={v} isNew={isNew} current="일자리" />
         {sheetEl}

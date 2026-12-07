@@ -125,6 +125,59 @@ const CATEGORY_ART: Record<string, React.ReactNode> = {
       <rect x="13" y="13" width="8" height="8" rx="2" fill={POINT} />
     </>
   ),
+  // 확정안 지도의 장소 그림(12/7, places.ts). 직종 그림과 같은 먹색 · 옅은 회색에 파랑 한 군데
+  "place:center": (
+    <>
+      <path d="M2.5 9.5L12 4l9.5 5.5z" fill={INK} />
+      <rect x="4.5" y="9.5" width="15" height="11" rx="1" fill={SOFT} />
+      <path d="M8 12.5v4.5M16 12.5v4.5" stroke={INK} strokeWidth="2" strokeLinecap="round" />
+      <rect x="10.2" y="14" width="3.6" height="6.5" rx="1" fill={POINT} />
+    </>
+  ),
+  "place:saeil": (
+    <>
+      <circle cx="10" cy="7.5" r="3.5" fill={INK} />
+      <path d="M3.5 20.5a6.5 6.5 0 0 1 13 0z" fill={SOFT} />
+      <path d="M18.5 3.5v5M16 6h5" stroke={POINT} strokeWidth="2.2" strokeLinecap="round" />
+    </>
+  ),
+  "place:training": (
+    <>
+      <path d="M2.5 5.5c3-1 6.5-.8 9.5 1.2v13.3c-3-2-6.5-2.2-9.5-1.2z" fill={SOFT} />
+      <path d="M21.5 5.5c-3-1-6.5-.8-9.5 1.2v13.3c3-2 6.5-2.2 9.5-1.2z" fill={INK} />
+      <path d="M15.5 6v5.5l1.75-1.2L19 11.5V5.4z" fill={POINT} />
+    </>
+  ),
+  "place:exam": (
+    <>
+      <rect x="3.5" y="2.5" width="13" height="19" rx="2" fill={SOFT} />
+      <path d="M7 7.5h6M7 11h6M7 14.5h3" stroke={INK} strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M19.3 8.7l1.9 1.9-7 7-2.7.8.8-2.7z" fill={POINT} />
+    </>
+  ),
+  "place:senior": (
+    <>
+      <circle cx="8" cy="7" r="3" fill={INK} />
+      <circle cx="16.5" cy="8.5" r="2.6" fill={INK} />
+      <path d="M2 20a6 6 0 0 1 12 0z" fill={SOFT} />
+      <path d="M12 20a4.5 4.5 0 0 1 9 0z" fill={POINT} />
+    </>
+  ),
+  "place:welfare": (
+    <>
+      <path d="M5 10.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9.5L12 5z" fill={SOFT} />
+      <path d="M2.5 11L12 3.5l9.5 7.5" stroke={INK} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M12 18.5s-3.5-2-3.5-4.4a1.9 1.9 0 0 1 3.5-1 1.9 1.9 0 0 1 3.5 1c0 2.4-3.5 4.4-3.5 4.4z" fill={POINT} />
+    </>
+  ),
+  "place:office": (
+    <>
+      <rect x="4" y="9" width="16" height="12" rx="1.2" fill={SOFT} />
+      <path d="M7.5 12.5v5M12 12.5v5M16.5 12.5v5M2.5 21h19" stroke={INK} strokeWidth="2" strokeLinecap="round" />
+      <path d="M12 9V2.8" stroke={INK} strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M12.3 2.8h5l-1.3 1.6 1.3 1.6h-5z" fill={POINT} />
+    </>
+  ),
   // 위 직종에 들지 않는 공고: 서류 가방
   etc: (
     <>
