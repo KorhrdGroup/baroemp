@@ -32,7 +32,7 @@ const SERVICES = [
 const FINAL_TAB: Record<string, Record<string, string>> = { rec: { s: "rec" }, near: { s: "near" }, part: { w: "파트타임" }, public: { p: "1" } };
 
 /** 확정안 예시 잔액을 3만P대로(12,600P → 32,600P, 12/4). 쓰는 곳 시트에서 1만P 단위 −/+ 를 써 볼 수 있게. A · B · C 는 그대로 */
-const FINAL_EXTRA_POINTS = 20_000;
+export const FINAL_EXTRA_POINTS = 20_000;
 
 const LICENSES = ["요양보호사", "사회복지사", "조리사", "간호조무사", "지게차", "전기기사"];
 

@@ -40,8 +40,11 @@ export const subscribe = (fn: () => void) => {
 };
 const savedList = () => (read(KEY.saved) ?? "").split(",").filter(Boolean);
 
+/** 이 시안에서 쌓은 내역(새것이 앞). 확정안 마이 · 교육포인트 내역이 쓴다. */
+export const EARN_LOG = "zz-earned-log";
 function earn(point: number, reason: string) {
   write(KEY.earned, String(Number(read(KEY.earned) ?? 0) + point));
+  write(EARN_LOG, JSON.stringify([{ point, reason }, ...JSON.parse(read(EARN_LOG) ?? "[]")]));
   window.dispatchEvent(new CustomEvent<Earned>(EARN, { detail: { point, reason } }));
 }
 
@@ -69,6 +72,11 @@ export function toggleSave(jobId: string) {
 }
 
 /** 지원. 공고마다 한 번만 포인트. */
+/** 찜 · 지원한 공고 번호 목록(확정안 마이 · 찜 · 지원). */
+export const useSavedIds = () => useSyncExternalStore(subscribe, () => read(KEY.saved) ?? "", () => "");
+export const useAppliedIds = () => useSyncExternalStore(subscribe, () => read(KEY.applied) ?? "", () => "");
+export const useViewedIds = () => useSyncExternalStore(subscribe, () => read("zz-viewed") ?? "", () => "");
+
 export const useApplied = (jobId: string) =>
   useSyncExternalStore(subscribe, () => (read(KEY.applied) ?? "").split(",").includes(jobId), () => false);
 export function apply(jobId: string) {

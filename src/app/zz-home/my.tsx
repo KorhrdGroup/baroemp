@@ -1,0 +1,428 @@
+"use client";
+
+import { useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Bell, Check, ChevronRight, Coins, Headphones, LogOut, MapPin, MessageCircle, Smartphone, Star, UserRound } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { categoryLabel, LICENSE_OF } from "./categories";
+import type { Row } from "./data";
+import { WISH } from "./data";
+import { BackButton } from "./detail";
+import { RECORDS, POINTS, STEPS } from "./activity";
+import { SheetFrame } from "./motion";
+import { TabBar } from "./parts";
+import { EARN_LOG, read, subscribe, toggleSave, useAppliedIds, useEarned, useSavedIds, useViewedIds, write } from "./toast";
+import { FINAL_EXTRA_POINTS } from "./variant-a";
+import { UseSheet } from "./variant-b";
+
+/*
+  확정안 마이 탭(12/7). 웹사이트 마이페이지(/mypage)를 앱 모양으로 옮겼다. 회원만(로그인 전엔 탭이 로그인 시트).
+  - 위: 인사 · 희망 조건, 교육포인트(쓰는 곳 시트 · 내역), 찜 · 지원 · 최근 본 공고 수
+  - 나의 취업 준비: 홈 "다음 할 일"과 같은 다섯 단계(STEPS)
+  - 알림: 웹사이트처럼 "알림 모두 받기"가 카카오톡 공고 알림 · 교육 과정 소식을 함께 켠다. 휴대폰 알림은 앱에만 있는 줄
+  - 내 계정: 내 정보 · 고객센터 · 로그아웃(누르면 로그인 전 홈으로)
+  찜 · 지원 · 본 공고는 시안의 sessionStorage 값을 그대로 센다(toast.tsx). 이름 · 연락처는 예시
+*/
+const n = (v: number) => v.toLocaleString("ko-KR");
+const ids = (raw: string) => raw.split(",").filter(Boolean);
+/** 희망 직종: 자격증 이름이 있으면 그것(요양보호 → 요양보호사) */
+const WISH_JOB = LICENSE_OF[WISH.category] ?? categoryLabel(WISH.category);
+const WISH_TEXT = `수원시 ${WISH.district} · ${WISH_JOB} · 집에서 ${WISH.km}km 안`;
+
+/** 교육포인트 잔액: 홈과 같은 값(예시 기록 + 지난달까지 + 이 시안에서 쌓은 것). */
+function usePoints() {
+  return POINTS + FINAL_EXTRA_POINTS + useEarned();
+}
+
+/* 알림 스위치 셋. 화면을 오가도 남게 sessionStorage 에 둔다. */
+const ALERT_KEY = "zz-alerts";
+type Alerts = { push: boolean; kakao: boolean; news: boolean };
+const ALERT_DEFAULT: Alerts = { push: true, kakao: false, news: false };
+function useAlerts() {
+  const raw = useSyncExternalStore(subscribe, () => read(ALERT_KEY), () => null);
+  const value: Alerts = raw ? JSON.parse(raw) : ALERT_DEFAULT;
+  return [value, (next: Alerts) => write(ALERT_KEY, JSON.stringify(next))] as const;
+}
+
+function Switch({ on }: { on: boolean }) {
+  return (
+    <span aria-hidden className={cn("relative inline-flex h-7 w-12 shrink-0 rounded-full transition-colors", on ? "bg-baro-blue" : "bg-slate-300")}>
+      <span className={cn("absolute top-0.5 size-6 rounded-full bg-white shadow transition-transform", on ? "translate-x-5.5" : "translate-x-0.5")} />
+    </span>
+  );
+}
+
+function SwitchRow({ icon: Icon, title, desc, on, onChange }: { icon: typeof Bell; title: string; desc: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <li>
+      <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center gap-4 px-5 py-4 text-left">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
+          <Icon className="size-5" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body-1 font-semibold text-slate-900">{title}</span>
+          <span className="mt-0.5 block text-body-2 break-keep text-slate-600">{desc}</span>
+        </span>
+        <Switch on={on} />
+      </button>
+    </li>
+  );
+}
+
+function LinkRow({ href, onClick, icon: Icon, title, value }: { href?: string; onClick?: () => void; icon: typeof Bell; title: string; value?: string }) {
+  const inner = (
+    <>
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
+        <Icon className="size-5" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1 text-body-1 font-semibold text-slate-900">{title}</span>
+      {value && <span className="shrink-0 text-body-2 text-slate-600">{value}</span>}
+      <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
+    </>
+  );
+  const cls = "flex min-h-16 w-full items-center gap-4 px-5 py-3 text-left";
+  return <li>{href ? <Link href={href} className={cls}>{inner}</Link> : <button type="button" onClick={onClick} className={cls}>{inner}</button>}</li>;
+}
+
+export function MyHome() {
+  const points = usePoints();
+  const saved = ids(useSavedIds()).length;
+  const applied = ids(useAppliedIds()).length;
+  const viewed = ids(useViewedIds()).length;
+  const [alerts, setAlerts] = useAlerts();
+  const [useSheet, setUseSheet] = useState(false);
+  const [logout, setLogout] = useState(false);
+  const router = useRouter();
+  const doneCount = STEPS.filter((s) => s.done).length;
+  // 다음 할 일 다섯 단계를 확정안 화면으로. 희망 조건 · 직업진단은 아직 시안이 없어 웹 주소 그대로(누르면 준비 중 알림)
+  const stepHref: Record<string, string> = { "지원금 찾기": "/zz-home/final/support", "이력서 쓰기": "/zz-home/final/resume", "이력서 첨삭 받기": "/zz-home/final/resume" };
+  const allOn = alerts.kakao && alerts.news;
+
+  return (
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+      <header className="sticky top-0 z-30 bg-baro-field pt-[env(safe-area-inset-top)]">
+        <div className="flex h-16 items-center pr-2 pl-5">
+          <h1 className="text-title-2 font-bold tracking-[-0.02em] text-slate-900">마이</h1>
+        </div>
+      </header>
+
+      <div className="space-y-4 px-5 pb-6">
+        {/* 인사 · 희망 조건 */}
+        <section className="rounded-card bg-white p-5">
+          <div className="flex items-center gap-4">
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-500">
+              <UserRound className="size-7" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-title-3 font-semibold text-slate-900">김영희님</span>
+              <span className="mt-0.5 block text-body-2 text-slate-600">카카오로 로그인했어요</span>
+            </span>
+          </div>
+          <Link href="/onboarding/profile" className="mt-4 flex items-center gap-3 rounded-xl bg-baro-field px-4 py-3.5">
+            <MapPin className="size-5 shrink-0 text-slate-600" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block text-body-3 text-slate-600">희망 조건</span>
+              <span className="block text-body-2 font-semibold break-keep text-slate-900">{WISH_TEXT}</span>
+            </span>
+            <span className="shrink-0 text-body-2 font-medium text-slate-700">바꾸기</span>
+          </Link>
+        </section>
+
+        {/* 교육포인트 */}
+        <section className="rounded-card bg-white p-5">
+          <Link href="/zz-home/final/my/points" className="flex items-center justify-between gap-3">
+            <span>
+              <span className="block text-body-2 text-slate-700">내 교육포인트</span>
+              <span className="mt-0.5 block text-title-2 font-bold text-slate-900">{n(points)}P</span>
+            </span>
+            <span className="flex items-center text-body-2 font-medium text-slate-700">
+              내역
+              <ChevronRight className="size-5 text-slate-400" aria-hidden />
+            </span>
+          </Link>
+          <button type="button" onClick={() => setUseSheet(true)} className="mt-4 flex h-13 w-full items-center justify-center gap-2 rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
+            <Coins className="size-5" aria-hidden />
+            교육포인트 쓰기
+          </button>
+        </section>
+
+        {/* 찜 · 지원 · 최근 본 */}
+        <section className="rounded-card bg-white">
+          <ul className="grid grid-cols-3">
+            {[
+              { tab: "saved", label: "찜한 공고", count: saved },
+              { tab: "applied", label: "지원한 공고", count: applied },
+              { tab: "viewed", label: "최근 본 공고", count: viewed },
+            ].map((x, k) => (
+              <li key={x.tab} className={cn("relative", k > 0 && "before:absolute before:inset-y-5 before:left-0 before:w-px before:bg-slate-200")}>
+                <Link href={`/zz-home/final/my/jobs?tab=${x.tab}`} className="flex min-h-22 flex-col items-center justify-center gap-1 py-4">
+                  <span className="text-title-2 font-bold text-slate-900">{x.count}</span>
+                  <span className="text-body-2 text-slate-700">{x.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* 나의 취업 준비 */}
+        <section className="rounded-card bg-white pt-5 pb-2">
+          <div className="flex items-baseline justify-between px-5">
+            <h2 className="text-title-3 font-semibold text-slate-900">나의 취업 준비</h2>
+            <p className="text-body-3 text-slate-600">
+              {STEPS.length}단계 중 {doneCount}단계 했어요
+            </p>
+          </div>
+          <ol className="mt-2">
+            {STEPS.map((s, k) => {
+              const next = !s.done && STEPS.findIndex((x) => !x.done) === k;
+              return (
+                <li key={s.label}>
+                  <Link href={stepHref[s.label] ?? s.href} className={cn("mx-2 flex items-center gap-4 rounded-xl px-3 py-3.5", next && "bg-[#EEF3FC]")}>
+                    <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full text-body-2 font-semibold", s.done ? "bg-slate-800 text-white" : "bg-white text-slate-700 ring-1 ring-slate-300")}>
+                      {s.done ? <Check className="size-4.5" strokeWidth={2.6} aria-hidden /> : k + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className={cn("block text-body-1", s.done ? "font-medium text-slate-700" : "font-semibold text-slate-900")}>
+                        {s.label}
+                        <span className="sr-only">{s.done ? " (완료)" : next ? " (다음에 할 일)" : ""}</span>
+                      </span>
+                      {next && <span className="mt-0.5 block text-body-2 break-keep text-slate-700">{s.why}</span>}
+                    </span>
+                    <span className={cn("shrink-0 text-body-2", next ? "font-semibold text-baro-blue-600" : "text-slate-500")}>{s.done ? "완료" : next ? "지금 하기" : ""}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+
+        {/* 알림 */}
+        <section className="rounded-card bg-white">
+          <h2 className="px-5 pt-5 text-title-3 font-semibold text-slate-900">알림</h2>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={allOn}
+            onClick={() => setAlerts({ ...alerts, kakao: !allOn, news: !allOn })}
+            className={cn("mx-2 mt-3 flex w-[calc(100%-1rem)] items-center gap-4 rounded-xl px-3 py-4 text-left", !allOn && "bg-[#EEF3FC]")}
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-body-1 font-semibold text-slate-900">알림 모두 받기</span>
+              <span className="mt-0.5 block text-body-2 break-keep text-slate-700">
+                {allOn ? "새 공고와 교육 소식을 모두 받고 있어요" : "내 조건 새 공고가 지난 일주일에 12건 올라왔어요"}
+              </span>
+            </span>
+            <Switch on={allOn} />
+          </button>
+          <ul className="mt-1 divide-y divide-slate-100 pb-1">
+            <SwitchRow icon={Smartphone} title="휴대폰 알림" desc="지원한 공고 소식 · 출석 알림" on={alerts.push} onChange={(push) => setAlerts({ ...alerts, push })} />
+            <SwitchRow icon={MessageCircle} title="카카오톡 공고 알림" desc={`${WISH.district} · ${WISH_JOB} 새 공고를 매일 오전 10시에`} on={alerts.kakao} onChange={(kakao) => setAlerts({ ...alerts, kakao })} />
+            <SwitchRow icon={Bell} title="교육 과정 · 이벤트 소식" desc="자격증 · 교육 과정 할인 소식(광고성 정보)" on={alerts.news} onChange={(news) => setAlerts({ ...alerts, news })} />
+          </ul>
+        </section>
+
+        {/* 내 계정 */}
+        <section className="rounded-card bg-white">
+          <h2 className="px-5 pt-5 pb-1 text-title-3 font-semibold text-slate-900">내 계정</h2>
+          <ul className="divide-y divide-slate-100 pb-1">
+            <LinkRow href="/mypage/account" icon={UserRound} title="내 정보" value="010-****-0000" />
+            <LinkRow href="/help" icon={Headphones} title="고객센터" />
+            <LinkRow onClick={() => setLogout(true)} icon={LogOut} title="로그아웃" />
+          </ul>
+        </section>
+        <p className="px-1 text-body-3 text-slate-500">이용약관 · 개인정보처리방침 · 버전 1.0.0</p>
+      </div>
+
+      <TabBar v="final" isNew={false} current="마이" />
+      {useSheet && <UseSheet points={points} final onClose={() => setUseSheet(false)} />}
+      {logout && (
+        <SheetFrame label="로그아웃" onClose={() => setLogout(false)} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+          {(close) => (
+            <>
+              <h2 className="text-title-3 font-semibold text-slate-900">로그아웃할까요?</h2>
+              <p className="mt-1.5 text-body-2 break-keep text-slate-700">찜한 공고와 교육포인트는 그대로 남아 있어요. 다시 로그인하면 이어서 볼 수 있어요.</p>
+              <div className="mt-6 grid grid-cols-2 gap-2">
+                <button type="button" onClick={close} className="h-14 rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-800">
+                  취소
+                </button>
+                <button type="button" onClick={() => router.push("/zz-home/final?who=new")} className="h-14 rounded-xl bg-slate-800 text-body-1 font-semibold text-white">
+                  로그아웃
+                </button>
+              </div>
+            </>
+          )}
+        </SheetFrame>
+      )}
+    </div>
+  );
+}
+
+/* ───────── 찜 · 지원 · 최근 본 공고 ───────── */
+
+const TABS = [
+  { id: "saved", label: "찜한 공고" },
+  { id: "applied", label: "지원한 공고" },
+  { id: "viewed", label: "최근 본 공고" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+
+/* 지원 단계(웹사이트 job-application-status-control 의 세 칸). 회원이 직접 바꾼다. */
+const STAGES = ["지원했어요", "면접 봤어요", "합격했어요"] as const;
+const STAGE_KEY = "zz-applied-stage";
+function useStages() {
+  const raw = useSyncExternalStore(subscribe, () => read(STAGE_KEY), () => null);
+  const value: Record<string, number> = raw ? JSON.parse(raw) : {};
+  return [value, (id: string, k: number) => write(STAGE_KEY, JSON.stringify({ ...value, [id]: k }))] as const;
+}
+
+const EMPTY: Record<Tab, { title: string; body: string }> = {
+  saved: { title: "아직 찜한 공고가 없어요", body: "마음에 드는 공고에서 별을 누르면 여기에 모여요." },
+  applied: { title: "아직 지원한 공고가 없어요", body: "공고 화면에서 지원하면 여기에서 면접 · 합격 소식까지 적어 둘 수 있어요." },
+  viewed: { title: "아직 본 공고가 없어요", body: "공고를 열어 보면 최근 본 순서로 여기에 남아요." },
+};
+
+export function MyJobs({ jobs, tab: first }: { jobs: Row[]; tab: string }) {
+  const [tab, setTab] = useState<Tab>(TABS.some((t) => t.id === first) ? (first as Tab) : "saved");
+  const raw = { saved: useSavedIds(), applied: useAppliedIds(), viewed: useViewedIds() };
+  const [stages, setStage] = useStages();
+  const byId = new Map(jobs.map((j) => [j.id, j]));
+  // 새로 담은 것이 위로
+  const list = ids(raw[tab])
+    .reverse()
+    .map((id) => byId.get(id))
+    .filter((j): j is Row => Boolean(j));
+
+  return (
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+      <header className="sticky top-0 z-30 bg-white pt-[env(safe-area-inset-top)]">
+        <div className="flex h-14 items-center">
+          <BackButton fallback="/zz-home/final/my" label="마이" />
+        </div>
+        <div role="tablist" className="flex border-b border-border px-2">
+          {TABS.map((t) => {
+            const on = t.id === tab;
+            const count = ids(raw[t.id]).length;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setTab(t.id)}
+                className={cn("relative h-13 flex-1 text-body-1", on ? "font-semibold text-slate-900" : "font-medium text-slate-600")}
+              >
+                {t.label} {count > 0 && <span className={on ? "text-slate-900" : "text-slate-500"}>{count}</span>}
+                {on && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-slate-900" />}
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      <div key={tab} className="zz-swap px-5 pt-4 pb-10">
+        {list.length === 0 ? (
+          <div className="mt-10 flex flex-col items-center text-center">
+            <span className="flex size-14 items-center justify-center rounded-full bg-white text-slate-500">
+              <Star className="size-7" aria-hidden />
+            </span>
+            <p className="mt-4 text-title-3 font-semibold text-slate-900">{EMPTY[tab].title}</p>
+            <p className="mt-1.5 max-w-72 text-body-2 break-keep text-slate-700">{EMPTY[tab].body}</p>
+            <Link href="/zz-home/final/jobs" className="mt-6 flex h-13 items-center rounded-xl bg-baro-blue px-6 text-body-1 font-semibold text-white">
+              공고 둘러보기
+            </Link>
+          </div>
+        ) : (
+          <ul className="space-y-3">
+            {list.map((j) => (
+              <li key={j.id} className="rounded-card bg-white p-5">
+                <div className="flex items-start gap-2">
+                  <Link href={`/zz-home/final/jobs/${j.id}`} className="min-w-0 flex-1">
+                    <p className="truncate text-body-2 text-slate-600">
+                      {j.company} · {j.district}
+                    </p>
+                    <p className="mt-1 line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{j.title}</p>
+                    <p className="mt-2 text-body-2 text-slate-700">
+                      {j.salaryType} <span className="font-semibold text-slate-900">{j.salary}</span> · <span className={cn(j.urgent && "font-semibold text-baro-danger")}>{j.deadline}</span>
+                    </p>
+                  </Link>
+                  {tab === "saved" && (
+                    <button type="button" onClick={() => toggleSave(j.id)} aria-label="찜 취소" className="-mt-2 -mr-2 flex size-11 shrink-0 items-center justify-center">
+                      <Star className="size-6 fill-baro-blue text-baro-blue" aria-hidden />
+                    </button>
+                  )}
+                </div>
+                {tab === "applied" && (
+                  <div role="radiogroup" aria-label="지원 단계" className="mt-4 grid grid-cols-3 gap-1 rounded-xl bg-baro-field p-1">
+                    {STAGES.map((s, k) => {
+                      const on = (stages[j.id] ?? 0) === k;
+                      return (
+                        <button key={s} type="button" role="radio" aria-checked={on} onClick={() => setStage(j.id, k)} className={cn("h-11 rounded-lg text-body-2", on ? "bg-white font-semibold text-slate-900 shadow-sm" : "font-medium text-slate-600")}>
+                          {s}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ───────── 교육포인트 내역 ───────── */
+
+type Log = { point: number; reason: string };
+const EARN_EMPTY = "[]";
+
+export function MyPoints() {
+  const points = usePoints();
+  const [useSheet, setUseSheet] = useState(false);
+  const logRaw = useSyncExternalStore(subscribe, () => read(EARN_LOG) ?? EARN_EMPTY, () => EARN_EMPTY);
+  const fresh: Log[] = JSON.parse(logRaw);
+  const rows = [
+    ...fresh.map((l) => ({ when: "방금", title: l.reason, point: l.point })),
+    ...RECORDS.filter((r) => r.point > 0).map((r) => ({ when: r.when, title: r.title, point: r.point })),
+    { when: "11월까지", title: "지난달까지 모은 교육포인트", point: FINAL_EXTRA_POINTS },
+  ];
+
+  return (
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+      <header className="sticky top-0 z-30 bg-baro-field pt-[env(safe-area-inset-top)]">
+        <div className="flex h-14 items-center">
+          <BackButton fallback="/zz-home/final/my" label="마이" />
+        </div>
+      </header>
+      <div className="space-y-4 px-5 pb-10">
+        <section className="rounded-card bg-white p-5">
+          <p className="text-body-2 text-slate-700">내 교육포인트</p>
+          <p className="mt-0.5 text-title-1 font-bold text-slate-900">{n(points)}P</p>
+          <p className="mt-2 text-body-2 break-keep text-slate-600">민간자격증 발급비 · 학점은행제 수강료를 1만P 단위로 낼 수 있어요. 1P는 1원이에요.</p>
+          <button type="button" onClick={() => setUseSheet(true)} className="mt-4 h-13 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+            교육포인트 쓰기
+          </button>
+        </section>
+
+        <section className="rounded-card bg-white">
+          <h2 className="px-5 pt-5 text-title-3 font-semibold text-slate-900">쌓인 내역</h2>
+          <ul className="divide-y divide-slate-100 px-5 pb-2">
+            {rows.map((r, k) => (
+              <li key={k} className="flex items-center justify-between gap-3 py-4">
+                <span className="min-w-0">
+                  <span className="block text-body-1 font-medium text-slate-900">{r.title}</span>
+                  <span className="mt-0.5 block text-body-3 text-slate-600">{r.when}</span>
+                </span>
+                <span className="shrink-0 text-body-1 font-semibold text-slate-900">+{n(r.point)}P</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <p className="px-1 text-body-3 break-keep text-slate-500">교육포인트는 출석 · 공고 찜 · 지원 · 취업 준비 단계를 마칠 때 쌓여요. 내역은 예시예요.</p>
+      </div>
+      {useSheet && <UseSheet points={points} final onClose={() => setUseSheet(false)} />}
+    </div>
+  );
+}
