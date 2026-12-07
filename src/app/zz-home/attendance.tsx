@@ -18,7 +18,6 @@ const DAYS = ["월", "화", "수", "목", "금", "토", "일"];
 const WEEK_BONUS = 1_000;
 /** 홈 다음 할 일 카드와 같은 단계: 이번 주 출석한 날 0 · 1~2 · 3~4 · 5~6 · 7 */
 const DUCK_BY_DAYS = [0, 1, 1, 2, 2, 3, 3, 4];
-const DUCK_NAME = ["알", "알이 깨어나는 중", "아기 오리", "어린 오리", "다 자란 오리"];
 /**
  * 위 그림 칸(12/7 "너무 아래 붙어 보이지 않게"): 칸 바닥에서 36px 위를 땅으로 두고 옅은 그림자 위에 세운다.
  * 크기는 홈 다음 할 일 카드(variant-a FIT_DUCK)의 1.25배라 단계마다 보이는 키가 100 → 130px 로 자란다. 그림 바닥(384 중 376)을 땅에 맞춘다
@@ -55,7 +54,6 @@ export function Attendance() {
           <div className="relative h-52 overflow-hidden rounded-card bg-[#EEF3FC]">
             <span aria-hidden className="absolute left-1/2 h-3 w-24 -translate-x-1/2 rounded-[50%] bg-[#1B2B4B]/10 blur-[3px]" style={{ bottom: GROUND - 6 }} />
             <FinalDuck key={duck} stage={duck} priority className="zz-swap absolute left-1/2 -translate-x-1/2" style={{ width: HERO[duck], height: HERO[duck], bottom: GROUND - (HERO[duck] * 8) / 384 }} />
-            <span className="absolute top-3 left-3 rounded-full bg-white px-2.5 py-1 text-body-3 font-semibold text-slate-700">{DUCK_NAME[duck]}</span>
           </div>
           <h1 className="mt-5 text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">
             {checked ? `오늘 출석했어요 · 이번 주 ${week}일째` : `오늘 출석하고 ${n(CHECK_IN)}P 받으세요`}
