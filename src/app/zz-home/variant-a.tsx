@@ -19,6 +19,7 @@ import { jobName, useStoredWish, wishJobs } from "./onboarding";
 import { JobItem, TabBar } from "./parts";
 import { CHECK_IN, checkIn, useCheckedIn, useEarned } from "./toast";
 import { TodayPick, UseSheet } from "./variant-b";
+import { useSpent } from "./points-use";
 
 const SERVICES = [
   { id: "jobs", label: "일자리 찾기", href: "" },
@@ -64,7 +65,8 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
   const checked = useCheckedIn();
   const earned = useEarned();
   const [useSheet, setUseSheet] = useState(false);
-  const points = POINTS + earned + (fin ? FINAL_EXTRA_POINTS : 0);
+  const spent = useSpent();
+  const points = POINTS + earned + (fin ? FINAL_EXTRA_POINTS - spent : 0);
 
   const activity = (
     <ActivityStrip

@@ -14,11 +14,11 @@ import { SheetFrame } from "./motion";
 import { TabBar } from "./parts";
 import { EARN_LOG, read, subscribe, toggleSave, useAppliedIds, useEarned, useSavedIds, useViewedIds, write } from "./toast";
 import { FINAL_EXTRA_POINTS } from "./variant-a";
-import { UseSheet } from "./variant-b";
+import { CouponCard, PointsUse, useCoupons, useSpent } from "./points-use";
 
 /*
   확정안 마이 탭(12/7). 웹사이트 마이페이지(/mypage)를 앱 모양으로 옮겼다. 회원만(로그인 전엔 탭이 로그인 시트).
-  - 위: 인사 · 희망 조건, 교육포인트(쓰는 곳 시트 · 내역), 찜 · 지원 · 최근 본 공고 수
+  - 위: 인사 · 희망 조건, 교육포인트(쓰기 화면 points-use.tsx · 내역), 찜 · 지원 · 최근 본 공고 수
   - 상담 신청 내역: 상담 신청 화면에서 보낸 것(consulting.tsx) + 예시 하나
   - 나의 취업 준비: 홈 "다음 할 일"과 같은 다섯 단계(STEPS)
   - 화면: 글자 크기 보통 · 크게(TextScaleHost)
@@ -29,9 +29,14 @@ import { UseSheet } from "./variant-b";
 const n = (v: number) => v.toLocaleString("ko-KR");
 const ids = (raw: string) => raw.split(",").filter(Boolean);
 
-/** 교육포인트 잔액: 홈과 같은 값(예시 기록 + 지난달까지 + 이 시안에서 쌓은 것). */
+/** 교육포인트 잔액: 홈과 같은 값(예시 기록 + 지난달까지 + 이 시안에서 쌓은 것 - 할인권으로 쓴 것). */
 function usePoints() {
-  return POINTS + FINAL_EXTRA_POINTS + useEarned();
+  return POINTS + FINAL_EXTRA_POINTS + useEarned() - useSpent();
+}
+
+/** 교육포인트 쓰기 화면(points-use.tsx)에 잔액을 넘긴다. */
+export function PointsUseScreen({ start }: { start?: string }) {
+  return <PointsUse points={usePoints()} start={start} />;
 }
 
 /* 알림 스위치 셋. 화면을 오가도 남게 sessionStorage 에 둔다. */
@@ -140,7 +145,6 @@ export function MyHome() {
   const [alerts, setAlerts] = useAlerts();
   const wish = useWish();
   const consults = useConsults();
-  const [useSheet, setUseSheet] = useState(false);
   const [logout, setLogout] = useState(false);
   const router = useRouter();
   const doneCount = STEPS.filter((s) => s.done).length;
@@ -190,10 +194,10 @@ export function MyHome() {
               <ChevronRight className="size-5 text-slate-400" aria-hidden />
             </span>
           </Link>
-          <button type="button" onClick={() => setUseSheet(true)} className="mt-4 flex h-13 w-full items-center justify-center gap-2 rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
+          <Link href="/zz-home/final/my/points/use" className="mt-4 flex h-13 w-full items-center justify-center gap-2 rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
             <Coins className="size-5" aria-hidden />
             교육포인트 쓰기
-          </button>
+          </Link>
         </section>
 
         {/* 찜 · 지원 · 최근 본 */}
@@ -317,7 +321,6 @@ export function MyHome() {
       </div>
 
       <TabBar v="final" isNew={false} current="마이" />
-      {useSheet && <UseSheet points={points} final onClose={() => setUseSheet(false)} />}
       {logout && (
         <SheetFrame label="로그아웃" onClose={() => setLogout(false)} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           {(close) => (
@@ -462,10 +465,13 @@ const EARN_EMPTY = "[]";
 
 export function MyPoints() {
   const points = usePoints();
-  const [useSheet, setUseSheet] = useState(false);
+  const coupons = useCoupons();
   const logRaw = useSyncExternalStore(subscribe, () => read(EARN_LOG) ?? EARN_EMPTY, () => EARN_EMPTY);
   const fresh: Log[] = JSON.parse(logRaw);
+  const today = new Date();
+  const todayYmd = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, "0")}.${String(today.getDate()).padStart(2, "0")}`;
   const rows = [
+    ...coupons.map((c) => ({ when: c.date === todayYmd ? "오늘" : c.date.slice(5), title: "할인권으로 바꿈", point: -c.amount })),
     ...fresh.map((l) => ({ when: "방금", title: l.reason, point: l.point })),
     ...RECORDS.filter((r) => r.point > 0).map((r) => ({ when: r.when, title: r.title, point: r.point })),
     { when: "11월까지", title: "지난달까지 모은 교육포인트", point: FINAL_EXTRA_POINTS },
@@ -483,13 +489,24 @@ export function MyPoints() {
           <p className="text-body-2 text-slate-700">내 교육포인트</p>
           <p className="mt-0.5 text-title-1 font-bold text-slate-900">{n(points)}P</p>
           <p className="mt-2 text-body-2 break-keep text-slate-600">민간자격증 발급비 · 학점은행제 수강료를 1만P 단위로 낼 수 있어요. 1P는 1원이에요.</p>
-          <button type="button" onClick={() => setUseSheet(true)} className="mt-4 h-13 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+          <Link href="/zz-home/final/my/points/use" className="mt-4 flex h-13 w-full items-center justify-center rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
             교육포인트 쓰기
-          </button>
+          </Link>
         </section>
 
+        {coupons.length > 0 && (
+          <section className="rounded-card bg-white p-5">
+            <h2 className="text-title-3 font-semibold text-slate-900">받은 할인권</h2>
+            <div className="mt-1 divide-y divide-slate-100">
+              {coupons.map((c) => (
+                <CouponCard key={c.id} coupon={c} className="rounded-none border-0 px-0 py-4" />
+              ))}
+            </div>
+          </section>
+        )}
+
         <section className="rounded-card bg-white">
-          <h2 className="px-5 pt-5 text-title-3 font-semibold text-slate-900">쌓인 내역</h2>
+          <h2 className="px-5 pt-5 text-title-3 font-semibold text-slate-900">{coupons.length ? "쌓고 쓴 내역" : "쌓인 내역"}</h2>
           <ul className="divide-y divide-slate-100 px-5 pb-2">
             {rows.map((r, k) => (
               <li key={k} className="flex items-center justify-between gap-3 py-4">
@@ -497,14 +514,13 @@ export function MyPoints() {
                   <span className="block text-body-1 font-medium text-slate-900">{r.title}</span>
                   <span className="mt-0.5 block text-body-3 text-slate-600">{r.when}</span>
                 </span>
-                <span className="shrink-0 text-body-1 font-semibold text-slate-900">+{n(r.point)}P</span>
+                <span className={cn("shrink-0 text-body-1 font-semibold", r.point < 0 ? "text-slate-500" : "text-slate-900")}>{r.point < 0 ? `-${n(-r.point)}` : `+${n(r.point)}`}P</span>
               </li>
             ))}
           </ul>
         </section>
         <p className="px-1 text-body-3 break-keep text-slate-500">교육포인트는 출석 · 공고 찜 · 지원 · 취업 준비 단계를 마칠 때 쌓여요. 내역은 예시예요.</p>
       </div>
-      {useSheet && <UseSheet points={points} final onClose={() => setUseSheet(false)} />}
     </div>
   );
 }
