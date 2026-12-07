@@ -9,6 +9,7 @@ import { CATEGORIES, categoryLabel, LICENSE_OF, recommend } from "./categories";
 import { CITY, DISTRICTS, type Row, WISH } from "./data";
 import { HOURS } from "./lists";
 import { SCALE_KEY, useTextScale } from "./my";
+import { Art } from "./duck";
 import { CategoryIcon } from "./parts";
 import { read, subscribe, write } from "./toast";
 
@@ -78,9 +79,7 @@ export function Onboarding({ jobs, fromMy }: { jobs: Row[]; fromMy: boolean }) {
     const params = new URLSearchParams({ who: "new", d: w.d ?? "all", c: w.c ?? "all", s: "rec", ...(n && w.h !== "all" ? { h: w.h ?? "all" } : {}) });
     return (
       <div className="zz-swap mx-auto flex min-h-dvh max-w-xl flex-col bg-white px-5 pt-[calc(4rem+env(safe-area-inset-top))]">
-        <span className="flex size-14 items-center justify-center rounded-full bg-slate-800 text-white">
-          <Check className="size-7" strokeWidth={2.6} aria-hidden />
-        </span>
+        <Art name="popper" priority className="size-24" />
         <h1 className="mt-6 text-title-1 font-bold tracking-[-0.02em] break-keep text-slate-900">
           {w.d} {jobName(w.c ?? "all")} 공고
           <br />

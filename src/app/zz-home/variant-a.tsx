@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Bell, Briefcase, CalendarCheck, ChevronRight, GraduationCap, MessageCircle, Search } from "lucide-react";
+import { ArrowRight, Bell, Briefcase, ChevronRight, GraduationCap, MessageCircle, Search } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { SUPPORT_HIGHLIGHTS } from "@/features/home-draft/support-highlights-data";
@@ -12,7 +12,7 @@ import { resolveOrganizationLogo } from "@/lib/support/organization-logo";
 import { cn } from "@/lib/utils";
 import { ActivityStrip, POINTS, STEPS, STREAK } from "./activity";
 import { useCharStyle } from "./char-style";
-import { FinalDuck, duckBySteps } from "./duck";
+import { Art, FinalDuck, duckBySteps } from "./duck";
 import { zzUrl } from "./categories";
 import { nearFirst, type Row } from "./data";
 import { aTabs, byTab } from "./lists";
@@ -335,9 +335,7 @@ function GuestStart() {
 function AttendCard({ checked }: { checked: boolean }) {
   const inner = (
     <>
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-baro-field text-slate-700">
-        <CalendarCheck className="size-6" aria-hidden />
-      </span>
+      <Art name="calendar" className="size-12 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="block text-body-3 font-semibold text-baro-blue-600">{checked ? `${STREAK + 1}일째 출석 중` : `오늘 출석하면 ${CHECK_IN}P`}</span>
         <span className="block text-body-1 font-semibold text-slate-900">{checked ? "오늘 출석 완료" : "오늘 출석하기"}</span>

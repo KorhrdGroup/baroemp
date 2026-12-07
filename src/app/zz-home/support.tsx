@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, ExternalLink, Star, X } from "lucide-react";
-import { LearningCardIllustration } from "@/features/home-draft3/learning-card-illustration";
 import { resolveOrganizationLogo } from "@/lib/support/organization-logo";
 import { cn } from "@/lib/utils";
 import { mockSupportPrograms } from "@/mocks/support-programs.mock";
 import { SUPPORT_CATEGORY_LABELS, SUPPORT_ELIGIBILITY_GRADE_LABELS, type SupportEligibilityGrade } from "@/types";
 import { BackButton } from "./detail";
+import { Art } from "./duck";
 import { askLogin } from "./guest";
 import { TabBar } from "./parts";
 
@@ -159,12 +159,17 @@ function SupportResult({ onRestart }: { onRestart: () => void }) {
   return (
     <div className="space-y-4 px-5 pb-6">
       <section className="rounded-card bg-white p-6">
-        <p className="text-body-3 text-slate-600">
-          {asOf()} 기준 · 지원제도 {TOTAL}개를 살펴봤어요
-        </p>
-        <h2 className="mt-2 text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">
-          김영희님에게 가능성이 높은 지원제도 <span className="text-atomic-blue-600">{count("HIGH")}개</span>를 찾았어요
-        </h2>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-body-3 text-slate-600">
+              {asOf()} 기준 · 지원제도 {TOTAL}개를 살펴봤어요
+            </p>
+            <h2 className="mt-2 text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">
+              김영희님에게 가능성이 높은 지원제도 <span className="text-atomic-blue-600">{count("HIGH")}개</span>를 찾았어요
+            </h2>
+          </div>
+          <Art name="pouch" priority className="size-18 shrink-0" />
+        </div>
         <ul className="mt-5 grid grid-cols-3 divide-x divide-slate-200 rounded-xl bg-baro-field py-3">
           {GRADES.map((g) => (
             <li key={g} className="text-center">
@@ -224,7 +229,7 @@ function SupportIntro() {
   return (
     <div className="space-y-4 px-5 pb-6">
       <section className="relative overflow-hidden rounded-card bg-white p-6">
-        <LearningCardIllustration className="pointer-events-none absolute top-16 -right-6 w-36" />
+        <Art name="pouch" priority className="absolute top-17 right-5 size-24" />
         <ul className="relative flex gap-1.5">
           {["무료", "약 2~3분", "결과 바로 확인"].map((t) => (
             <li key={t} className="rounded-md bg-baro-field px-2 py-1 text-body-3 font-medium text-slate-700">

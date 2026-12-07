@@ -6,6 +6,7 @@ import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Eye, HandHeart, 
 import { cn } from "@/lib/utils";
 import { CoverLetterSection, ExperienceBank } from "./cover-letter";
 import { BackButton } from "./detail";
+import { Art } from "./duck";
 import { SheetFrame } from "./motion";
 import { TabBar } from "./parts";
 
@@ -34,9 +35,7 @@ export function ResumeHome() {
 
       <div className="space-y-4 px-5 pb-6">
         <section className="rounded-card bg-white p-6">
-          <span className="flex size-11 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
-            <Sparkles className="size-6" aria-hidden />
-          </span>
+          <Art name="resume" priority className="size-16" />
           <h2 className="mt-4 text-title-3 font-semibold break-keep text-slate-900">지원하기 전에 AI로 이력서를 점검해 보세요</h2>
           <p className="mt-1.5 text-body-2 break-keep text-slate-700">고칠 곳을 점수에 크게 닿는 순서로 알려 드리고, 고친 문장도 만들어 드려요.</p>
           <button type="button" onClick={() => setPick(true)} className="mt-5 h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white">

@@ -2,10 +2,11 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { BadgeCheck, Check, MapPin, MessageCircle, Phone, Video } from "lucide-react";
+import { BadgeCheck, MapPin, MessageCircle, Phone, Video } from "lucide-react";
 import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { cn } from "@/lib/utils";
 import { BackButton } from "./detail";
+import { Art } from "./duck";
 import { read, subscribe, write } from "./toast";
 
 /*
@@ -57,9 +58,7 @@ export function Consulting({ isNew, about }: { isNew: boolean; about?: string })
   if (sent)
     return (
       <div className="zz-swap mx-auto flex min-h-dvh max-w-xl flex-col bg-white px-5 pt-[calc(4rem+env(safe-area-inset-top))]">
-        <span className="flex size-14 items-center justify-center rounded-full bg-slate-800 text-white">
-          <Check className="size-7" strokeWidth={2.6} aria-hidden />
-        </span>
+        <Art name="check" priority className="size-24" />
         <h1 className="mt-6 text-title-1 font-bold tracking-[-0.02em] text-slate-900">상담 신청을 받았어요</h1>
         <p className="mt-3 text-body-1 break-keep text-slate-700">담당 컨설턴트가 확인한 뒤 남겨주신 연락처로 연락드릴게요.</p>
         <dl className="mt-6 space-y-2 rounded-xl bg-baro-field px-4 py-4 text-body-2">

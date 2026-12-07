@@ -6,6 +6,7 @@ import { Check, ChevronLeft, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Coin } from "./activity";
 import { BackButton } from "./detail";
+import { Art } from "./duck";
 import { read, subscribe, write } from "./toast";
 import { USE_PLACES, USE_UNIT } from "./variant-b";
 
@@ -230,9 +231,7 @@ function Done({ coupon }: { coupon: Coupon }) {
   const how = [`${place.org} 누리집이나 앱에 들어가요`, `${place.label}를 낼 때 "할인권"에 번호를 넣어요`, `${n(coupon.amount)}원이 빠진 금액만 내요`];
   return (
     <div className="zz-swap mx-auto flex min-h-dvh max-w-xl flex-col bg-white px-5 pt-[calc(2.5rem+env(safe-area-inset-top))]">
-      <span className="flex size-14 items-center justify-center rounded-full bg-slate-800 text-white">
-        <Check className="size-7" strokeWidth={2.6} aria-hidden />
-      </span>
+      <Art name="coupon" priority className="size-24" />
       <h1 className="mt-6 text-title-1 font-bold tracking-[-0.02em] text-slate-900">할인권을 받았어요</h1>
       <p className="mt-3 text-body-1 break-keep text-slate-700">교육포인트 {n(coupon.amount)}P를 썼어요.</p>
       <CouponCard coupon={coupon} className="mt-5" />

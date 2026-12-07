@@ -8,6 +8,7 @@ import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { cn } from "@/lib/utils";
 import { COUPON, Coin, MISSIONS, POINTS, STREAK } from "./activity";
 import { useCharStyle } from "./char-style";
+import { Art } from "./duck";
 import { zzUrl } from "./categories";
 import type { Row } from "./data";
 import { SheetFrame } from "./motion";
@@ -371,9 +372,14 @@ export function TodayPick({ v, isNew, matched, className, accent = false }: { v:
             )}
           </h1>
         </div>
-        <span className="flex size-18 shrink-0 items-center justify-center rounded-full bg-baro-field [&>svg]:size-11">
-          <ServiceIcon id="jobs" />
-        </span>
+        {accent ? (
+          // 확정안: 3D 서류가방(duck.tsx Art)
+          <Art name="briefcase" priority className="size-18 shrink-0" />
+        ) : (
+          <span className="flex size-18 shrink-0 items-center justify-center rounded-full bg-baro-field [&>svg]:size-11">
+            <ServiceIcon id="jobs" />
+          </span>
+        )}
       </div>
       {top.length > 0 && (
         <ul className="mt-4 divide-y divide-border border-y border-border">

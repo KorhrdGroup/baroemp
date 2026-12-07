@@ -11,6 +11,15 @@ import { cn } from "@/lib/utils";
   (바깥 칸의 .zz-swap 과 겹치지 않게).
 */
 /**
+ * 확정안 3D 그림(12/7 "고워크처럼 그림"): 오리와 같은 3D 질감에 흰 · 파랑 + 노랑 조금(파랑 + 노란 P 동전 원칙).
+ * 홈 추천 · 출석 카드, 완료 화면(공고 찾음 · 상담 신청 · 할인권), 지원금 · 이력서 첫 화면에 쓴다. 그림은 256 정사각, 테두리 여백 4%
+ */
+export type ArtName = "briefcase" | "calendar" | "popper" | "check" | "coupon" | "pouch" | "resume";
+export function Art({ name, className, priority = false }: { name: ArtName; className?: string; priority?: boolean }) {
+  return <Image src={`/zz-home/ic3d-${name}.png`} alt="" width={256} height={256} priority={priority} aria-hidden className={cn("pointer-events-none", className)} />;
+}
+
+/**
  * 오리는 홈 "다음 할 일" 다섯 단계를 마친 만큼 자란다(12/7, 출석 대신. 출석은 포인트만).
  * 마친 할 일 0 알 · 1 깨는 중 · 2 막 깨어남 · 3~4 파란 모자 · 5 다 자람(가방 들고 출발). 그림이 다섯이라 3 · 4 를 묶었다
  */
