@@ -285,9 +285,15 @@ export function MyHome() {
           </Link>
         </section>
 
-        {/* 알림 */}
-        <section className="rounded-card bg-white">
-          <h2 className="px-5 pt-5 text-title-3 font-semibold text-slate-900">알림</h2>
+        {/* 알림: 알림함 "받을 알림 고르기"가 #alerts 로 온다 */}
+        <section id="alerts" className="scroll-mt-20 rounded-card bg-white">
+          <div className="flex items-center justify-between pt-3 pr-2 pl-5">
+            <h2 className="text-title-3 font-semibold text-slate-900">알림</h2>
+            <Link href="/zz-home/final/notifications" className="flex h-11 items-center px-2 text-body-2 font-medium text-slate-700">
+              받은 알림
+              <ChevronRight className="size-5 text-slate-400" aria-hidden />
+            </Link>
+          </div>
           <button
             type="button"
             role="switch"

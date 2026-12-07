@@ -20,6 +20,7 @@ import { JobItem, TabBar } from "./parts";
 import { CHECK_IN, checkIn, useCheckedIn, useEarned } from "./toast";
 import { TodayPick, UseSheet } from "./variant-b";
 import { useSpent } from "./points-use";
+import { useUnreadCount } from "./notifications";
 
 const SERVICES = [
   { id: "jobs", label: "일자리 찾기", href: "" },
@@ -61,6 +62,8 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
   const storedWish = useStoredWish();
   const wish = fin && isNew ? storedWish : null;
   const pool = wish ? wishJobs(jobs, wish).rows : jobs;
+  // 확정안 종(12/7): 알림함으로, 안 읽은 알림이 있으면 점
+  const unread = useUnreadCount(fin ? [...matched, ...jobs] : []);
   const shown = matchedTab ? (finMember ? matched.slice(2) : matched) : (tab === "near" ? nearFirst(byTab(pool, tab)) : byTab(pool, tab, isNew)).slice(0, 5);
   const checked = useCheckedIn();
   const earned = useEarned();
@@ -101,8 +104,13 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
             로그인
           </Link>
         ) : (
-          <Link href="/mypage" aria-label="알림" className="flex size-12 items-center justify-center text-slate-800">
+          <Link
+            href={fin ? "/zz-home/final/notifications" : "/mypage"}
+            aria-label={fin && unread ? `알림, 안 읽은 알림 ${unread}개` : "알림"}
+            className="relative flex size-12 items-center justify-center text-slate-800"
+          >
             <Bell className="size-6" aria-hidden />
+            {fin && unread > 0 && <span className="absolute top-2.5 right-2.5 size-2.5 rounded-full border-2 border-baro-field bg-baro-blue" />}
           </Link>
         )}
       </header>
