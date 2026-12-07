@@ -31,6 +31,11 @@ export const useSpent = () => useCoupons().reduce((sum, c) => sum + c.amount, 0)
 const n = (v: number) => v.toLocaleString("ko-KR");
 const ymd = (d: Date) => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
 const placeOf = (id: string) => USE_PLACES.find((p) => p.id === id) ?? USE_PLACES[0];
+/**
+ * 쓰는 곳마다 고를 수 있는 금액(12/7: 학점은행제 수강료는 1 · 3 · 5 · 7 · 10만P 다섯 가지).
+ * 따로 없으면(민간자격증) 1만P 단위로 가진 만큼. 가진 포인트보다 큰 금액은 보여 주되 누를 수 없다
+ */
+const AMOUNTS: Record<string, number[]> = { credit: [1, 3, 5, 7, 10].map((v) => v * USE_UNIT) };
 /** 쓰는 곳 한 줄 설명 */
 const ABOUT: Record<string, string> = {
   cert: "민간자격증을 딸 때 내는 발급비에서 빠져요",
@@ -106,7 +111,10 @@ export function PointsUse({ points, start }: { points: number; start?: string })
                   role="radio"
                   aria-checked={on}
                   disabled={!usable}
-                  onClick={() => setPick(p.id)}
+                  onClick={() => {
+                    setPick(p.id);
+                    setAmount(USE_UNIT);
+                  }}
                   className={cn("flex w-full items-center gap-4 rounded-card border-2 bg-white p-5 text-left", on ? "border-slate-800" : "border-transparent")}
                 >
                   <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
@@ -130,7 +138,7 @@ export function PointsUse({ points, start }: { points: number; start?: string })
       </div>
     );
 
-  const options = Array.from({ length: usable / USE_UNIT }, (_, i) => (i + 1) * USE_UNIT);
+  const options = AMOUNTS[place.id] ?? Array.from({ length: usable / USE_UNIT }, (_, i) => (i + 1) * USE_UNIT);
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-baro-field">
       {header}
@@ -157,8 +165,17 @@ export function PointsUse({ points, start }: { points: number; start?: string })
           <div role="radiogroup" aria-label="쓸 교육포인트" className="mt-3 grid grid-cols-3 gap-2">
             {options.map((v) => {
               const on = amount === v;
+              const short = v > points;
               return (
-                <button key={v} type="button" role="radio" aria-checked={on} onClick={() => setAmount(v)} className={cn("h-14 rounded-xl border text-body-1", on ? "border-slate-800 font-semibold text-slate-900" : "border-slate-300 font-medium text-slate-800")}>
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  disabled={short}
+                  onClick={() => setAmount(v)}
+                  className={cn("h-14 rounded-xl border text-body-1", on ? "border-slate-800 font-semibold text-slate-900" : short ? "border-slate-200 bg-slate-50 font-medium text-slate-400" : "border-slate-300 font-medium text-slate-800")}
+                >
                   {n(v / USE_UNIT)}만P
                 </button>
               );
