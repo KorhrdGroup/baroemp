@@ -246,7 +246,8 @@ function useNativeLogin(provider: NativeLoginProvider, q: string) {
       serverStep.current = false;
       // 로그인이 실제로 됐으면(세션 쿠키가 생김) 늦게 왔어도 이동한다. 그 밖의 늦은 결과는 버린다.
       if (outcome.kind === "done") {
-        window.location.assign(outcome.redirect);
+        // 로그인 화면을 기록에 남기지 않는다(앱에서 밀어 뒤로 가도 로그인 화면으로 돌아가지 않게)
+        window.location.replace(outcome.redirect);
         return;
       }
       if (mine !== attempt.current) return;

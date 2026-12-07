@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { captureAcquisitionTouch } from "@/lib/acquisition/acquisition-cookies";
-import { buildLoginRedirectUrl, isAdminPath, isAuthPath, isProtectedPath, sanitizeNextPath } from "@/lib/auth/redirect";
+import { buildLoginRedirectUrl, isAdminPath, isAuthPath, isProtectedPath, loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { getSupabaseAnonKey, getSupabaseUrl, hasPublicSupabaseConfig } from "@/lib/supabase/env";
 
 /**
@@ -70,7 +70,7 @@ export async function proxy(request: NextRequest) {
 
   if (isAuthPath(pathname) && user) {
     // 화면 쪽과 같은 검사를 쓴다. "/\\evil.com" · "/%09/evil.com" 처럼 브라우저가 바깥 주소로 읽는 값을 막는다.
-    const target = sanitizeNextPath(request.nextUrl.searchParams.get("next"), "/mypage");
+    const target = sanitizeNextPath(request.nextUrl.searchParams.get("next"), loginLandingPath(request.headers.get("user-agent")));
     return NextResponse.redirect(new URL(target, request.url));
   }
 

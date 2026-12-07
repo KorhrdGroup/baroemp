@@ -4,6 +4,7 @@ import {
   resolveSocialProfile,
   signInWithSocialProfile,
 } from "@/lib/auth/social-oauth";
+import { loginLandingPath, newMemberLandingPath } from "@/lib/auth/redirect";
 
 function loginWithError(request: NextRequest, code: string, detail?: { provider?: string; reason?: string }): NextResponse {
   const url = new URL("/login", request.url);
@@ -33,8 +34,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const result = await signInWithSocialProfile(profile);
   if (!result) return loginWithError(request, "social_signin_failed", { provider });
 
-  // 로그인 성공은 늘 마이페이지로. 가입한 그때만 온보딩을 한 번 권한다 (알림톡 동의도 그 앞에서 함께 묻는다).
-  const target = result.isNewUser ? "/onboarding/profile?welcome=1&consent=1&next=/mypage" : "/mypage";
+  // 로그인 성공은 웹은 마이페이지, 앱은 홈으로. 가입한 그때만 온보딩을 한 번 권한다 (알림톡 동의도 그 앞에서 함께 묻는다).
+  const ua = request.headers.get("user-agent");
+  const target = result.isNewUser ? newMemberLandingPath(ua) : loginLandingPath(ua);
 
   const response = NextResponse.redirect(new URL(target, request.url));
   response.cookies.delete(`social_state_${provider}`);

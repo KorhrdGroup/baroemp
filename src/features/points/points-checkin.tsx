@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { checkInAction } from "./points-actions";
-import { announcePoints } from "./points-toast";
+import { announcePoints, CHECK_IN_LABEL } from "./points-toast";
 
 /*
   출석 자동 처리(웹 · 앱 공통). 로그인한 회원이 그날 처음 들어오거나, 앱을 다시 화면에 띄울 때 한 번 부른다.
@@ -14,6 +14,24 @@ const KST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" });
 
 function today(): string {
   return KST.format(new Date());
+}
+
+/** 이 기기에서 오늘 출석 처리가 끝났는지(인증 회원만 남긴다). 앱 홈 출석 카드가 뒤로 가기로 돌아왔을 때 옛 화면인지 가린다 */
+export function checkedInHereToday(userId: string): boolean {
+  try {
+    return localStorage.getItem(KEY + userId) === today();
+  } catch {
+    return false;
+  }
+}
+
+/** 이 기기에 오늘 출석을 남긴다(출석 카드 단추로 받았을 때, 자동 출석과 같은 기록) */
+export function markCheckedInHere(userId: string) {
+  try {
+    localStorage.setItem(KEY + userId, today());
+  } catch {
+    /* 저장소 막힘 */
+  }
 }
 
 /** userId: 로그인한 회원(없으면 아무것도 안 함). 저장 키를 회원별로 나눠 같은 기기의 다른 회원 출석을 막지 않는다. */
@@ -45,7 +63,7 @@ export function PointsCheckIn({ userId }: { userId: string | null }) {
           } catch {
             /* 저장소 막힘 */
           }
-          if (granted > 0) announcePoints(granted, "오늘 출석");
+          if (granted > 0) announcePoints(granted, CHECK_IN_LABEL);
         })
         .catch(() => undefined)
         .finally(() => {

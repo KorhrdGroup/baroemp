@@ -43,6 +43,19 @@ function isSafeInternalPath(value: string): boolean {
   }
 }
 
+/**
+ * 로그인(가입) 뒤 따로 갈 곳이 없을 때 가는 곳. 앱은 홈(다음 할 일 · 오늘의 추천이 다 모여 있다), 웹은 마이페이지.
+ * 앱인지는 웹뷰 User-Agent 끝의 "BaroJobApp" 표시로 본다(lib/app-shell/is-app.ts 와 같은 기준).
+ */
+export function loginLandingPath(userAgent: string | null | undefined): string {
+  return userAgent?.includes("BaroJobApp") ? "/" : "/mypage";
+}
+
+/** 이번에 처음 가입한 소셜 회원: 온보딩을 한 번 권하고, 끝나면 로그인 뒤 가는 곳으로 */
+export function newMemberLandingPath(userAgent: string | null | undefined): string {
+  return `/onboarding/profile?welcome=1&consent=1&next=${loginLandingPath(userAgent)}`;
+}
+
 export const PROTECTED_ROUTE_PREFIXES = [
   "/assessment",
   "/jobs",

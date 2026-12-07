@@ -297,7 +297,7 @@ export default async function MyPage() {
       step: 1,
       title: "희망 조건 채우기",
       done: hasCareerProfile,
-      href: "/onboarding/profile",
+      href: "/onboarding/profile?next=/mypage",
       actionLabel: "희망 조건 채우기",
       todoMessage: "희망 직종·지역을 알려주시면 맞춤 공고와 지원금을 골라드려요.",
     },
@@ -434,7 +434,7 @@ export default async function MyPage() {
           <ul className="overflow-hidden rounded-card bg-white xl:grid xl:grid-cols-5 xl:gap-5 xl:overflow-visible xl:rounded-none xl:bg-transparent">
             <MenuRow
               step={1}
-              href={hasCareerProfile ? "/mypage/profile" : "/onboarding/profile"}
+              href={hasCareerProfile ? "/mypage/profile" : "/onboarding/profile?next=/mypage"}
               icon={UserRound}
               title="희망 조건"
               result={desiredShort || "수정하기"}

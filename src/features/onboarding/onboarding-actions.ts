@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { requireSessionUser } from "@/lib/auth/session";
 import { logActivityEvent } from "@/lib/activity/event-logger";
 import { getProfileRepository, type ProfileUpdateInput } from "@/lib/repositories/profile-repository";
 import { getCareerProfileRepository, findCareerProfileByUserId } from "@/lib/repositories";
 import { recalculateLeadScore } from "@/services/lead-score.service";
 import { promoteAssessmentQualifications } from "@/services/career-profile-merge.service";
-import { sanitizeNextPath } from "@/lib/auth/redirect";
+import { loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { normalizePhone, isValidKoreanPhone } from "@/lib/utils/phone";
 import type { DesiredStartTiming, EmploymentStatus, Region, WorkType } from "@/types";
 import { syncOneTimePoints } from "@/services/points.service";
@@ -51,7 +52,7 @@ export async function saveOnboardingProfileAction(
   input: OnboardingProfileInput,
 ): Promise<OnboardingSaveResult> {
   const user = await requireSessionUser();
-  const next = sanitizeNextPath(input.next, "/mypage");
+  const next = sanitizeNextPath(input.next, loginLandingPath((await headers()).get("user-agent")));
 
   const phoneRaw = input.phone?.trim() ?? "";
   if (phoneRaw && !isValidKoreanPhone(phoneRaw)) {
@@ -117,7 +118,7 @@ export async function saveOnboardingProfileAction(
 /** 건너뛰기. 나중에 다시 권할 수 있도록 건너뛴 사실만 남긴다. */
 export async function skipOnboardingProfileAction(nextPath: string): Promise<void> {
   const user = await requireSessionUser();
-  const next = sanitizeNextPath(nextPath, "/mypage");
+  const next = sanitizeNextPath(nextPath, loginLandingPath((await headers()).get("user-agent")));
   await logActivityEvent({
     userId: user.id,
     eventType: "profile_updated",
