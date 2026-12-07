@@ -495,7 +495,7 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
                 {!isNew && o.course && ["한직훈", "한평생원격교육원"].includes(o.course.org) && (
                   <p className="mt-2 text-body-2 break-keep text-slate-700">모은 교육포인트로 수강료를 낼 수 있어요.</p>
                 )}
-                <Link href="/consulting" className="mt-4 flex h-12 items-center justify-center rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
+                <Link href={`/zz-home/final/consulting?${new URLSearchParams({ ...(isNew ? { who: "new" } : {}), about: o.cert ?? o.name })}`} className="mt-4 flex h-12 items-center justify-center rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
                   준비하러 가기
                 </Link>
               </li>
