@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { categoryLabel, LICENSE_OF, zzUrl } from "./categories";
 import type { Row } from "./data";
 import { SheetFrame } from "./motion";
+import { Distance } from "./guest";
 import { SaveStar, toggleSave, useSaved } from "./toast";
 
 const TABS = [
@@ -161,7 +162,7 @@ export function JobItem({ job, brief = false, v = "a" }: { job: Row; brief?: boo
         <p className="mt-2 flex min-w-0 gap-1 text-body-2 whitespace-nowrap text-slate-600">
           <span className="truncate">{job.company}</span>
           <span className="shrink-0">
-            · <span className="font-medium text-slate-800">집에서 약 {job.km}km</span>
+            · <span className="font-medium text-slate-800"><Distance km={job.km} guest={job.district} /></span>
           </span>
           {!brief && <span className="truncate">· {job.place || job.district}</span>}
         </p>
@@ -200,7 +201,7 @@ export function JobCard({ job, v = "b" }: { job: Row; v?: string }) {
   return (
     <article className="rounded-card border border-border bg-white p-6">
       <p className="truncate text-body-2 text-slate-600">
-        {job.company} · <span className="font-medium text-slate-800">집에서 약 {job.km}km</span>
+        {job.company} · <span className="font-medium text-slate-800"><Distance km={job.km} guest={job.district} /></span>
       </p>
       <h3 className="mt-1.5 line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</h3>
       <p className="mt-3 flex flex-wrap gap-1.5">

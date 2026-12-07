@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { SheetFrame } from "./motion";
 
@@ -100,4 +100,14 @@ export function LoginSheetHost() {
       )}
     </SheetFrame>
   );
+}
+
+const noSubscribe = () => () => {};
+/**
+ * 공고의 "집에서 약 ○km". 로그인 전(확정안 손님)에는 집을 모르니 거리 대신 guest(보통 동네 이름)를 쓴다(12/7).
+ * then = 회원일 때 거리 뒤에 붙일 말. A · B · C 는 손님 표시가 없어 늘 거리.
+ */
+export function Distance({ km, guest = null, then = "" }: { km: number; guest?: ReactNode; then?: string }) {
+  const g = useSyncExternalStore(noSubscribe, isGuest, () => false);
+  return <>{g ? guest : `집에서 약 ${km}km${then}`}</>;
 }

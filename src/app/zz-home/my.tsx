@@ -5,9 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Bell, Check, ChevronRight, Coins, Headphones, LogOut, MapPin, MessageCircle, Smartphone, Star, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { categoryLabel, LICENSE_OF } from "./categories";
+import { jobName as wishJob, useWish, wishText } from "./onboarding";
 import type { Row } from "./data";
-import { WISH } from "./data";
 import { BackButton } from "./detail";
 import { RECORDS, POINTS, STEPS } from "./activity";
 import { SheetFrame } from "./motion";
@@ -27,9 +26,6 @@ import { UseSheet } from "./variant-b";
 */
 const n = (v: number) => v.toLocaleString("ko-KR");
 const ids = (raw: string) => raw.split(",").filter(Boolean);
-/** 희망 직종: 자격증 이름이 있으면 그것(요양보호 → 요양보호사) */
-const WISH_JOB = LICENSE_OF[WISH.category] ?? categoryLabel(WISH.category);
-const WISH_TEXT = `수원시 ${WISH.district} · ${WISH_JOB} · 집에서 ${WISH.km}km 안`;
 
 /** 교육포인트 잔액: 홈과 같은 값(예시 기록 + 지난달까지 + 이 시안에서 쌓은 것). */
 function usePoints() {
@@ -50,12 +46,12 @@ function useAlerts() {
   글자 크기(12/7). 웹사이트 머리줄의 "가 가"(screen-scale-control)와 같은 방식: 화면 전체를 zoom 으로 키운다(글자 토큰이 px 라).
   단계도 웹사이트처럼 보통 · 크게(120%) 둘. 확정안 화면에서만 켜지고, 테스트 참가자마다 처음으로 돌아가게 sessionStorage 에 둔다.
 */
-const SCALE_KEY = "zz-text-scale";
+export const SCALE_KEY = "zz-text-scale";
 const SCALES = [
   { value: "1", label: "보통", size: "text-body-2" },
   { value: "1.2", label: "크게", size: "text-title-2" },
 ];
-const useTextScale = () => useSyncExternalStore(subscribe, () => read(SCALE_KEY) ?? "1", () => "1");
+export const useTextScale = () => useSyncExternalStore(subscribe, () => read(SCALE_KEY) ?? "1", () => "1");
 
 /** layout 에 하나. 확정안 주소에서만 고른 크기를 화면 전체에 건다. */
 export function TextScaleHost() {
@@ -140,6 +136,7 @@ export function MyHome() {
   const applied = ids(useAppliedIds()).length;
   const viewed = ids(useViewedIds()).length;
   const [alerts, setAlerts] = useAlerts();
+  const wish = useWish();
   const [useSheet, setUseSheet] = useState(false);
   const [logout, setLogout] = useState(false);
   const router = useRouter();
@@ -168,11 +165,11 @@ export function MyHome() {
               <span className="mt-0.5 block text-body-2 text-slate-600">카카오로 로그인했어요</span>
             </span>
           </div>
-          <Link href="/onboarding/profile" className="mt-4 flex items-center gap-3 rounded-xl bg-baro-field px-4 py-3.5">
+          <Link href="/zz-home/final/onboarding?from=my" className="mt-4 flex items-center gap-3 rounded-xl bg-baro-field px-4 py-3.5">
             <MapPin className="size-5 shrink-0 text-slate-600" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-body-3 text-slate-600">희망 조건</span>
-              <span className="block text-body-2 font-semibold break-keep text-slate-900">{WISH_TEXT}</span>
+              <span className="block text-body-2 font-semibold break-keep text-slate-900">{wishText(wish)}</span>
             </span>
             <span className="shrink-0 text-body-2 font-medium text-slate-700">바꾸기</span>
           </Link>
@@ -266,7 +263,7 @@ export function MyHome() {
           </button>
           <ul className="mt-1 divide-y divide-slate-100 pb-1">
             <SwitchRow icon={Smartphone} title="휴대폰 알림" desc="지원한 공고 소식 · 출석 알림" on={alerts.push} onChange={(push) => setAlerts({ ...alerts, push })} />
-            <SwitchRow icon={MessageCircle} title="카카오톡 공고 알림" desc={`${WISH.district} · ${WISH_JOB} 새 공고를 매일 오전 10시에`} on={alerts.kakao} onChange={(kakao) => setAlerts({ ...alerts, kakao })} />
+            <SwitchRow icon={MessageCircle} title="카카오톡 공고 알림" desc={`${wish.d} · ${wish.c === "all" ? "모든 일" : wishJob(wish.c)} 새 공고를 매일 오전 10시에`} on={alerts.kakao} onChange={(kakao) => setAlerts({ ...alerts, kakao })} />
             <SwitchRow icon={Bell} title="교육 과정 · 이벤트 소식" desc="자격증 · 교육 과정 할인 소식(광고성 정보)" on={alerts.news} onChange={(news) => setAlerts({ ...alerts, news })} />
           </ul>
         </section>

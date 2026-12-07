@@ -5,6 +5,7 @@ import type { Job } from "@/types";
 import { categoryLabel, LICENSE_OF } from "./categories";
 import { type Row, WISH } from "./data";
 import { ApplyBar, BackButton, FadeHeader } from "./detail";
+import { Distance } from "./guest";
 import { RememberView } from "./toast";
 import { StaticMap } from "./map";
 import { ageText, CategoryIcon, workTime } from "./parts";
@@ -167,7 +168,7 @@ export function DetailB({ v, job, row }: Props) {
     { icon: Coins, label: "급여", value: `${row.salaryType} ${row.salary}`.trim() },
     { icon: CalendarDays, label: "근무 요일", value: row.days },
     { icon: Clock, label: "근무 시간", value: row.hours || job.workHours || "" },
-    { icon: MapPin, label: "일하는 곳", value: `집에서 약 ${row.km}km · ${where(job, row)}` },
+    { icon: MapPin, label: "일하는 곳", value: <Distance km={row.km} guest={where(job, row)} then={` · ${where(job, row)}`} /> },
   ].filter((f) => f.value);
   const card = "rounded-card bg-white p-6";
   return (
@@ -180,7 +181,7 @@ export function DetailB({ v, job, row }: Props) {
       <div className="space-y-4 px-5 pt-2 pb-8">
         <section className={card}>
           <p className="text-body-2 text-slate-600">
-            {row.company} · <span className="font-medium text-slate-800">집에서 약 {row.km}km</span>
+            {row.company} · <span className="font-medium text-slate-800"><Distance km={row.km} guest={row.district} /></span>
           </p>
           <h1 className="mt-1.5 text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">{row.title}</h1>
           {/* 마감(D-4 · 상시채용)도 꼬리표로 첫 화면에. 7일 안이면 목록 카드처럼 빨갛게(12/3) */}
