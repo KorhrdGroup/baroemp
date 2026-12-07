@@ -361,12 +361,12 @@ function JoinCard() {
   return (
     <div className="rounded-card bg-white p-5">
       <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">가입하면 이렇게 도와 드려요</h2>
-      <div className="relative mt-3 flex min-h-29 items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28">
+      <div className="relative mt-3 flex min-h-32 items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28">
         <span className="min-w-0 flex-1">
           <span className="block text-body-1 font-semibold break-keep text-slate-900">출석하면 알이 깨어나요</span>
           <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">출석할 때마다 교육포인트 {CHECK_IN}P가 쌓여요</span>
         </span>
-        <FinalDuck stage={0} className="absolute" style={{ width: FIT_DUCK[0], height: FIT_DUCK[0], right: 60 - FIT_DUCK[0] / 2, bottom: 8 - (FIT_DUCK[0] * 5) / 384 }} />
+        <CardDuck stage={0} />
       </div>
       <ul className="mt-5 space-y-4">
         {JOIN_BENEFITS.map(({ icon: Icon, title, why }) => (
@@ -402,6 +402,21 @@ function JoinCard() {
  */
 const FIT_DUCK = [164, 164, 155, 130, 117];
 
+/**
+ * 하늘색 칸 오른쪽의 확정안 오리(12/7 "배치 다듬기"): 칸 바닥에 붙이지 않고 바닥에서 18px 위를 땅으로 두어 옅은 그림자 위에 세운다
+ * (출석 체크 화면과 같은 방식). 칸은 그만큼 조금 높였다(min-h-32). 그림 바닥(384 중 376)을 땅에 맞추고, 가운데는 오른쪽에서 60px
+ */
+const CARD_GROUND = 18;
+function CardDuck({ stage, swap = false }: { stage: number; swap?: boolean }) {
+  const size = FIT_DUCK[stage];
+  return (
+    <>
+      <span aria-hidden className="absolute right-[34px] h-2.5 w-[52px] rounded-[50%] bg-[#1B2B4B]/10 blur-[2px]" style={{ bottom: CARD_GROUND - 5 }} />
+      <FinalDuck stage={stage} className={cn("absolute", swap && "zz-swap")} style={{ width: size, height: size, right: 60 - size / 2, bottom: CARD_GROUND - (size * 8) / 384 }} />
+    </>
+  );
+}
+
 /** 다음 할 일: 다섯 단계 중 아직 안 한 첫 단계 하나만 크게. 처음 온 사람은 첫 단계부터. fit = 확정안(오리를 칸에 맞춰 키운다). */
 function NextStep({ isNew, fit = false }: { isNew: boolean; fit?: boolean }) {
   const steps = isNew ? STEPS.map((s) => ({ ...s, done: false })) : STEPS;
@@ -428,14 +443,14 @@ function NextStep({ isNew, fit = false }: { isNew: boolean; fit?: boolean }) {
       {/* 캐릭터 시안(12/3): 옅은 하늘색 카드 오른쪽 아래에(앱처럼 카드의 그림으로). 글은 왼쪽에 자리를 비워 둔다.
           3D = 바로취업 앱 새(파란 모자 · 가방) 그림체에 3D 오리의 손 흔드는 자세, 2D = 평면 오리(char-style.tsx 토글).
           두 벌 다섯 단계는 크기 · 바닥선을 같게 맞춰 두어 자리 값이 하나다 */}
-      <Link href={next.href} className="relative mt-3 flex min-h-29 items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28">
+      <Link href={next.href} className={cn("relative mt-3 flex items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28", fit ? "min-h-32" : "min-h-29")}>
         <span className="min-w-0 flex-1">
           <span className="block text-body-1 font-semibold break-keep text-slate-900">{next.label}</span>
           <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">{next.why}</span>
         </span>
         {fit ? (
           // 확정안: 3D 로 정했고 단계마다 움직인다(duck.tsx)
-          <FinalDuck key={duck} stage={duck} className="zz-swap absolute" style={{ width: FIT_DUCK[duck], height: FIT_DUCK[duck], right: 60 - FIT_DUCK[duck] / 2, bottom: 8 - (FIT_DUCK[duck] * 5) / 384 }} />
+          <CardDuck key={duck} stage={duck} swap />
         ) : (
           <Image key={`${char}-${duck}`} src={`/zz-home/duck${char}-${duck}.png`} alt="" width={384} height={384} className="zz-swap pointer-events-none absolute right-0 -bottom-2 size-30" />
         )}
