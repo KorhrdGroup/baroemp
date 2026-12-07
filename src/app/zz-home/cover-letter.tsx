@@ -488,7 +488,7 @@ export function CoverLetterEdit() {
                   onClick={() => go(k)}
                   className={cn("flex h-10 items-center gap-1 rounded-full border px-3.5 text-body-2 whitespace-nowrap", on ? "border-slate-800 font-semibold text-slate-900" : "border-slate-300 font-medium text-slate-700")}
                 >
-                  {done ? <Check className="size-4 text-emerald-600" aria-label="채움" /> : <span className="text-slate-500">{k + 1}</span>}
+                  {done ? <Check className="size-4 text-baro-blue-600" aria-label="채움" /> : <span className="text-slate-500">{k + 1}</span>}
                   {Q(id).short}
                 </button>
               </li>
@@ -550,7 +550,7 @@ export function CoverLetterEdit() {
               <ul className="mt-1.5 space-y-1.5">
                 {ai.items.map((r) => (
                   <li key={r.t} className="flex gap-2 text-body-2 break-keep text-slate-900">
-                    <span className={cn("shrink-0 font-semibold", r.good ? "text-emerald-700" : "text-orange-700")}>{r.good ? "잘함" : "보완"}</span>
+                    <span className={cn("shrink-0 font-semibold", r.good ? "text-baro-blue-600" : "text-slate-600")}>{r.good ? "잘함" : "보완"}</span>
                     {r.t}
                   </li>
                 ))}

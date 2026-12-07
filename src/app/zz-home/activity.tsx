@@ -56,6 +56,15 @@ export const STREAK = (new Date().getDay() + 6) % 7;
 /** A 안의 한 줄: 왼쪽 구직활동, 오른쪽 포인트(잔액만 보여 주고 누르는 곳은 없다). 처음 온 사람에게는 무엇이 생기는지만 알린다. */
 /** action = 오른쪽 끝에 붙는 단추(A 출석, 12/2 레이아웃 다듬기: 출석 줄을 이 줄에 합쳐 맞춤 공고 제목이 첫 화면에 걸리게). */
 /** onPoints = 포인트 칸을 누르면 할 일(확정안: B 의 교육포인트 쓰는 곳 시트, 12/4). 주면 구직활동 칸처럼 › 가 붙는다. */
+/** 노란 동전 P(교육포인트 표시). 고워크처럼 포인트 숫자 앞에만 쓰는, 파랑 말고 유일한 색(12/7) */
+export function Coin({ className }: { className?: string }) {
+  return (
+    <span aria-hidden className={cn("inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[#FFC233] text-body-3 font-bold text-white shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)]", className)}>
+      P
+    </span>
+  );
+}
+
 export function ActivityStrip({ isNew, from, points = POINTS, action, onPoints, className }: { isNew: boolean; from: string; points?: number; action?: ReactNode; onPoints?: () => void; className?: string }) {
   if (isNew) {
     return (
@@ -65,10 +74,13 @@ export function ActivityStrip({ isNew, from, points = POINTS, action, onPoints, 
       </Link>
     );
   }
-  const cell = (label: string, value: string) => (
+  const cell = (label: string, value: string, coin = false) => (
     <span>
       <span className="block text-body-3 whitespace-nowrap text-slate-700">{label}</span>
-      <span className="mt-0.5 block text-title-3 font-semibold text-slate-900">{value}</span>
+      <span className="mt-0.5 flex items-center gap-1.5 text-title-3 font-semibold text-slate-900">
+        {coin && <Coin className="size-5 text-[0.6875rem]" />}
+        {value}
+      </span>
     </span>
   );
   return (
@@ -82,7 +94,7 @@ export function ActivityStrip({ isNew, from, points = POINTS, action, onPoints, 
       <li className="relative flex min-h-18 items-center before:absolute before:inset-y-4 before:left-0 before:w-px before:bg-slate-300">
         {onPoints ? (
           <button type="button" onClick={onPoints} className="flex min-h-18 w-full items-center justify-between py-3 pr-3 pl-5 text-left">
-            {cell("내 교육포인트", `${n(points)}P`)}
+            {cell("내 교육포인트", `${n(points)}P`, true)}
             <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
           </button>
         ) : (

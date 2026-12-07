@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowRight, Award, Bell, Check, ChevronRight, GraduationCap, MapPin, X } from "lucide-react";
 import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { cn } from "@/lib/utils";
-import { COUPON, MISSIONS, POINTS, STREAK } from "./activity";
+import { COUPON, Coin, MISSIONS, POINTS, STREAK } from "./activity";
 import { useCharStyle } from "./char-style";
 import { zzUrl } from "./categories";
 import type { Row } from "./data";
@@ -243,7 +243,10 @@ function FinalUse({ points }: { points: number }) {
     <>
       <p className="mt-5 flex items-baseline justify-between">
         <span className="text-body-1 text-slate-700">내 교육포인트</span>
-        <span className="text-title-2 font-bold text-slate-900">{n(points)}P</span>
+        <span className="flex items-center gap-1.5 text-title-2 font-bold text-slate-900">
+          <Coin className="size-6" />
+          {n(points)}P
+        </span>
       </p>
       {usable ? (
         <p className="mt-1 flex items-baseline justify-between text-body-2 text-slate-700">

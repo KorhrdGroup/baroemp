@@ -4,6 +4,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Coin } from "./activity";
 import { BackButton } from "./detail";
 import { read, subscribe, write } from "./toast";
 import { USE_PLACES, USE_UNIT } from "./variant-b";
@@ -77,7 +78,10 @@ export function PointsUse({ points, start }: { points: number; start?: string })
           <section className="rounded-card bg-white p-5">
             <p className="flex items-baseline justify-between">
               <span className="text-body-1 text-slate-700">내 교육포인트</span>
-              <span className="text-title-2 font-bold text-slate-900">{n(points)}P</span>
+              <span className="flex items-center gap-1.5 text-title-2 font-bold text-slate-900">
+                <Coin className="size-6" />
+                {n(points)}P
+              </span>
             </p>
             <p className="mt-1 flex items-baseline justify-between text-body-2 text-slate-700">
               {usable ? (

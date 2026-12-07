@@ -9,7 +9,7 @@ import { formatPhone, phoneOk, useConsults } from "./consulting";
 import { useWish, wishText } from "./onboarding";
 import type { Row } from "./data";
 import { BackButton } from "./detail";
-import { RECORDS, POINTS, STEPS } from "./activity";
+import { Coin, RECORDS, POINTS, STEPS } from "./activity";
 import { SheetFrame } from "./motion";
 import { TabBar } from "./parts";
 import { CHECK_IN, EARN_LOG, read, subscribe, toggleSave, useAppliedIds, useCheckedIn, useEarned, useSavedIds, useViewedIds, write } from "./toast";
@@ -54,15 +54,6 @@ const maskPhone = (p: string) => `${p.slice(0, 4)}****${p.slice(-5)}`;
   색(12/7, 고워크 참고): 고워크는 주황 하나 + 노란 P 동전만 쓴다. 여기도 파랑 하나(작은 색 글씨 · 다음 할 일 · 접수 표시)와
   노란 동전만 두고, 나머지 아이콘 · 칩은 무채색.
 */
-
-/** 노란 동전 P(교육포인트 표시) */
-function Coin({ className }: { className?: string }) {
-  return (
-    <span aria-hidden className={cn("inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[#FFC233] text-body-3 font-bold text-white shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)]", className)}>
-      P
-    </span>
-  );
-}
 
 /* 알림 스위치 셋. 화면을 오가도 남게 sessionStorage 에 둔다. */
 const ALERT_KEY = "zz-alerts";
@@ -785,7 +776,10 @@ export function MyPoints() {
       <div className="space-y-4 px-5 pb-10">
         <section className="rounded-card bg-white p-5">
           <p className="text-body-2 text-slate-700">내 교육포인트</p>
-          <p className="mt-0.5 text-title-1 font-bold text-slate-900">{n(points)}P</p>
+          <p className="mt-1 flex items-center gap-2 text-title-1 font-bold text-slate-900">
+            <Coin className="size-8" />
+            {n(points)}P
+          </p>
           <p className="mt-2 text-body-2 break-keep text-slate-600">민간자격증 발급비 · 학점은행제 수강료를 1만P 단위로 낼 수 있어요. 1P는 1원이에요.</p>
           <Link href="/zz-home/final/my/points/use" className="mt-4 flex h-13 w-full items-center justify-center rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
             교육포인트 쓰기

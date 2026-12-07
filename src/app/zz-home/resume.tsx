@@ -212,7 +212,7 @@ function ReviewSheet({ agent, onClose }: { agent: string; onClose: () => void })
                   <li key={f.id} className={cn("rounded-xl border", isOpen ? "border-slate-800" : "border-slate-200")}>
                     <button type="button" aria-expanded={isOpen} disabled={done} onClick={() => setOpen(isOpen ? null : f.id)} className="flex min-h-15 w-full items-center gap-2 px-4 text-left">
                       <span className={cn("flex-1 text-body-1", done ? "font-medium text-slate-500" : "font-semibold text-slate-900")}>{f.title}</span>
-                      {f.must && !done && <span className="rounded-md bg-orange-50 px-1.5 py-0.5 text-body-3 font-semibold text-orange-700">필수</span>}
+                      {f.must && !done && <span className="rounded-md bg-baro-field px-1.5 py-0.5 text-body-3 font-semibold text-slate-700">필수</span>}
                       <span className={cn("w-12 text-right text-body-2 font-semibold", done ? "text-slate-500" : "text-atomic-blue-600")}>{done ? "완료" : `+${f.gain}`}</span>
                       {!done && <ChevronDown className={cn("size-5 text-slate-500 transition-transform", isOpen && "rotate-180")} aria-hidden />}
                     </button>
@@ -264,7 +264,7 @@ function ReviewSheet({ agent, onClose }: { agent: string; onClose: () => void })
               <ul className="space-y-2">
                 {GOOD.map((g) => (
                   <li key={g} className="flex items-center gap-2 text-body-2 text-slate-800">
-                    <Check className="size-5 text-emerald-600" aria-hidden />
+                    <Check className="size-5 text-baro-blue-600" aria-hidden />
                     {g}
                   </li>
                 ))}
@@ -369,7 +369,7 @@ export function ResumeEdit() {
     <section className="bg-white px-5 py-6">
       <h2 className="flex items-center gap-1.5 text-title-3 font-semibold text-slate-900">
         {title}
-        {must && <span className="rounded-md bg-orange-50 px-1.5 py-0.5 text-body-3 font-semibold text-orange-700">필수</span>}
+        {must && <span className="rounded-md bg-baro-field px-1.5 py-0.5 text-body-3 font-semibold text-slate-700">필수</span>}
       </h2>
       <div className="mt-4 space-y-4">{children}</div>
     </section>

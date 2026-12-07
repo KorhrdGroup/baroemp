@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, ExternalLink, Star, X } from "lucide-react";
-import { GRADE_BADGE_CLASS } from "@/features/support/grade-badge";
 import { LearningCardIllustration } from "@/features/home-draft3/learning-card-illustration";
 import { resolveOrganizationLogo } from "@/lib/support/organization-logo";
 import { cn } from "@/lib/utils";
@@ -13,6 +12,14 @@ import { SUPPORT_CATEGORY_LABELS, SUPPORT_ELIGIBILITY_GRADE_LABELS, type Support
 import { BackButton } from "./detail";
 import { askLogin } from "./guest";
 import { TabBar } from "./parts";
+
+/** 적합 등급 표시. 사이트는 초록 · 파랑 · 주황 · 회색을 쓰지만, 앱은 고워크처럼 파랑 하나만(12/7): 높은 가능성만 파랑, 나머지는 회색 */
+const GRADE: Record<SupportEligibilityGrade, string> = {
+  HIGH: "bg-baro-blue-50 text-baro-blue-600",
+  MEDIUM: "bg-baro-field text-slate-700",
+  CHECK_REQUIRED: "bg-baro-field text-slate-700",
+  LOW: "bg-baro-field text-slate-500",
+};
 
 /*
   확정안 지원금 탭(12/7). 웹사이트 지원금 찾기(/support · features/support)를 앱 모양으로 옮겼다.
@@ -64,7 +71,7 @@ function AmountText({ amount }: { amount: string }) {
 }
 
 function GradeBadge({ grade }: { grade: SupportEligibilityGrade }) {
-  return <span className={cn("rounded-md px-2 py-1 text-body-3 font-semibold", GRADE_BADGE_CLASS[grade])}>{SUPPORT_ELIGIBILITY_GRADE_LABELS[grade]}</span>;
+  return <span className={cn("rounded-md px-2 py-1 text-body-3 font-semibold", GRADE[grade])}>{SUPPORT_ELIGIBILITY_GRADE_LABELS[grade]}</span>;
 }
 
 /** 찜(별, 공고 찜과 같은 모양). 시안이라 화면 안에서만 켜고 끈다. 로그인 전이면 로그인 시트. */
@@ -478,13 +485,13 @@ export function SupportDetail({ id, isNew }: { id: string; isNew: boolean }) {
             <ul className="mt-4 space-y-2">
               {m.ok.map((t) => (
                 <li key={t} className="flex items-center gap-2 text-body-1 text-slate-800">
-                  <Check className="size-5 text-emerald-600" aria-hidden />
+                  <Check className="size-5 text-baro-blue-600" aria-hidden />
                   {t} <span className="text-body-2 text-slate-600">충족</span>
                 </li>
               ))}
               {m.check.map((t) => (
                 <li key={t} className="flex items-center gap-2 text-body-1 text-slate-800">
-                  <span className="flex size-5 items-center justify-center text-body-1 font-bold text-orange-600">?</span>
+                  <span className="flex size-5 items-center justify-center text-body-1 font-bold text-slate-500">?</span>
                   {t} <span className="text-body-2 text-slate-600">확인 필요</span>
                 </li>
               ))}
