@@ -313,9 +313,12 @@ export function FeedItem({ job, town, v = "c" }: { job: Row; town?: string | nul
   return (
     <div className="relative">
       <Link href={`/zz-home/${v}/jobs/${job.id}`} className="flex gap-4 py-5">
-        <span className="flex size-26 shrink-0 items-center justify-center rounded-xl bg-baro-field">
-          <CategoryIcon id={job.category} className="size-12" />
-        </span>
+        {/* 확정안 지도 목록은 사진이 없어 그림 칸을 뺀다(12/7, 고워크 목록처럼 글자만) */}
+        {v !== "final" && (
+          <span className="flex size-26 shrink-0 items-center justify-center rounded-xl bg-baro-field">
+            <CategoryIcon id={job.category} className="size-12" />
+          </span>
+        )}
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 pr-9 text-body-1 leading-[1.4] font-medium break-keep text-slate-900">{job.title}</span>
           <span className="mt-1 block truncate text-body-3 text-slate-500">{[job.district !== town && job.district, `약 ${job.km}km`, ageText(job.age)].filter(Boolean).join(" · ")}</span>
