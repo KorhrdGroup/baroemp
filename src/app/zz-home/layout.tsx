@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { CharStyleFromUrl } from "./char-style";
+import { LoginSheetHost } from "./guest";
 import { OutsideNoticeHost } from "./outside";
 import { PointToastHost } from "./toast";
 
@@ -64,6 +65,7 @@ export default function ZzHomeLayout({ children }: { children: React.ReactNode }
       <PointToastHost />
       <OutsideNoticeHost />
       <CharStyleFromUrl />
+      <LoginSheetHost />
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Heart, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { askLogin } from "./guest";
 
 /*
   시안의 포인트 적립 흉내. 출석 · 찜으로 쌓인 포인트와 찜한 공고를 sessionStorage 에 두어
@@ -56,6 +57,7 @@ export function checkIn() {
 /** 찜. 처음 찜할 때만 포인트(같은 공고를 껐다 켜도 다시 주지 않는다). */
 export const useSaved = (jobId: string) => useSyncExternalStore(subscribe, () => savedList().includes(jobId), () => false);
 export function toggleSave(jobId: string) {
+  if (askLogin("save")) return; // 확정안 로그인 전: 찜 대신 로그인 시트
   const list = savedList();
   const on = !list.includes(jobId);
   write(KEY.saved, (on ? [...list, jobId] : list.filter((id) => id !== jobId)).join(","));
@@ -70,6 +72,7 @@ export function toggleSave(jobId: string) {
 export const useApplied = (jobId: string) =>
   useSyncExternalStore(subscribe, () => (read(KEY.applied) ?? "").split(",").includes(jobId), () => false);
 export function apply(jobId: string) {
+  if (askLogin("apply")) return;
   const list = (read(KEY.applied) ?? "").split(",").filter(Boolean);
   if (list.includes(jobId)) return;
   write(KEY.applied, [...list, jobId].join(","));

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { askLogin } from "./guest";
 
 /*
   시안 밖 화면 막기(12/3). 지원금 · 이력서 · 마이 · 로그인처럼 앱 시안이 아직 없는 화면(이 사이트의 /zz-home 밖 주소)으로 가는
@@ -17,6 +18,9 @@ export function OutsideNoticeHost() {
       const url = new URL(a.href, location.href);
       if (url.origin !== location.origin || url.pathname.startsWith("/zz-home")) return;
       e.preventDefault();
+      // 확정안 로그인 전(12/7): 마이 · 로그인 · 가입은 준비 중 알림 대신 로그인 시트
+      const reason = url.pathname === "/mypage" ? "my" : ["/login", "/signup"].includes(url.pathname) ? "login" : null;
+      if (reason && askLogin(reason)) return;
       setN((x) => x + 1);
     };
     window.addEventListener("click", onClick, true);

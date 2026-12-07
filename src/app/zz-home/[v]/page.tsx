@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { zzUrl } from "../categories";
 import { CITY, DISTRICTS, loadMatchedJobs, loadTownJobs, nearFirst } from "../data";
+import { GuestMark } from "../guest";
 import { RememberVariant } from "../remember";
 import { VariantA } from "../variant-a";
 import { VariantB } from "../variant-b";
@@ -12,6 +13,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <>
       <RememberVariant path={zzUrl(v, isNew)} home />
+      <GuestMark v={v} isNew={isNew} />
       {await renderVariant(v, isNew)}
     </>
   );

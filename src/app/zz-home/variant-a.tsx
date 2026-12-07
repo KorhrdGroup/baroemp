@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Bell, ChevronRight, Search } from "lucide-react";
+import { Bell, Briefcase, ChevronRight, GraduationCap, MessageCircle, Search } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { SUPPORT_HIGHLIGHTS } from "@/features/home-draft/support-highlights-data";
@@ -132,11 +132,14 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
         // 확정안(12/4): B 처럼 연회색 바탕에 흰 카드 둘. 위는 B 오늘의 추천 카드 그대로, 아래는 같은 모양 카드에 다음 할 일 · 구직활동 · 출석
         <section className="space-y-4 bg-baro-field px-5 pt-2 pb-6">
           <TodayPick v={v} isNew={isNew} matched={matched} />
-          <div className={cn("rounded-card bg-white pt-5", isNew ? "pb-1" : "pb-5")}>
-            <NextStep isNew={isNew} fit />
-            {activity}
-            {/* 출석: 카드 폭 가득한 한 줄 단추. 받는 교육포인트를 단추에 적는다. 처음 온 사람은 위 줄이 가입 안내라 없음 */}
-            {!isNew && (
+          {/* 로그인 전(12/7): 다음 할 일 카드 자리에 가입 혜택 카드 */}
+          {isNew ? (
+            <JoinCard />
+          ) : (
+            <div className="rounded-card bg-white pt-5 pb-5">
+              <NextStep isNew={isNew} fit />
+              {activity}
+              {/* 출석: 카드 폭 가득한 한 줄 단추. 받는 교육포인트를 단추에 적는다 */}
               <div className="px-5 pt-2">
                 <button
                   type="button"
@@ -147,8 +150,8 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
                   {checked ? `출석 완료 · ${STREAK + 1}일째` : `오늘 출석하고 ${CHECK_IN}P 받기`}
                 </button>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </section>
       ) : (
         // 다음 할 일 · 구직활동 · 포인트 · 출석을 굵은 띠 하나 아래 한 구역으로(12/2 간격 다듬기). 안에서는 선 · 바탕 없이 여백으로만 나눈다.
@@ -242,6 +245,62 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
       </section>
       <TabBar v={v} isNew={isNew} />
       {useSheet && <UseSheet points={points} final onClose={() => setUseSheet(false)} />}
+    </div>
+  );
+}
+
+/**
+ * 확정안 로그인 전 가입 혜택 카드(12/7): 회원의 다음 할 일 카드와 같은 흰 카드 · 하늘색 칸 · 오리(알) 모양으로,
+ * 가입하면 무엇이 생기는지 세 줄과 가입 단추. 파랑은 쓰지 않는다(위 오늘의 추천 단추가 이 화면의 파랑).
+ * 가입 · 로그인 링크는 outside.tsx 가 받아 로그인 시트(guest.tsx)를 띄운다.
+ */
+const JOIN_BENEFITS = [
+  { icon: Briefcase, title: "맞춤 공고", why: "희망 지역 · 직종에 맞는 공고를 골라 드려요" },
+  { icon: GraduationCap, title: "교육포인트", why: "모은 포인트로 자격증 발급비 · 학점은행제 수강료를 내요" },
+  { icon: MessageCircle, title: "카카오톡 알림", why: "내 조건에 맞는 새 공고를 카톡으로 알려 드려요" },
+];
+
+function JoinCard() {
+  const char = useCharStyle();
+  return (
+    <div className="rounded-card bg-white p-5">
+      <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">가입하면 이렇게 도와 드려요</h2>
+      <div className="relative mt-3 flex min-h-29 items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28">
+        <span className="min-w-0 flex-1">
+          <span className="block text-body-1 font-semibold break-keep text-slate-900">출석하면 알이 깨어나요</span>
+          <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">출석할 때마다 교육포인트 {CHECK_IN}P가 쌓여요</span>
+        </span>
+        <Image
+          src={`/zz-home/duck${char}-0.png`}
+          alt=""
+          width={384}
+          height={384}
+          className="pointer-events-none absolute"
+          style={{ width: FIT_DUCK[0], height: FIT_DUCK[0], right: 60 - FIT_DUCK[0] / 2, bottom: 8 - (FIT_DUCK[0] * 5) / 384 }}
+        />
+      </div>
+      <ul className="mt-5 space-y-4">
+        {JOIN_BENEFITS.map(({ icon: Icon, title, why }) => (
+          <li key={title} className="flex items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
+              <Icon className="size-5" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-body-1 font-semibold text-slate-900">{title}</span>
+              <span className="block text-body-2 break-keep text-slate-700">{why}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Link href="/signup" className="mt-6 flex h-13 w-full items-center justify-center rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
+        회원가입하고 시작하기
+      </Link>
+      <p className="mt-3 text-center text-body-2 text-slate-600">
+        이미 회원이세요?{" "}
+        <Link href="/login" className="font-semibold text-slate-900 underline underline-offset-4">
+          로그인
+        </Link>
+      </p>
     </div>
   );
 }
