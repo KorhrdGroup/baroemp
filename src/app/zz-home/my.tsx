@@ -380,10 +380,9 @@ function LogoutSheet({ onClose }: { onClose: () => void }) {
 /* ───────── 설정 ───────── */
 
 /*
-  확정안 설정(12/7). 마이 머리줄 톱니에서 온다. 앱 설정에 흔히 있는 것을 한곳에:
-  알림 스위치 셋(마이 알림 칸과 같은 값) · 위치 정보 · 글자 크기 · 계정(내 정보 · 로그인 방식 · 휴대폰 인증) ·
-  약관 · 마케팅 수신 동의(교육 과정 소식 스위치와 같은 값) · 앱 버전 · 고객센터 · 로그아웃 · 회원 탈퇴.
-  내 정보 · 휴대폰 인증 · 회원 탈퇴는 내 정보 화면으로. 아직 시안이 없는 화면(약관 · 고객센터 등)은 웹사이트 주소로 두어 "준비 중" 알림이 뜬다(outside.tsx).
+  확정안 설정(12/7). 마이 머리줄 톱니에서 온다. 마이에 없는 것만 둔다(12/7 사용자 결정 - 알림 스위치 · 글자 크기 · 내 정보 ·
+  고객센터 · 로그아웃 · 마케팅 수신은 마이와 겹쳐 뺐다): 위치 정보 · 계정(로그인 방식 · 휴대폰 인증) · 약관 · 앱 버전 · 회원 탈퇴.
+  휴대폰 인증 · 회원 탈퇴는 내 정보 화면으로. 아직 시안이 없는 화면(약관)은 웹사이트 주소로 두어 "준비 중" 알림이 뜬다(outside.tsx).
 */
 const LOCATION_KEY = "zz-location";
 
@@ -400,11 +399,7 @@ function InfoRow({ icon: Icon, title, value }: { icon: typeof Bell; title: strin
 }
 
 export function Settings() {
-  const [alerts, setAlerts] = useAlerts();
-  const wish = useWish();
   const location = useSyncExternalStore(subscribe, () => read(LOCATION_KEY) === "1", () => false);
-  const account = useAccount();
-  const [logout, setLogout] = useState(false);
   const head = "px-5 pt-5 pb-1 text-title-3 font-semibold text-slate-900";
 
   return (
@@ -418,30 +413,15 @@ export function Settings() {
         <h1 className="px-1 text-title-1 font-bold tracking-[-0.02em] text-slate-900">설정</h1>
 
         <section className="rounded-card bg-white">
-          <h2 className={head}>알림</h2>
-          <ul className="divide-y divide-slate-100 pb-1">
-            <SwitchRow icon={Smartphone} title="휴대폰 알림" desc="지원한 공고 소식 · 출석 알림" on={alerts.push} onChange={(push) => setAlerts({ ...alerts, push })} />
-            <SwitchRow icon={MessageCircle} title="카카오톡 공고 알림" desc={`${wish.d} · ${wish.c === "all" ? "모든 일" : wishJob(wish.c)} 새 공고를 매일 오전 10시에`} on={alerts.kakao} onChange={(kakao) => setAlerts({ ...alerts, kakao })} />
-            <SwitchRow icon={Bell} title="교육 과정 · 이벤트 소식" desc="자격증 · 교육 과정 할인 소식(광고성 정보)" on={alerts.news} onChange={(news) => setAlerts({ ...alerts, news })} />
-          </ul>
-        </section>
-
-        <section className="rounded-card bg-white">
           <h2 className={head}>위치</h2>
           <ul className="pb-1">
             <SwitchRow icon={LocateFixed} title="위치 정보 사용" desc="지금 있는 곳에서 가까운 공고를 먼저 보여 줘요" on={location} onChange={(on) => write(LOCATION_KEY, on ? "1" : "0")} />
           </ul>
         </section>
 
-        <section className="rounded-card bg-white pt-5 pb-1">
-          <h2 className="px-5 text-title-3 font-semibold text-slate-900">화면</h2>
-          <TextScaleRow />
-        </section>
-
         <section className="rounded-card bg-white">
           <h2 className={head}>계정</h2>
           <ul className="divide-y divide-slate-100 pb-1">
-            <LinkRow href="/zz-home/final/my/account" icon={UserRound} title="내 정보" value={account.name} />
             <InfoRow icon={KeyRound} title="로그인 방식" value="카카오" />
             <LinkRow href="/zz-home/final/my/account" icon={ShieldCheck} title="휴대폰 인증" value="인증 완료" />
           </ul>
@@ -452,22 +432,14 @@ export function Settings() {
           <ul className="divide-y divide-slate-100 pb-1">
             <LinkRow href="/terms" icon={FileText} title="이용약관" />
             <LinkRow href="/privacy" icon={ShieldCheck} title="개인정보처리방침" />
-            <LinkRow href="/marketing-consent" icon={Megaphone} title="마케팅 정보 수신" value={alerts.news ? "동의" : "동의 안 함"} />
             <InfoRow icon={Info} title="앱 버전" value="1.0.0 · 최신 버전" />
           </ul>
         </section>
 
-        <section className="rounded-card bg-white">
-          <ul className="divide-y divide-slate-100">
-            <LinkRow href="/help" icon={Headphones} title="고객센터" />
-            <LinkRow onClick={() => setLogout(true)} icon={LogOut} title="로그아웃" />
-          </ul>
-        </section>
         <Link href="/zz-home/final/my/account?withdraw=1" className="mx-auto flex h-11 w-fit items-center px-3 text-body-2 font-medium text-slate-500 underline underline-offset-4">
           회원 탈퇴
         </Link>
       </div>
-      {logout && <LogoutSheet onClose={() => setLogout(false)} />}
     </div>
   );
 }
