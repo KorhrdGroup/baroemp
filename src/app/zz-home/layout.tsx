@@ -55,6 +55,8 @@ export default function ZzHomeLayout({ children }: { children: React.ReactNode }
         @keyframes zz-pop{0%{scale:1}40%{scale:1.28}100%{scale:1}}
         .zz-bar{transition:width .6s cubic-bezier(.22,1,.36,1)}
         .zz-swap{animation:zz-swap .28s ease-out both}
+        .zz-grow{animation:zz-grow .7s cubic-bezier(.34,1.56,.64,1) both}
+        @keyframes zz-grow{0%{scale:.7;opacity:.4}55%{scale:1.12;opacity:1}100%{scale:1}}
         @keyframes zz-swap{from{opacity:0;transform:translateY(6px)}}
         .zz-wobble{animation:zz-wobble 2.8s ease-in-out infinite}
         @keyframes zz-wobble{0%,55%,100%{rotate:0deg}9%{rotate:-6deg}19%{rotate:5deg}29%{rotate:-3.5deg}39%{rotate:2deg}47%{rotate:-.8deg}}
@@ -66,7 +68,7 @@ export default function ZzHomeLayout({ children }: { children: React.ReactNode }
         @keyframes zz-sway{from{rotate:-2.5deg}to{rotate:2.5deg}}
         @media (prefers-reduced-motion:reduce){
           .zz-backdrop,.zz-sheet,.zz-backdrop.zz-out,.zz-out .zz-sheet{animation-duration:1ms!important}
-          .zz-pop,.zz-swap,.zz-wobble,.zz-hop,.zz-bob,.zz-sway{animation:none} .zz-bar{transition:none}
+          .zz-pop,.zz-swap,.zz-grow,.zz-wobble,.zz-hop,.zz-bob,.zz-sway{animation:none} .zz-bar{transition:none}
           .zz-soft :is(button,a){transition:none} .zz-soft :is(button,a):active{scale:none}
         }
       `}</style>

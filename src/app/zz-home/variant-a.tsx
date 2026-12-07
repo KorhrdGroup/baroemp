@@ -18,7 +18,7 @@ import { nearFirst, type Row } from "./data";
 import { aTabs, byTab } from "./lists";
 import { jobName, useStoredWish, wishJobs } from "./onboarding";
 import { JobItem, TabBar } from "./parts";
-import { CHECK_IN, checkIn, useCheckedIn, useEarned } from "./toast";
+import { CHECK_IN, checkIn, completeStep, useCheckedIn, useEarned, useStepsDone } from "./toast";
 import { TodayPick, UseSheet } from "./variant-b";
 import { useSpent } from "./points-use";
 import { useUnreadCount } from "./notifications";
@@ -408,13 +408,23 @@ const FIT_DUCK = [164, 164, 155, 130, 110];
  * (출석 체크 화면과 같은 방식). 칸은 그만큼 조금 높였다(min-h-32). 그림 바닥(384 중 376)을 땅에 맞추고, 가운데는 오른쪽에서 60px
  */
 const CARD_GROUND = 18;
-function CardDuck({ stage, swap = false }: { stage: number; swap?: boolean }) {
+/** grow = 할 일을 막 마쳤을 때(누른 뒤에만): 작게 시작해 통 튀며 커진다. 화면을 열 때는 swap(살짝 떠오름)만 */
+function CardDuck({ stage, swap = false, grow = false }: { stage: number; swap?: boolean; grow?: boolean }) {
   const size = FIT_DUCK[stage];
   return (
     <>
       <span aria-hidden className="absolute right-[34px] h-2.5 w-[52px] rounded-[50%] bg-[#1B2B4B]/10 blur-[2px]" style={{ bottom: CARD_GROUND - 5 }} />
-      <FinalDuck stage={stage} className={cn("absolute", swap && "zz-swap")} style={{ width: size, height: size, right: 60 - size / 2, bottom: CARD_GROUND - (size * 8) / 384 }} />
+      <FinalDuck stage={stage} className={cn("absolute", grow ? "zz-grow origin-bottom" : swap && "zz-swap")} style={{ width: size, height: size, right: 60 - size / 2, bottom: CARD_GROUND - (size * 8) / 384 }} />
     </>
+  );
+}
+
+function StepText({ label, why }: { label: string; why: string }) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block text-body-1 font-semibold break-keep text-slate-900">{label}</span>
+      <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">{why}</span>
+    </span>
   );
 }
 
@@ -423,7 +433,10 @@ const ALL_DONE = { label: "취업 준비를 모두 마쳤어요", why: "오리�
 
 /** 다음 할 일: 다섯 단계 중 아직 안 한 첫 단계 하나만 크게. 처음 온 사람은 첫 단계부터. fit = 확정안(오리를 칸에 맞춰 키운다). */
 function NextStep({ isNew, fit = false }: { isNew: boolean; fit?: boolean }) {
-  const steps = isNew ? STEPS.map((s) => ({ ...s, done: false })) : STEPS;
+  const stepsDone = useStepsDone();
+  const [tapped, setTapped] = useState(false);
+  // 확정안 회원: 누르면 한 단계씩 마친다(toast.tsx completeStep)
+  const steps = isNew ? STEPS.map((s) => ({ ...s, done: false })) : fit ? STEPS.map((s, k) => ({ ...s, done: k < stepsDone })) : STEPS;
   const doneCount = steps.filter((s) => s.done).length;
   const next = steps.find((s) => !s.done);
   const char = useCharStyle();
@@ -449,18 +462,27 @@ function NextStep({ isNew, fit = false }: { isNew: boolean; fit?: boolean }) {
       {/* 캐릭터 시안(12/3): 옅은 하늘색 카드 오른쪽 아래에(앱처럼 카드의 그림으로). 글은 왼쪽에 자리를 비워 둔다.
           3D = 바로취업 앱 새(파란 모자 · 가방) 그림체에 3D 오리의 손 흔드는 자세, 2D = 평면 오리(char-style.tsx 토글).
           두 벌 다섯 단계는 크기 · 바닥선을 같게 맞춰 두어 자리 값이 하나다 */}
-      <Link href={card.href} className={cn("relative mt-3 flex items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28", fit ? "min-h-32" : "min-h-29")}>
-        <span className="min-w-0 flex-1">
-          <span className="block text-body-1 font-semibold break-keep text-slate-900">{card.label}</span>
-          <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">{card.why}</span>
-        </span>
-        {fit ? (
-          // 확정안: 3D 로 정했고 단계마다 움직인다(duck.tsx)
-          <CardDuck key={duck} stage={duck} swap />
-        ) : (
-          <Image key={`${char}-${duck}`} src={`/zz-home/duck${char}-${duck}.png`} alt="" width={384} height={384} className="zz-swap pointer-events-none absolute right-0 -bottom-2 size-30" />
-        )}
-      </Link>
+      {fit && next && !isNew ? (
+        // 확정안 회원: 카드를 누르면 그 할 일을 마친 것으로 하고 오리가 그 자리에서 자란다. 같은 그림(3 → 4단계)이어도 한 번 튀어 오른다
+        <button type="button" onClick={() => {
+            setTapped(true);
+            completeStep(steps.length);
+          }} className="relative mt-3 flex min-h-32 w-full items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28 text-left">
+          <StepText label={card.label} why={card.why} />
+          <span className="sr-only"> (누르면 마친 것으로 표시돼요)</span>
+          <CardDuck key={doneCount} stage={duck} swap grow={tapped} />
+        </button>
+      ) : (
+        <Link href={card.href} className={cn("relative mt-3 flex items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28", fit ? "min-h-32" : "min-h-29")}>
+          <StepText label={card.label} why={card.why} />
+          {fit ? (
+            // 확정안: 3D 로 정했고 단계마다 움직인다(duck.tsx)
+            <CardDuck key={duck} stage={duck} swap grow={tapped} />
+          ) : (
+            <Image key={`${char}-${duck}`} src={`/zz-home/duck${char}-${duck}.png`} alt="" width={384} height={384} className="zz-swap pointer-events-none absolute right-0 -bottom-2 size-30" />
+          )}
+        </Link>
+      )}
     </div>
   );
 }

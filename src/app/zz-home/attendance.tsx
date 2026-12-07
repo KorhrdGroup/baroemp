@@ -2,10 +2,10 @@
 
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { STEPS, STREAK } from "./activity";
+import { STREAK } from "./activity";
 import { BackButton } from "./detail";
 import { FinalDuck, duckBySteps } from "./duck";
-import { CHECK_IN, checkIn, useCheckedIn } from "./toast";
+import { CHECK_IN, checkIn, useCheckedIn, useStepsDone } from "./toast";
 
 /*
   확정안 출석 체크(12/7). 홈 출석 단추 · 마이 교육포인트 칸에서 온다.
@@ -27,7 +27,7 @@ const n = (v: number) => v.toLocaleString("ko-KR");
 export function Attendance() {
   const checked = useCheckedIn();
   const week = STREAK + (checked ? 1 : 0);
-  const duck = duckBySteps(STEPS.filter((s) => s.done).length);
+  const duck = duckBySteps(useStepsDone());
   const left = 7 - week;
 
   const now = new Date();

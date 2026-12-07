@@ -57,6 +57,18 @@ export function checkIn() {
   earn(CHECK_IN, "오늘 출석");
 }
 
+/**
+ * 확정안 다음 할 일(12/7 "누르면 완료되고 오리 자라는 것도 보이게"): 마친 단계 수. 단계는 차례대로 마친다.
+ * 오리가 자라는 걸 여러 번 볼 수 있게 처음엔 첫 단계(희망 조건 적기)만 마친 회원으로 둔다. A 는 예시 값(STEPS) 그대로
+ */
+const STEPS_DONE = "zz-steps-done";
+const STEPS_START = 1;
+export const useStepsDone = () => useSyncExternalStore(subscribe, () => Number(read(STEPS_DONE) ?? STEPS_START), () => STEPS_START);
+export function completeStep(total: number) {
+  const done = Number(read(STEPS_DONE) ?? STEPS_START);
+  if (done < total) write(STEPS_DONE, String(done + 1));
+}
+
 /** 찜. 처음 찜할 때만 포인트(같은 공고를 껐다 켜도 다시 주지 않는다). */
 // 확정안 로그인 전에는 찜이 없다(로그아웃 뒤 같은 탭에서 회원 때 찜한 별이 남아 보이지 않게)
 export const useSaved = (jobId: string) => useSyncExternalStore(subscribe, () => !isGuest() && savedList().includes(jobId), () => false);

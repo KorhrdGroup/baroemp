@@ -12,7 +12,7 @@ import { BackButton } from "./detail";
 import { Coin, RECORDS, POINTS, STEPS } from "./activity";
 import { SheetFrame } from "./motion";
 import { TabBar } from "./parts";
-import { CHECK_IN, EARN_LOG, read, subscribe, toggleSave, useAppliedIds, useCheckedIn, useEarned, useSavedIds, useViewedIds, write } from "./toast";
+import { CHECK_IN, EARN_LOG, read, subscribe, toggleSave, useAppliedIds, useCheckedIn, useEarned, useSavedIds, useStepsDone, useViewedIds, write } from "./toast";
 import { FINAL_EXTRA_POINTS } from "./variant-a";
 import { CouponCard, PointsUse, useCoupons, useSpent } from "./points-use";
 
@@ -179,7 +179,9 @@ export function MyHome() {
   const checked = useCheckedIn();
   const account = useAccount();
   const [logout, setLogout] = useState(false);
-  const doneCount = STEPS.filter((s) => s.done).length;
+  // 홈 다음 할 일과 같은 값(누르면 한 단계씩 마친다, toast.tsx useStepsDone)
+  const doneCount = useStepsDone();
+  const steps = STEPS.map((s, k) => ({ ...s, done: k < doneCount }));
   // 다음 할 일 다섯 단계를 확정안 화면으로
   const stepHref: Record<string, string> = { "희망 조건 적기": "/zz-home/final/onboarding?from=my", "직업진단 받기": "/zz-home/final/assessment", "지원금 찾기": "/zz-home/final/support", "이력서 쓰기": "/zz-home/final/resume", "이력서 첨삭 받기": "/zz-home/final/resume" };
   const allOn = alerts.kakao && alerts.news;
@@ -272,12 +274,12 @@ export function MyHome() {
           <div className="flex items-baseline justify-between px-5">
             <h2 className="text-title-3 font-semibold whitespace-nowrap text-slate-900">나의 취업 준비</h2>
             <p className="text-body-3 whitespace-nowrap text-slate-600">
-              {STEPS.length}단계 중 {doneCount}단계 완료
+              {steps.length}단계 중 {doneCount}단계 완료
             </p>
           </div>
           <ol className="mt-2">
-            {STEPS.map((s, k) => {
-              const next = !s.done && STEPS.findIndex((x) => !x.done) === k;
+            {steps.map((s, k) => {
+              const next = !s.done && steps.findIndex((x) => !x.done) === k;
               return (
                 <li key={s.label}>
                   <Link href={stepHref[s.label] ?? s.href} className={cn("mx-2 flex items-center gap-4 rounded-xl px-3 py-3.5", next && "bg-[#EEF3FC]")}>
