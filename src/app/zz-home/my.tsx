@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ALargeSmall, Bell, Check, ChevronRight, Coins, FileText, Headphones, Info, KeyRound, LocateFixed, LogOut, MapPin, Megaphone, MessageCircle, Plus, Settings as Gear, ShieldCheck, Smartphone, Star, UserRound } from "lucide-react";
+import { ALargeSmall, Bell, Check, ChevronRight, Coins, FileText, Headphones, Info, KeyRound, LocateFixed, LogOut, MapPin, Megaphone, Plus, Settings as Gear, ShieldCheck, Star, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatPhone, phoneOk, useConsults } from "./consulting";
-import { jobName as wishJob, useWish, wishText } from "./onboarding";
+import { useWish, wishText } from "./onboarding";
 import type { Row } from "./data";
 import { BackButton } from "./detail";
 import { RECORDS, POINTS, STEPS } from "./activity";
@@ -126,6 +126,21 @@ function SwitchRow({ icon: Icon, title, desc, on, onChange }: { icon: typeof Bel
         <span className="min-w-0 flex-1">
           <span className="block text-body-1 font-semibold text-slate-900">{title}</span>
           <span className="mt-0.5 block text-body-2 break-keep text-slate-600">{desc}</span>
+        </span>
+        <Switch on={on} />
+      </button>
+    </li>
+  );
+}
+
+/** 제목 한 줄 + 스위치. note 는 제목 옆에 옅게 */
+function MiniSwitchRow({ title, note, on, onChange }: { title: string; note?: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <li>
+      <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex min-h-13 w-full items-center gap-3 px-5 py-2 text-left">
+        <span className="min-w-0 flex-1 truncate text-body-1 font-medium text-slate-900">
+          {title}
+          {note && <span className="ml-1.5 text-body-2 text-slate-500">{note}</span>}
         </span>
         <Switch on={on} />
       </button>
@@ -313,20 +328,19 @@ export function MyHome() {
             role="switch"
             aria-checked={allOn}
             onClick={() => setAlerts({ ...alerts, kakao: !allOn, news: !allOn })}
-            className={cn("mx-2 mt-3 flex w-[calc(100%-1rem)] items-center gap-4 rounded-xl px-3 py-4 text-left", !allOn && "bg-[#EEF3FC]")}
+            className={cn("mx-2 mt-1 flex w-[calc(100%-1rem)] items-center gap-4 rounded-xl px-3 py-3 text-left", !allOn && "bg-[#EEF3FC]")}
           >
             <span className="min-w-0 flex-1">
               <span className="block text-body-1 font-semibold text-slate-900">알림 모두 받기</span>
-              <span className="mt-0.5 block text-body-2 break-keep text-slate-700">
-                {allOn ? "새 공고와 교육 소식을 모두 받고 있어요" : "내 조건 새 공고가 지난 일주일에 12건 올라왔어요"}
-              </span>
+              <span className="block text-body-2 break-keep text-slate-700">{allOn ? "모두 받고 있어요" : "내 조건 새 공고 일주일에 12건"}</span>
             </span>
             <Switch on={allOn} />
           </button>
-          <ul className="mt-1 divide-y divide-slate-100 pb-1">
-            <SwitchRow icon={Smartphone} title="휴대폰 알림" desc="지원한 공고 소식 · 출석 알림" on={alerts.push} onChange={(push) => setAlerts({ ...alerts, push })} />
-            <SwitchRow icon={MessageCircle} title="카카오톡 공고 알림" desc={`${wish.d} · ${wish.c === "all" ? "모든 일" : wishJob(wish.c)} 새 공고를 매일 오전 10시에`} on={alerts.kakao} onChange={(kakao) => setAlerts({ ...alerts, kakao })} />
-            <SwitchRow icon={Bell} title="교육 과정 · 이벤트 소식" desc="자격증 · 교육 과정 할인 소식(광고성 정보)" on={alerts.news} onChange={(news) => setAlerts({ ...alerts, news })} />
+          {/* 간결하게(12/7): 아이콘 · 설명 없이 제목과 스위치만. 광고성 정보는 "광고"를 옅게 붙인다 */}
+          <ul className="pb-1">
+            <MiniSwitchRow title="휴대폰 알림" on={alerts.push} onChange={(push) => setAlerts({ ...alerts, push })} />
+            <MiniSwitchRow title="카카오톡 공고 알림" on={alerts.kakao} onChange={(kakao) => setAlerts({ ...alerts, kakao })} />
+            <MiniSwitchRow title="교육 · 이벤트 소식" note="광고" on={alerts.news} onChange={(news) => setAlerts({ ...alerts, news })} />
           </ul>
         </section>
 
