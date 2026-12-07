@@ -74,8 +74,8 @@ function GradeBadge({ grade }: { grade: SupportEligibilityGrade }) {
   return <span className={cn("rounded-md px-2 py-1 text-body-3 font-semibold", GRADE[grade])}>{SUPPORT_ELIGIBILITY_GRADE_LABELS[grade]}</span>;
 }
 
-/** 찜(별, 공고 찜과 같은 모양). 시안이라 화면 안에서만 켜고 끈다. 로그인 전이면 로그인 시트. */
-function SaveSupport({ className }: { className?: string }) {
+/** 찜(별, 공고 찜과 같은 모양). large = 상세 아래 단추(공고 상세 찜 단추와 같은 24px 별). 시안이라 화면 안에서만 켜고 끈다. 로그인 전이면 로그인 시트. */
+function SaveSupport({ className, large = false }: { className?: string; large?: boolean }) {
   const [on, setOn] = useState(false);
   return (
     <button
@@ -86,7 +86,7 @@ function SaveSupport({ className }: { className?: string }) {
       className={cn("flex size-11 items-center justify-center rounded-full", className)}
     >
       <span className={cn("flex size-8 items-center justify-center rounded-full border", on ? "border-baro-blue-100 bg-baro-blue-50 text-baro-blue" : "border-border bg-white text-slate-400")}>
-        <Star className={cn("size-[18px]", on && "zz-pop fill-current")} aria-hidden />
+        <Star className={cn(large ? "size-6" : "size-[18px]", on && "zz-pop fill-current")} aria-hidden />
       </span>
     </button>
   );
@@ -97,8 +97,8 @@ function ProgramCard({ p, isNew, graded }: { p: Program; isNew: boolean; graded:
   const m = MATCH[p.id];
   return (
     <li className="relative">
-      <Link href={`/zz-home/final/support/${p.id}${isNew ? "?who=new" : ""}`} className="block rounded-card bg-white p-5 pr-14">
-        <span className="flex items-center gap-2 text-body-3 text-slate-600">
+      <Link href={`/zz-home/final/support/${p.id}${isNew ? "?who=new" : ""}`} className="block rounded-card bg-white p-5">
+        <span className="flex items-center gap-2 pr-10 text-body-3 text-slate-600">
           <OrgMark org={p.organization ?? ""} />
           <span aria-hidden>·</span>
           {regionLabel(p)}
@@ -549,7 +549,7 @@ export function SupportDetail({ id, isNew }: { id: string; isNew: boolean }) {
       <div aria-hidden className="h-[calc(5.5rem+env(safe-area-inset-bottom))]" />
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto flex max-w-xl items-center gap-2 px-5 py-3">
-          <SaveSupport className="size-14 shrink-0 rounded-xl border border-slate-300 [&>span]:border-0" />
+          <SaveSupport large className="size-14 shrink-0 rounded-xl border border-slate-300 [&>span]:border-0" />
           <a href={p.applyUrl ?? p.sourceUrl ?? "#"} target="_blank" rel="noopener noreferrer" className="flex h-14 flex-1 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
             공식 신청페이지 보기
             <ExternalLink className="size-5" aria-hidden />
