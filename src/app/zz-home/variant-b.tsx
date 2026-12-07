@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Award, Bell, Check, ChevronRight, GraduationCap, MapPin, Sparkles, X } from "lucide-react";
+import { ArrowRight, Award, Bell, Check, ChevronRight, GraduationCap, MapPin, X } from "lucide-react";
 import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { cn } from "@/lib/utils";
 import { COUPON, Coin, MISSIONS, POINTS, STREAK } from "./activity";
@@ -367,7 +367,6 @@ export function TodayPick({ v, isNew, matched, className, accent = false }: { v:
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className={cn("text-body-2", accent ? "flex items-center gap-1 font-semibold text-baro-blue-600" : "font-medium text-slate-600")}>
-            {accent && <Sparkles className="size-4" aria-hidden />}
             오늘의 추천
           </p>
           <h1 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
