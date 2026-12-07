@@ -137,11 +137,11 @@ export function ExperienceBank() {
   const filled = (e: Exp) => [e.situation, e.task, e.action, e.result].filter(Boolean).length;
   return (
     <section>
-      <div className="flex items-end justify-between px-1 pb-2">
+      <div className="flex items-center justify-between px-1 pb-1">
         <h3 className="text-body-1 font-semibold text-slate-900">
           내 경험뱅크 <span className="font-medium text-slate-600">{exps.length}</span>
         </h3>
-        <button type="button" onClick={() => setAdding(true)} className="flex h-10 items-center gap-0.5 text-body-2 font-medium text-slate-700">
+        <button type="button" onClick={() => setAdding(true)} className="-mr-1 flex h-10 items-center gap-0.5 px-1 text-body-2 font-medium text-slate-700">
           <Plus className="size-4" aria-hidden />
           경험 더하기
         </button>
@@ -378,7 +378,7 @@ export function CoverLetterNew() {
               <p className="text-body-2 font-medium text-slate-700">
                 {exps.length}개 중 {chosen.length}개를 골랐어요
               </p>
-              <button type="button" onClick={() => setAdding(true)} className="flex h-10 items-center gap-0.5 text-body-2 font-medium text-slate-700">
+              <button type="button" onClick={() => setAdding(true)} className="-mr-1 flex h-10 items-center gap-0.5 px-1 text-body-2 font-medium text-slate-700">
                 <Plus className="size-4" aria-hidden />
                 경험 더하기
               </button>
