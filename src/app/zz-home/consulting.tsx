@@ -37,9 +37,9 @@ const today = () => {
   return `${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
 };
 
-const phoneOk = (p: string) => /^01\d-?\d{3,4}-?\d{4}$/.test(p.trim());
+export const phoneOk = (p: string) => /^01\d-?\d{3,4}-?\d{4}$/.test(p.trim());
 /** 010-1234-5678 꼴로(숫자만 받아 하이픈을 넣는다). */
-const formatPhone = (v: string) => {
+export const formatPhone = (v: string) => {
   const d = v.replace(/\D/g, "").slice(0, 11);
   return d.length < 4 ? d : d.length < 8 ? `${d.slice(0, 3)}-${d.slice(3)}` : `${d.slice(0, 3)}-${d.slice(3, d.length - 4)}-${d.slice(-4)}`;
 };

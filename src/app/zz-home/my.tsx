@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Bell, Check, ChevronRight, Coins, FileText, Headphones, Info, KeyRound, LocateFixed, LogOut, MapPin, Megaphone, MessageCircle, Plus, Settings as Gear, ShieldCheck, Smartphone, Star, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useConsults } from "./consulting";
+import { formatPhone, phoneOk, useConsults } from "./consulting";
 import { jobName as wishJob, useWish, wishText } from "./onboarding";
 import type { Row } from "./data";
 import { BackButton } from "./detail";
@@ -38,6 +38,17 @@ function usePoints() {
 export function PointsUseScreen({ start }: { start?: string }) {
   return <PointsUse points={usePoints()} start={start} />;
 }
+
+/* 내 정보(12/7): 이름 · 휴대전화. 내 정보 화면에서 고치면 마이 인사 · 설정이 같은 값을 쓴다. 처음 값은 예시 회원 */
+const ACCOUNT_KEY = "zz-account";
+type Account = { name: string; phone: string };
+const ACCOUNT_DEFAULT: Account = { name: "김영희", phone: "010-0000-0000" };
+const EMAIL = "younghee@example.com";
+function useAccount(): Account {
+  const raw = useSyncExternalStore(subscribe, () => read(ACCOUNT_KEY), () => null);
+  return useMemo(() => (raw ? JSON.parse(raw) : ACCOUNT_DEFAULT), [raw]);
+}
+const maskPhone = (p: string) => `${p.slice(0, 4)}****${p.slice(-5)}`;
 
 /* 알림 스위치 셋. 화면을 오가도 남게 sessionStorage 에 둔다. */
 const ALERT_KEY = "zz-alerts";
@@ -146,6 +157,7 @@ export function MyHome() {
   const wish = useWish();
   const consults = useConsults();
   const checked = useCheckedIn();
+  const account = useAccount();
   const [logout, setLogout] = useState(false);
   const doneCount = STEPS.filter((s) => s.done).length;
   // 다음 할 일 다섯 단계를 확정안 화면으로
@@ -171,7 +183,7 @@ export function MyHome() {
               <UserRound className="size-7" aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-title-3 font-semibold text-slate-900">김영희님</span>
+              <span className="block text-title-3 font-semibold text-slate-900">{account.name}님</span>
               <span className="mt-0.5 block text-body-2 text-slate-600">카카오로 로그인했어요</span>
             </span>
           </div>
@@ -328,7 +340,7 @@ export function MyHome() {
         <section className="rounded-card bg-white">
           <h2 className="px-5 pt-5 pb-1 text-title-3 font-semibold text-slate-900">내 계정</h2>
           <ul className="divide-y divide-slate-100 pb-1">
-            <LinkRow href="/mypage/account" icon={UserRound} title="내 정보" value="010-****-0000" />
+            <LinkRow href="/zz-home/final/my/account" icon={UserRound} title="내 정보" value={maskPhone(account.phone)} />
             <LinkRow href="/help" icon={Headphones} title="고객센터" />
             <LinkRow onClick={() => setLogout(true)} icon={LogOut} title="로그아웃" />
           </ul>
@@ -371,7 +383,7 @@ function LogoutSheet({ onClose }: { onClose: () => void }) {
   확정안 설정(12/7). 마이 머리줄 톱니에서 온다. 앱 설정에 흔히 있는 것을 한곳에:
   알림 스위치 셋(마이 알림 칸과 같은 값) · 위치 정보 · 글자 크기 · 계정(내 정보 · 로그인 방식 · 휴대폰 인증) ·
   약관 · 마케팅 수신 동의(교육 과정 소식 스위치와 같은 값) · 앱 버전 · 고객센터 · 로그아웃 · 회원 탈퇴.
-  아직 시안이 없는 화면(내 정보 · 약관 · 탈퇴 등)은 웹사이트 주소로 두어 "준비 중" 알림이 뜬다(outside.tsx).
+  내 정보 · 휴대폰 인증 · 회원 탈퇴는 내 정보 화면으로. 아직 시안이 없는 화면(약관 · 고객센터 등)은 웹사이트 주소로 두어 "준비 중" 알림이 뜬다(outside.tsx).
 */
 const LOCATION_KEY = "zz-location";
 
@@ -391,6 +403,7 @@ export function Settings() {
   const [alerts, setAlerts] = useAlerts();
   const wish = useWish();
   const location = useSyncExternalStore(subscribe, () => read(LOCATION_KEY) === "1", () => false);
+  const account = useAccount();
   const [logout, setLogout] = useState(false);
   const head = "px-5 pt-5 pb-1 text-title-3 font-semibold text-slate-900";
 
@@ -428,9 +441,9 @@ export function Settings() {
         <section className="rounded-card bg-white">
           <h2 className={head}>계정</h2>
           <ul className="divide-y divide-slate-100 pb-1">
-            <LinkRow href="/mypage/account" icon={UserRound} title="내 정보" value="김영희" />
+            <LinkRow href="/zz-home/final/my/account" icon={UserRound} title="내 정보" value={account.name} />
             <InfoRow icon={KeyRound} title="로그인 방식" value="카카오" />
-            <LinkRow href="/mypage/account" icon={ShieldCheck} title="휴대폰 인증" value="인증 완료" />
+            <LinkRow href="/zz-home/final/my/account" icon={ShieldCheck} title="휴대폰 인증" value="인증 완료" />
           </ul>
         </section>
 
@@ -450,12 +463,171 @@ export function Settings() {
             <LinkRow onClick={() => setLogout(true)} icon={LogOut} title="로그아웃" />
           </ul>
         </section>
-        <Link href="/mypage/account" className="mx-auto flex h-11 w-fit items-center px-3 text-body-2 font-medium text-slate-500 underline underline-offset-4">
+        <Link href="/zz-home/final/my/account?withdraw=1" className="mx-auto flex h-11 w-fit items-center px-3 text-body-2 font-medium text-slate-500 underline underline-offset-4">
           회원 탈퇴
         </Link>
       </div>
       {logout && <LogoutSheet onClose={() => setLogout(false)} />}
     </div>
+  );
+}
+
+/* ───────── 내 정보 ───────── */
+
+/*
+  확정안 내 정보(12/7). 웹사이트 /mypage/account 를 앱 모양으로: 이름 · 휴대전화 · 이메일(못 바꿈), 마케팅 정보 · 알림톡 받기, 탈퇴하기.
+  마이 내 계정 · 설정(내 정보 · 휴대폰 인증 · 회원 탈퇴)에서 온다. withdraw=1 이면 탈퇴 시트를 바로 연다.
+  저장은 sessionStorage(zz-account). 탈퇴 시트의 말 · 이유는 웹사이트 그대로, 시안이라 탈퇴하면 로그인 전 홈으로만 간다.
+*/
+const REASONS = ["원하는 공고가 없어요", "알림이 너무 자주 와요", "쓰기가 어려워요", "개인정보가 걱정돼요", "취업에 성공했어요", "기타"];
+
+export function AccountScreen({ withdraw = false }: { withdraw?: boolean }) {
+  const account = useAccount();
+  const [saved, setSaved] = useState(false);
+  const [leaving, setLeaving] = useState(withdraw);
+  // 저장된 값이 바뀌면(처음 그릴 때 브라우저 값이 들어오는 것 포함) 칸을 그 값으로 다시 채운다
+  return <AccountForm key={`${account.name}|${account.phone}`} account={account} saved={saved} onSaved={() => setSaved(true)} leaving={leaving} setLeaving={setLeaving} />;
+}
+
+function AccountForm({ account, saved, onSaved, leaving, setLeaving }: { account: Account; saved: boolean; onSaved: () => void; leaving: boolean; setLeaving: (on: boolean) => void }) {
+  const [alerts, setAlerts] = useAlerts();
+  const [name, setName] = useState(account.name);
+  const [phone, setPhone] = useState(account.phone);
+  const changed = name.trim() !== account.name || phone !== account.phone;
+  const ok = name.trim() && phoneOk(phone);
+  const field = "mt-2 h-14 w-full rounded-xl border border-slate-300 bg-white px-4 text-body-1 font-medium text-slate-900 placeholder:text-slate-400 focus:border-slate-800 focus:outline-none disabled:bg-baro-field disabled:text-slate-500";
+  const label = "block text-body-1 font-semibold text-slate-900";
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-baro-field">
+      <header className="sticky top-0 z-30 bg-baro-field pt-[env(safe-area-inset-top)]">
+        <div className="flex h-14 items-center">
+          <BackButton fallback="/zz-home/final/my" />
+        </div>
+      </header>
+      <div className="flex-1 space-y-4 px-5 pb-6">
+        <div className="px-1">
+          <h1 className="text-title-1 font-bold tracking-[-0.02em] text-slate-900">내 정보</h1>
+          <p className="mt-1 text-body-2 text-slate-600">연락받을 정보와 소식 받기를 고칠 수 있어요.</p>
+        </div>
+
+        <section className="space-y-6 rounded-card bg-white p-5">
+          {saved && !changed && (
+            <p role="status" className="flex items-center gap-2 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold text-slate-800">
+              <Check className="size-5" aria-hidden />
+              바꾼 내용을 저장했어요.
+            </p>
+          )}
+          <label className="block">
+            <span className={label}>이름</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className={field} />
+            {!name.trim() && <span className="mt-1.5 block text-body-2 text-baro-danger">이름을 적어 주세요.</span>}
+          </label>
+          <label className="block">
+            <span className="flex items-center justify-between gap-2">
+              <span className={label}>휴대전화번호</span>
+              {phone === account.phone && (
+                <span className="inline-flex items-center gap-1 text-body-3 font-semibold text-slate-700">
+                  <ShieldCheck className="size-4" aria-hidden />
+                  인증 완료
+                </span>
+              )}
+            </span>
+            <input value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} inputMode="tel" autoComplete="tel" placeholder="010-1234-5678" className={field} />
+            {phone && !phoneOk(phone) ? (
+              <span className="mt-1.5 block text-body-2 text-baro-danger">휴대폰 번호를 끝까지 적어 주세요.</span>
+            ) : (
+              <span className="mt-1.5 block text-body-2 text-slate-600">공고 알림도 이 번호로 보내드려요.</span>
+            )}
+          </label>
+          <label className="block">
+            <span className={label}>이메일</span>
+            <input value={EMAIL} disabled className={field} />
+            <span className="mt-1.5 block text-body-2 text-slate-600">이메일은 바꿀 수 없어요.</span>
+          </label>
+          <p className="flex items-center gap-2 text-body-2 text-slate-600">
+            <KeyRound className="size-4" aria-hidden />
+            카카오로 로그인했어요
+          </p>
+        </section>
+
+        <section className="rounded-card bg-white">
+          <ul>
+            <SwitchRow icon={Megaphone} title="마케팅 정보 · 알림톡 받기" desc="지원금 · 교육 · 서비스 소식을 카카오톡으로 받아요." on={alerts.news} onChange={(news) => setAlerts({ ...alerts, news })} />
+          </ul>
+        </section>
+
+        {/* 되돌릴 수 없는 일이라 카드 밖 오른쪽 아래에 작게(웹사이트와 같게) */}
+        <div className="flex justify-end">
+          <button type="button" onClick={() => setLeaving(true)} className="h-11 px-2 text-body-2 font-medium text-slate-500 underline underline-offset-4">
+            탈퇴하기
+          </button>
+        </div>
+      </div>
+
+      <div className="sticky bottom-0 z-30 bg-baro-field px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <button
+          type="button"
+          disabled={!changed || !ok}
+          onClick={() => {
+            onSaved();
+            write(ACCOUNT_KEY, JSON.stringify({ name: name.trim(), phone }));
+          }}
+          className="h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
+        >
+          저장하기
+        </button>
+      </div>
+      {leaving && <WithdrawSheet onClose={() => setLeaving(false)} />}
+    </div>
+  );
+}
+
+function WithdrawSheet({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const [reason, setReason] = useState<string | null>(null);
+  const [detail, setDetail] = useState("");
+  return (
+    <SheetFrame label="탈퇴하기" onClose={onClose} className="max-h-[90dvh] overflow-y-auto px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      {(close) => (
+        <>
+          <h2 className="text-title-3 font-semibold text-slate-900">정말 탈퇴하시겠어요?</h2>
+          <p className="mt-1.5 text-body-2 break-keep text-slate-700">계정과 함께 이력서·자기소개서, 찜한 일자리·지원제도, 직업진단·지원금 진단 결과가 모두 삭제돼요. 삭제한 정보는 되돌릴 수 없어요.</p>
+          <p className="mt-5 text-body-1 font-semibold text-slate-900">
+            떠나시는 이유를 알려주시겠어요? <span className="font-medium text-slate-500">(선택)</span>
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {REASONS.map((r) => (
+              <button
+                key={r}
+                type="button"
+                aria-pressed={reason === r}
+                onClick={() => setReason(reason === r ? null : r)}
+                className={cn("h-11 rounded-full border px-4 text-body-2", reason === r ? "border-slate-800 bg-slate-800 font-semibold text-white" : "border-slate-300 bg-white font-medium text-slate-800")}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+          <textarea
+            value={detail}
+            onChange={(e) => setDetail(e.target.value)}
+            rows={2}
+            maxLength={300}
+            placeholder="더 하고 싶은 말씀이 있다면 적어주세요."
+            className="mt-3 w-full resize-none rounded-xl border border-slate-300 bg-white px-4 py-3 text-body-1 font-medium text-slate-900 placeholder:text-slate-400 focus:border-slate-800 focus:outline-none"
+          />
+          <div className="mt-5 grid grid-cols-2 gap-2">
+            <button type="button" onClick={close} className="h-14 rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-800">
+              돌아가기
+            </button>
+            <button type="button" onClick={() => router.push("/zz-home/final?who=new")} className="h-14 rounded-xl bg-baro-danger text-body-1 font-semibold text-white">
+              탈퇴하기
+            </button>
+          </div>
+        </>
+      )}
+    </SheetFrame>
   );
 }
 
