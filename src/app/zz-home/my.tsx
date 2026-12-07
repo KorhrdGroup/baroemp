@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ALargeSmall, Bell, CalendarCheck, Check, ChevronRight, Coins, Eye, Send, FileText, Headphones, Info, KeyRound, LocateFixed, LogOut, MapPin, Megaphone, Plus, Settings as Gear, ShieldCheck, Star, UserRound } from "lucide-react";
+import { ALargeSmall, Bell, CalendarCheck, Check, ChevronRight, Coins, FileText, Headphones, Info, KeyRound, LocateFixed, LogOut, MapPin, Megaphone, Plus, Settings as Gear, ShieldCheck, Star, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatPhone, phoneOk, useConsults } from "./consulting";
 import { useWish, wishText } from "./onboarding";
@@ -51,20 +51,9 @@ function useAccount(): Account {
 const maskPhone = (p: string) => `${p.slice(0, 4)}****${p.slice(-5)}`;
 
 /*
-  색(12/7, 고워크 참고 "산뜻하게 · 색도 좀"): 흰 카드 위에 기능마다 옅은 색 바탕 + 같은 계열 진한 글씨(아이콘 칸 · 상태 칩).
-  파랑은 지금처럼 주요 단추 · 선택에, 나머지 색은 옅은 바탕으로만 써서 눌러야 할 곳을 가리지 않게 한다.
+  색(12/7, 고워크 참고): 고워크는 주황 하나 + 노란 P 동전만 쓴다. 여기도 파랑 하나(작은 색 글씨 · 다음 할 일 · 접수 표시)와
+  노란 동전만 두고, 나머지 아이콘 · 칩은 무채색.
 */
-const TINT = {
-  blue: "bg-baro-blue-50 text-baro-blue-600",
-  yellow: "bg-[#FFF3D1] text-[#A86B00]",
-  green: "bg-[#E3F5EA] text-[#1B7F4A]",
-  orange: "bg-[#FFEBDD] text-[#C95512]",
-  pink: "bg-[#FDE7EC] text-[#C93A58]",
-  purple: "bg-[#EEE9FD] text-[#5F42C9]",
-  teal: "bg-[#DFF4F2] text-[#11786F]",
-  grey: "bg-baro-field text-slate-700",
-} as const;
-type Tint = keyof typeof TINT;
 
 /** 노란 동전 P(교육포인트 표시) */
 function Coin({ className }: { className?: string }) {
@@ -115,7 +104,7 @@ function TextScaleRow() {
   const scale = useTextScale();
   return (
     <div className="flex items-center gap-3 px-5 py-4">
-      <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", TINT.purple)}>
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
         <ALargeSmall className="size-5" aria-hidden />
       </span>
       <span className="flex-1 text-body-1 font-semibold whitespace-nowrap text-slate-900">글자 크기</span>
@@ -173,10 +162,10 @@ function MiniSwitchRow({ title, note, on, onChange }: { title: string; note?: st
   );
 }
 
-function LinkRow({ href, onClick, icon: Icon, title, value, tint = "grey" }: { href?: string; onClick?: () => void; icon: typeof Bell; title: string; value?: string; tint?: Tint }) {
+function LinkRow({ href, onClick, icon: Icon, title, value }: { href?: string; onClick?: () => void; icon: typeof Bell; title: string; value?: string }) {
   const inner = (
     <>
-      <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", TINT[tint])}>
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
         <Icon className="size-5" aria-hidden />
       </span>
       <span className="flex-1 text-body-1 font-semibold whitespace-nowrap text-slate-900">{title}</span>
@@ -219,7 +208,7 @@ export function MyHome() {
         {/* 인사 · 희망 조건 */}
         <section className="rounded-card bg-white p-5">
           <div className="flex items-center gap-4">
-            <span className={cn("flex size-14 shrink-0 items-center justify-center rounded-full", TINT.blue)}>
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-500">
               <UserRound className="size-7" aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
@@ -228,9 +217,7 @@ export function MyHome() {
             </span>
           </div>
           <Link href="/zz-home/final/onboarding?from=my" className="mt-4 flex items-center gap-3 rounded-xl bg-baro-field px-4 py-3.5">
-            <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", TINT.teal)}>
-              <MapPin className="size-5" aria-hidden />
-            </span>
+            <MapPin className="size-5 shrink-0 text-slate-600" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-body-3 text-slate-600">희망 조건</span>
               <span className="block text-body-2 font-semibold break-keep text-slate-900">{wishText(wish)}</span>
@@ -258,13 +245,13 @@ export function MyHome() {
             <Coins className="size-5" aria-hidden />
             교육포인트 쓰기
           </Link>
-          {/* 출석(고워크처럼 그림 아이콘 + 위 작은 색 글씨에 받는 것, 아래 큰 글씨에 할 일) */}
+          {/* 출석(고워크처럼 위 작은 색 글씨에 받는 것, 아래 큰 글씨에 할 일) */}
           <Link href="/zz-home/final/attendance" className="mt-2 flex items-center gap-3 rounded-xl bg-baro-field px-4 py-3">
-            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", TINT.pink)}>
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-slate-700">
               <CalendarCheck className="size-5" aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-body-3 font-semibold text-[#C93A58]">{checked ? "내일 또 만나요" : `오늘 출석하면 ${CHECK_IN}P`}</span>
+              <span className="block text-body-3 font-semibold text-baro-blue-600">{checked ? "내일 또 만나요" : `오늘 출석하면 ${CHECK_IN}P`}</span>
               <span className="block text-body-1 font-semibold text-slate-900">{checked ? "오늘 출석 완료" : "출석 체크하기"}</span>
             </span>
             <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
@@ -275,16 +262,13 @@ export function MyHome() {
         <section className="rounded-card bg-white">
           <ul className="grid grid-cols-3">
             {[
-              { tab: "saved", label: "찜한 공고", count: saved, icon: Star, tint: "yellow" as const },
-              { tab: "applied", label: "지원한 공고", count: applied, icon: Send, tint: "blue" as const },
-              { tab: "viewed", label: "최근 본 공고", count: viewed, icon: Eye, tint: "green" as const },
+              { tab: "saved", label: "찜한 공고", count: saved },
+              { tab: "applied", label: "지원한 공고", count: applied },
+              { tab: "viewed", label: "최근 본 공고", count: viewed },
             ].map((x, k) => (
               <li key={x.tab} className={cn("relative", k > 0 && "before:absolute before:inset-y-5 before:left-0 before:w-px before:bg-slate-200")}>
                 <Link href={`/zz-home/final/my/jobs?tab=${x.tab}`} className="flex min-h-22 flex-col items-center justify-center gap-1 py-4">
-                  <span className={cn("flex size-9 items-center justify-center rounded-full", TINT[x.tint])}>
-                    <x.icon className="size-4.5" aria-hidden />
-                  </span>
-                  <span className="mt-0.5 text-title-2 leading-tight font-bold text-slate-900">{x.count}</span>
+                  <span className="text-title-2 font-bold text-slate-900">{x.count}</span>
                   <span className="text-body-2 text-slate-700">{x.label}</span>
                 </Link>
               </li>
@@ -306,7 +290,7 @@ export function MyHome() {
               return (
                 <li key={s.label}>
                   <Link href={stepHref[s.label] ?? s.href} className={cn("mx-2 flex items-center gap-4 rounded-xl px-3 py-3.5", next && "bg-[#EEF3FC]")}>
-                    <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full text-body-2 font-semibold", s.done ? TINT.green : next ? "bg-baro-blue text-white" : "bg-white text-slate-700 ring-1 ring-slate-300")}>
+                    <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full text-body-2 font-semibold", s.done ? "bg-baro-blue-50 text-baro-blue-600" : next ? "bg-baro-blue text-white" : "bg-white text-slate-700 ring-1 ring-slate-300")}>
                       {s.done ? <Check className="size-4.5" strokeWidth={2.6} aria-hidden /> : k + 1}
                     </span>
                     <span className="min-w-0 flex-1">
@@ -317,7 +301,7 @@ export function MyHome() {
                       {next && <span className="mt-0.5 block text-body-2 break-keep text-slate-700">{s.why}</span>}
                     </span>
                     {s.done ? (
-                      <span className={cn("shrink-0 rounded-md px-2 py-0.5 text-body-3 font-semibold", TINT.green)}>완료</span>
+                      <span className="shrink-0 rounded-md bg-baro-field px-2 py-0.5 text-body-3 font-semibold text-slate-600">완료</span>
                     ) : (
                       <span className={cn("shrink-0 text-body-2", next ? "font-semibold text-baro-blue-600" : "text-slate-500")}>{next ? "지금 하기" : ""}</span>
                     )}
@@ -343,7 +327,7 @@ export function MyHome() {
                     {c.date} 신청 · {c.channel}
                   </span>
                 </span>
-                <span className={cn("shrink-0 rounded-md px-2 py-1 text-body-3 font-semibold", c.status === "접수" ? TINT.orange : TINT.green)}>
+                <span className={cn("shrink-0 rounded-md px-2 py-1 text-body-3 font-semibold", c.status === "접수" ? "bg-baro-blue-50 text-baro-blue-600" : "bg-baro-field text-slate-700")}>
                   {c.status === "접수" ? "연락 기다리는 중" : "상담 완료"}
                 </span>
               </li>
@@ -394,8 +378,8 @@ export function MyHome() {
         <section className="rounded-card bg-white">
           <h2 className="px-5 pt-5 pb-1 text-title-3 font-semibold text-slate-900">내 계정</h2>
           <ul className="divide-y divide-slate-100 pb-1">
-            <LinkRow href="/zz-home/final/my/account" icon={UserRound} title="내 정보" value={maskPhone(account.phone)} tint="blue" />
-            <LinkRow href="/help" icon={Headphones} title="고객센터" tint="teal" />
+            <LinkRow href="/zz-home/final/my/account" icon={UserRound} title="내 정보" value={maskPhone(account.phone)} />
+            <LinkRow href="/help" icon={Headphones} title="고객센터" />
             <LinkRow onClick={() => setLogout(true)} icon={LogOut} title="로그아웃" />
           </ul>
         </section>
