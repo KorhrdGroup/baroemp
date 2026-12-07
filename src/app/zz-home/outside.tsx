@@ -21,7 +21,14 @@ export function OutsideNoticeHost() {
       const a = (e.target as Element | null)?.closest?.("a[href]");
       if (!(a instanceof HTMLAnchorElement)) return;
       const url = new URL(a.href, location.href);
-      if (url.origin !== location.origin || url.pathname.startsWith("/zz-home")) return;
+      if (url.origin !== location.origin) return;
+      // 확정안 로그인 전(12/7): 지원금 상세는 로그인하고 본다
+      if (/^(\/zz-home\/final)?\/support\/[^/]+$/.test(url.pathname) && isGuest()) {
+        e.preventDefault();
+        askLogin("supportDetail");
+        return;
+      }
+      if (url.pathname.startsWith("/zz-home")) return;
       e.preventDefault();
       // 확정안 로그인 전(12/7): 마이 · 로그인 · 가입은 준비 중 알림 대신 로그인 시트
       const reason = url.pathname === "/mypage" ? "my" : url.pathname === "/resume" ? "resume" : ["/login", "/signup"].includes(url.pathname) ? "login" : null;
