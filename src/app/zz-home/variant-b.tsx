@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Award, Bell, Check, ChevronRight, GraduationCap, MapPin, X } from "lucide-react";
+import { ArrowRight, Award, Bell, Check, ChevronRight, GraduationCap, MapPin, Sparkles, X } from "lucide-react";
 import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { cn } from "@/lib/utils";
 import { COUPON, Coin, MISSIONS, POINTS, STREAK } from "./activity";
@@ -343,14 +343,18 @@ export function UseSheet({ points, onClose, final = false }: { points: number; o
  * 오늘의 추천 카드: 맞춤 공고 2건과 "모두 보기". B 홈과 확정안(final, 12/4) 홈이 함께 쓴다.
  * 확정안은 연회색 바탕 위에 B 그대로 흰 카드로 놓는다.
  */
-export function TodayPick({ v, isNew, matched, className }: { v: string; isNew: boolean; matched: Row[]; className?: string }) {
+/** accent = 확정안(12/7 고워크 참고): 위 작은 글씨를 파랑 + 반짝 아이콘으로. B 는 그대로 회색 */
+export function TodayPick({ v, isNew, matched, className, accent = false }: { v: string; isNew: boolean; matched: Row[]; className?: string; accent?: boolean }) {
   // 과제("집 근처 요양보호사 공고 찾아 지원")의 답이 첫 화면에 보이게, 추천 카드 안에 맞춤 공고 2건을 바로 둔다(12/2).
   const top = isNew ? [] : matched.slice(0, 2);
   return (
     <section className={cn("rounded-card bg-white p-5", className)}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-body-2 font-medium text-slate-600">오늘의 추천</p>
+          <p className={cn("text-body-2", accent ? "flex items-center gap-1 font-semibold text-baro-blue-600" : "font-medium text-slate-600")}>
+            {accent && <Sparkles className="size-4" aria-hidden />}
+            오늘의 추천
+          </p>
           <h1 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
             {isNew ? (
               <>

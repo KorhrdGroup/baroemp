@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Bell, Briefcase, ChevronRight, GraduationCap, MessageCircle, Search } from "lucide-react";
+import { ArrowRight, Bell, Briefcase, CalendarCheck, ChevronRight, GraduationCap, MessageCircle, Search } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { SUPPORT_HIGHLIGHTS } from "@/features/home-draft/support-highlights-data";
@@ -96,7 +96,8 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
   );
 
   return (
-    <div className="mx-auto max-w-xl bg-white pt-[env(safe-area-inset-top)]">
+    // 확정안(12/7 고워크 참고): 맨 아래까지 연회색 바탕에 흰 카드를 같은 간격으로 쌓는다. 색은 파랑 하나 + 노란 P 동전
+    <div className={cn("mx-auto max-w-xl pt-[env(safe-area-inset-top)]", fin ? "bg-baro-field" : "bg-white")}>
       <header className={cn("flex h-14 items-center justify-between pr-2 pl-5", fin && "bg-baro-field")}>
         <Logo height={18} priority />
         {isNew ? (
@@ -145,29 +146,16 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
 
       {fin ? (
         // 확정안(12/4): B 처럼 연회색 바탕에 흰 카드 둘. 위는 B 오늘의 추천 카드 그대로, 아래는 같은 모양 카드에 다음 할 일 · 구직활동 · 출석
-        <section className="space-y-4 bg-baro-field px-5 pt-2 pb-6">
+        <section className="space-y-4 px-5 pt-2 pb-4">
           {/* 로그인 전(12/7): 맨 위는 지원금 · 직업진단 안내, 가입 혜택 카드는 공고 아래로 */}
-          {isNew ? <GuestStart /> : <TodayPick v={v} isNew={isNew} matched={matched} />}
+          {isNew ? <GuestStart /> : <TodayPick v={v} isNew={isNew} matched={matched} accent />}
           {!isNew && (
-            <div className="rounded-card bg-white pt-5 pb-5">
+            <div className="rounded-card bg-white pt-5 pb-3">
               <NextStep isNew={isNew} fit />
               {activity}
-              {/* 출석: 카드 폭 가득한 한 줄 단추. 받는 교육포인트를 단추에 적는다 */}
-              <div className="px-5 pt-2">
-                {/* 출석하고 나면 단추가 출석 체크 화면(12/7)으로 가는 줄이 된다 */}
-                {checked ? (
-                  <Link href="/zz-home/final/attendance" className="flex h-13 w-full items-center justify-center gap-1 rounded-xl border border-slate-300 text-body-1 font-medium text-slate-700">
-                    출석 완료 · {STREAK + 1}일째 · 출석 달력
-                    <ChevronRight className="size-5 text-slate-400" aria-hidden />
-                  </Link>
-                ) : (
-                  <button type="button" onClick={checkIn} className="h-13 w-full rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
-                    오늘 출석하고 {CHECK_IN}P 받기
-                  </button>
-                )}
-              </div>
             </div>
           )}
+          {!isNew && <AttendCard checked={checked} />}
         </section>
       ) : (
         // 다음 할 일 · 구직활동 · 포인트 · 출석을 굵은 띠 하나 아래 한 구역으로(12/2 간격 다듬기). 안에서는 선 · 바탕 없이 여백으로만 나눈다.
@@ -178,7 +166,7 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
         </section>
       )}
 
-      <section className={cn("pt-6 pb-6", !fin && "border-t-8 border-slate-100")}>
+      <section className={cn(fin ? "mx-5 mb-4 rounded-card bg-white pt-5 pb-5" : "border-t-8 border-slate-100 pt-6 pb-6")}>
         <div className="flex items-center justify-between gap-3 pr-3 pl-5">
           <h2 className="min-w-0 text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">
             {wish ? `${wish.d} ${wish.c === "all" ? "" : jobName(wish.c)} 공고` : isNew ? "수원시 일자리" : fin ? "조건별로 둘러보기" : "김영희님께 맞는 일자리"}
@@ -220,12 +208,12 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
       </section>
 
       {fin && isNew && (
-        <section className="bg-baro-field px-5 py-6">
+        <section className="px-5 pb-4">
           <JoinCard />
         </section>
       )}
 
-      <section className="border-t-8 border-slate-100 pt-7 pb-6">
+      <section className={cn(fin ? "mx-5 mb-4 overflow-hidden rounded-card bg-white pt-4 pb-5" : "border-t-8 border-slate-100 pt-7 pb-6")}>
         <div className="flex items-center justify-between px-5">
           <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">신청할 수 있는 지원금</h2>
           <Link href="/support" className="flex h-11 items-center gap-0.5 text-body-2 font-medium text-slate-700">
@@ -249,7 +237,7 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
         )}
       </section>
 
-      <section className="border-t-8 border-slate-100 px-5 pt-7 pb-6">
+      <section className={cn(fin ? "mx-5 mb-4 rounded-card bg-white p-5" : "border-t-8 border-slate-100 px-5 pt-7 pb-6")}>
         <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">가진 자격증으로 찾기</h2>
         <ul className="mt-3 flex flex-wrap gap-2">
           {LICENSES.map((l) => (
@@ -262,15 +250,23 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
         </ul>
       </section>
 
-      <section className="px-5 pt-2 pb-8">
-        <Link href="/consulting" className="flex items-center gap-4 rounded-card bg-baro-field p-5">
+      <section className={cn("px-5 pb-8", !fin && "pt-2")}>
+        <Link href="/consulting" className={cn("flex items-center gap-4 rounded-card p-5", fin ? "bg-white" : "bg-baro-field")}>
           <span className="[&>svg]:size-11">
             <ServiceIcon id="consulting" />
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-body-1 font-semibold break-keep text-slate-900">혼자 찾기 어렵다면 상담사가 같이 찾아 드려요</span>
-            <span className="mt-1 block text-body-2 text-slate-700">{fin ? "무료 1:1 취업 상담 신청" : "1:1 취업 상담 신청"}</span>
-          </span>
+          {fin ? (
+            // 고워크처럼 위 작은 파란 글씨에 무엇인지, 아래 굵은 글씨에 왜 하는지
+            <span className="min-w-0 flex-1">
+              <span className="block text-body-3 font-semibold text-baro-blue-600">무료 1:1 취업 상담</span>
+              <span className="mt-0.5 block text-body-1 font-semibold break-keep text-slate-900">혼자 찾기 어렵다면 상담사가 같이 찾아 드려요</span>
+            </span>
+          ) : (
+            <span className="min-w-0 flex-1">
+              <span className="block text-body-1 font-semibold break-keep text-slate-900">혼자 찾기 어렵다면 상담사가 같이 찾아 드려요</span>
+              <span className="mt-1 block text-body-2 text-slate-700">1:1 취업 상담 신청</span>
+            </span>
+          )}
           <ChevronRight className="size-5 shrink-0 text-slate-600" aria-hidden />
         </Link>
       </section>
@@ -301,7 +297,7 @@ function GuestStart() {
     <section className="rounded-card bg-white p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-body-2 font-medium text-slate-600">처음 오셨나요?</p>
+          <p className="text-body-2 font-semibold text-baro-blue-600">처음 오셨나요?</p>
           <h1 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
             받을 수 있는 지원금부터
             <br />
@@ -328,6 +324,35 @@ function GuestStart() {
         <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
       </Link>
     </section>
+  );
+}
+
+/**
+ * 확정안 출석 카드(12/7 고워크 참고): 다음 할 일 카드 아래 따로 한 장. 그림 칸 + 위 작은 파란 글씨(받는 것) + 아래 굵은 글씨(할 일).
+ * 출석 전에는 누르면 바로 출석(홈에서 한 번에), 하고 나면 출석 체크 화면(달력 · 오리)으로 간다. 마이의 출석 줄과 같은 모양
+ */
+function AttendCard({ checked }: { checked: boolean }) {
+  const inner = (
+    <>
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-baro-field text-slate-700">
+        <CalendarCheck className="size-6" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-body-3 font-semibold text-baro-blue-600">{checked ? `${STREAK + 1}일째 출석 중` : `오늘 출석하면 ${CHECK_IN}P`}</span>
+        <span className="block text-body-1 font-semibold text-slate-900">{checked ? "오늘 출석 완료" : "오늘 출석하기"}</span>
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
+    </>
+  );
+  const cls = "flex w-full items-center gap-3 rounded-card bg-white px-5 py-4 text-left";
+  return checked ? (
+    <Link href="/zz-home/final/attendance" className={cls}>
+      {inner}
+    </Link>
+  ) : (
+    <button type="button" onClick={checkIn} className={cls}>
+      {inner}
+    </button>
   );
 }
 
@@ -403,7 +428,7 @@ function NextStep({ isNew, fit = false }: { isNew: boolean; fit?: boolean }) {
       </div>
       <ol aria-hidden className="mt-3 flex gap-1">
         {steps.map((s) => (
-          <li key={s.label} className={cn("h-1.5 flex-1 rounded-full transition-colors duration-500", s.done ? "bg-slate-800" : "bg-slate-200")} />
+          <li key={s.label} className={cn("h-1.5 flex-1 rounded-full transition-colors duration-500", s.done ? (fit ? "bg-baro-blue" : "bg-slate-800") : "bg-slate-200")} />
         ))}
       </ol>
       {/* 캐릭터 시안(12/3): 옅은 하늘색 카드 오른쪽 아래에(앱처럼 카드의 그림으로). 글은 왼쪽에 자리를 비워 둔다.
