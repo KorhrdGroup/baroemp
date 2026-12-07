@@ -7,7 +7,6 @@ import { ArrowRight, Bell, Briefcase, ChevronRight, GraduationCap, MessageCircle
 import { Logo } from "@/components/layout/logo";
 import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { SUPPORT_HIGHLIGHTS } from "@/features/home-draft/support-highlights-data";
-import { LearningCardIllustration } from "@/features/home-draft3/learning-card-illustration";
 import { resolveOrganizationLogo } from "@/lib/support/organization-logo";
 import { cn } from "@/lib/utils";
 import { ActivityStrip, POINTS, STEPS, STREAK } from "./activity";
@@ -253,9 +252,13 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
 
       <section className={cn("px-5 pb-8", !fin && "pt-2")}>
         <Link href="/consulting" className={cn("flex items-center gap-4 rounded-card p-5", fin ? "bg-white" : "bg-baro-field")}>
-          <span className="[&>svg]:size-11">
-            <ServiceIcon id="consulting" />
-          </span>
+          {fin ? (
+            <Art name="headset" className="size-12 shrink-0" />
+          ) : (
+            <span className="[&>svg]:size-11">
+              <ServiceIcon id="consulting" />
+            </span>
+          )}
           {fin ? (
             // 고워크처럼 위 작은 파란 글씨에 무엇인지, 아래 굵은 글씨에 왜 하는지
             <span className="min-w-0 flex-1">
@@ -306,18 +309,14 @@ function GuestStart() {
           </h1>
           <p className="mt-1.5 text-body-2 break-keep text-slate-700">몇 가지 조건만 고르면 찾아 드려요. 약 2~3분 걸려요.</p>
         </div>
-        <span className="flex size-18 shrink-0 items-center justify-center rounded-full bg-baro-field [&>svg]:size-11">
-          <ServiceIcon id="support" />
-        </span>
+        <Art name="pouch" priority className="size-18 shrink-0" />
       </div>
       <Link href="/zz-home/final/support?who=new" className="mt-4 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
         지원금 찾기
         <ArrowRight className="size-5" aria-hidden />
       </Link>
       <Link href="/assessment" className="mt-4 flex items-center gap-3 border-t border-border pt-4">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-field [&>svg]:size-7">
-          <ServiceIcon id="assessment" />
-        </span>
+        <Art name="assess" className="size-11 shrink-0" />
         <span className="min-w-0 flex-1">
           <span className="block text-body-1 font-semibold text-slate-900">나에게 맞는 일이 궁금하다면</span>
           <span className="block text-body-2 text-slate-600">직업진단 받기 · 약 3~5분</span>
@@ -522,7 +521,7 @@ function SupportCards() {
     <ul className="scrollbar-hidden mt-2 flex gap-3 overflow-x-auto px-5">
       <li className="w-72 shrink-0">
         <Link href={`/support/${lead.id}`} className="relative flex h-full min-h-44 flex-col overflow-hidden rounded-card bg-baro-blue-50 p-5">
-          <LearningCardIllustration className="pointer-events-none absolute -right-9 -bottom-5 w-44" />
+          <Art name="learncard" className="pointer-events-none absolute right-3 bottom-3 size-24" />
           <OrgMark org={lead.org} />
           <span className="relative mt-3 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{lead.title}</span>
           <span className="relative mt-auto pt-3 text-title-2 font-bold tracking-[-0.02em] text-atomic-blue-600">{lead.amount}</span>

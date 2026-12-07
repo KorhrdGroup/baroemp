@@ -112,9 +112,7 @@ export function PointsUse({ points, start }: { points: number; start?: string })
                   }}
                   className={cn("flex w-full items-center gap-4 rounded-card border-2 bg-white p-5 text-left", on ? "border-slate-800" : "border-transparent")}
                 >
-                  <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
-                    <p.icon className="size-7 text-slate-800" aria-hidden />
-                  </span>
+                  <Art name={p.art} className="size-12 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-body-1 font-semibold break-keep text-slate-900">{p.label}</span>
                     <span className="mt-0.5 block text-body-2 break-keep text-slate-600">
@@ -143,9 +141,7 @@ export function PointsUse({ points, start }: { points: number; start?: string })
         <h1 className="px-1 pt-2 text-title-1 font-bold tracking-[-0.02em] break-keep text-slate-900">얼마나 쓸까요?</h1>
         <section className="rounded-card bg-white p-5">
           <div className="flex items-center gap-4">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
-              <place.icon className="size-7 text-slate-800" aria-hidden />
-            </span>
+            <Art name={place.art} className="size-12 shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="block text-body-1 font-semibold break-keep text-slate-900">{place.label}</span>
               <span className="mt-0.5 block text-body-2 text-slate-600">{place.org}에서 써요</span>

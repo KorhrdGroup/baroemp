@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, FileEdit, GraduationCap, Headphones, RotateCcw, X } from "lucide-react";
-import { ServiceIcon } from "@/features/home-draft/service-icons";
+import { Art } from "./duck";
 import { cn } from "@/lib/utils";
 import { CITY, type Row } from "./data";
 import { BackButton } from "./detail";
@@ -214,9 +214,7 @@ function Intro({ onStart }: { onStart: (field?: string) => void }) {
             <br />
             알려드려요
           </h1>
-          <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-baro-field [&>svg]:size-10">
-            <ServiceIcon id="assessment" />
-          </span>
+          <Art name="assess" priority className="size-16 shrink-0" />
         </div>
         <p className="mt-3 text-body-1 break-keep text-slate-700">경력, 희망 조건, 성향을 바탕으로 지금 도전하기 좋은 직업과 준비할 것을 알려드려요.</p>
       </section>

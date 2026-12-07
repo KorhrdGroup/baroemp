@@ -657,10 +657,10 @@ function useStages() {
   return [value, (id: string, k: number) => write(STAGE_KEY, JSON.stringify({ ...value, [id]: k }))] as const;
 }
 
-const EMPTY: Record<Tab, { title: string; body: string }> = {
-  saved: { title: "아직 찜한 공고가 없어요", body: "마음에 드는 공고에서 별을 누르면 여기에 모여요." },
-  applied: { title: "아직 지원한 공고가 없어요", body: "공고 화면에서 지원하면 여기에서 면접 · 합격 소식까지 적어 둘 수 있어요." },
-  viewed: { title: "아직 본 공고가 없어요", body: "공고를 열어 보면 최근 본 순서로 여기에 남아요." },
+const EMPTY: Record<Tab, { title: string; body: string; art: ArtName }> = {
+  saved: { art: "star", title: "아직 찜한 공고가 없어요", body: "마음에 드는 공고에서 별을 누르면 여기에 모여요." },
+  applied: { art: "send", title: "아직 지원한 공고가 없어요", body: "공고 화면에서 지원하면 여기에서 면접 · 합격 소식까지 적어 둘 수 있어요." },
+  viewed: { art: "clock", title: "아직 본 공고가 없어요", body: "공고를 열어 보면 최근 본 순서로 여기에 남아요." },
 };
 
 export function MyJobs({ jobs, tab: first }: { jobs: Row[]; tab: string }) {
@@ -704,10 +704,9 @@ export function MyJobs({ jobs, tab: first }: { jobs: Row[]; tab: string }) {
       <div key={tab} className="zz-swap px-5 pt-4 pb-10">
         {list.length === 0 ? (
           <div className="mt-10 flex flex-col items-center text-center">
-            <span className="flex size-14 items-center justify-center rounded-full bg-white text-slate-500">
-              <Star className="size-7" aria-hidden />
-            </span>
-            <p className="mt-4 text-title-3 font-semibold text-slate-900">{EMPTY[tab].title}</p>
+            {/* 3D 그림(12/7): 마이의 찜 · 지원 · 최근 본 그림과 같은 것 */}
+            <Art name={EMPTY[tab].art} className="size-20" />
+            <p className="mt-3 text-title-3 font-semibold text-slate-900">{EMPTY[tab].title}</p>
             <p className="mt-1.5 max-w-72 text-body-2 break-keep text-slate-700">{EMPTY[tab].body}</p>
             <Link href="/zz-home/final/jobs" className="mt-6 flex h-13 items-center rounded-xl bg-baro-blue px-6 text-body-1 font-semibold text-white">
               공고 둘러보기

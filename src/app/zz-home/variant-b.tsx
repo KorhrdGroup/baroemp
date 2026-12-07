@@ -3,12 +3,12 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Award, Bell, Check, ChevronRight, GraduationCap, MapPin, X } from "lucide-react";
+import { ArrowRight, Award, Bell, Check, ChevronRight, MapPin, X } from "lucide-react";
 import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { cn } from "@/lib/utils";
 import { COUPON, Coin, MISSIONS, POINTS, STREAK } from "./activity";
 import { useCharStyle } from "./char-style";
-import { Art } from "./duck";
+import { Art, type ArtName } from "./duck";
 import { zzUrl } from "./categories";
 import type { Row } from "./data";
 import { SheetFrame } from "./motion";
@@ -229,8 +229,8 @@ function ResumeNudge() {
 /** 확정안 쓰는 곳 두 곳(12/4 사용자 결정). amounts = 고를 수 있는 금액(만P, 12/7: 민간자격증 1 · 2, 학점은행제 1 · 3 · 5 · 7 · 10). 쓰기 화면도 함께 쓴다 */
 export const USE_UNIT = 10_000;
 export const USE_PLACES = [
-  { id: "cert", label: "민간자격증 발급비", org: "한직훈", icon: Award, amounts: [1, 2] },
-  { id: "credit", label: "학점은행제 수강료", org: "한평생원격교육원", icon: GraduationCap, amounts: [1, 3, 5, 7, 10] },
+  { id: "cert", label: "민간자격증 발급비", org: "한직훈", art: "cert" as ArtName, amounts: [1, 2] },
+  { id: "credit", label: "학점은행제 수강료", org: "한평생원격교육원", art: "gradcap" as ArtName, amounts: [1, 3, 5, 7, 10] },
 ];
 
 /** 쓰는 곳마다 고를 수 있는 금액을 작은 태그로(12/7 "태그 같은 걸로") */
@@ -273,9 +273,7 @@ function FinalUse({ points }: { points: number }) {
       <ul className="mt-4 divide-y divide-border rounded-card border border-border px-5">
         {USE_PLACES.map((p) => (
           <li key={p.label} className="flex items-center gap-4 py-4">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
-              <p.icon className="size-7 text-slate-800" aria-hidden />
-            </span>
+            <Art name={p.art} className="size-12 shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="block text-body-1 font-semibold break-keep text-slate-900">{p.label}</span>
               <span className="mt-0.5 block text-body-2 break-keep text-slate-600">{p.org}에서 써요</span>

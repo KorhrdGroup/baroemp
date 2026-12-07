@@ -3,7 +3,6 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { BadgeCheck, MapPin, MessageCircle, Phone, Video } from "lucide-react";
-import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { cn } from "@/lib/utils";
 import { BackButton } from "./detail";
 import { Art } from "./duck";
@@ -114,9 +113,7 @@ export function Consulting({ isNew, about }: { isNew: boolean; about?: string })
               </p>
               <h1 className="mt-3 text-title-1 font-bold tracking-[-0.02em] text-slate-900">1:1 취업컨설팅</h1>
             </div>
-            <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-baro-field [&>svg]:size-10">
-              <ServiceIcon id="consulting" />
-            </span>
+            <Art name="headset" priority className="size-16 shrink-0" />
           </div>
           <p className="mt-2 text-body-1 break-keep text-slate-700">전문가와 함께 직업·자격·채용·지원금을 연결하는 맞춤 상담을 받아보세요.</p>
         </section>
