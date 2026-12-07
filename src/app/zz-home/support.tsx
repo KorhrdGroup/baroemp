@@ -158,19 +158,22 @@ function SupportResult({ onRestart }: { onRestart: () => void }) {
     .sort((a, b) => b.items.length - a.items.length);
   return (
     <div className="space-y-4 px-5 pb-6">
-      <section className="rounded-card bg-white p-6">
-        <div className="flex items-start gap-3">
+      {/* 고워크 홈 카드처럼(12/7): 위 작은 파란 글씨(무엇) · 아래 굵은 두 줄 · 오른쪽 3D 그림 */}
+      <section className="rounded-card bg-white p-5">
+        <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-body-3 text-slate-600">
-              {asOf()} 기준 · 지원제도 {TOTAL}개를 살펴봤어요
+            <p className="text-body-3 font-semibold text-baro-blue-600">
+              {asOf()} 기준 · {TOTAL}개 가운데 찾았어요
             </p>
-            <h2 className="mt-2 text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">
-              김영희님에게 가능성이 높은 지원제도 <span className="text-atomic-blue-600">{count("HIGH")}개</span>를 찾았어요
+            <h2 className="mt-1 text-title-3 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
+              김영희님이 받을 가능성 높은
+              <br />
+              지원제도 <span className="text-atomic-blue-600">{count("HIGH")}개</span>를 찾았어요
             </h2>
           </div>
-          <Art name="pouch" priority className="size-18 shrink-0" />
+          <Art name="pouch" priority className="size-20 shrink-0" />
         </div>
-        <ul className="mt-5 grid grid-cols-3 divide-x divide-slate-200 rounded-xl bg-baro-field py-3">
+        <ul className="mt-4 grid grid-cols-3 divide-x divide-slate-200 rounded-xl bg-baro-field py-3">
           {GRADES.map((g) => (
             <li key={g} className="text-center">
               <span className="block text-body-3 text-slate-600">{SUPPORT_ELIGIBILITY_GRADE_LABELS[g]}</span>
@@ -228,26 +231,23 @@ const HOW = [
 function SupportIntro() {
   return (
     <div className="space-y-4 px-5 pb-6">
-      <section className="relative overflow-hidden rounded-card bg-white p-6">
-        <Art name="pouch" priority className="absolute top-17 right-5 size-24" />
-        <ul className="relative flex gap-1.5">
-          {["무료", "약 2~3분", "결과 바로 확인"].map((t) => (
-            <li key={t} className="rounded-md bg-baro-field px-2 py-1 text-body-3 font-medium text-slate-700">
-              {t}
-            </li>
-          ))}
-        </ul>
-        <h2 className="relative mt-4 text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">
-          놓치고 있는
-          <br />
-          취업 · 교육 혜택을
-          <br />
-          찾아보세요
-        </h2>
-        <p className="relative mt-3 text-body-2 break-keep text-slate-700">
-          {asOf()} 기준 지원제도 {TOTAL}개 가운데 지금 상황에 맞는 것을 골라 드려요.
-        </p>
-        <button type="button" onClick={() => askLogin("support")} className="relative mt-5 flex h-14 w-full items-center justify-center gap-1 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+      {/* 고워크 홈 카드처럼(12/7): 위 작은 파란 글씨 · 굵은 두 줄 · 오른쪽 3D 그림 · 큰 단추 */}
+      <section className="rounded-card bg-white p-5">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-body-3 font-semibold text-baro-blue-600">무료 · 2~3분이면 끝나요</p>
+            <h2 className="mt-1 text-title-3 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
+              놓치고 있는 취업 · 교육
+              <br />
+              혜택을 찾아 드려요
+            </h2>
+            <p className="mt-1.5 text-body-2 break-keep text-slate-600">
+              지원제도 {TOTAL}개 가운데 맞는 것만 골라요
+            </p>
+          </div>
+          <Art name="pouch" priority className="size-20 shrink-0" />
+        </div>
+        <button type="button" onClick={() => askLogin("support")} className="mt-4 flex h-14 w-full items-center justify-center gap-1 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
           지원금 찾기
           <ChevronRight className="size-5" aria-hidden />
         </button>
