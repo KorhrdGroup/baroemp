@@ -1,9 +1,10 @@
 "use client";
 
-import { type ReactNode, type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Briefcase, CookingPot, HandHeart, Home, LocateFixed, type LucideIcon, Minus, Monitor, Plus, ShieldCheck, SprayCan, Stethoscope, Truck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { HOME, nearFirst, type Row } from "./data";
+import { isGuest } from "./guest";
 import { CategoryIcon } from "./parts";
 
 /*
@@ -643,4 +644,11 @@ export function StaticMap({ lat, lng, showHome, z = 15, pin = true, category = n
       <p className="absolute right-1 bottom-0.5 z-30 rounded bg-white/80 px-1 text-[11px] leading-4 text-slate-600">© OpenStreetMap</p>
     </div>
   );
+}
+
+const noSubscribe = () => () => {};
+/** 확정안 공고 상세의 근무 위치 지도(12/7). 로그인 전(손님)은 집을 모르니 우리 집 표시 없이 일하는 곳만. */
+export function WorkMap({ lat, lng, category, className }: { lat: number; lng: number; category?: string | null; className?: string }) {
+  const guest = useSyncExternalStore(noSubscribe, isGuest, () => false);
+  return <StaticMap lat={lat} lng={lng} showHome={!guest} category={category} className={className} />;
 }

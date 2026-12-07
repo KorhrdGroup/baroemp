@@ -7,7 +7,7 @@ import { type Row, WISH } from "./data";
 import { ApplyBar, BackButton, FadeHeader } from "./detail";
 import { Distance } from "./guest";
 import { RememberView } from "./toast";
-import { StaticMap } from "./map";
+import { StaticMap, WorkMap } from "./map";
 import { ageText, CategoryIcon, workTime } from "./parts";
 
 /*
@@ -209,6 +209,7 @@ export function DetailB({ v, job, row }: Props) {
               </li>
             ))}
           </ul>
+          {v === "final" && <WorkMap lat={row.lat} lng={row.lng} category={row.category} className="mt-4 h-40 rounded-2xl" />}
         </section>
         <section className={card}>
           <h2 className="text-title-3 font-semibold text-slate-900">모집 요강</h2>
