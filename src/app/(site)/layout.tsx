@@ -23,7 +23,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       {/* /draft3 머리글(시안 D)로 맞춘다 - 홈 시안에서 세부 화면으로 넘어가도 머리글이 바뀌지 않게. */}
       {/* 앱 안에서는 웹 머리글 대신 앱 전용 위쪽 줄(로고 · 제목 · 뒤로). 모바일웹은 그대로. */}
       {inApp ? (
-        <AppTopBar />
+        <AppTopBar signedIn={Boolean(user)} />
       ) : (
         <SiteHeaderDraft look="draft3" user={user ? { name: user.name, email: user.email, role: user.role } : null} />
       )}

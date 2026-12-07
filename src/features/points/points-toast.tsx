@@ -9,7 +9,10 @@ import { Coins } from "lucide-react";
   앱(아이폰 · 안드로이드)에서는 짧은 진동도 준다(지원하는 기기만).
 */
 
-const EVENT = "baro:points-earned";
+export const POINTS_EARNED_EVENT = "baro:points-earned";
+const EVENT = POINTS_EARNED_EVENT;
+/** 자동 출석 알림 이름. 앱 홈 출석 카드가 이 이름으로 출석을 알아듣는다(app-home-parts.tsx) */
+export const CHECK_IN_LABEL = "오늘 출석";
 
 export function announcePoints(amount: number, label: string) {
   if (typeof window === "undefined" || !(amount > 0)) return;

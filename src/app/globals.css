@@ -739,3 +739,21 @@ html.app-onboard .app-onboard-cover {
     opacity: 1;
   }
 }
+
+/*
+ * 앱 홈(확정안, 12/7) 움직임: 오리 단계마다 조금씩(알 흔들 · 깨는 중 흔들 · 콩 뛰기 · 숨 쉬기 · 살랑),
+ * 탭을 바꾸면 목록이 살짝 떠오름. 움직임 줄이기를 켠 기기에서는 모두 멈춘다. features/app-ui/app-home-*.tsx
+ */
+.ah-swap{animation:ah-swap .28s ease-out both}
+@keyframes ah-swap{from{opacity:0;transform:translateY(6px)}}
+.ah-wobble{animation:ah-wobble 2.8s ease-in-out infinite}
+@keyframes ah-wobble{0%,55%,100%{rotate:0deg}9%{rotate:-6deg}19%{rotate:5deg}29%{rotate:-3.5deg}39%{rotate:2deg}47%{rotate:-.8deg}}
+.ah-hop{animation:ah-hop 2.4s cubic-bezier(.33,0,.4,1) infinite}
+@keyframes ah-hop{0%,40%,100%{translate:0 0;scale:1 1}10%{translate:0 0;scale:1.04 .95}22%{translate:0 -9%;scale:.97 1.04}34%{translate:0 0;scale:1.04 .96}}
+.ah-bob{animation:ah-bob 2.2s ease-in-out infinite alternate}
+@keyframes ah-bob{from{translate:0 0;scale:1 1}to{translate:0 -3%;scale:1 1.02}}
+.ah-sway{animation:ah-sway 3s ease-in-out infinite alternate}
+@keyframes ah-sway{from{rotate:-2.5deg}to{rotate:2.5deg}}
+@media (prefers-reduced-motion:reduce){
+  .ah-swap,.ah-wobble,.ah-hop,.ah-bob,.ah-sway{animation:none}
+}

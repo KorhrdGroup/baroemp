@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth/session";
 import { getProfileRepository } from "@/lib/repositories/profile-repository";
 import { findCareerProfileByUserId, getUserQualificationRepository } from "@/lib/repositories";
-import { sanitizeNextPath } from "@/lib/auth/redirect";
+import { headers } from "next/headers";
+import { loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { OnboardingWizard } from "@/features/onboarding/onboarding-wizard";
 import { isSyntheticEmail } from "@/lib/auth/social-oauth";
 import { MarketingConsentDialog } from "@/features/onboarding/marketing-consent-dialog";
@@ -15,7 +16,7 @@ export default async function OnboardingProfilePage({
   searchParams: Promise<{ next?: string; consent?: string; welcome?: string }>;
 }) {
   const { next: nextParam, consent, welcome } = await searchParams;
-  const next = sanitizeNextPath(nextParam, "/mypage");
+  const next = sanitizeNextPath(nextParam, loginLandingPath((await headers()).get("user-agent")));
   const user = await requireUser(`/onboarding/profile?next=${encodeURIComponent(next)}`);
 
   const [profile, careerProfile, heldQualifications] = await Promise.all([

@@ -35,25 +35,32 @@ const TITLES: [RegExp, string][] = [
   [/^\/marketing-consent/, "마케팅 수신 동의"],
 ];
 
-export function AppTopBar() {
+/** signedIn: 홈 위쪽 줄 오른쪽을 로그인 전에는 "로그인" 글자로(확정안 12/7), 회원은 검색 · 마이 */
+export function AppTopBar({ signedIn = false }: { signedIn?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
 
   if (pathname === "/") {
     return (
-      <header data-track-zone="상단바" className="bg-baro-page pt-[env(safe-area-inset-top)]">
+      <header data-track-zone="상단바" className="bg-baro-field pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center justify-between px-4.5">
           <Link href="/" aria-label="홈">
             <Logo height={24} priority />
           </Link>
-          <div className="flex items-center gap-1">
-            <Link href="/jobs" aria-label="일자리 검색" className="flex size-11 items-center justify-center rounded-full text-slate-800">
-              <Search className="size-6" strokeWidth={2} />
+          {signedIn ? (
+            <div className="flex items-center gap-1">
+              <Link href="/jobs" aria-label="일자리 검색" className="flex size-11 items-center justify-center rounded-full text-slate-800">
+                <Search className="size-6" strokeWidth={2} />
+              </Link>
+              <Link href="/mypage" aria-label="마이" className="flex size-11 items-center justify-center rounded-full text-slate-800">
+                <User className="size-6" strokeWidth={2} />
+              </Link>
+            </div>
+          ) : (
+            <Link href="/login" className="-mr-3 flex h-12 items-center px-3 text-body-2 font-medium text-slate-800">
+              로그인
             </Link>
-            <Link href="/mypage" aria-label="마이" className="flex size-11 items-center justify-center rounded-full text-slate-800">
-              <User className="size-6" strokeWidth={2} />
-            </Link>
-          </div>
+          )}
         </div>
       </header>
     );
