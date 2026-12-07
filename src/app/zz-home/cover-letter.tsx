@@ -86,6 +86,23 @@ const today = () => new Date().toLocaleDateString("ko-KR", { month: "2-digit", d
 
 /* ───────── 이력서 탭 아래 두 구역 ───────── */
 
+/** 새로 만들기 줄(고워크 카드처럼 위 작은 파란 글씨 · 아래 굵은 글씨, 12/7). 자기소개서도 같이 쓴다 */
+export function NewRow({ href, top, title }: { href: string; top: string; title: string }) {
+  return (
+    <Link href={href} className="flex items-center gap-3 rounded-card bg-white px-5 py-4">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-800">
+        <Plus className="size-6" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-body-3 font-semibold text-baro-blue-600">{top}</span>
+        <span className="block text-body-1 font-semibold text-slate-900">{title}</span>
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
+    </Link>
+  );
+}
+
+
 export function CoverLetterSection() {
   const [letter] = useStored(LETTER_KEY, SAMPLE_LETTER);
   const filled = letter.qs.filter((q) => letter.answers[q]?.trim()).length;
@@ -96,24 +113,17 @@ export function CoverLetterSection() {
       </h3>
       <ul className="space-y-3">
         <li className="rounded-card bg-white p-5">
-          <p className="text-body-1 font-semibold text-slate-900">{letter.title || "제목 없는 자기소개서"}</p>
-          <p className="mt-0.5 text-body-2 text-slate-600">
-            채운 문항 {filled}/{letter.qs.length} · {letter.edited ?? "12.06"} 고침
+          <p className={cn("text-body-3 font-semibold", filled < letter.qs.length ? "text-baro-blue-600" : "text-slate-600")}>
+            {filled < letter.qs.length ? `${letter.qs.length - filled}문항만 더 채우면 완성` : "완성했어요"}
           </p>
+          <p className="mt-1 text-body-1 font-semibold text-slate-900">{letter.title || "제목 없는 자기소개서"}</p>
+          <p className="mt-0.5 text-body-2 text-slate-600">{letter.edited ?? "12.06"} 고침</p>
           <Link href="/zz-home/final/cover-letter/edit" className="mt-4 flex h-12 items-center justify-center rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
             이어서 쓰기
           </Link>
         </li>
         <li>
-          <Link href="/zz-home/final/cover-letter/new" className="flex items-center gap-4 rounded-card border-2 border-dashed border-slate-300 bg-white/60 p-5">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-slate-700">
-              <Plus className="size-6" aria-hidden />
-            </span>
-            <span>
-              <span className="block text-body-1 font-semibold text-slate-900">새 자기소개서 만들기</span>
-              <span className="block text-body-2 text-slate-600">경험뱅크에서 경험을 골라 문항을 채워요</span>
-            </span>
-          </Link>
+          <NewRow href="/zz-home/final/cover-letter/new" top="경험뱅크에서 골라 채워요" title="새 자기소개서 만들기" />
         </li>
       </ul>
     </section>

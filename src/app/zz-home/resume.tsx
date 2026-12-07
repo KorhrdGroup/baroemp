@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Eye, HandHeart, Plus, Sparkles, X } from "lucide-react";
+import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Eye, HandHeart, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CoverLetterSection, ExperienceBank } from "./cover-letter";
+import { CoverLetterSection, ExperienceBank, NewRow } from "./cover-letter";
 import { BackButton } from "./detail";
 import { Art } from "./duck";
 import { SheetFrame } from "./motion";
@@ -34,11 +34,21 @@ export function ResumeHome() {
       </header>
 
       <div className="space-y-4 px-5 pb-6">
-        <section className="rounded-card bg-white p-6">
-          <Art name="resume" priority className="size-16" />
-          <h2 className="mt-4 text-title-3 font-semibold break-keep text-slate-900">지원하기 전에 AI로 이력서를 점검해 보세요</h2>
-          <p className="mt-1.5 text-body-2 break-keep text-slate-700">고칠 곳을 점수에 크게 닿는 순서로 알려 드리고, 고친 문장도 만들어 드려요.</p>
-          <button type="button" onClick={() => setPick(true)} className="mt-5 h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+        {/* 고워크 홈 카드처럼(12/7): 위 작은 파란 글씨(무엇) · 아래 굵은 두 줄(할 일) · 오른쪽 3D 그림 · 아래 큰 단추 */}
+        <section className="rounded-card bg-white p-5">
+          <div className="flex items-center gap-3">
+            <span className="min-w-0 flex-1">
+              <span className="block text-body-3 font-semibold text-baro-blue-600">지원하기 전에 한 번</span>
+              <span className="mt-1 block text-title-3 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
+                AI가 이력서를
+                <br />
+                점검해 드려요
+              </span>
+              <span className="mt-1.5 block text-body-2 break-keep text-slate-600">고칠 곳과 고친 문장까지 알려 드려요</span>
+            </span>
+            <Art name="resume" priority className="size-20 shrink-0" />
+          </div>
+          <button type="button" onClick={() => setPick(true)} className="mt-4 h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
             AI 이력서 점검 받기
           </button>
         </section>
@@ -50,11 +60,12 @@ export function ResumeHome() {
           <ul className="space-y-3">
             {RESUMES.map((r) => (
               <li key={r.id} className="rounded-card bg-white p-5">
-                <p className="flex gap-1.5">
-                  {r.main && <span className="rounded-md bg-slate-800 px-2 py-0.5 text-body-3 font-semibold text-white">대표</span>}
-                  <span className="rounded-md bg-baro-field px-2 py-0.5 text-body-3 font-medium text-slate-700">{r.status}</span>
+                {/* 위 작은 글씨에 남은 것(쓰는 중이면 파랑, 막대의 % 와 겹치지 않게 남은 만큼), 아래 굵게 이름 */}
+                <p className="flex items-center gap-1.5 text-body-3 font-semibold">
+                  {r.main && <span className="rounded-md bg-slate-800 px-1.5 py-0.5 text-white">대표</span>}
+                  <span className={r.done < 100 ? "text-baro-blue-600" : "text-slate-600"}>{r.done < 100 ? `${100 - r.done}%만 더 채우면 완성` : "완성했어요"}</span>
                 </p>
-                <p className="mt-2.5 text-body-1 font-semibold text-slate-900">{r.title}</p>
+                <p className="mt-1 text-body-1 font-semibold text-slate-900">{r.title}</p>
                 <p className="mt-0.5 text-body-2 text-slate-600">
                   {r.job} · {r.edited} 고침
                 </p>
@@ -62,7 +73,7 @@ export function ResumeHome() {
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
                     <span className="block h-full rounded-full bg-slate-800" style={{ width: `${r.done}%` }} />
                   </span>
-                  <span className="text-body-2 font-medium text-slate-700">완성도 {r.done}%</span>
+                  <span className="text-body-2 font-medium text-slate-700">{r.done}%</span>
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => setPreview(true)} className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-slate-100 text-body-1 font-medium text-slate-800">
@@ -76,15 +87,7 @@ export function ResumeHome() {
               </li>
             ))}
             <li>
-              <Link href="/zz-home/final/resume/edit" className="flex items-center gap-4 rounded-card border-2 border-dashed border-slate-300 bg-white/60 p-5">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-slate-700">
-                  <Plus className="size-6" aria-hidden />
-                </span>
-                <span>
-                  <span className="block text-body-1 font-semibold text-slate-900">새 이력서 만들기</span>
-                  <span className="block text-body-2 text-slate-600">내 정보를 불러와 빠르게 시작해요</span>
-                </span>
-              </Link>
+              <NewRow href="/zz-home/final/resume/edit" top="내 정보를 불러와 빠르게" title="새 이력서 만들기" />
             </li>
           </ul>
         </section>
