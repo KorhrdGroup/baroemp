@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { askLogin, isGuest } from "./guest";
 
-/** 확정안(12/7)에는 지원금 · 이력서 · 마이 시안이 있어, 웹사이트 주소 대신 그 화면으로 보낸다. */
-const FINAL_SCREENS: Record<string, string> = { "/support": "/zz-home/final/support", "/resume": "/zz-home/final/resume", "/mypage": "/zz-home/final/my", "/mypage/bookmarks": "/zz-home/final/my/jobs?tab=saved", "/mypage/points": "/zz-home/final/my/points", "/onboarding/profile": "/zz-home/final/onboarding" };
+/** 확정안(12/7)에는 지원금 · 이력서 · 마이 · 직업진단 시안이 있어, 웹사이트 주소 대신 그 화면으로 보낸다. */
+const FINAL_SCREENS: Record<string, string> = { "/support": "/zz-home/final/support", "/resume": "/zz-home/final/resume", "/mypage": "/zz-home/final/my", "/mypage/bookmarks": "/zz-home/final/my/jobs?tab=saved", "/mypage/points": "/zz-home/final/my/points", "/onboarding/profile": "/zz-home/final/onboarding", "/assessment": "/zz-home/final/assessment" };
 
 /*
   시안 밖 화면 막기(12/3). 지원금 · 이력서 · 마이 · 로그인처럼 앱 시안이 아직 없는 화면(이 사이트의 /zz-home 밖 주소)으로 가는

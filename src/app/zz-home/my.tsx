@@ -141,8 +141,8 @@ export function MyHome() {
   const [logout, setLogout] = useState(false);
   const router = useRouter();
   const doneCount = STEPS.filter((s) => s.done).length;
-  // 다음 할 일 다섯 단계를 확정안 화면으로. 희망 조건 · 직업진단은 아직 시안이 없어 웹 주소 그대로(누르면 준비 중 알림)
-  const stepHref: Record<string, string> = { "지원금 찾기": "/zz-home/final/support", "이력서 쓰기": "/zz-home/final/resume", "이력서 첨삭 받기": "/zz-home/final/resume" };
+  // 다음 할 일 다섯 단계를 확정안 화면으로
+  const stepHref: Record<string, string> = { "희망 조건 적기": "/zz-home/final/onboarding?from=my", "직업진단 받기": "/zz-home/final/assessment", "지원금 찾기": "/zz-home/final/support", "이력서 쓰기": "/zz-home/final/resume", "이력서 첨삭 받기": "/zz-home/final/resume" };
   const allOn = alerts.kakao && alerts.news;
 
   return (

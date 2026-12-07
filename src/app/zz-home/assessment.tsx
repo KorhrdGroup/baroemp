@@ -1,0 +1,546 @@
+"use client";
+
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, FileEdit, GraduationCap, Headphones, RotateCcw, X } from "lucide-react";
+import { ServiceIcon } from "@/features/home-draft/service-icons";
+import { cn } from "@/lib/utils";
+import { CITY, type Row } from "./data";
+import { BackButton } from "./detail";
+import { useStoredWish } from "./onboarding";
+import { CategoryIcon } from "./parts";
+import { read, subscribe, write } from "./toast";
+
+/*
+  확정안 직업진단(12/7). 웹사이트 /assessment(assessment-intro · assessment-wizard · result-view)를 앱 모양으로 옮겼다.
+  - 시작: 웹사이트 소개와 같은 말(약 3~5분 · 결과 바로 확인), 진행 순서 셋, 결과 예시, "지금까지 해 온 일"을 누르면 그 답을 채운 채 바로 시작
+  - 질문: 웹사이트 25문항(다섯 묶음) 중 결과를 가르는 12문항만, 네 묶음. 지역 · 근무형태 · 연령은 첫 설정 · 지원금 찾기에서 받으니 뺐다. 문구는 웹사이트 그대로
+  - 결과: 지금 바로 지원할 수 있는 직업 셋(적합도 · 맞는 이유 · 공고 수) → 준비하면 열리는 직업(필요한 자격 · 과정) → 이제 이렇게 해 보세요
+  점수는 시안용 간단한 규칙이다(웹사이트는 scoreMap 가중치). 로그인 전에도 해 볼 수 있고, 결과에서 가입을 권한다(웹사이트와 같게)
+  회원(김영희)은 이미 진단을 마쳐(홈 다음 할 일 2단계) 결과부터 보인다. 답은 sessionStorage(zz-assess)
+*/
+
+type Answers = Record<string, string | string[]>;
+type Q = { id: string; group: number; title: string; help?: string; kind: "single" | "multi" | "scale"; options?: string[]; none?: string; ends?: [string, string] };
+
+const GROUPS = ["경력 · 역량", "직업 성향", "근무 조건", "준비 · 교육 의향"];
+const FIELDS = ["사무/행정", "영업/상담", "서비스", "교육", "복지/돌봄", "생산/현장", "운전/배송", "자영업", "주부/경력단절", "기타"];
+const QUESTIONS: Q[] = [
+  { id: "field", group: 0, kind: "single", title: "지금까지 가장 오래 일한 분야는 무엇인가요?", options: FIELDS },
+  { id: "years", group: 0, kind: "single", title: "전체 경력 기간은 어느 정도인가요?", options: ["1년 미만", "1~5년", "5~10년", "10년 이상"] },
+  {
+    id: "certs",
+    group: 0,
+    kind: "multi",
+    title: "현재 보유하고 있는 자격증이 있다면 모두 선택해주세요.",
+    help: "해당하는 항목이 없다면 '없어요'를 골라 주세요.",
+    options: ["요양보호사", "사회복지사 2급", "컴퓨터활용능력", "1종 보통 운전면허", "경비지도사", "직업상담사 2급"],
+    none: "없어요",
+  },
+  { id: "people", group: 1, kind: "scale", title: "사람을 직접 상대하는 일이 어떤가요?", ends: ["부담스럽다", "자신 있다"] },
+  { id: "care", group: 1, kind: "scale", title: "어르신이나 도움이 필요한 분을 돕는 일에 거부감이 있나요?", ends: ["거부감이 많다", "전혀 없다"] },
+  { id: "admin", group: 1, kind: "scale", title: "문서 작성이나 행정 업무는 어떤가요?", ends: ["어렵고 낯설다", "익숙하고 자신 있다"] },
+  { id: "body", group: 1, kind: "scale", title: "몸을 움직이는 일이 어느 정도 가능하신가요?", ends: ["체력적으로 어렵다", "충분히 가능하다"] },
+  { id: "team", group: 1, kind: "single", title: "혼자 일하는 것과 사람들과 함께 일하는 것 중 어느 쪽을 선호하나요?", options: ["혼자 일하는 것이 좋다", "상황에 따라 다르다", "함께 일하는 것이 좋다"] },
+  { id: "weekend", group: 2, kind: "single", title: "주말 근무가 가능하신가요?", options: ["가능하다", "상황에 따라 가능하다", "불가능하다"] },
+  { id: "hours", group: 2, kind: "single", title: "희망하는 근무 시간대는 언제인가요?", options: ["풀타임", "오전", "오후", "시간제", "상관없음"] },
+  { id: "edu", group: 3, kind: "scale", title: "취업을 위해 자격증이나 교육을 준비할 의향이 있나요?", ends: ["의향이 적다", "적극적으로 준비"] },
+  {
+    id: "cost",
+    group: 3,
+    kind: "single",
+    title: "교육비에 대해서는 어떻게 생각하시나요?",
+    help: "부담 없이 솔직하게 답해 주세요. 정답은 없어요.",
+    options: ["무료·지원되는 과정만 가능하다", "부담이 적으면 가능하다", "취업에 도움이 되면 투자할 수 있다", "적극적으로 준비할 수 있다"],
+  },
+];
+
+/** 시안 회원 김영희의 지난 답(사무 · 고객응대 20년, 요양보호사 자격을 막 땀 - 자기소개서 예시와 같은 사람). */
+const MEMBER: Answers = {
+  field: "사무/행정",
+  years: "10년 이상",
+  certs: ["요양보호사"],
+  people: "4",
+  care: "5",
+  admin: "3",
+  body: "4",
+  team: "함께 일하는 것이 좋다",
+  weekend: "상황에 따라 가능하다",
+  hours: "풀타임",
+  edu: "4",
+  cost: "부담이 적으면 가능하다",
+};
+
+/* 시작 화면 "지금까지 해 온 일" 빠른 고르기 → 첫 문항 답(웹사이트 assessment-intro 와 같은 여섯) */
+const QUICK: { label: string; field: string }[] = [
+  { label: "요양보호·돌봄", field: "복지/돌봄" },
+  { label: "사무·행정", field: "사무/행정" },
+  { label: "조리·급식", field: "생산/현장" },
+  { label: "매장판매·서비스", field: "서비스" },
+  { label: "교육·보육", field: "교육" },
+  { label: "처음이에요", field: "주부/경력단절" },
+];
+
+/* ───────── 직업과 점수(시안용 규칙) ───────── */
+
+type Trait = "people" | "care" | "admin" | "body";
+type Occ = {
+  id: string;
+  name: string;
+  /** 일자리 목록의 직종 묶음(공고 수 · 공고 보기) */
+  cat: string;
+  /** 직종 묶음보다 좁을 때 공고 제목에서 찾을 말(생활지원사는 요양보호 묶음 안의 일부) */
+  q?: string;
+  /** 이 일에 꼭 필요한 자격(없으면 준비하면 열리는 직업으로) */
+  cert?: string;
+  course?: { name: string; org: string; time: string };
+  fields: string[];
+  traits: Trait[];
+  base: number;
+};
+const OCCS: Occ[] = [
+  { id: "care", name: "요양보호사", cat: "care_worker", cert: "요양보호사", course: { name: "요양보호사 자격 과정", org: "한직훈", time: "약 2개월" }, fields: ["복지/돌봄"], traits: ["care", "body"], base: 44 },
+  { id: "life", name: "생활지원사", cat: "care_worker", q: "생활지원", fields: ["복지/돌봄", "서비스", "교육"], traits: ["care", "people"], base: 40 },
+  { id: "office", name: "사무 보조원", cat: "office_admin", fields: ["사무/행정", "영업/상담"], traits: ["admin", "people"], base: 38 },
+  { id: "guard", name: "시설 경비원", cat: "security", fields: ["생산/현장", "자영업"], traits: ["body"], base: 42 },
+  { id: "cook", name: "조리 보조원", cat: "cook", fields: ["생산/현장", "서비스", "자영업", "주부/경력단절"], traits: ["body"], base: 38 },
+  { id: "clean", name: "시설 미화원", cat: "facility_cleaning", fields: ["생산/현장", "주부/경력단절"], traits: ["body"], base: 36 },
+  { id: "drive", name: "배송 기사", cat: "logistics_driver", cert: "1종 보통 운전면허", course: { name: "1종 보통 운전면허", org: "운전면허학원", time: "약 1개월" }, fields: ["운전/배송"], traits: ["body"], base: 36 },
+  {
+    id: "social",
+    name: "사회복지사",
+    cat: "care_worker",
+    cert: "사회복지사 2급",
+    course: { name: "사회복지사 2급 학점은행 과정", org: "한평생원격교육원", time: "약 1년" },
+    fields: ["복지/돌봄", "교육", "영업/상담"],
+    traits: ["care", "people", "admin"],
+    base: 40,
+  },
+];
+const TRAIT_WHY: Record<Trait, string> = { people: "사람 대하는 일이 편해요", care: "돌봄에 거부감이 없어요", admin: "문서 일이 익숙해요", body: "몸 쓰는 일이 괜찮아요" };
+const num = (a: Answers, k: string) => Number(a[k] ?? 3);
+
+function score(o: Occ, a: Answers) {
+  const traits = o.traits.reduce((s, t) => s + num(a, t), 0) / o.traits.length; // 1~5
+  const field = o.fields.includes(a.field as string) ? 12 : 0;
+  const years = a.years === "10년 이상" ? 4 : a.years === "5~10년" ? 3 : 0;
+  const weekend = o.id === "guard" || o.id === "care" ? (a.weekend === "가능하다" ? 5 : a.weekend === "불가능하다" ? -6 : 0) : 0;
+  return Math.max(52, Math.min(96, Math.round(o.base + traits * 8 + field + years + weekend)));
+}
+const fitLabel = (s: number) => (s >= 85 ? "매우 잘 맞아요" : s >= 75 ? "잘 맞아요" : s >= 65 ? "도전해볼 만해요" : "준비가 더 필요해요");
+
+function analyze(a: Answers) {
+  const certs = (a.certs as string[] | undefined) ?? [];
+  const rows = OCCS.map((o) => {
+    const s = score(o, a);
+    const why = [
+      ...(o.cert && certs.includes(o.cert) ? [`${o.cert} 자격이 있어요`] : []),
+      ...(o.fields.includes(a.field as string) ? [`${a.field} 경력을 살려요`] : []),
+      ...o.traits.filter((t) => num(a, t) >= 4).map((t) => TRAIT_WHY[t]),
+    ].slice(0, 2);
+    return { o, s, why, ready: !o.cert || certs.includes(o.cert) };
+  }).sort((x, y) => y.s - x.s);
+  return { ready: rows.filter((r) => r.ready).slice(0, 3), later: rows.filter((r) => !r.ready).slice(0, 2) };
+}
+
+/* ───────── 저장 ───────── */
+
+const KEY = "zz-assess";
+function useAnswers(isNew: boolean): Answers | null {
+  const raw = useSyncExternalStore(subscribe, () => read(KEY), () => null);
+  return useMemo(() => (raw ? (JSON.parse(raw) as Answers) : isNew ? null : MEMBER), [raw, isNew]);
+}
+
+/* ───────── 화면 ───────── */
+
+export function AssessmentHome({ isNew, jobs }: { isNew: boolean; jobs: Row[] }) {
+  const answers = useAnswers(isNew);
+  const [quiz, setQuiz] = useState<Answers | null>(null);
+  const home = isNew ? "/zz-home/final?who=new" : "/zz-home/final";
+
+  return (
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+      <header className="sticky top-0 z-30 bg-baro-field pt-[env(safe-area-inset-top)]">
+        <div className="flex h-14 items-center justify-between pr-5">
+          <BackButton fallback={home} label="홈" />
+          {answers && <span className="text-body-2 font-semibold text-slate-900">직업진단 결과</span>}
+        </div>
+      </header>
+      {answers ? (
+        <Result answers={answers} isNew={isNew} jobs={jobs} onRestart={() => setQuiz(answers)} />
+      ) : (
+        <Intro onStart={(first) => setQuiz(first ? { field: first } : {})} />
+      )}
+      {quiz && (
+        <Quiz
+          start={quiz}
+          onClose={() => setQuiz(null)}
+          onDone={(a) => {
+            write(KEY, JSON.stringify(a));
+            setQuiz(null);
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const STEPS = [
+  { title: "경력·희망 조건 고르기", body: "해 온 일과 원하는 근무 조건을 골라요." },
+  { title: "성향 문항에 답하기", body: "어떤 일이 편한지 쉬운 질문 몇 개에 답해요." },
+  { title: "맞는 직업 확인하기", body: "적합도와 준비도를 바로 보여드려요." },
+];
+const EXAMPLE = [
+  { name: "요양보호사", tag: "바로 지원 가능" },
+  { name: "시설 경비원", tag: "바로 지원 가능" },
+  { name: "조리 보조원", tag: "자격 준비 필요" },
+];
+
+function Intro({ onStart }: { onStart: (field?: string) => void }) {
+  return (
+    <div className="space-y-4 px-5 pb-[calc(6rem+env(safe-area-inset-bottom))]">
+      <section className="rounded-card bg-white p-6">
+        <p className="flex flex-wrap gap-1.5">
+          {["직업진단", "약 3~5분", "결과 바로 확인"].map((t) => (
+            <span key={t} className="rounded-md bg-baro-field px-2 py-1 text-body-3 font-medium text-slate-700">
+              {t}
+            </span>
+          ))}
+        </p>
+        <div className="mt-4 flex items-start justify-between gap-3">
+          <h1 className="text-title-1 leading-[1.3] font-bold tracking-[-0.02em] break-keep text-slate-900">
+            나에게 맞는 직업을
+            <br />
+            알려드려요
+          </h1>
+          <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-baro-field [&>svg]:size-10">
+            <ServiceIcon id="assessment" />
+          </span>
+        </div>
+        <p className="mt-3 text-body-1 break-keep text-slate-700">경력, 희망 조건, 성향을 바탕으로 지금 도전하기 좋은 직업과 준비할 것을 알려드려요.</p>
+      </section>
+
+      <section className="rounded-card bg-white p-6">
+        <h2 className="text-title-3 font-semibold text-slate-900">지금까지 해 온 일을 골라 주세요</h2>
+        <p className="mt-1 text-body-2 text-slate-700">어렵지 않아요. 해 온 일부터 고르면 돼요.</p>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {QUICK.map((q) => (
+            <button key={q.label} type="button" onClick={() => onStart(q.field)} className="flex h-15 items-center justify-center rounded-xl bg-baro-field px-2 text-body-1 font-semibold break-keep text-slate-900">
+              {q.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-card bg-white p-6">
+        <h2 className="text-title-3 font-semibold text-slate-900">이렇게 진행돼요</h2>
+        <ol className="mt-4 space-y-4">
+          {STEPS.map((s, k) => (
+            <li key={s.title} className="flex gap-3">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-slate-800 text-body-2 font-semibold text-white">{k + 1}</span>
+              <span>
+                <span className="block text-body-1 font-semibold text-slate-900">{s.title}</span>
+                <span className="mt-0.5 block text-body-2 break-keep text-slate-700">{s.body}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="rounded-card bg-white p-6">
+        <h2 className="text-title-3 font-semibold text-slate-900">결과 예시</h2>
+        <ul className="mt-3 divide-y divide-border">
+          {EXAMPLE.map((e) => (
+            <li key={e.name} className="flex items-center justify-between py-3.5">
+              <span className="text-body-1 font-semibold text-slate-900">{e.name}</span>
+              <span className={cn("rounded-md px-2 py-1 text-body-3 font-semibold", e.tag.startsWith("바로") ? "bg-slate-800 text-white" : "bg-baro-field text-slate-700")}>{e.tag}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 bg-baro-field/95 px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur">
+        <button type="button" onClick={() => onStart()} className="mx-auto flex h-14 w-full max-w-xl items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+          직업진단 시작하기
+          <ArrowRight className="size-5" aria-hidden />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const ANALYZE = ["답하신 경력을 정리하고 있어요", "성향에 맞는 직업을 고르고 있어요", "필요한 자격과 준비도를 확인하고 있어요", "결과를 준비하고 있어요"];
+
+function Quiz({ start, onClose, onDone }: { start: Answers; onClose: () => void; onDone: (a: Answers) => void }) {
+  // 빠른 고르기로 첫 답이 채워졌으면 둘째 문항부터
+  const [i, setI] = useState(start.field && Object.keys(start).length === 1 ? 1 : 0);
+  const [answers, setAnswers] = useState<Answers>(start);
+  const [analyzing, setAnalyzing] = useState(-1);
+  const q = QUESTIONS[i];
+  const inGroup = QUESTIONS.filter((x) => x.group === q.group);
+  const nth = inGroup.indexOf(q) + 1;
+  const a = answers[q.id] ?? (q.kind === "multi" ? [] : "");
+  const set = (v: string | string[]) => setAnswers((all) => ({ ...all, [q.id]: v }));
+  const last = i === QUESTIONS.length - 1;
+
+  useEffect(() => {
+    if (analyzing < 0) return;
+    if (analyzing >= ANALYZE.length) return onDone(answers);
+    const t = setTimeout(() => setAnalyzing((x) => x + 1), 700);
+    return () => clearTimeout(t);
+  }, [analyzing, answers, onDone]);
+
+  if (analyzing >= 0)
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white px-8">
+        <h2 className="text-title-2 font-bold text-slate-900">맞는 직업을 찾고 있어요</h2>
+        <ul className="mt-8 w-full max-w-xs space-y-4">
+          {ANALYZE.map((t, k) => (
+            <li key={t} className={cn("flex items-center gap-3 text-body-1 break-keep transition-colors", k <= analyzing ? "font-semibold text-slate-900" : "text-slate-400")}>
+              <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full", k < analyzing ? "bg-slate-800 text-white" : "border border-slate-300")}>
+                {k < analyzing && <Check className="size-4" aria-hidden />}
+              </span>
+              {t}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+
+  const optionClass = (on: boolean) => cn("flex min-h-15 w-full items-center gap-3 rounded-xl border px-4 text-left text-body-1", on ? "border-slate-800 bg-white font-semibold text-slate-900" : "border-slate-300 font-medium text-slate-800");
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-white" role="dialog" aria-modal="true" aria-label="직업진단">
+      <div className="mx-auto w-full max-w-xl pt-[env(safe-area-inset-top)]">
+        <div className="flex h-14 items-center justify-between px-2">
+          <button type="button" aria-label="이전" onClick={() => (i ? setI(i - 1) : onClose())} className="flex size-12 items-center justify-center text-slate-800">
+            <ChevronLeft className="size-6" aria-hidden />
+          </button>
+          <p className="text-body-1 font-semibold text-slate-900">{GROUPS[q.group]}</p>
+          <button type="button" aria-label="닫기" onClick={onClose} className="flex size-12 items-center justify-center text-slate-800">
+            <X className="size-6" aria-hidden />
+          </button>
+        </div>
+        <ol aria-hidden className="flex gap-1 px-5">
+          {GROUPS.map((g, k) => {
+            const n = QUESTIONS.filter((x) => x.group === k).length;
+            const done = k < q.group ? n : k === q.group ? nth : 0;
+            return (
+              <li key={g} className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
+                <span className="zz-bar block h-full rounded-full bg-slate-800" style={{ width: `${(done / n) * 100}%` }} />
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      <div key={i} className="zz-swap mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pt-7 pb-6">
+        <p className="text-body-2 font-medium text-slate-600">
+          {nth}/{inGroup.length}
+        </p>
+        <h2 className="mt-1 text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">{q.title}</h2>
+        {q.help && <p className="mt-2 text-body-2 break-keep text-slate-700">{q.help}</p>}
+        <div className="mt-6">
+          {q.kind === "single" && (
+            <div className={cn(q.options!.length > 6 ? "grid grid-cols-2 gap-2" : "space-y-2")}>
+              {q.options!.map((o) => (
+                <button key={o} type="button" aria-pressed={a === o} onClick={() => set(o)} className={optionClass(a === o)}>
+                  <span className="flex-1 break-keep">{o}</span>
+                  {a === o && <Check className="size-5 shrink-0 text-slate-900" aria-hidden />}
+                </button>
+              ))}
+            </div>
+          )}
+          {q.kind === "multi" && (
+            <div className="space-y-2">
+              {[...q.options!, q.none!].map((o) => {
+                const list = a as string[];
+                const on = list.includes(o);
+                const toggle = () => set(o === q.none ? [o] : on ? list.filter((x) => x !== o) : [...list.filter((x) => x !== q.none), o]);
+                return (
+                  <button key={o} type="button" aria-pressed={on} onClick={toggle} className={cn(optionClass(on), o === q.none && "mt-4")}>
+                    <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-md border", on ? "border-slate-800 bg-slate-800 text-white" : "border-slate-300")}>
+                      {on && <Check className="size-4" aria-hidden />}
+                    </span>
+                    <span className="flex-1 break-keep">{o}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {q.kind === "scale" && (
+            <>
+              <div className="grid grid-cols-5 gap-2">
+                {["1", "2", "3", "4", "5"].map((o) => (
+                  <button key={o} type="button" aria-pressed={a === o} onClick={() => set(o)} className={cn(optionClass(a === o), "justify-center px-0")}>
+                    {o}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 flex justify-between gap-4 text-body-2 break-keep text-slate-700">
+                <span>1 · {q.ends![0]}</span>
+                <span className="text-right">5 · {q.ends![1]}</span>
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="mx-auto w-full max-w-xl px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <button
+          type="button"
+          disabled={Array.isArray(a) ? !a.length : !a}
+          onClick={() => (last ? setAnalyzing(0) : setI(i + 1))}
+          className="h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
+        >
+          {last ? "결과 확인하기" : "다음"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: boolean; jobs: Row[]; onRestart: () => void }) {
+  const { ready, later } = analyze(answers);
+  const wish = useStoredWish();
+  // 공고 수는 고른 동네(회원은 영통구, 손님은 첫 설정에서 고른 곳, 없으면 수원시 전체)
+  const district = wish?.d ?? (isNew ? null : "영통구");
+  const where = district ?? CITY;
+  const count = (o: Occ) => jobs.filter((j) => (o.q ? j.title.includes(o.q) : j.category === o.cat) && (!district || j.district === district)).length;
+  const list = (o: Occ) => `/zz-home/final/jobs?${new URLSearchParams({ ...(isNew ? { who: "new" } : {}), d: district ?? "all", ...(o.q ? { q: o.q } : { c: o.cat }), s: "rec" })}`;
+  const top = ready[0];
+
+  return (
+    <div className="zz-swap space-y-4 px-5 pb-10">
+      <section className="rounded-card bg-white p-6">
+        <p className="text-body-2 font-medium text-slate-600">{isNew ? "진단 결과" : "김영희님의 진단 결과"}</p>
+        <h1 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
+          지금 가장 잘 맞는 일은
+          <br />
+          {top.o.name}예요
+        </h1>
+        <p className="mt-2 text-body-1 break-keep text-slate-700">{top.why.length ? `${top.why.join(", ")}.` : "답하신 성향과 경력을 바탕으로 골랐어요."}</p>
+      </section>
+
+      <section>
+        <h2 className="px-1 text-title-3 font-semibold text-slate-900">지금 바로 지원할 수 있는 직업</h2>
+        <p className="mt-0.5 px-1 text-body-2 text-slate-700">현재 조건 그대로 도전할 수 있는 직업이에요.</p>
+        <ul className="mt-3 space-y-3">
+          {ready.map(({ o, s, why }, k) => {
+            const n = count(o);
+            return (
+              <li key={o.id} className="rounded-card bg-white p-5">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
+                    <CategoryIcon id={o.cat} className="size-8" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      {k === 0 && <span className="rounded-md bg-slate-800 px-1.5 py-0.5 text-body-3 font-semibold text-white">추천</span>}
+                      <span className="text-body-1 font-semibold text-slate-900">{o.name}</span>
+                    </span>
+                    <span className="mt-0.5 block text-body-2 text-slate-700">
+                      {fitLabel(s)} · 적합도 <span className="font-semibold text-slate-900">{s}%</span>
+                    </span>
+                  </span>
+                </div>
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200">
+                  <span className="zz-bar block h-full rounded-full bg-slate-800" style={{ width: `${s}%` }} />
+                </div>
+                {why.length > 0 && (
+                  <ul className="mt-3 space-y-1">
+                    {why.map((w) => (
+                      <li key={w} className="flex items-center gap-2 text-body-2 text-slate-800">
+                        <Check className="size-4 shrink-0 text-slate-700" strokeWidth={2.6} aria-hidden />
+                        {w}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <Link href={list(o)} className="mt-4 flex h-12 items-center justify-center gap-1 rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-900">
+                  {n ? `${where} 공고 ${n}건 보기` : "채용공고 보기"}
+                  <ChevronRight className="size-5" aria-hidden />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {later.length > 0 && (
+        <section>
+          <h2 className="px-1 text-title-3 font-semibold text-slate-900">준비하면 열리는 직업</h2>
+          <p className="mt-0.5 px-1 text-body-2 text-slate-700">자격을 따면 도전할 수 있어요.</p>
+          <ul className="mt-3 space-y-3">
+            {later.map(({ o, s }) => (
+              <li key={o.id} className="rounded-card bg-white p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-body-1 font-semibold text-slate-900">{o.name}</span>
+                  <span className="rounded-md bg-baro-field px-2 py-1 text-body-3 font-semibold text-slate-700">자격 취득 시 가능</span>
+                </div>
+                <p className="mt-1 text-body-2 text-slate-700">
+                  적합도 <span className="font-semibold text-slate-900">{s}%</span> · 필요한 자격 <span className="font-semibold text-slate-900">{o.cert}</span>
+                </p>
+                {o.course && (
+                  <div className="mt-3 flex items-center gap-3 rounded-xl bg-baro-field px-4 py-3">
+                    <GraduationCap className="size-6 shrink-0 text-slate-700" aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-body-2 font-semibold break-keep text-slate-900">{o.course.name}</span>
+                      <span className="block text-body-3 text-slate-600">
+                        {o.course.org} · {o.course.time}
+                      </span>
+                    </span>
+                  </div>
+                )}
+                {!isNew && o.course && ["한직훈", "한평생원격교육원"].includes(o.course.org) && (
+                  <p className="mt-2 text-body-2 break-keep text-slate-700">모은 교육포인트로 수강료를 낼 수 있어요.</p>
+                )}
+                <Link href="/consulting" className="mt-4 flex h-12 items-center justify-center rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
+                  준비하러 가기
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="rounded-card bg-white p-5">
+        <h2 className="text-title-3 font-semibold text-slate-900">이제 이렇게 해 보세요</h2>
+        <ul className="mt-2 divide-y divide-border">
+          <NextRow href={list(top.o)} icon={<CategoryIcon id={top.o.cat} className="size-6" />} title={`${top.o.name} 공고 보기`} sub={`${where} ${count(top.o)}건`} />
+          <NextRow href={isNew ? "/resume" : "/zz-home/final/resume"} icon={<FileEdit className="size-5 text-slate-700" aria-hidden />} title="이 직업으로 이력서 쓰기" sub="내 정보를 불러와 빠르게 시작해요" />
+          <NextRow href="/consulting" icon={<Headphones className="size-5 text-slate-700" aria-hidden />} title="1:1 취업 상담 받기" sub="상담사가 같이 준비해 드려요" />
+        </ul>
+      </section>
+
+      {isNew && (
+        <section className="rounded-card bg-white p-5">
+          <p className="text-body-1 font-semibold break-keep text-slate-900">회원가입하면 이 결과를 저장하고 1:1 상담을 받을 수 있어요.</p>
+          <Link href="/signup" className="mt-4 flex h-14 items-center justify-center rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+            회원가입하고 저장하기
+          </Link>
+        </section>
+      )}
+
+      <button type="button" onClick={onRestart} className="flex h-13 w-full items-center justify-center gap-1.5 text-body-1 font-medium text-slate-700">
+        <RotateCcw className="size-5" aria-hidden />
+        다시 진단하기
+      </button>
+    </div>
+  );
+}
+
+function NextRow({ href, icon, title, sub }: { href: string; icon: React.ReactNode; title: string; sub: string }) {
+  return (
+    <li>
+      <Link href={href} className="flex items-center gap-3 py-4">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field">{icon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body-1 font-semibold text-slate-900">{title}</span>
+          <span className="block text-body-2 text-slate-600">{sub}</span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
+      </Link>
+    </li>
+  );
+}
