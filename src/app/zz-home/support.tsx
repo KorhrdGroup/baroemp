@@ -453,7 +453,7 @@ export function SupportDetail({ id, isNew }: { id: string; isNew: boolean }) {
   ].filter((r): r is [string, string] => Boolean(r[1]));
   return (
     <div className="zz-detail mx-auto min-h-dvh max-w-xl bg-baro-field">
-      <header className="sticky top-0 z-30 flex h-14 items-center bg-white pt-[env(safe-area-inset-top)]">
+      <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center bg-white pt-[env(safe-area-inset-top)]">
         <BackButton fallback={`/zz-home/final/support${isNew ? "?who=new" : ""}`} label="지원금" />
       </header>
       <section className="bg-white px-5 pt-3 pb-6">
@@ -489,6 +489,9 @@ export function SupportDetail({ id, isNew }: { id: string; isNew: boolean }) {
                 </li>
               ))}
             </ul>
+          ) : !isNew ? (
+            // 회원인데 결과에 없는 제도 = 사업주가 신청하는 제도(support-003). 웹사이트 결과에서도 뺀다
+            <p className="mt-2 text-body-2 break-keep text-slate-700">사업주가 신청하는 제도라 내 조건과 견주지 않았어요. 이 제도로 채용되면 일하는 분은 따로 신청하지 않아도 돼요.</p>
           ) : (
             <>
               <p className="mt-2 text-body-2 break-keep text-slate-700">지원금 찾기를 하면 이 제도와 내 조건을 비교해 볼 수 있어요.</p>

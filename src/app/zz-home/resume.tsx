@@ -4,13 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Eye, HandHeart, Plus, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CoverLetterSection, ExperienceBank } from "./cover-letter";
 import { BackButton } from "./detail";
 import { SheetFrame } from "./motion";
 import { TabBar } from "./parts";
 
 /*
   확정안 이력서 탭(12/7). 웹사이트 이력서(/resume · features/resume)를 앱 모양으로 옮겼다. 회원만(로그인 전엔 탭이 로그인 시트).
-  - 목록: AI 점검 카드(다음 할 일 5단계 "이력서 첨삭 받기"가 오는 곳) · 내 이력서(대표 · 완성도) · 새 이력서 · 자기소개서
+  - 목록: AI 점검 카드(다음 할 일 5단계 "이력서 첨삭 받기"가 오는 곳) · 내 이력서(대표 · 완성도) · 새 이력서 · 자기소개서 · 경험뱅크(cover-letter.tsx)
   - AI 점검: 기준 고르기(웹사이트 resume-agents 넷) → 점검 결과(review-rail: 점수 · 점수 영향 순 고칠 곳 · AI 고친 문장 · 적용하기)
   - 미리보기 · 고치기(웹사이트 편집 화면의 항목 카드). 시안이라 저장은 하지 않는다. 이름 · 연락처 · 경력은 모두 예시
 */
@@ -89,19 +90,8 @@ export function ResumeHome() {
           </ul>
         </section>
 
-        <section>
-          <h3 className="px-1 pb-2 text-body-1 font-semibold text-slate-900">내 자기소개서</h3>
-          {/* 자기소개서 시안은 아직 없다: 웹 주소라 "준비 중" 알림(outside.tsx) */}
-          <Link href="/cover-letter" className="flex items-center gap-4 rounded-card border-2 border-dashed border-slate-300 bg-white/60 p-5">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-slate-700">
-              <Plus className="size-6" aria-hidden />
-            </span>
-            <span>
-              <span className="block text-body-1 font-semibold text-slate-900">새 자기소개서 만들기</span>
-              <span className="block text-body-2 text-slate-600">경험뱅크에서 경험을 골라 문항을 채워요</span>
-            </span>
-          </Link>
-        </section>
+        <CoverLetterSection />
+        <ExperienceBank />
       </div>
 
       <TabBar v="final" isNew={false} current="이력서" />
@@ -193,7 +183,7 @@ function ReviewSheet({ agent, onClose }: { agent: string; onClose: () => void })
     <SheetFrame page label="AI 점검 결과" onClose={onClose}>
       {(close) => (
         <>
-          <div className="mx-auto flex h-14 w-full max-w-xl shrink-0 items-center justify-between pt-[env(safe-area-inset-top)] pr-2 pl-5">
+          <div className="mx-auto flex h-[calc(3.5rem+env(safe-area-inset-top))] w-full max-w-xl shrink-0 items-center justify-between pt-[env(safe-area-inset-top)] pr-2 pl-5">
             <h2 className="text-body-1 font-semibold text-slate-900">AI 점검 결과</h2>
             <button type="button" aria-label="닫기" onClick={close} className="flex size-12 items-center justify-center text-slate-800">
               <X className="size-6" aria-hidden />
@@ -318,7 +308,7 @@ function PreviewSheet({ onClose }: { onClose: () => void }) {
     <SheetFrame page label="이력서 미리보기" onClose={onClose}>
       {(close) => (
         <>
-          <div className="mx-auto flex h-14 w-full max-w-xl shrink-0 items-center justify-between pt-[env(safe-area-inset-top)] pr-2 pl-5">
+          <div className="mx-auto flex h-[calc(3.5rem+env(safe-area-inset-top))] w-full max-w-xl shrink-0 items-center justify-between pt-[env(safe-area-inset-top)] pr-2 pl-5">
             <h2 className="text-body-1 font-semibold text-slate-900">미리보기</h2>
             <button type="button" aria-label="닫기" onClick={close} className="flex size-12 items-center justify-center text-slate-800">
               <X className="size-6" aria-hidden />

@@ -49,7 +49,7 @@ export function OutsideNoticeHost() {
       {n > 0 && (
         <p key={n} className="zz-toast w-full max-w-md rounded-2xl bg-slate-900/95 px-4 py-3.5 shadow-lg">
           <span className="block text-body-1 font-semibold text-white">아직 준비 중인 화면이에요</span>
-          <span className="block text-body-3 text-slate-300">시안은 홈 · 일자리 · 지도 · 공고 상세만 열려요</span>
+          <span className="block text-body-3 text-slate-300">아직 시안이 없는 화면이에요</span>
         </p>
       )}
     </div>
