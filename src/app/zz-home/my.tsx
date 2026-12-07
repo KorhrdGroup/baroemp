@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Bell, Check, ChevronRight, Coins, Headphones, LogOut, MapPin, MessageCircle, Smartphone, Star, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { categoryLabel, LICENSE_OF } from "./categories";
@@ -20,6 +20,7 @@ import { UseSheet } from "./variant-b";
   확정안 마이 탭(12/7). 웹사이트 마이페이지(/mypage)를 앱 모양으로 옮겼다. 회원만(로그인 전엔 탭이 로그인 시트).
   - 위: 인사 · 희망 조건, 교육포인트(쓰는 곳 시트 · 내역), 찜 · 지원 · 최근 본 공고 수
   - 나의 취업 준비: 홈 "다음 할 일"과 같은 다섯 단계(STEPS)
+  - 화면: 글자 크기 보통 · 크게(TextScaleHost)
   - 알림: 웹사이트처럼 "알림 모두 받기"가 카카오톡 공고 알림 · 교육 과정 소식을 함께 켠다. 휴대폰 알림은 앱에만 있는 줄
   - 내 계정: 내 정보 · 고객센터 · 로그아웃(누르면 로그인 전 홈으로)
   찜 · 지원 · 본 공고는 시안의 sessionStorage 값을 그대로 센다(toast.tsx). 이름 · 연락처는 예시
@@ -43,6 +44,54 @@ function useAlerts() {
   const raw = useSyncExternalStore(subscribe, () => read(ALERT_KEY), () => null);
   const value: Alerts = raw ? JSON.parse(raw) : ALERT_DEFAULT;
   return [value, (next: Alerts) => write(ALERT_KEY, JSON.stringify(next))] as const;
+}
+
+/*
+  글자 크기(12/7). 웹사이트 머리줄의 "가 가"(screen-scale-control)와 같은 방식: 화면 전체를 zoom 으로 키운다(글자 토큰이 px 라).
+  단계도 웹사이트처럼 보통 · 크게(120%) 둘. 확정안 화면에서만 켜지고, 테스트 참가자마다 처음으로 돌아가게 sessionStorage 에 둔다.
+*/
+const SCALE_KEY = "zz-text-scale";
+const SCALES = [
+  { value: "1", label: "보통", size: "text-body-2" },
+  { value: "1.2", label: "크게", size: "text-title-2" },
+];
+const useTextScale = () => useSyncExternalStore(subscribe, () => read(SCALE_KEY) ?? "1", () => "1");
+
+/** layout 에 하나. 확정안 주소에서만 고른 크기를 화면 전체에 건다. */
+export function TextScaleHost() {
+  const scale = useTextScale();
+  const pathname = usePathname();
+  useEffect(() => {
+    const on = pathname.startsWith("/zz-home/final") && scale !== "1";
+    document.documentElement.style.zoom = on ? scale : "";
+    return () => {
+      document.documentElement.style.zoom = "";
+    };
+  }, [scale, pathname]);
+  return null;
+}
+
+function TextScaleRow() {
+  const scale = useTextScale();
+  return (
+    <div className="px-5 py-4">
+      <p className="text-body-1 font-semibold text-slate-900">글자 크기</p>
+      <p className="mt-0.5 text-body-2 break-keep text-slate-600">크게 고르면 모든 화면의 글자와 단추가 함께 커져요.</p>
+      <div role="radiogroup" aria-label="글자 크기" className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-baro-field p-1">
+        {SCALES.map((x) => {
+          const on = scale === x.value;
+          return (
+            <button key={x.value} type="button" role="radio" aria-checked={on} onClick={() => write(SCALE_KEY, x.value)} className={cn("flex h-14 items-center justify-center gap-2 rounded-lg", on ? "bg-white shadow-sm" : "")}>
+              <span aria-hidden className={cn(x.size, "font-bold", on ? "text-slate-900" : "text-slate-500")}>
+                가
+              </span>
+              <span className={cn("text-body-1", on ? "font-semibold text-slate-900" : "font-medium text-slate-600")}>{x.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function Switch({ on }: { on: boolean }) {
@@ -76,8 +125,8 @@ function LinkRow({ href, onClick, icon: Icon, title, value }: { href?: string; o
       <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
         <Icon className="size-5" aria-hidden />
       </span>
-      <span className="min-w-0 flex-1 text-body-1 font-semibold text-slate-900">{title}</span>
-      {value && <span className="shrink-0 text-body-2 text-slate-600">{value}</span>}
+      <span className="flex-1 text-body-1 font-semibold whitespace-nowrap text-slate-900">{title}</span>
+      {value && <span className="min-w-0 truncate text-body-2 text-slate-600">{value}</span>}
       <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
     </>
   );
@@ -220,6 +269,12 @@ export function MyHome() {
             <SwitchRow icon={MessageCircle} title="카카오톡 공고 알림" desc={`${WISH.district} · ${WISH_JOB} 새 공고를 매일 오전 10시에`} on={alerts.kakao} onChange={(kakao) => setAlerts({ ...alerts, kakao })} />
             <SwitchRow icon={Bell} title="교육 과정 · 이벤트 소식" desc="자격증 · 교육 과정 할인 소식(광고성 정보)" on={alerts.news} onChange={(news) => setAlerts({ ...alerts, news })} />
           </ul>
+        </section>
+
+        {/* 화면 */}
+        <section className="rounded-card bg-white pt-5 pb-1">
+          <h2 className="px-5 text-title-3 font-semibold text-slate-900">화면</h2>
+          <TextScaleRow />
         </section>
 
         {/* 내 계정 */}
