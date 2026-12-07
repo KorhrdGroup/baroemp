@@ -56,7 +56,11 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
   const [tab, setTab] = useState(tabs[0].id);
   // 회원의 추천 = 희망 지역 · 직종에 맞춘 5건. 집 근처는 가까운 순.
   const matchedTab = tab === "rec" && !isNew;
-  const shown = matchedTab ? (finMember ? matched.slice(2) : matched) : (tab === "near" ? nearFirst(byTab(jobs, tab)) : byTab(jobs, tab, isNew)).slice(0, 5);
+  // 확정안 로그인 전(12/7): 첫 설정에서 고른 조건이 있으면 일자리 구역을 그 조건 공고로(맨 위 카드는 지원금 · 직업진단 안내라)
+  const storedWish = useStoredWish();
+  const wish = fin && isNew ? storedWish : null;
+  const pool = wish ? wishJobs(jobs, wish).rows : jobs;
+  const shown = matchedTab ? (finMember ? matched.slice(2) : matched) : (tab === "near" ? nearFirst(byTab(pool, tab)) : byTab(pool, tab, isNew)).slice(0, 5);
   const checked = useCheckedIn();
   const earned = useEarned();
   const [useSheet, setUseSheet] = useState(false);
@@ -132,8 +136,8 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
       {fin ? (
         // 확정안(12/4): B 처럼 연회색 바탕에 흰 카드 둘. 위는 B 오늘의 추천 카드 그대로, 아래는 같은 모양 카드에 다음 할 일 · 구직활동 · 출석
         <section className="space-y-4 bg-baro-field px-5 pt-2 pb-6">
-          {/* 로그인 전(12/7): 첫 설정에서 조건을 골랐으면 그 조건 공고를 맨 위 카드에. 가입 혜택 카드는 공고 아래로 */}
-          {isNew ? <GuestPick v={v} jobs={jobs} matched={matched} /> : <TodayPick v={v} isNew={isNew} matched={matched} />}
+          {/* 로그인 전(12/7): 맨 위는 지원금 · 직업진단 안내, 가입 혜택 카드는 공고 아래로 */}
+          {isNew ? <GuestStart /> : <TodayPick v={v} isNew={isNew} matched={matched} />}
           {!isNew && (
             <div className="rounded-card bg-white pt-5 pb-5">
               <NextStep isNew={isNew} fit />
@@ -162,7 +166,16 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
       )}
 
       <section className={cn("pt-6 pb-6", !fin && "border-t-8 border-slate-100")}>
-        <h2 className="px-5 text-title-2 font-bold tracking-[-0.02em] text-slate-900">{isNew ? "수원시 일자리" : fin ? "조건별로 둘러보기" : "김영희님께 맞는 일자리"}</h2>
+        <div className="flex items-center justify-between gap-3 pr-3 pl-5">
+          <h2 className="min-w-0 text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">
+            {wish ? `${wish.d} ${wish.c === "all" ? "" : jobName(wish.c)} 공고` : isNew ? "수원시 일자리" : fin ? "조건별로 둘러보기" : "김영희님께 맞는 일자리"}
+          </h2>
+          {fin && isNew && (
+            <Link href="/zz-home/final/onboarding?who=new" className="flex h-11 shrink-0 items-center px-2 text-body-2 font-medium text-slate-700">
+              {wish ? "조건 바꾸기" : "내 조건 고르기"}
+            </Link>
+          )}
+        </div>
         <div className="scrollbar-hidden mt-3 flex gap-1.5 overflow-x-auto px-5">
           {tabs.map((t) => (
             <button
@@ -183,7 +196,7 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
         </ul>
         <div className="px-5">
           <Link
-            href={fin ? zzUrl(v, isNew, FINAL_TAB[tab]) : zzUrl("a", isNew, { t: tab })}
+            href={fin ? zzUrl(v, isNew, { ...(wish ? { d: wish.d, c: wish.c } : {}), ...FINAL_TAB[tab] }) : zzUrl("a", isNew, { t: tab })}
             className="mt-2 flex h-14 items-center justify-center gap-1 rounded-xl border border-slate-300 text-body-1 font-medium text-slate-800"
           >
             {/* 보고 있는 탭에 맞춘 말(12/2). "같은 조건"은 무엇과 같다는 건지 모호했다 */}
@@ -266,49 +279,40 @@ const JOIN_BENEFITS = [
 ];
 
 /**
- * 확정안 로그인 전 맨 위 카드(12/7). 첫 설정(onboarding.tsx)에서 고른 조건이 있으면 그 조건 공고 수와 2건, 없으면 B 오늘의 추천 그대로(조건 고르기 단추).
- * 모양은 오늘의 추천 카드와 같게 두고, 거리 대신 동네를 적는다(집을 모른다).
+ * 확정안 로그인 전 맨 위 카드(12/7 사용자 요청): 일자리 추천 대신 지원금 찾기 · 직업진단으로 이끈다.
+ * 로그인 없이 바로 해 볼 수 있고 결과가 궁금해지는 두 가지라, 가입 전 첫 경험으로 둔다. 큰 단추는 지원금 하나(5060 에 단추가 둘이면 망설인다),
+ * 직업진단은 아래 한 줄. 희망 지역 · 직종 고르기(첫 설정)는 아래 일자리 구역 제목 옆으로 옮겼다. 문구는 웹사이트 마이 · 지원금 소개와 같은 말
  */
-function GuestPick({ v, jobs, matched }: { v: string; jobs: Row[]; matched: Row[] }) {
-  const wish = useStoredWish();
-  if (!wish) return <TodayPick v={v} isNew matched={matched} />;
-  const { rows, loose } = wishJobs(jobs, wish);
-  const list = zzUrl(v, true, { d: wish.d, c: wish.c, s: "rec", ...(!loose && wish.h !== "all" ? { h: wish.h } : {}) });
+function GuestStart() {
   return (
-    <section className="zz-swap rounded-card bg-white p-5">
+    <section className="rounded-card bg-white p-5">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-body-2 font-medium text-slate-600">내 조건 공고</p>
+        <div>
+          <p className="text-body-2 font-medium text-slate-600">처음 오셨나요?</p>
           <h1 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
-            {wish.d} {wish.c === "all" ? "" : jobName(wish.c)} 공고
+            받을 수 있는 지원금부터
             <br />
-            {rows.length}건이 있어요
+            찾아보세요
           </h1>
+          <p className="mt-1.5 text-body-2 break-keep text-slate-700">몇 가지 조건만 고르면 찾아 드려요. 약 2~3분 걸려요.</p>
         </div>
-        <Link href="/zz-home/final/onboarding?who=new" className="-mt-1 -mr-2 flex h-11 shrink-0 items-center px-2 text-body-2 font-medium text-slate-700">
-          조건 바꾸기
-        </Link>
+        <span className="flex size-18 shrink-0 items-center justify-center rounded-full bg-baro-field [&>svg]:size-11">
+          <ServiceIcon id="support" />
+        </span>
       </div>
-      {rows.length > 0 && (
-        <ul className="mt-4 divide-y divide-border border-y border-border">
-          {rows.slice(0, 2).map((job) => (
-            <li key={job.id}>
-              <Link href={`/zz-home/${v}/jobs/${job.id}`} className="flex items-center gap-3 py-3.5">
-                <span className="min-w-0 flex-1">
-                  <span className="line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</span>
-                  <span className="mt-0.5 block truncate text-body-2 text-slate-600">
-                    {job.district} · {job.salaryType} <span className="font-semibold text-slate-900">{job.salary}</span>
-                  </span>
-                </span>
-                <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Link href={list} className="mt-4 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
-        {rows.length}건 모두 보기
+      <Link href="/zz-home/final/support?who=new" className="mt-4 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+        지원금 찾기
         <ArrowRight className="size-5" aria-hidden />
+      </Link>
+      <Link href="/assessment" className="mt-4 flex items-center gap-3 border-t border-border pt-4">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-field [&>svg]:size-7">
+          <ServiceIcon id="assessment" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body-1 font-semibold text-slate-900">나에게 맞는 일이 궁금하다면</span>
+          <span className="block text-body-2 text-slate-600">직업진단 받기 · 약 3~5분</span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
       </Link>
     </section>
   );
