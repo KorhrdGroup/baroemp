@@ -603,7 +603,18 @@ export function ListB(props: ListProps) {
             {searching ? <X className="size-6" aria-hidden /> : <Search className="size-6" aria-hidden />}
           </button>
         </div>
-        {searching && <SearchField value={f.q} onChange={search} className="mx-5 mb-3 bg-white" />}
+        {v === "final" ? (
+          // 확정안(12/7): 검색 칸이 툭 튀어나오지 않게, 높이를 0 → 제 높이로 부드럽게 펼치고 접는다
+          <div inert={!searching} className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none", searching ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
+            <div className="min-h-0 overflow-hidden">
+              <div className="px-5 pt-1 pb-3">
+                <SearchField value={f.q} onChange={search} className="bg-white" />
+              </div>
+            </div>
+          </div>
+        ) : (
+          searching && <SearchField value={f.q} onChange={search} className="mx-5 mb-3 bg-white" />
+        )}
       </header>
       <div className="px-5">
         {/* 확정안(12/7): 고워크식 큰 카드. 내 조건(파란 작은 글씨) · 맞는 공고 건수 · 3D 가방 · 조건 바꾸기 · 지도로 보기 */}
@@ -661,14 +672,25 @@ export function ListB(props: ListProps) {
         </div>
           </>
         )}
-        <div role="group" aria-label="정렬" className="mt-3 grid grid-cols-4 rounded-xl bg-slate-200/70 p-1">
+        <div role="group" aria-label="정렬" className="relative mt-3 grid grid-cols-4 rounded-xl bg-slate-200/70 p-1">
+          {/* 확정안(12/7): 흰 바탕 하나가 고른 칸으로 좌우로 미끄러진다 */}
+          {v === "final" && (
+            <span
+              aria-hidden
+              className="absolute top-1 bottom-1 left-1 w-[calc((100%-0.5rem)/4)] rounded-lg bg-white shadow-sm transition-transform duration-300 ease-out motion-reduce:transition-none"
+              style={{ transform: `translateX(${Math.max(0, B_SORTS.findIndex((o) => o.id === s)) * 100}%)` }}
+            />
+          )}
           {B_SORTS.map((o) => (
             <button
               key={o.id}
               type="button"
               aria-pressed={o.id === s}
               onClick={() => pick({ s: o.id })}
-              className={cn("h-10 rounded-lg text-body-2", o.id === s ? "bg-white font-semibold text-slate-900 shadow-sm" : "font-medium text-slate-600")}
+              className={cn(
+                "h-10 rounded-lg text-body-2",
+                v === "final" ? cn("relative transition-colors duration-300", o.id === s ? "font-semibold text-slate-900" : "font-medium text-slate-600") : o.id === s ? "bg-white font-semibold text-slate-900 shadow-sm" : "font-medium text-slate-600",
+              )}
             >
               {o.label}
             </button>
