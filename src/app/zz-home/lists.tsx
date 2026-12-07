@@ -8,6 +8,7 @@ import { CATEGORIES, categoryLabel, recommend, zzUrl } from "./categories";
 import type { Row } from "./data";
 import { CategoryIcon, FeedItem, JobCard, JobItem, scrollToTop, Sheet, TabBar } from "./parts";
 import { MapScreen } from "./map";
+import { Art } from "./duck";
 import { SheetFrame } from "./motion";
 import { LIST_KEY } from "./remember";
 
@@ -605,6 +606,33 @@ export function ListB(props: ListProps) {
         {searching && <SearchField value={f.q} onChange={search} className="mx-5 mb-3 bg-white" />}
       </header>
       <div className="px-5">
+        {/* 확정안(12/7): 고워크식 큰 카드. 내 조건(파란 작은 글씨) · 맞는 공고 건수 · 3D 가방 · 조건 바꾸기 · 지도로 보기 */}
+        {v === "final" ? (
+          <section className="rounded-card bg-white p-6">
+            <div className="flex items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-body-3 font-semibold text-baro-blue-600">{summary.join(" · ")}</p>
+                <h2 className="mt-1 text-title-3 leading-[1.35] font-bold tracking-[-0.02em] text-slate-900" aria-live="polite">
+                  맞는 공고가
+                  <br />
+                  {n(rows.length)}건 있어요
+                </h2>
+              </div>
+              <Art name="briefcase" priority className="size-20 shrink-0" />
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setFilter(true)} className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-baro-field text-body-2 font-semibold text-slate-800">
+                <SlidersHorizontal className="size-4" aria-hidden />
+                조건 바꾸기
+              </button>
+              <button type="button" onClick={map.toggle} className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-baro-field text-body-2 font-semibold text-slate-800">
+                <MapIcon className="size-4" aria-hidden />
+                지도로 보기
+              </button>
+            </div>
+          </section>
+        ) : (
+          <>
         <section className="flex items-center gap-3 rounded-card bg-white py-4 pr-4 pl-5">
           <p className="min-w-0 flex-1">
             <span className="block text-body-3 text-slate-600">내 조건</span>
@@ -631,6 +659,8 @@ export function ListB(props: ListProps) {
             지도
           </button>
         </div>
+          </>
+        )}
         <div role="group" aria-label="정렬" className="mt-3 grid grid-cols-4 rounded-xl bg-slate-200/70 p-1">
           {B_SORTS.map((o) => (
             <button
