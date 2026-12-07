@@ -11,7 +11,7 @@ import { LearningCardIllustration } from "@/features/home-draft3/learning-card-i
 import { resolveOrganizationLogo } from "@/lib/support/organization-logo";
 import { cn } from "@/lib/utils";
 import { ActivityStrip, POINTS, STEPS, STREAK } from "./activity";
-import { useCharStyle } from "./char-style";
+import { finalDuckSrc, useCharStyle } from "./char-style";
 import { zzUrl } from "./categories";
 import { nearFirst, type Row } from "./data";
 import { aTabs, byTab } from "./lists";
@@ -367,7 +367,7 @@ function JoinCard() {
           <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">출석할 때마다 교육포인트 {CHECK_IN}P가 쌓여요</span>
         </span>
         <Image
-          src={`/zz-home/duck${char}-0.png`}
+          src={finalDuckSrc(char, 0)}
           alt=""
           width={384}
           height={384}
@@ -404,9 +404,10 @@ function JoinCard() {
 /**
  * 확정안 오리 크기(12/7): 그림(384px)은 다섯 단계가 같은 비율이라 알이 하늘색 칸에 비해 작았다.
  * 단계마다 보이는 키를 80 · 86 · 92 · 98 · 104px 로 정해(자라는 티는 남기고) 칸 높이에 맞춘다.
- * 값 = 그 키 ÷ 그림 속 오리 키 비율(위 끝 205 · 178 · 151 · 90 · 37 → 발 379, 384 기준). 발은 칸 바닥에서 8px, 가운데는 오른쪽에서 60px.
+ * 값 = 그 키 ÷ 그림 속 오리 키 비율(위 끝 192 · 178 · 151 · 90 · 37 → 발 379, 384 기준). 발은 칸 바닥에서 8px, 가운데는 오른쪽에서 60px.
+ * 0일(12/7): 발 달린 알이 징그럽다는 의견에 둥지 속 알로 바꿨다(다 자란 오리 키의 54%, 둥지만큼 조금 키움)
  */
-const FIT_DUCK = [177, 164, 155, 130, 117];
+const FIT_DUCK = [164, 164, 155, 130, 117];
 
 /** 다음 할 일: 다섯 단계 중 아직 안 한 첫 단계 하나만 크게. 처음 온 사람은 첫 단계부터. fit = 확정안(오리를 칸에 맞춰 키운다). */
 function NextStep({ isNew, fit = false }: { isNew: boolean; fit?: boolean }) {
@@ -441,7 +442,7 @@ function NextStep({ isNew, fit = false }: { isNew: boolean; fit?: boolean }) {
         </span>
         <Image
           key={`${char}-${duck}`}
-          src={`/zz-home/duck${char}-${duck}.png`}
+          src={fit ? finalDuckSrc(char, duck) : `/zz-home/duck${char}-${duck}.png`}
           alt=""
           width={384}
           height={384}

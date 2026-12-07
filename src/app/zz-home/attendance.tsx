@@ -4,7 +4,7 @@ import Image from "next/image";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { STREAK } from "./activity";
-import { useCharStyle } from "./char-style";
+import { finalDuckSrc, useCharStyle } from "./char-style";
 import { BackButton } from "./detail";
 import { CHECK_IN, checkIn, useCheckedIn } from "./toast";
 
@@ -49,7 +49,7 @@ export function Attendance() {
         {/* 오늘 출석 */}
         <section className="rounded-card bg-white p-5">
           <div className="relative flex h-44 items-end justify-center overflow-hidden rounded-card bg-[#EEF3FC]">
-            <Image key={`${char}-${duck}`} src={`/zz-home/duck${char}-${duck}.png`} alt="" width={384} height={384} priority className="zz-swap pointer-events-none -mb-1 size-44" />
+            <Image key={`${char}-${duck}`} src={finalDuckSrc(char, duck)} alt="" width={384} height={384} priority className="zz-swap pointer-events-none -mb-1 size-44" />
             <span className="absolute top-3 left-3 rounded-full bg-white px-2.5 py-1 text-body-3 font-semibold text-slate-700">{DUCK_NAME[duck]}</span>
           </div>
           <h1 className="mt-5 text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">
