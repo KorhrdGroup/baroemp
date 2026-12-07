@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ALargeSmall, Bell, CalendarCheck, Check, ChevronRight, Coins, FileText, Headphones, Info, KeyRound, LocateFixed, LogOut, MapPin, Megaphone, Plus, Settings as Gear, ShieldCheck, Star, UserRound } from "lucide-react";
+import { ALargeSmall, Bell, Check, ChevronRight, Coins, FileText, Headphones, Info, KeyRound, LocateFixed, LogOut, MapPin, Megaphone, Plus, Settings as Gear, ShieldCheck, Star, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatPhone, phoneOk, useConsults } from "./consulting";
 import { useWish, wishText } from "./onboarding";
 import type { Row } from "./data";
 import { BackButton } from "./detail";
+import { Art, type ArtName } from "./duck";
 import { Coin, RECORDS, POINTS, STEPS } from "./activity";
 import { SheetFrame } from "./motion";
 import { TabBar } from "./parts";
@@ -240,9 +241,7 @@ export function MyHome() {
           </Link>
           {/* 출석(고워크처럼 위 작은 색 글씨에 받는 것, 아래 큰 글씨에 할 일) */}
           <Link href="/zz-home/final/attendance" className="mt-2 flex items-center gap-3 rounded-xl bg-baro-field px-4 py-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-slate-700">
-              <CalendarCheck className="size-5" aria-hidden />
-            </span>
+            <Art name="calendar" className="size-10 shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="block text-body-3 font-semibold text-baro-blue-600">{checked ? "내일 또 만나요" : `오늘 출석하면 ${CHECK_IN}P`}</span>
               <span className="block text-body-1 font-semibold text-slate-900">{checked ? "오늘 출석 완료" : "출석 체크하기"}</span>
@@ -255,12 +254,14 @@ export function MyHome() {
         <section className="rounded-card bg-white">
           <ul className="grid grid-cols-3">
             {[
-              { tab: "saved", label: "찜한 공고", count: saved },
-              { tab: "applied", label: "지원한 공고", count: applied },
-              { tab: "viewed", label: "최근 본 공고", count: viewed },
+              { tab: "saved", label: "찜한 공고", count: saved, art: "star" as ArtName },
+              { tab: "applied", label: "지원한 공고", count: applied, art: "send" as ArtName },
+              { tab: "viewed", label: "최근 본 공고", count: viewed, art: "clock" as ArtName },
             ].map((x, k) => (
               <li key={x.tab} className={cn("relative", k > 0 && "before:absolute before:inset-y-5 before:left-0 before:w-px before:bg-slate-200")}>
-                <Link href={`/zz-home/final/my/jobs?tab=${x.tab}`} className="flex min-h-22 flex-col items-center justify-center gap-1 py-4">
+                {/* 3D 그림(12/7, 고워크 바로가기처럼) 위에 수 · 이름 */}
+                <Link href={`/zz-home/final/my/jobs?tab=${x.tab}`} className="flex min-h-22 flex-col items-center justify-center gap-0.5 py-4">
+                  <Art name={x.art} className="mb-1 size-10" />
                   <span className="text-title-2 font-bold text-slate-900">{x.count}</span>
                   <span className="text-body-2 text-slate-700">{x.label}</span>
                 </Link>
@@ -307,8 +308,11 @@ export function MyHome() {
 
         {/* 상담 신청 내역(12/7): 상담 신청 화면(consulting.tsx)에서 보낸 것 + 예시 하나. 새것이 위 */}
         <section className="rounded-card bg-white pt-5 pb-2">
-          <div className="flex items-baseline justify-between px-5">
-            <h2 className="text-title-3 font-semibold text-slate-900">상담 신청 내역</h2>
+          <div className="flex items-center justify-between px-5">
+            <h2 className="flex items-center gap-2 text-title-3 font-semibold text-slate-900">
+              <Art name="headset" className="size-8 shrink-0" />
+              상담 신청 내역
+            </h2>
             <p className="text-body-3 text-slate-600">무료 1:1 취업 상담</p>
           </div>
           <ul className="mt-2 divide-y divide-slate-100 px-5">
@@ -346,8 +350,9 @@ export function MyHome() {
             role="switch"
             aria-checked={allOn}
             onClick={() => setAlerts({ ...alerts, kakao: !allOn, news: !allOn })}
-            className={cn("mx-2 mt-1 flex w-[calc(100%-1rem)] items-center gap-4 rounded-xl px-3 py-3 text-left", !allOn && "bg-[#EEF3FC]")}
+            className={cn("mx-2 mt-1 flex w-[calc(100%-1rem)] items-center gap-3 rounded-xl px-3 py-3 text-left", !allOn && "bg-[#EEF3FC]")}
           >
+            <Art name="bell" className="size-11 shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="block text-body-1 font-semibold text-slate-900">알림 모두 받기</span>
               <span className="block text-body-2 break-keep text-slate-700">{allOn ? "모두 받고 있어요" : "내 조건 새 공고 일주일에 12건"}</span>

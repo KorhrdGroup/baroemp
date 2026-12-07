@@ -12,9 +12,9 @@ import { cn } from "@/lib/utils";
 */
 /**
  * 확정안 3D 그림(12/7 "고워크처럼 그림"): 오리와 같은 3D 질감에 흰 · 파랑 + 노랑 조금(파랑 + 노란 P 동전 원칙).
- * 홈 추천 · 출석 카드, 완료 화면(공고 찾음 · 상담 신청 · 할인권), 지원금 · 이력서 첫 화면에 쓴다. 그림은 256 정사각, 테두리 여백 4%
+ * 홈 추천 · 출석 카드, 완료 화면(공고 찾음 · 상담 신청 · 할인권), 지원금 · 이력서 첫 화면, 마이(출석 · 찜 · 지원 · 최근 본 · 상담 · 알림)에 쓴다. 그림은 256 정사각, 테두리 여백 4%
  */
-export type ArtName = "briefcase" | "calendar" | "popper" | "check" | "coupon" | "pouch" | "resume";
+export type ArtName = "briefcase" | "calendar" | "popper" | "check" | "coupon" | "pouch" | "resume" | "star" | "send" | "clock" | "headset" | "bell";
 export function Art({ name, className, priority = false }: { name: ArtName; className?: string; priority?: boolean }) {
   return <Image src={`/zz-home/ic3d-${name}.png`} alt="" width={256} height={256} priority={priority} aria-hidden className={cn("pointer-events-none", className)} />;
 }
