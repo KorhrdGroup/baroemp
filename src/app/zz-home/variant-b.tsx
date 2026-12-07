@@ -226,11 +226,11 @@ function ResumeNudge() {
   );
 }
 
-/** 확정안 쓰는 곳 두 곳(12/4 사용자 결정). 둘 다 1만P 단위. 쓰기 화면(points-use.tsx)도 함께 쓴다 */
+/** 확정안 쓰는 곳 두 곳(12/4 사용자 결정). 12/7부터 금액은 민간자격증 1 · 2만P, 학점은행제 1 · 3 · 5 · 7 · 10만P(points-use.tsx AMOUNTS). 쓰기 화면도 함께 쓴다 */
 export const USE_UNIT = 10_000;
 export const USE_PLACES = [
-  { id: "cert", label: "민간자격증 발급비", org: "한직훈", icon: Award },
-  { id: "credit", label: "학점은행제 수강료", org: "한평생원격교육원", icon: GraduationCap },
+  { id: "cert", label: "민간자격증 발급비", org: "한직훈", icon: Award, amounts: "1만 · 2만P" },
+  { id: "credit", label: "학점은행제 수강료", org: "한평생원격교육원", icon: GraduationCap, amounts: "1 · 3 · 5 · 7 · 10만P" },
 ];
 
 /**
@@ -265,7 +265,9 @@ function FinalUse({ points }: { points: number }) {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-body-1 font-semibold break-keep text-slate-900">{p.label}</span>
-              <span className="mt-0.5 block text-body-2 break-keep text-slate-600">{p.org}에서 써요</span>
+              <span className="mt-0.5 block text-body-2 break-keep text-slate-600">
+                {p.org} · {p.amounts}
+              </span>
             </span>
             {/* 연한 파랑 채운 단추(12/4): 홈 출석(테두리 알약)과 갈리게 */}
             {usable ? (
@@ -296,7 +298,7 @@ export function UseSheet({ points, onClose, final = false }: { points: number; o
           <div>
             <h2 className="text-title-3 font-semibold text-slate-900">교육포인트 쓰는 곳</h2>
             <p className="mt-1 text-body-2 break-keep text-slate-600">
-              {final ? "모은 교육포인트는 1만P 단위로 아래 두 곳에서 쓸 수 있어요. 1P는 1원이에요." : "모은 교육포인트는 자격증 쿠폰으로 바꿀 수 있어요. 1P는 1원이에요."}
+              {final ? "모은 교육포인트는 1만P부터 아래 두 곳에서 쓸 수 있어요. 1P는 1원이에요." : "모은 교육포인트는 자격증 쿠폰으로 바꿀 수 있어요. 1P는 1원이에요."}
             </p>
           </div>
           <button type="button" onClick={close} aria-label="닫기" className="-mt-2 -mr-2 flex size-11 shrink-0 items-center justify-center text-slate-600">
