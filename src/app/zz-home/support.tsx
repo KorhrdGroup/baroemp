@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, ExternalLink, Star, X } from "lucide-react";
@@ -150,6 +150,13 @@ export function SupportHome({ isNew }: { isNew: boolean }) {
 /** 회원: 결과. 웹사이트 결과 화면(머리 · 등급 고르기 · 분야별 묶음)을 카드로. */
 function SupportResult({ onRestart }: { onRestart: () => void }) {
   const [grade, setGrade] = useState<SupportEligibilityGrade | "all">("all");
+  // 고른 알약의 진한 테두리가 좌우로 미끄러지게(12/7, 일자리 정렬과 같은 느낌). 알약 너비가 제각각이라 재서 옮긴다
+  const pillsRef = useRef<HTMLDivElement>(null);
+  const [mark, setMark] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = pillsRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (el) setMark({ x: el.offsetLeft, w: el.offsetWidth });
+  }, [grade]);
   const count = (g: SupportEligibilityGrade) => PROGRAMS.filter((p) => MATCH[p.id].grade === g).length;
   const shown = PROGRAMS.filter((p) => grade === "all" || MATCH[p.id].grade === grade);
   const groups = Object.keys(SUPPORT_CATEGORY_LABELS)
@@ -187,7 +194,14 @@ function SupportResult({ onRestart }: { onRestart: () => void }) {
         </button>
       </section>
 
-      <div className="scrollbar-hidden -mx-5 flex gap-2 overflow-x-auto px-5">
+      <div ref={pillsRef} className="scrollbar-hidden relative -mx-5 flex gap-2 overflow-x-auto px-5">
+        {mark && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute top-0 left-0 h-10 rounded-full border border-slate-800 transition-[translate,width] duration-300 ease-out motion-reduce:transition-none"
+            style={{ translate: `${mark.x}px 0`, width: mark.w }}
+          />
+        )}
         {(["all", ...GRADES] as const).map((g) => {
           const on = g === grade;
           const n = g === "all" ? PROGRAMS.length : count(g);
@@ -197,7 +211,7 @@ function SupportResult({ onRestart }: { onRestart: () => void }) {
               type="button"
               aria-pressed={on}
               onClick={() => setGrade(g)}
-              className={cn("h-10 shrink-0 rounded-full border px-4 text-body-2 whitespace-nowrap", on ? "border-slate-800 bg-white font-semibold text-slate-900" : "border-slate-300 bg-white font-medium text-slate-700")}
+              className={cn("h-10 shrink-0 rounded-full border border-slate-300 bg-white px-4 text-body-2 whitespace-nowrap transition-colors duration-300", on ? "font-semibold text-slate-900" : "font-medium text-slate-700", !mark && on && "border-slate-800")}
             >
               {g === "all" ? "전체" : SUPPORT_ELIGIBILITY_GRADE_LABELS[g]} {n}
             </button>

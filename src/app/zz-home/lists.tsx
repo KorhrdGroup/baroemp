@@ -622,11 +622,32 @@ export function ListB(props: ListProps) {
           <section className="rounded-card bg-white p-6">
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-body-3 font-semibold text-baro-blue-600">{summary.join(" · ")}</p>
+                {/* 고르지 않은 조건도 "모든 ○○"로 적어, 무슨 조건으로 찾았는지 한눈에(12/7) */}
+                <p className="text-body-3 font-semibold break-keep text-baro-blue-600">
+                  {[
+                    f.d === "all" ? `${city} 전체` : f.d,
+                    f.c !== "all" ? categoryLabel(f.c) : "모든 직종",
+                    f.h !== "all" ? short(HOURS.find((h) => h.id === f.h)?.label ?? "") : "모든 시간",
+                    f.w !== "all" && f.w,
+                    f.p && "공공 일자리",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
                 <h2 className="mt-1 text-title-3 leading-[1.35] font-bold tracking-[-0.02em] text-slate-900" aria-live="polite">
-                  맞는 공고가
-                  <br />
-                  {n(rows.length)}건 있어요
+                  {rows.length ? (
+                    <>
+                      맞는 공고가
+                      <br />
+                      {n(rows.length)}건 있어요
+                    </>
+                  ) : (
+                    <>
+                      이 조건에 맞는
+                      <br />
+                      공고가 없어요
+                    </>
+                  )}
                 </h2>
               </div>
               <Art name="briefcase" priority className="size-20 shrink-0" />
