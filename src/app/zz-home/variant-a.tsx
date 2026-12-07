@@ -11,7 +11,8 @@ import { LearningCardIllustration } from "@/features/home-draft3/learning-card-i
 import { resolveOrganizationLogo } from "@/lib/support/organization-logo";
 import { cn } from "@/lib/utils";
 import { ActivityStrip, POINTS, STEPS, STREAK } from "./activity";
-import { finalDuckSrc, useCharStyle } from "./char-style";
+import { useCharStyle } from "./char-style";
+import { FinalDuck } from "./duck";
 import { zzUrl } from "./categories";
 import { nearFirst, type Row } from "./data";
 import { aTabs, byTab } from "./lists";
@@ -357,7 +358,6 @@ function AttendCard({ checked }: { checked: boolean }) {
 }
 
 function JoinCard() {
-  const char = useCharStyle();
   return (
     <div className="rounded-card bg-white p-5">
       <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">가입하면 이렇게 도와 드려요</h2>
@@ -366,14 +366,7 @@ function JoinCard() {
           <span className="block text-body-1 font-semibold break-keep text-slate-900">출석하면 알이 깨어나요</span>
           <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">출석할 때마다 교육포인트 {CHECK_IN}P가 쌓여요</span>
         </span>
-        <Image
-          src={finalDuckSrc(char, 0)}
-          alt=""
-          width={384}
-          height={384}
-          className="pointer-events-none absolute"
-          style={{ width: FIT_DUCK[0], height: FIT_DUCK[0], right: 60 - FIT_DUCK[0] / 2, bottom: 8 - (FIT_DUCK[0] * 5) / 384 }}
-        />
+        <FinalDuck stage={0} className="absolute" style={{ width: FIT_DUCK[0], height: FIT_DUCK[0], right: 60 - FIT_DUCK[0] / 2, bottom: 8 - (FIT_DUCK[0] * 5) / 384 }} />
       </div>
       <ul className="mt-5 space-y-4">
         {JOIN_BENEFITS.map(({ icon: Icon, title, why }) => (
@@ -440,15 +433,12 @@ function NextStep({ isNew, fit = false }: { isNew: boolean; fit?: boolean }) {
           <span className="block text-body-1 font-semibold break-keep text-slate-900">{next.label}</span>
           <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">{next.why}</span>
         </span>
-        <Image
-          key={`${char}-${duck}`}
-          src={fit ? finalDuckSrc(char, duck) : `/zz-home/duck${char}-${duck}.png`}
-          alt=""
-          width={384}
-          height={384}
-          className={cn("zz-swap pointer-events-none absolute", !fit && "right-0 -bottom-2 size-30")}
-          style={fit ? { width: FIT_DUCK[duck], height: FIT_DUCK[duck], right: 60 - FIT_DUCK[duck] / 2, bottom: 8 - (FIT_DUCK[duck] * 5) / 384 } : undefined}
-        />
+        {fit ? (
+          // 확정안: 3D 로 정했고 단계마다 움직인다(duck.tsx)
+          <FinalDuck key={duck} stage={duck} className="zz-swap absolute" style={{ width: FIT_DUCK[duck], height: FIT_DUCK[duck], right: 60 - FIT_DUCK[duck] / 2, bottom: 8 - (FIT_DUCK[duck] * 5) / 384 }} />
+        ) : (
+          <Image key={`${char}-${duck}`} src={`/zz-home/duck${char}-${duck}.png`} alt="" width={384} height={384} className="zz-swap pointer-events-none absolute right-0 -bottom-2 size-30" />
+        )}
       </Link>
     </div>
   );

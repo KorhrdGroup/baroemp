@@ -35,9 +35,6 @@ const subscribe = (fn: () => void) => {
 };
 export const useCharStyle = () => useSyncExternalStore(subscribe, read, (): CharStyle => "3d");
 
-/** 확정안 오리 단계 그림. 0일은 둥지 속 알(12/7, 발 달린 알이 징그럽다는 의견). A 는 그대로 발 달린 알(duck*-0) */
-export const finalDuckSrc = (char: CharStyle, stage: number) => `/zz-home/duck${char}-${stage === 0 ? "nest" : stage}.png`;
-
 /** 주소의 ?char=2d · ?char=3d 를 받아 둔다. layout 에 하나. */
 export function CharStyleFromUrl() {
   useEffect(() => {
