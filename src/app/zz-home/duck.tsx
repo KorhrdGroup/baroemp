@@ -22,7 +22,7 @@ export function FinalDuck({ stage, className, style, priority = false }: { stage
         <>
           {img("/zz-home/duck3d-0-under.png", undefined, priority)}
           {img("/zz-home/duck3d-0-egg.png", "zz-wobble origin-[49.7%_91%]", priority)}
-          {img("/zz-home/duck3d-0-nest.png", undefined, priority)}
+          {img("/zz-home/duck3d-0-nest2.png", undefined, priority)}
         </>
       ) : (
         img(stage === 1 ? "/zz-home/duck3d-1b.png" : `/zz-home/duck3d-${stage}.png`, cn(MOTION[stage], "origin-bottom"), priority)
