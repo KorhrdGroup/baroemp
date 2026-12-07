@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, ExternalLink, Star, X } from "lucide-react";
@@ -150,13 +150,6 @@ export function SupportHome({ isNew }: { isNew: boolean }) {
 /** 회원: 결과. 웹사이트 결과 화면(머리 · 등급 고르기 · 분야별 묶음)을 카드로. */
 function SupportResult({ onRestart }: { onRestart: () => void }) {
   const [grade, setGrade] = useState<SupportEligibilityGrade | "all">("all");
-  // 고른 알약의 진한 테두리가 좌우로 미끄러지게(12/7, 일자리 정렬과 같은 느낌). 알약 너비가 제각각이라 재서 옮긴다
-  const pillsRef = useRef<HTMLDivElement>(null);
-  const [mark, setMark] = useState<{ x: number; w: number } | null>(null);
-  useLayoutEffect(() => {
-    const el = pillsRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (el) setMark({ x: el.offsetLeft, w: el.offsetWidth });
-  }, [grade]);
   const count = (g: SupportEligibilityGrade) => PROGRAMS.filter((p) => MATCH[p.id].grade === g).length;
   const shown = PROGRAMS.filter((p) => grade === "all" || MATCH[p.id].grade === grade);
   const groups = Object.keys(SUPPORT_CATEGORY_LABELS)
@@ -194,26 +187,25 @@ function SupportResult({ onRestart }: { onRestart: () => void }) {
         </button>
       </section>
 
-      <div ref={pillsRef} className="scrollbar-hidden relative -mx-5 flex gap-2 overflow-x-auto px-5">
-        {mark && (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute top-0 left-0 h-10 rounded-full border border-slate-800 transition-[translate,width] duration-300 ease-out motion-reduce:transition-none"
-            style={{ translate: `${mark.x}px 0`, width: mark.w }}
-          />
-        )}
+      {/* 일자리 정렬과 같은 네 칸 나눔 단추(12/7). 흰 바탕 하나가 고른 칸으로 좌우로 미끄러진다 */}
+      <div role="group" aria-label="가능성으로 거르기" className="relative grid grid-cols-4 rounded-xl bg-slate-200/70 p-1">
+        <span
+          aria-hidden
+          className="absolute top-1 bottom-1 left-1 w-[calc((100%-0.5rem)/4)] rounded-lg bg-white shadow-sm transition-transform duration-300 ease-out motion-reduce:transition-none"
+          style={{ transform: `translateX(${(["all", ...GRADES] as const).indexOf(grade) * 100}%)` }}
+        />
         {(["all", ...GRADES] as const).map((g) => {
           const on = g === grade;
-          const n = g === "all" ? PROGRAMS.length : count(g);
+          // 개수는 바로 위 요약 칸에 있어 뺐다(네 칸에 "높은 가능성 2"까지 넣으면 넘친다)
           return (
             <button
               key={g}
               type="button"
               aria-pressed={on}
               onClick={() => setGrade(g)}
-              className={cn("h-10 shrink-0 rounded-full border border-slate-300 bg-white px-4 text-body-2 whitespace-nowrap transition-colors duration-300", on ? "font-semibold text-slate-900" : "font-medium text-slate-700", !mark && on && "border-slate-800")}
+              className={cn("relative h-10 rounded-lg text-body-2 whitespace-nowrap transition-colors duration-300", on ? "font-semibold text-slate-900" : "font-medium text-slate-600")}
             >
-              {g === "all" ? "전체" : SUPPORT_ELIGIBILITY_GRADE_LABELS[g]} {n}
+              {g === "all" ? "전체" : SUPPORT_ELIGIBILITY_GRADE_LABELS[g]}
             </button>
           );
         })}
