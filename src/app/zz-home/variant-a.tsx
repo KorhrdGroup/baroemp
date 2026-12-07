@@ -12,7 +12,7 @@ import { resolveOrganizationLogo } from "@/lib/support/organization-logo";
 import { cn } from "@/lib/utils";
 import { ActivityStrip, POINTS, STEPS, STREAK } from "./activity";
 import { useCharStyle } from "./char-style";
-import { FinalDuck } from "./duck";
+import { FinalDuck, duckBySteps } from "./duck";
 import { zzUrl } from "./categories";
 import { nearFirst, type Row } from "./data";
 import { aTabs, byTab } from "./lists";
@@ -418,22 +418,27 @@ function CardDuck({ stage, swap = false }: { stage: number; swap?: boolean }) {
   );
 }
 
+/** 확정안에서 다섯 단계를 다 마쳤을 때 카드: 다 자란 오리(가방)와 함께 공고 보러 보낸다 */
+const ALL_DONE = { label: "취업 준비를 모두 마쳤어요", why: "오리가 다 자랐어요. 이제 맞는 공고에 지원해 보세요", href: "/zz-home/final/jobs" };
+
 /** 다음 할 일: 다섯 단계 중 아직 안 한 첫 단계 하나만 크게. 처음 온 사람은 첫 단계부터. fit = 확정안(오리를 칸에 맞춰 키운다). */
 function NextStep({ isNew, fit = false }: { isNew: boolean; fit?: boolean }) {
   const steps = isNew ? STEPS.map((s) => ({ ...s, done: false })) : STEPS;
   const doneCount = steps.filter((s) => s.done).length;
   const next = steps.find((s) => !s.done);
   const char = useCharStyle();
-  // 오리는 B 새싹처럼 이번 주 출석한 날만큼 자란다(12/4): 알 0일 · 깨는 중 1~2 · 아기 3~4 · 어린 오리 5~6 · 다 자람 7일
+  // A: 오리는 B 새싹처럼 이번 주 출석한 날만큼 자란다(12/4): 알 0일 · 깨는 중 1~2 · 아기 3~4 · 어린 오리 5~6 · 다 자람 7일
+  // 확정안(12/7): 출석 대신 다음 할 일을 마친 만큼 자란다(duck.tsx duckBySteps). 다 마치면 카드가 사라지지 않고 다 자란 오리로 축하한다
   const checked = useCheckedIn();
-  const duck = [0, 1, 1, 2, 2, 3, 3, 4][Math.min(STREAK + (checked ? 1 : 0), 7)];
-  if (!next) return null;
+  const duck = fit ? duckBySteps(doneCount) : [0, 1, 1, 2, 2, 3, 3, 4][Math.min(STREAK + (checked ? 1 : 0), 7)];
+  const card = next ?? (fit ? ALL_DONE : null);
+  if (!card) return null;
   return (
     <div className="px-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">다음 할 일</h2>
         <p className="text-body-3 text-slate-600">
-          {doneCount ? `${steps.length}단계 중 ${doneCount}단계 했어요` : `모두 ${steps.length}단계`}
+          {!next ? `${steps.length}단계 모두 했어요` : doneCount ? `${steps.length}단계 중 ${doneCount}단계 했어요` : `모두 ${steps.length}단계`}
         </p>
       </div>
       <ol aria-hidden className="mt-3 flex gap-1">
@@ -444,10 +449,10 @@ function NextStep({ isNew, fit = false }: { isNew: boolean; fit?: boolean }) {
       {/* 캐릭터 시안(12/3): 옅은 하늘색 카드 오른쪽 아래에(앱처럼 카드의 그림으로). 글은 왼쪽에 자리를 비워 둔다.
           3D = 바로취업 앱 새(파란 모자 · 가방) 그림체에 3D 오리의 손 흔드는 자세, 2D = 평면 오리(char-style.tsx 토글).
           두 벌 다섯 단계는 크기 · 바닥선을 같게 맞춰 두어 자리 값이 하나다 */}
-      <Link href={next.href} className={cn("relative mt-3 flex items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28", fit ? "min-h-32" : "min-h-29")}>
+      <Link href={card.href} className={cn("relative mt-3 flex items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28", fit ? "min-h-32" : "min-h-29")}>
         <span className="min-w-0 flex-1">
-          <span className="block text-body-1 font-semibold break-keep text-slate-900">{next.label}</span>
-          <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">{next.why}</span>
+          <span className="block text-body-1 font-semibold break-keep text-slate-900">{card.label}</span>
+          <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">{card.why}</span>
         </span>
         {fit ? (
           // 확정안: 3D 로 정했고 단계마다 움직인다(duck.tsx)

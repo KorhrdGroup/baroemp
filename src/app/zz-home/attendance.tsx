@@ -2,22 +2,20 @@
 
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { STREAK } from "./activity";
+import { STEPS, STREAK } from "./activity";
 import { BackButton } from "./detail";
-import { FinalDuck } from "./duck";
+import { FinalDuck, duckBySteps } from "./duck";
 import { CHECK_IN, checkIn, useCheckedIn } from "./toast";
 
 /*
   확정안 출석 체크(12/7). 홈 출석 단추 · 마이 교육포인트 칸에서 온다.
-  - 위: 이번 주 출석한 날만큼 자란 오리(홈 다음 할 일 카드와 같은 그림 · 단계) + 오늘 출석 단추(300P, 포인트 설계안)
+  - 위: 지금 내 오리(홈 다음 할 일 카드와 같은 그림 · 단계. 12/7 부터 오리는 할 일을 마친 만큼 자라고 출석은 포인트만) + 오늘 출석 단추(300P, 포인트 설계안)
   - 이번 주 도장 일곱 칸(B 출석 도장판과 같은 모양) + 7일 모두 출석 보너스 1,000P(설계안 "7일 연속 출석")까지 남은 날
   - 이번 달 달력: 오늘 전 날은 모두 출석한 것으로 둔다(예시 회원 김영희 - 활동 기록의 "매일 출석"과 맞춘다)
   출석은 홈과 같은 값(toast.tsx zz-checkin)을 쓴다. 여기서 출석해도 홈 단추가 "출석 완료"로 바뀐다.
 */
 const DAYS = ["월", "화", "수", "목", "금", "토", "일"];
 const WEEK_BONUS = 1_000;
-/** 홈 다음 할 일 카드와 같은 단계: 이번 주 출석한 날 0 · 1~2 · 3~4 · 5~6 · 7 */
-const DUCK_BY_DAYS = [0, 1, 1, 2, 2, 3, 3, 4];
 /**
  * 위 그림 칸(12/7 "너무 아래 붙어 보이지 않게"): 칸 바닥에서 36px 위를 땅으로 두고 옅은 그림자 위에 세운다.
  * 크기는 홈 다음 할 일 카드(variant-a FIT_DUCK)의 1.25배라 단계마다 보이는 키가 100 → 130px 로 자란다. 그림 바닥(384 중 376)을 땅에 맞춘다
@@ -29,7 +27,7 @@ const n = (v: number) => v.toLocaleString("ko-KR");
 export function Attendance() {
   const checked = useCheckedIn();
   const week = STREAK + (checked ? 1 : 0);
-  const duck = DUCK_BY_DAYS[Math.min(week, 7)];
+  const duck = duckBySteps(STEPS.filter((s) => s.done).length);
   const left = 7 - week;
 
   const now = new Date();
@@ -53,13 +51,13 @@ export function Attendance() {
         <section className="rounded-card bg-white p-5">
           <div className="relative h-52 overflow-hidden rounded-card bg-[#EEF3FC]">
             <span aria-hidden className="absolute left-1/2 h-3 w-24 -translate-x-1/2 rounded-[50%] bg-[#1B2B4B]/10 blur-[3px]" style={{ bottom: GROUND - 6 }} />
-            <FinalDuck key={duck} stage={duck} priority className="zz-swap absolute left-1/2 -translate-x-1/2" style={{ width: HERO[duck], height: HERO[duck], bottom: GROUND - (HERO[duck] * 8) / 384 }} />
+            <FinalDuck stage={duck} priority className="absolute left-1/2 -translate-x-1/2" style={{ width: HERO[duck], height: HERO[duck], bottom: GROUND - (HERO[duck] * 8) / 384 }} />
           </div>
           <h1 className="mt-5 text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">
             {checked ? `오늘 출석했어요 · 이번 주 ${week}일째` : `오늘 출석하고 ${n(CHECK_IN)}P 받으세요`}
           </h1>
           <p className="mt-1 text-body-2 break-keep text-slate-700">
-            {left > 0 ? `출석할수록 오리가 자라요. 이번 주 ${left}일 더 오면 ${n(WEEK_BONUS)}P를 더 드려요.` : "이번 주 7일 모두 출석했어요. 오리가 다 자랐어요."}
+            {left > 0 ? `이번 주 ${left}일 더 오면 ${n(WEEK_BONUS)}P를 더 드려요.` : `이번 주 7일 모두 출석했어요. ${n(WEEK_BONUS)}P를 더 드렸어요.`}
           </p>
           <button
             type="button"

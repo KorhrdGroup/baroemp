@@ -69,8 +69,8 @@ export function useNotis(all: Row[]): Noti[] {
       });
     list.push(
       checked
-        ? { id: "attend", kind: "point", icon: CalendarCheck, title: `오늘 출석했어요 · ${n(CHECK_IN)}P`, body: "내일도 출석하면 오리가 한 뼘 더 자라요", time: "오전 9:00", day: "오늘", href: "/zz-home/final/attendance" }
-        : { id: "attend", kind: "point", icon: CalendarCheck, title: `오늘 출석하고 ${n(CHECK_IN)}P 받으세요`, body: "출석할수록 오리가 자라요", time: "오전 9:00", day: "오늘", href: "/zz-home/final/attendance" },
+        ? { id: "attend", kind: "point", icon: CalendarCheck, title: `오늘 출석했어요 · ${n(CHECK_IN)}P`, body: `내일도 출석하면 ${n(CHECK_IN)}P를 또 받아요`, time: "오전 9:00", day: "오늘", href: "/zz-home/final/attendance" }
+        : { id: "attend", kind: "point", icon: CalendarCheck, title: `오늘 출석하고 ${n(CHECK_IN)}P 받으세요`, body: "이번 주 7일 모두 출석하면 1,000P를 더 드려요", time: "오전 9:00", day: "오늘", href: "/zz-home/final/attendance" },
     );
     // 마감이 가장 가까운 맞춤 공고(7일 안)
     const soon = [...rows].filter((j) => j.left >= 0 && j.left <= 7).sort((a, b) => a.left - b.left)[0];
