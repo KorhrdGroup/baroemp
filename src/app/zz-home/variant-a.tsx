@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Bell, Briefcase, CalendarCheck, ChevronRight, GraduationCap, MessageCircle, Search } from "lucide-react";
@@ -408,11 +408,26 @@ const FIT_DUCK = [164, 164, 155, 130, 110];
  * (출석 체크 화면과 같은 방식). 칸은 그만큼 조금 높였다(min-h-32). 그림 바닥(384 중 376)을 땅에 맞추고, 가운데는 오른쪽에서 60px
  */
 const CARD_GROUND = 18;
-/** grow = 할 일을 막 마쳤을 때(누른 뒤에만): 작게 시작해 통 튀며 커진다. 화면을 열 때는 swap(살짝 떠오름)만 */
-function CardDuck({ stage, swap = false, grow = false }: { stage: number; swap?: boolean; grow?: boolean }) {
+/** 그림 속 머리(알) 위 끝(384 기준). 말풍선 꼬리를 여기에 댄다 */
+const HEAD_TOP = [194, 181, 153, 93, 39];
+/**
+ * grow = 할 일을 막 마쳤을 때(누른 뒤에만): 작게 시작해 통 튀며 커진다. 화면을 열 때는 swap(살짝 떠오름)만.
+ * say = 머리 위 말풍선(12/7 "자랐어요 말풍선"). 칸 위로 조금 나가지만 진행 막대에는 닿지 않는다. 1.8초 뒤 사라진다
+ */
+function CardDuck({ stage, swap = false, grow = false, say }: { stage: number; swap?: boolean; grow?: boolean; say?: string }) {
   const size = FIT_DUCK[stage];
   return (
     <>
+      {say && (
+        <span
+          aria-hidden
+          className="zz-bubble absolute z-10 origin-bottom translate-x-1/2 rounded-full bg-white px-3 py-0.5 text-body-3 leading-5 font-bold whitespace-nowrap text-slate-900 shadow-md"
+          style={{ right: 60, bottom: CARD_GROUND + (size * (376 - HEAD_TOP[stage])) / 384 }}
+        >
+          {say}
+          <span className="absolute top-full left-1/2 -mt-[3px] size-1.5 -translate-x-1/2 rotate-45 bg-white" />
+        </span>
+      )}
       <span aria-hidden className="absolute right-[34px] h-2.5 w-[52px] rounded-[50%] bg-[#1B2B4B]/10 blur-[2px]" style={{ bottom: CARD_GROUND - 5 }} />
       <FinalDuck stage={stage} className={cn("absolute", grow ? "zz-grow origin-bottom" : swap && "zz-swap")} style={{ width: size, height: size, right: 60 - size / 2, bottom: CARD_GROUND - (size * 8) / 384 }} />
     </>
@@ -435,6 +450,12 @@ const ALL_DONE = { label: "취업 준비를 모두 마쳤어요", why: "오리�
 function NextStep({ isNew, fit = false }: { isNew: boolean; fit?: boolean }) {
   const stepsDone = useStepsDone();
   const [tapped, setTapped] = useState(false);
+  const [cheer, setCheer] = useState<{ text: string; n: number } | null>(null); // n: 빨리 이어 눌러도 1.8초를 새로 센다
+  useEffect(() => {
+    if (!cheer) return;
+    const t = setTimeout(() => setCheer(null), 1800);
+    return () => clearTimeout(t);
+  }, [cheer]);
   // 확정안 회원: 누르면 한 단계씩 마친다(toast.tsx completeStep)
   const steps = isNew ? STEPS.map((s) => ({ ...s, done: false })) : fit ? STEPS.map((s, k) => ({ ...s, done: k < stepsDone })) : STEPS;
   const doneCount = steps.filter((s) => s.done).length;
@@ -466,18 +487,20 @@ function NextStep({ isNew, fit = false }: { isNew: boolean; fit?: boolean }) {
         // 확정안 회원: 카드를 누르면 그 할 일을 마친 것으로 하고 오리가 그 자리에서 자란다. 같은 그림(3 → 4단계)이어도 한 번 튀어 오른다
         <button type="button" onClick={() => {
             setTapped(true);
+            // 그림이 바뀌면 "자랐어요!", 같은 그림(3 → 4단계)이면 다 자라기까지 한 번 남았다고
+            setCheer({ text: duckBySteps(doneCount + 1) > duck ? "자랐어요!" : "한 번만 더!", n: doneCount + 1 });
             completeStep(steps.length);
-          }} className="relative mt-3 flex min-h-32 w-full items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28 text-left">
+          }} className="relative mt-3 flex min-h-32 w-full items-start rounded-card bg-[#EEF3FC] p-5 pr-28 text-left">
           <StepText label={card.label} why={card.why} />
           <span className="sr-only"> (누르면 마친 것으로 표시돼요)</span>
-          <CardDuck key={doneCount} stage={duck} swap grow={tapped} />
+          <CardDuck key={doneCount} stage={duck} swap grow={tapped} say={cheer?.text} />
         </button>
       ) : (
-        <Link href={card.href} className={cn("relative mt-3 flex items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28", fit ? "min-h-32" : "min-h-29")}>
+        <Link href={card.href} className={cn("relative mt-3 flex items-start rounded-card bg-[#EEF3FC] p-5 pr-28", fit ? "min-h-32" : "min-h-29 overflow-hidden")}>
           <StepText label={card.label} why={card.why} />
           {fit ? (
             // 확정안: 3D 로 정했고 단계마다 움직인다(duck.tsx)
-            <CardDuck key={duck} stage={duck} swap grow={tapped} />
+            <CardDuck key={duck} stage={duck} swap grow={tapped} say={cheer?.text} />
           ) : (
             <Image key={`${char}-${duck}`} src={`/zz-home/duck${char}-${duck}.png`} alt="" width={384} height={384} className="zz-swap pointer-events-none absolute right-0 -bottom-2 size-30" />
           )}
