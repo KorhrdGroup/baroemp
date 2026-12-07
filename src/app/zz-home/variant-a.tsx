@@ -146,14 +146,17 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
               {activity}
               {/* 출석: 카드 폭 가득한 한 줄 단추. 받는 교육포인트를 단추에 적는다 */}
               <div className="px-5 pt-2">
-                <button
-                  type="button"
-                  onClick={checkIn}
-                  disabled={checked}
-                  className="h-13 w-full rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900 disabled:border-slate-300 disabled:font-medium disabled:text-slate-500"
-                >
-                  {checked ? `출석 완료 · ${STREAK + 1}일째` : `오늘 출석하고 ${CHECK_IN}P 받기`}
-                </button>
+                {/* 출석하고 나면 단추가 출석 체크 화면(12/7)으로 가는 줄이 된다 */}
+                {checked ? (
+                  <Link href="/zz-home/final/attendance" className="flex h-13 w-full items-center justify-center gap-1 rounded-xl border border-slate-300 text-body-1 font-medium text-slate-700">
+                    출석 완료 · {STREAK + 1}일째 · 출석 달력
+                    <ChevronRight className="size-5 text-slate-400" aria-hidden />
+                  </Link>
+                ) : (
+                  <button type="button" onClick={checkIn} className="h-13 w-full rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
+                    오늘 출석하고 {CHECK_IN}P 받기
+                  </button>
+                )}
               </div>
             </div>
           )}

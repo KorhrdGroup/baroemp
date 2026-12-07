@@ -12,13 +12,13 @@ import { BackButton } from "./detail";
 import { RECORDS, POINTS, STEPS } from "./activity";
 import { SheetFrame } from "./motion";
 import { TabBar } from "./parts";
-import { EARN_LOG, read, subscribe, toggleSave, useAppliedIds, useEarned, useSavedIds, useViewedIds, write } from "./toast";
+import { CHECK_IN, EARN_LOG, read, subscribe, toggleSave, useAppliedIds, useCheckedIn, useEarned, useSavedIds, useViewedIds, write } from "./toast";
 import { FINAL_EXTRA_POINTS } from "./variant-a";
 import { CouponCard, PointsUse, useCoupons, useSpent } from "./points-use";
 
 /*
   확정안 마이 탭(12/7). 웹사이트 마이페이지(/mypage)를 앱 모양으로 옮겼다. 회원만(로그인 전엔 탭이 로그인 시트).
-  - 위: 인사 · 희망 조건, 교육포인트(쓰기 화면 points-use.tsx · 내역), 찜 · 지원 · 최근 본 공고 수
+  - 위: 인사 · 희망 조건, 교육포인트(쓰기 화면 points-use.tsx · 내역 · 출석 체크 attendance.tsx), 찜 · 지원 · 최근 본 공고 수
   - 상담 신청 내역: 상담 신청 화면에서 보낸 것(consulting.tsx) + 예시 하나
   - 나의 취업 준비: 홈 "다음 할 일"과 같은 다섯 단계(STEPS)
   - 화면: 글자 크기 보통 · 크게(TextScaleHost)
@@ -145,6 +145,7 @@ export function MyHome() {
   const [alerts, setAlerts] = useAlerts();
   const wish = useWish();
   const consults = useConsults();
+  const checked = useCheckedIn();
   const [logout, setLogout] = useState(false);
   const router = useRouter();
   const doneCount = STEPS.filter((s) => s.done).length;
@@ -197,6 +198,13 @@ export function MyHome() {
           <Link href="/zz-home/final/my/points/use" className="mt-4 flex h-13 w-full items-center justify-center gap-2 rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
             <Coins className="size-5" aria-hidden />
             교육포인트 쓰기
+          </Link>
+          <Link href="/zz-home/final/attendance" className="mt-2 flex h-13 items-center justify-between gap-3 rounded-xl bg-baro-field px-4">
+            <span className="text-body-1 font-semibold text-slate-900">출석 체크</span>
+            <span className="flex items-center text-body-2 font-medium text-slate-700">
+              {checked ? "오늘 출석 완료" : `오늘 ${CHECK_IN}P 받기`}
+              <ChevronRight className="size-5 text-slate-400" aria-hidden />
+            </span>
           </Link>
         </section>
 
