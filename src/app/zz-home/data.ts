@@ -63,7 +63,7 @@ const TOWN_CENTER: Record<string, { lat: number; lng: number; r: number }> = {
 const KM_LAT = 111;
 const KM_LNG = 88.4; // 북위 37도에서 경도 1도
 
-export function fakeSpot(id: string, district: string): Pick<Row, "lat" | "lng" | "km"> {
+function fakeSpot(id: string, district: string): Pick<Row, "lat" | "lng" | "km"> {
   let h = 0;
   for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const c = TOWN_CENTER[district] ?? TOWN_CENTER[DISTRICTS[0]];
