@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Check, ChevronRight, Coins, FileText, Headphones, Info, KeyRound, LocateFixed, LogOut, MapPin, Megaphone, MessageCircle, Plus, Settings as Gear, ShieldCheck, Smartphone, Star, UserRound } from "lucide-react";
+import { ALargeSmall, Bell, Check, ChevronRight, Coins, FileText, Headphones, Info, KeyRound, LocateFixed, LogOut, MapPin, Megaphone, MessageCircle, Plus, Settings as Gear, ShieldCheck, Smartphone, Star, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatPhone, phoneOk, useConsults } from "./consulting";
 import { jobName as wishJob, useWish, wishText } from "./onboarding";
@@ -66,8 +66,8 @@ function useAlerts() {
 */
 export const SCALE_KEY = "zz-text-scale";
 const SCALES = [
-  { value: "1", label: "보통", size: "text-body-2" },
-  { value: "1.2", label: "크게", size: "text-title-2" },
+  { value: "1", label: "보통" },
+  { value: "1.2", label: "크게" },
 ];
 export const useTextScale = () => useSyncExternalStore(subscribe, () => read(SCALE_KEY) ?? "1", () => "1");
 
@@ -85,21 +85,21 @@ export function TextScaleHost() {
   return null;
 }
 
+/** 글자 크기 한 줄(12/7 간결하게): 다른 줄처럼 아이콘 · 제목, 오른쪽에 보통 · 크게 고르는 작은 칸 */
 function TextScaleRow() {
   const scale = useTextScale();
   return (
-    <div className="px-5 py-4">
-      <p className="text-body-1 font-semibold text-slate-900">글자 크기</p>
-      <p className="mt-0.5 text-body-2 break-keep text-slate-600">크게 고르면 모든 화면의 글자와 단추가 함께 커져요.</p>
-      <div role="radiogroup" aria-label="글자 크기" className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-baro-field p-1">
+    <div className="flex items-center gap-3 px-5 py-4">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
+        <ALargeSmall className="size-5" aria-hidden />
+      </span>
+      <span className="flex-1 text-body-1 font-semibold whitespace-nowrap text-slate-900">글자 크기</span>
+      <div role="radiogroup" aria-label="글자 크기" className="flex shrink-0 rounded-xl bg-baro-field p-1">
         {SCALES.map((x) => {
           const on = scale === x.value;
           return (
-            <button key={x.value} type="button" role="radio" aria-checked={on} onClick={() => write(SCALE_KEY, x.value)} className={cn("flex h-14 items-center justify-center gap-2 rounded-lg", on ? "bg-white shadow-sm" : "")}>
-              <span aria-hidden className={cn(x.size, "font-bold", on ? "text-slate-900" : "text-slate-500")}>
-                가
-              </span>
-              <span className={cn("text-body-1", on ? "font-semibold text-slate-900" : "font-medium text-slate-600")}>{x.label}</span>
+            <button key={x.value} type="button" role="radio" aria-checked={on} onClick={() => write(SCALE_KEY, x.value)} className={cn("h-10 rounded-lg px-3.5 text-body-2", on ? "bg-white font-semibold text-slate-900 shadow-sm" : "font-medium text-slate-600")}>
+              {x.label}
             </button>
           );
         })}
@@ -330,9 +330,8 @@ export function MyHome() {
           </ul>
         </section>
 
-        {/* 화면 */}
-        <section className="rounded-card bg-white pt-5 pb-1">
-          <h2 className="px-5 text-title-3 font-semibold text-slate-900">화면</h2>
+        {/* 화면: 글자 크기 한 줄 */}
+        <section className="rounded-card bg-white">
           <TextScaleRow />
         </section>
 
