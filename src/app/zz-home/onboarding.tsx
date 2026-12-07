@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, LocateFixed } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CATEGORIES, categoryLabel, LICENSE_OF } from "./categories";
+import { CATEGORIES, categoryLabel, LICENSE_OF, recommend } from "./categories";
 import { CITY, DISTRICTS, type Row, WISH } from "./data";
 import { HOURS } from "./lists";
 import { SCALE_KEY, useTextScale } from "./my";
@@ -23,10 +23,20 @@ export type Wish = { d: string; c: string; h: string };
 const WISH_KEY = "zz-wish";
 const DEFAULT_WISH: Wish = { d: WISH.district, c: WISH.category, h: "all" };
 
+/** 첫 설정에서 고른 희망 조건. 아직 안 골랐으면 null. */
+export function useStoredWish(): Wish | null {
+  const raw = useSyncExternalStore(subscribe, () => read(WISH_KEY), () => null);
+  return useMemo(() => (raw ? (JSON.parse(raw) as Wish) : null), [raw]);
+}
 /** 저장된 희망 조건(없으면 시안 회원 김영희의 값). */
 export function useWish(): Wish {
-  const raw = useSyncExternalStore(subscribe, () => read(WISH_KEY), () => null);
-  return raw ? (JSON.parse(raw) as Wish) : DEFAULT_WISH;
+  return useStoredWish() ?? DEFAULT_WISH;
+}
+/** 희망 조건에 맞는 공고(권하는 차례). 시간에 맞는 게 없으면 시간은 빼고 센다. loose = 시간을 뺐는지 */
+export function wishJobs(jobs: Row[], w: Partial<Wish>): { rows: Row[]; loose: boolean } {
+  const base = jobs.filter((j) => j.district === w.d && (!w.c || w.c === "all" || j.category === w.c));
+  const timed = !w.h || w.h === "all" ? base : base.filter((j) => j.band === w.h);
+  return timed.length || !base.length ? { rows: recommend(timed), loose: false } : { rows: recommend(base), loose: true };
 }
 export const jobName = (c: string) => LICENSE_OF[c] ?? categoryLabel(c);
 const hoursName = (h: string) => HOURS.find((x) => x.id === h)?.label.split(" (")[0] ?? "";

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Bell, Briefcase, ChevronRight, GraduationCap, MessageCircle, Search } from "lucide-react";
+import { ArrowRight, Bell, Briefcase, ChevronRight, GraduationCap, MessageCircle, Search } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { ServiceIcon } from "@/features/home-draft/service-icons";
 import { SUPPORT_HIGHLIGHTS } from "@/features/home-draft/support-highlights-data";
@@ -15,6 +15,7 @@ import { useCharStyle } from "./char-style";
 import { zzUrl } from "./categories";
 import { nearFirst, type Row } from "./data";
 import { aTabs, byTab } from "./lists";
+import { jobName, useStoredWish, wishJobs } from "./onboarding";
 import { JobItem, TabBar } from "./parts";
 import { CHECK_IN, checkIn, useCheckedIn, useEarned } from "./toast";
 import { TodayPick, UseSheet } from "./variant-b";
@@ -131,11 +132,9 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
       {fin ? (
         // 확정안(12/4): B 처럼 연회색 바탕에 흰 카드 둘. 위는 B 오늘의 추천 카드 그대로, 아래는 같은 모양 카드에 다음 할 일 · 구직활동 · 출석
         <section className="space-y-4 bg-baro-field px-5 pt-2 pb-6">
-          <TodayPick v={v} isNew={isNew} matched={matched} />
-          {/* 로그인 전(12/7): 다음 할 일 카드 자리에 가입 혜택 카드 */}
-          {isNew ? (
-            <JoinCard />
-          ) : (
+          {/* 로그인 전(12/7): 첫 설정에서 조건을 골랐으면 그 조건 공고를 맨 위 카드에. 가입 혜택 카드는 공고 아래로 */}
+          {isNew ? <GuestPick v={v} jobs={jobs} matched={matched} /> : <TodayPick v={v} isNew={isNew} matched={matched} />}
+          {!isNew && (
             <div className="rounded-card bg-white pt-5 pb-5">
               <NextStep isNew={isNew} fit />
               {activity}
@@ -193,6 +192,12 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
           </Link>
         </div>
       </section>
+
+      {fin && isNew && (
+        <section className="bg-baro-field px-5 py-6">
+          <JoinCard />
+        </section>
+      )}
 
       <section className="border-t-8 border-slate-100 pt-7 pb-6">
         <div className="flex items-center justify-between px-5">
@@ -259,6 +264,55 @@ const JOIN_BENEFITS = [
   { icon: GraduationCap, title: "교육포인트", why: "모은 포인트로 자격증 발급비 · 학점은행제 수강료를 내요" },
   { icon: MessageCircle, title: "카카오톡 알림", why: "내 조건에 맞는 새 공고를 카톡으로 알려 드려요" },
 ];
+
+/**
+ * 확정안 로그인 전 맨 위 카드(12/7). 첫 설정(onboarding.tsx)에서 고른 조건이 있으면 그 조건 공고 수와 2건, 없으면 B 오늘의 추천 그대로(조건 고르기 단추).
+ * 모양은 오늘의 추천 카드와 같게 두고, 거리 대신 동네를 적는다(집을 모른다).
+ */
+function GuestPick({ v, jobs, matched }: { v: string; jobs: Row[]; matched: Row[] }) {
+  const wish = useStoredWish();
+  if (!wish) return <TodayPick v={v} isNew matched={matched} />;
+  const { rows, loose } = wishJobs(jobs, wish);
+  const list = zzUrl(v, true, { d: wish.d, c: wish.c, s: "rec", ...(!loose && wish.h !== "all" ? { h: wish.h } : {}) });
+  return (
+    <section className="zz-swap rounded-card bg-white p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-body-2 font-medium text-slate-600">내 조건 공고</p>
+          <h1 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
+            {wish.d} {wish.c === "all" ? "" : jobName(wish.c)} 공고
+            <br />
+            {rows.length}건이 있어요
+          </h1>
+        </div>
+        <Link href="/zz-home/final/onboarding?who=new" className="-mt-1 -mr-2 flex h-11 shrink-0 items-center px-2 text-body-2 font-medium text-slate-700">
+          조건 바꾸기
+        </Link>
+      </div>
+      {rows.length > 0 && (
+        <ul className="mt-4 divide-y divide-border border-y border-border">
+          {rows.slice(0, 2).map((job) => (
+            <li key={job.id}>
+              <Link href={`/zz-home/${v}/jobs/${job.id}`} className="flex items-center gap-3 py-3.5">
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</span>
+                  <span className="mt-0.5 block truncate text-body-2 text-slate-600">
+                    {job.district} · {job.salaryType} <span className="font-semibold text-slate-900">{job.salary}</span>
+                  </span>
+                </span>
+                <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link href={list} className="mt-4 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+        {rows.length}건 모두 보기
+        <ArrowRight className="size-5" aria-hidden />
+      </Link>
+    </section>
+  );
+}
 
 function JoinCard() {
   const char = useCharStyle();
