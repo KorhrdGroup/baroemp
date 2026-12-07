@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Check, ChevronRight, Coins, Headphones, Plus, LogOut, MapPin, MessageCircle, Smartphone, Star, UserRound } from "lucide-react";
+import { Bell, Check, ChevronRight, Coins, FileText, Headphones, Info, KeyRound, LocateFixed, LogOut, MapPin, Megaphone, MessageCircle, Plus, Settings as Gear, ShieldCheck, Smartphone, Star, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useConsults } from "./consulting";
 import { jobName as wishJob, useWish, wishText } from "./onboarding";
@@ -147,7 +147,6 @@ export function MyHome() {
   const consults = useConsults();
   const checked = useCheckedIn();
   const [logout, setLogout] = useState(false);
-  const router = useRouter();
   const doneCount = STEPS.filter((s) => s.done).length;
   // 다음 할 일 다섯 단계를 확정안 화면으로
   const stepHref: Record<string, string> = { "희망 조건 적기": "/zz-home/final/onboarding?from=my", "직업진단 받기": "/zz-home/final/assessment", "지원금 찾기": "/zz-home/final/support", "이력서 쓰기": "/zz-home/final/resume", "이력서 첨삭 받기": "/zz-home/final/resume" };
@@ -156,8 +155,11 @@ export function MyHome() {
   return (
     <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
       <header className="sticky top-0 z-30 bg-baro-field pt-[env(safe-area-inset-top)]">
-        <div className="flex h-16 items-center pr-2 pl-5">
+        <div className="flex h-16 items-center justify-between pr-2 pl-5">
           <h1 className="text-title-2 font-bold tracking-[-0.02em] text-slate-900">마이</h1>
+          <Link href="/zz-home/final/my/settings" aria-label="설정" className="flex size-12 items-center justify-center text-slate-800">
+            <Gear className="size-6" aria-hidden />
+          </Link>
         </div>
       </header>
 
@@ -335,24 +337,124 @@ export function MyHome() {
       </div>
 
       <TabBar v="final" isNew={false} current="마이" />
-      {logout && (
-        <SheetFrame label="로그아웃" onClose={() => setLogout(false)} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-          {(close) => (
-            <>
-              <h2 className="text-title-3 font-semibold text-slate-900">로그아웃할까요?</h2>
-              <p className="mt-1.5 text-body-2 break-keep text-slate-700">찜한 공고와 교육포인트는 그대로 남아 있어요. 다시 로그인하면 이어서 볼 수 있어요.</p>
-              <div className="mt-6 grid grid-cols-2 gap-2">
-                <button type="button" onClick={close} className="h-14 rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-800">
-                  취소
-                </button>
-                <button type="button" onClick={() => router.push("/zz-home/final?who=new")} className="h-14 rounded-xl bg-slate-800 text-body-1 font-semibold text-white">
-                  로그아웃
-                </button>
-              </div>
-            </>
-          )}
-        </SheetFrame>
+      {logout && <LogoutSheet onClose={() => setLogout(false)} />}
+    </div>
+  );
+}
+
+/** 로그아웃 확인 시트: 마이 · 설정이 함께 쓴다. 로그아웃하면 로그인 전 홈으로 */
+function LogoutSheet({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  return (
+    <SheetFrame label="로그아웃" onClose={onClose} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      {(close) => (
+        <>
+          <h2 className="text-title-3 font-semibold text-slate-900">로그아웃할까요?</h2>
+          <p className="mt-1.5 text-body-2 break-keep text-slate-700">찜한 공고와 교육포인트는 그대로 남아 있어요. 다시 로그인하면 이어서 볼 수 있어요.</p>
+          <div className="mt-6 grid grid-cols-2 gap-2">
+            <button type="button" onClick={close} className="h-14 rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-800">
+              취소
+            </button>
+            <button type="button" onClick={() => router.push("/zz-home/final?who=new")} className="h-14 rounded-xl bg-slate-800 text-body-1 font-semibold text-white">
+              로그아웃
+            </button>
+          </div>
+        </>
       )}
+    </SheetFrame>
+  );
+}
+
+/* ───────── 설정 ───────── */
+
+/*
+  확정안 설정(12/7). 마이 머리줄 톱니에서 온다. 앱 설정에 흔히 있는 것을 한곳에:
+  알림 스위치 셋(마이 알림 칸과 같은 값) · 위치 정보 · 글자 크기 · 계정(내 정보 · 로그인 방식 · 휴대폰 인증) ·
+  약관 · 마케팅 수신 동의(교육 과정 소식 스위치와 같은 값) · 앱 버전 · 고객센터 · 로그아웃 · 회원 탈퇴.
+  아직 시안이 없는 화면(내 정보 · 약관 · 탈퇴 등)은 웹사이트 주소로 두어 "준비 중" 알림이 뜬다(outside.tsx).
+*/
+const LOCATION_KEY = "zz-location";
+
+function InfoRow({ icon: Icon, title, value }: { icon: typeof Bell; title: string; value: string }) {
+  return (
+    <li className="flex min-h-16 items-center gap-4 px-5 py-3">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
+        <Icon className="size-5" aria-hidden />
+      </span>
+      <span className="flex-1 text-body-1 font-semibold whitespace-nowrap text-slate-900">{title}</span>
+      <span className="min-w-0 truncate text-body-2 text-slate-600">{value}</span>
+    </li>
+  );
+}
+
+export function Settings() {
+  const [alerts, setAlerts] = useAlerts();
+  const wish = useWish();
+  const location = useSyncExternalStore(subscribe, () => read(LOCATION_KEY) === "1", () => false);
+  const [logout, setLogout] = useState(false);
+  const head = "px-5 pt-5 pb-1 text-title-3 font-semibold text-slate-900";
+
+  return (
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+      <header className="sticky top-0 z-30 bg-baro-field pt-[env(safe-area-inset-top)]">
+        <div className="flex h-14 items-center">
+          <BackButton fallback="/zz-home/final/my" label="마이" />
+        </div>
+      </header>
+      <div className="space-y-4 px-5 pb-10">
+        <h1 className="px-1 text-title-1 font-bold tracking-[-0.02em] text-slate-900">설정</h1>
+
+        <section className="rounded-card bg-white">
+          <h2 className={head}>알림</h2>
+          <ul className="divide-y divide-slate-100 pb-1">
+            <SwitchRow icon={Smartphone} title="휴대폰 알림" desc="지원한 공고 소식 · 출석 알림" on={alerts.push} onChange={(push) => setAlerts({ ...alerts, push })} />
+            <SwitchRow icon={MessageCircle} title="카카오톡 공고 알림" desc={`${wish.d} · ${wish.c === "all" ? "모든 일" : wishJob(wish.c)} 새 공고를 매일 오전 10시에`} on={alerts.kakao} onChange={(kakao) => setAlerts({ ...alerts, kakao })} />
+            <SwitchRow icon={Bell} title="교육 과정 · 이벤트 소식" desc="자격증 · 교육 과정 할인 소식(광고성 정보)" on={alerts.news} onChange={(news) => setAlerts({ ...alerts, news })} />
+          </ul>
+        </section>
+
+        <section className="rounded-card bg-white">
+          <h2 className={head}>위치</h2>
+          <ul className="pb-1">
+            <SwitchRow icon={LocateFixed} title="위치 정보 사용" desc="지금 있는 곳에서 가까운 공고를 먼저 보여 줘요" on={location} onChange={(on) => write(LOCATION_KEY, on ? "1" : "0")} />
+          </ul>
+        </section>
+
+        <section className="rounded-card bg-white pt-5 pb-1">
+          <h2 className="px-5 text-title-3 font-semibold text-slate-900">화면</h2>
+          <TextScaleRow />
+        </section>
+
+        <section className="rounded-card bg-white">
+          <h2 className={head}>계정</h2>
+          <ul className="divide-y divide-slate-100 pb-1">
+            <LinkRow href="/mypage/account" icon={UserRound} title="내 정보" value="김영희" />
+            <InfoRow icon={KeyRound} title="로그인 방식" value="카카오" />
+            <LinkRow href="/mypage/account" icon={ShieldCheck} title="휴대폰 인증" value="인증 완료" />
+          </ul>
+        </section>
+
+        <section className="rounded-card bg-white">
+          <h2 className={head}>약관 · 정보</h2>
+          <ul className="divide-y divide-slate-100 pb-1">
+            <LinkRow href="/terms" icon={FileText} title="이용약관" />
+            <LinkRow href="/privacy" icon={ShieldCheck} title="개인정보처리방침" />
+            <LinkRow href="/marketing-consent" icon={Megaphone} title="마케팅 정보 수신" value={alerts.news ? "동의" : "동의 안 함"} />
+            <InfoRow icon={Info} title="앱 버전" value="1.0.0 · 최신 버전" />
+          </ul>
+        </section>
+
+        <section className="rounded-card bg-white">
+          <ul className="divide-y divide-slate-100">
+            <LinkRow href="/help" icon={Headphones} title="고객센터" />
+            <LinkRow onClick={() => setLogout(true)} icon={LogOut} title="로그아웃" />
+          </ul>
+        </section>
+        <Link href="/mypage/account" className="mx-auto flex h-11 w-fit items-center px-3 text-body-2 font-medium text-slate-500 underline underline-offset-4">
+          회원 탈퇴
+        </Link>
+      </div>
+      {logout && <LogoutSheet onClose={() => setLogout(false)} />}
     </div>
   );
 }
