@@ -133,7 +133,7 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
         <section className="space-y-4 bg-baro-field px-5 pt-2 pb-6">
           <TodayPick v={v} isNew={isNew} matched={matched} />
           <div className={cn("rounded-card bg-white pt-5", isNew ? "pb-1" : "pb-5")}>
-            <NextStep isNew={isNew} />
+            <NextStep isNew={isNew} fit />
             {activity}
             {/* 출석: 카드 폭 가득한 한 줄 단추. 받는 교육포인트를 단추에 적는다. 처음 온 사람은 위 줄이 가입 안내라 없음 */}
             {!isNew && (
@@ -246,8 +246,15 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
   );
 }
 
-/** 다음 할 일: 다섯 단계 중 아직 안 한 첫 단계 하나만 크게. 처음 온 사람은 첫 단계부터. */
-function NextStep({ isNew }: { isNew: boolean }) {
+/**
+ * 확정안 오리 크기(12/7): 그림(384px)은 다섯 단계가 같은 비율이라 알이 하늘색 칸에 비해 작았다.
+ * 단계마다 보이는 키를 80 · 86 · 92 · 98 · 104px 로 정해(자라는 티는 남기고) 칸 높이에 맞춘다.
+ * 값 = 그 키 ÷ 그림 속 오리 키 비율(위 끝 205 · 178 · 151 · 90 · 37 → 발 379, 384 기준). 발은 칸 바닥에서 8px, 가운데는 오른쪽에서 60px.
+ */
+const FIT_DUCK = [177, 164, 155, 130, 117];
+
+/** 다음 할 일: 다섯 단계 중 아직 안 한 첫 단계 하나만 크게. 처음 온 사람은 첫 단계부터. fit = 확정안(오리를 칸에 맞춰 키운다). */
+function NextStep({ isNew, fit = false }: { isNew: boolean; fit?: boolean }) {
   const steps = isNew ? STEPS.map((s) => ({ ...s, done: false })) : STEPS;
   const doneCount = steps.filter((s) => s.done).length;
   const next = steps.find((s) => !s.done);
@@ -283,7 +290,8 @@ function NextStep({ isNew }: { isNew: boolean }) {
           alt=""
           width={384}
           height={384}
-          className="zz-swap pointer-events-none absolute right-0 -bottom-2 size-30"
+          className={cn("zz-swap pointer-events-none absolute", !fit && "right-0 -bottom-2 size-30")}
+          style={fit ? { width: FIT_DUCK[duck], height: FIT_DUCK[duck], right: 60 - FIT_DUCK[duck] / 2, bottom: 8 - (FIT_DUCK[duck] * 5) / 384 } : undefined}
         />
       </Link>
     </div>
