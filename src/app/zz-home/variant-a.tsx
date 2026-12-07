@@ -256,7 +256,7 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-body-1 font-semibold break-keep text-slate-900">혼자 찾기 어렵다면 상담사가 같이 찾아 드려요</span>
-            <span className="mt-1 block text-body-2 text-slate-700">1:1 취업 상담 신청</span>
+            <span className="mt-1 block text-body-2 text-slate-700">{fin ? "무료 1:1 취업 상담 신청" : "1:1 취업 상담 신청"}</span>
           </span>
           <ChevronRight className="size-5 shrink-0 text-slate-600" aria-hidden />
         </Link>

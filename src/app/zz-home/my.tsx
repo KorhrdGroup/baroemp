@@ -3,8 +3,9 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Check, ChevronRight, Coins, Headphones, LogOut, MapPin, MessageCircle, Smartphone, Star, UserRound } from "lucide-react";
+import { Bell, Check, ChevronRight, Coins, Headphones, Plus, LogOut, MapPin, MessageCircle, Smartphone, Star, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useConsults } from "./consulting";
 import { jobName as wishJob, useWish, wishText } from "./onboarding";
 import type { Row } from "./data";
 import { BackButton } from "./detail";
@@ -18,6 +19,7 @@ import { UseSheet } from "./variant-b";
 /*
   확정안 마이 탭(12/7). 웹사이트 마이페이지(/mypage)를 앱 모양으로 옮겼다. 회원만(로그인 전엔 탭이 로그인 시트).
   - 위: 인사 · 희망 조건, 교육포인트(쓰는 곳 시트 · 내역), 찜 · 지원 · 최근 본 공고 수
+  - 상담 신청 내역: 상담 신청 화면에서 보낸 것(consulting.tsx) + 예시 하나
   - 나의 취업 준비: 홈 "다음 할 일"과 같은 다섯 단계(STEPS)
   - 화면: 글자 크기 보통 · 크게(TextScaleHost)
   - 알림: 웹사이트처럼 "알림 모두 받기"가 카카오톡 공고 알림 · 교육 과정 소식을 함께 켠다. 휴대폰 알림은 앱에만 있는 줄
@@ -137,6 +139,7 @@ export function MyHome() {
   const viewed = ids(useViewedIds()).length;
   const [alerts, setAlerts] = useAlerts();
   const wish = useWish();
+  const consults = useConsults();
   const [useSheet, setUseSheet] = useState(false);
   const [logout, setLogout] = useState(false);
   const router = useRouter();
@@ -241,6 +244,33 @@ export function MyHome() {
               );
             })}
           </ol>
+        </section>
+
+        {/* 상담 신청 내역(12/7): 상담 신청 화면(consulting.tsx)에서 보낸 것 + 예시 하나. 새것이 위 */}
+        <section className="rounded-card bg-white pt-5 pb-2">
+          <div className="flex items-baseline justify-between px-5">
+            <h2 className="text-title-3 font-semibold text-slate-900">상담 신청 내역</h2>
+            <p className="text-body-3 text-slate-600">무료 1:1 취업 상담</p>
+          </div>
+          <ul className="mt-2 divide-y divide-slate-100 px-5">
+            {consults.map((c) => (
+              <li key={c.id} className="flex items-center gap-3 py-4">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-body-1 font-semibold break-keep text-slate-900">{c.topics.length ? c.topics.join(", ") : "취업 상담"}</span>
+                  <span className="mt-0.5 block text-body-2 text-slate-600">
+                    {c.date} 신청 · {c.channel}
+                  </span>
+                </span>
+                <span className={cn("shrink-0 rounded-md px-2 py-1 text-body-3 font-semibold", c.status === "접수" ? "bg-slate-800 text-white" : "bg-baro-field text-slate-700")}>
+                  {c.status === "접수" ? "연락 기다리는 중" : "상담 완료"}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Link href="/zz-home/final/consulting" className="mx-2 mb-1 flex h-13 items-center justify-center gap-1.5 rounded-xl text-body-1 font-semibold text-slate-900">
+            <Plus className="size-5" aria-hidden />
+            새 상담 신청하기
+          </Link>
         </section>
 
         {/* 알림 */}
