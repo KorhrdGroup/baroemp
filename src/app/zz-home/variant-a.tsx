@@ -370,7 +370,7 @@ function SupportCards() {
   return (
     <ul className="scrollbar-hidden mt-2 flex gap-3 overflow-x-auto px-5">
       <li className="w-72 shrink-0">
-        <Link href="/support" className="relative flex h-full min-h-44 flex-col overflow-hidden rounded-card bg-baro-blue-50 p-5">
+        <Link href={`/support/${lead.id}`} className="relative flex h-full min-h-44 flex-col overflow-hidden rounded-card bg-baro-blue-50 p-5">
           <LearningCardIllustration className="pointer-events-none absolute -right-9 -bottom-5 w-44" />
           <OrgMark org={lead.org} />
           <span className="relative mt-3 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{lead.title}</span>
@@ -379,7 +379,7 @@ function SupportCards() {
       </li>
       {rest.map((s) => (
         <li key={s.id} className="w-60 shrink-0">
-          <Link href="/support" className="flex h-full flex-col rounded-card border border-border p-5">
+          <Link href={`/support/${s.id}`} className="flex h-full flex-col rounded-card border border-border p-5">
             <OrgMark org={s.org} />
             <span className="mt-3 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{s.title}</span>
             <span className="mt-auto pt-3 text-title-3 font-semibold text-slate-900">

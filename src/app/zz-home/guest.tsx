@@ -12,9 +12,9 @@ import { SheetFrame } from "./motion";
 */
 const KEY = "zz-guest-final";
 const OPEN = "zz-login-open";
-export type LoginReason = "save" | "apply" | "my" | "login";
+export type LoginReason = "save" | "apply" | "my" | "resume" | "support" | "login";
 
-function isGuest() {
+export function isGuest() {
   try {
     return location.pathname.startsWith("/zz-home/final") && sessionStorage.getItem(KEY) === "1";
   } catch {
@@ -43,6 +43,8 @@ const COPY: Record<LoginReason, { title: string; body: string }> = {
   save: { title: "찜하려면 로그인해 주세요", body: "찜한 공고를 모아 보고, 교육포인트도 받아요." },
   apply: { title: "지원하려면 로그인해 주세요", body: "지원한 공고를 기록해 두고, 교육포인트도 받아요." },
   my: { title: "로그인하고 내 정보를 보세요", body: "찜 · 지원한 공고와 교육포인트를 한곳에서 봐요." },
+  support: { title: "지원금 찾기는 로그인하고 해요", body: "고른 조건을 저장해 두고, 찾은 지원제도를 언제든 다시 봐요." },
+  resume: { title: "이력서는 로그인하고 써요", body: "써 둔 이력서를 저장해 두고, 지원할 때 바로 꺼내 써요." },
   login: { title: "로그인하고 시작해요", body: "희망 지역 · 직종에 맞는 공고를 골라 드리고, 교육포인트를 쌓아 드려요." },
 };
 

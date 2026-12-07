@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { askLogin } from "./guest";
+import { useRouter } from "next/navigation";
+import { askLogin, isGuest } from "./guest";
+
+/** 확정안(12/7)에는 지원금 · 이력서 시안이 있어, 웹사이트 주소 대신 그 화면으로 보낸다. */
+const FINAL_SCREENS: Record<string, string> = { "/support": "/zz-home/final/support", "/resume": "/zz-home/final/resume" };
 
 /*
   시안 밖 화면 막기(12/3). 지원금 · 이력서 · 마이 · 로그인처럼 앱 시안이 아직 없는 화면(이 사이트의 /zz-home 밖 주소)으로 가는
@@ -10,6 +14,7 @@ import { askLogin } from "./guest";
 */
 export function OutsideNoticeHost() {
   const [n, setN] = useState(0);
+  const router = useRouter();
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -19,13 +24,20 @@ export function OutsideNoticeHost() {
       if (url.origin !== location.origin || url.pathname.startsWith("/zz-home")) return;
       e.preventDefault();
       // 확정안 로그인 전(12/7): 마이 · 로그인 · 가입은 준비 중 알림 대신 로그인 시트
-      const reason = url.pathname === "/mypage" ? "my" : ["/login", "/signup"].includes(url.pathname) ? "login" : null;
+      const reason = url.pathname === "/mypage" ? "my" : url.pathname === "/resume" ? "resume" : ["/login", "/signup"].includes(url.pathname) ? "login" : null;
       if (reason && askLogin(reason)) return;
+      if (location.pathname.startsWith("/zz-home/final")) {
+        const to = FINAL_SCREENS[url.pathname] ?? (url.pathname.startsWith("/support/") ? `/zz-home/final${url.pathname}` : null);
+        if (to) {
+          router.push(isGuest() ? `${to}?who=new` : to);
+          return;
+        }
+      }
       setN((x) => x + 1);
     };
     window.addEventListener("click", onClick, true);
     return () => window.removeEventListener("click", onClick, true);
-  }, []);
+  }, [router]);
   useEffect(() => {
     if (!n) return;
     const t = setTimeout(() => setN(0), 2600);
