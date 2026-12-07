@@ -226,12 +226,25 @@ function ResumeNudge() {
   );
 }
 
-/** 확정안 쓰는 곳 두 곳(12/4 사용자 결정). 12/7부터 금액은 민간자격증 1 · 2만P, 학점은행제 1 · 3 · 5 · 7 · 10만P(points-use.tsx AMOUNTS). 쓰기 화면도 함께 쓴다 */
+/** 확정안 쓰는 곳 두 곳(12/4 사용자 결정). amounts = 고를 수 있는 금액(만P, 12/7: 민간자격증 1 · 2, 학점은행제 1 · 3 · 5 · 7 · 10). 쓰기 화면도 함께 쓴다 */
 export const USE_UNIT = 10_000;
 export const USE_PLACES = [
-  { id: "cert", label: "민간자격증 발급비", org: "한직훈", icon: Award, amounts: "1만 · 2만P" },
-  { id: "credit", label: "학점은행제 수강료", org: "한평생원격교육원", icon: GraduationCap, amounts: "1 · 3 · 5 · 7 · 10만P" },
+  { id: "cert", label: "민간자격증 발급비", org: "한직훈", icon: Award, amounts: [1, 2] },
+  { id: "credit", label: "학점은행제 수강료", org: "한평생원격교육원", icon: GraduationCap, amounts: [1, 3, 5, 7, 10] },
 ];
+
+/** 쓰는 곳마다 고를 수 있는 금액을 작은 태그로(12/7 "태그 같은 걸로") */
+export function AmountTags({ amounts, className }: { amounts: number[]; className?: string }) {
+  return (
+    <span className={cn("flex flex-wrap gap-1", className)}>
+      {amounts.map((v) => (
+        <span key={v} className="rounded-md bg-baro-field px-2 py-0.5 text-body-3 font-semibold text-slate-700">
+          {v}만P
+        </span>
+      ))}
+    </span>
+  );
+}
 
 /**
  * 확정안 쓰는 곳 본문(12/4): 두 곳 줄마다 "쓰기". 12/7부터 "쓰기"는 교육포인트 쓰기 화면(/zz-home/final/my/points/use)으로
@@ -265,9 +278,8 @@ function FinalUse({ points }: { points: number }) {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-body-1 font-semibold break-keep text-slate-900">{p.label}</span>
-              <span className="mt-0.5 block text-body-2 break-keep text-slate-600">
-                {p.org} · {p.amounts}
-              </span>
+              <span className="mt-0.5 block text-body-2 break-keep text-slate-600">{p.org}에서 써요</span>
+              <AmountTags amounts={p.amounts} className="mt-1.5" />
             </span>
             {/* 연한 파랑 채운 단추(12/4): 홈 출석(테두리 알약)과 갈리게 */}
             {usable ? (

@@ -8,11 +8,11 @@ import { Coin } from "./activity";
 import { BackButton } from "./detail";
 import { Art } from "./duck";
 import { read, subscribe, write } from "./toast";
-import { USE_PLACES, USE_UNIT } from "./variant-b";
+import { AmountTags, USE_PLACES, USE_UNIT } from "./variant-b";
 
 /*
   확정안 교육포인트 쓰기(12/7). 마이 · 교육포인트 내역 · 홈 쓰는 곳 시트의 "쓰기"가 여기로.
-  쓰는 곳 고르기 → 얼마나 쓸지(쓰는 곳마다 정해진 금액 중에서, AMOUNTS) → 할인권 받기.
+  쓰는 곳 고르기 → 얼마나 쓸지(쓰는 곳마다 정해진 금액 중에서, USE_PLACES amounts) → 할인권 받기.
   웹사이트 교육포인트 화면의 "할인권으로 쓰는 기능은 곧 열려요"를 앱에서 먼저 그려 본 것: 포인트만큼 원이 빠지는 할인권 번호를 주고,
   기관 누리집에서 낼 때 번호를 넣는다. 할인권 번호 · 기한(받은 날부터 90일)은 시안 예시다.
   받은 할인권은 sessionStorage(zz-coupons)에 쌓아 확정안 잔액(마이 · 홈)에서 빼고, 교육포인트 내역에 보인다.
@@ -31,11 +31,6 @@ export const useSpent = () => useCoupons().reduce((sum, c) => sum + c.amount, 0)
 const n = (v: number) => v.toLocaleString("ko-KR");
 const ymd = (d: Date) => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
 const placeOf = (id: string) => USE_PLACES.find((p) => p.id === id) ?? USE_PLACES[0];
-/**
- * 쓰는 곳마다 고를 수 있는 금액(12/7): 민간자격증 발급비는 1 · 2만P, 학점은행제 수강료는 1 · 3 · 5 · 7 · 10만P.
- * 가진 포인트보다 큰 금액은 보여 주되 누를 수 없다
- */
-const AMOUNTS: Record<string, number[]> = { cert: [1, 2].map((v) => v * USE_UNIT), credit: [1, 3, 5, 7, 10].map((v) => v * USE_UNIT) };
 /** 쓰는 곳 한 줄 설명 */
 const ABOUT: Record<string, string> = {
   cert: "민간자격증을 딸 때 내는 발급비에서 빠져요",
@@ -125,7 +120,7 @@ export function PointsUse({ points, start }: { points: number; start?: string })
                     <span className="mt-0.5 block text-body-2 break-keep text-slate-600">
                       {p.org} · {ABOUT[p.id]}
                     </span>
-                    <span className="mt-1 block text-body-2 font-semibold text-slate-800">{p.amounts}</span>
+                    <AmountTags amounts={p.amounts} className="mt-2" />
                   </span>
                   <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border-2", on ? "border-slate-800 bg-slate-800 text-white" : "border-slate-300")}>
                     {on && <Check className="size-4" strokeWidth={3} aria-hidden />}
@@ -139,7 +134,8 @@ export function PointsUse({ points, start }: { points: number; start?: string })
       </div>
     );
 
-  const options = AMOUNTS[place.id];
+  // 쓰는 곳마다 정해진 금액(12/7). 가진 포인트보다 큰 금액은 보여 주되 누를 수 없다
+  const options = place.amounts.map((v) => v * USE_UNIT);
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-baro-field">
       {header}
