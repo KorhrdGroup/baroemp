@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Briefcase, CalendarDays, Check, Clock, Coins, createLucideIcon, FileEdit, Heart, Home, User } from "lucide-react";
+import { Briefcase, CalendarDays, Check, Clock, Coins, createLucideIcon, FileEdit, Heart, Home, Star, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { categoryLabel, LICENSE_OF, zzUrl } from "./categories";
 import type { Row } from "./data";
@@ -231,7 +231,7 @@ export function JobCard({ job, v = "b" }: { job: Row; v?: string }) {
         )}
       </ul>
       <div className="mt-5 grid grid-cols-[auto_1fr] gap-2">
-        <SaveButton jobId={job.id} />
+        <SaveButton jobId={job.id} star={v === "final"} />
         <Link href={`/zz-home/${v}/jobs/${job.id}`} className="flex h-13 items-center justify-center rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-900">
           자세히 보기
         </Link>
@@ -240,8 +240,9 @@ export function JobCard({ job, v = "b" }: { job: Row; v?: string }) {
   );
 }
 
-/** 저장 단추(글자 있는 것). 시안용 찜: 처음 저장하면 포인트 알림. 실제 찜 저장은 하지 않는다. */
-function SaveButton({ jobId }: { jobId: string }) {
+/** 저장 단추(글자 있는 것). 시안용 찜: 처음 저장하면 포인트 알림. 실제 찜 저장은 하지 않는다. star = 확정안(12/7: 찜은 웹사이트처럼 별로 통일) */
+function SaveButton({ jobId, star = false }: { jobId: string; star?: boolean }) {
+  const Icon = star ? Star : Heart;
   const on = useSaved(jobId);
   return (
     <button
@@ -250,7 +251,7 @@ function SaveButton({ jobId }: { jobId: string }) {
       onClick={() => toggleSave(jobId)}
       className={cn("flex h-13 items-center gap-1.5 rounded-xl border px-4 text-body-1 font-medium text-slate-800", on ? "border-slate-800" : "border-slate-300")}
     >
-      <Heart className={cn("size-5", on && "zz-pop fill-baro-blue text-baro-blue")} aria-hidden />
+      <Icon className={cn("size-5", on && "zz-pop fill-baro-blue text-baro-blue")} aria-hidden />
       {/* 사이트 찜 단추 · 미션 · 포인트 알림과 같은 말(12/2) */}
       {on ? "찜 완료" : "찜하기"}
     </button>
@@ -323,8 +324,8 @@ export function FeedItem({ job, town, v = "c" }: { job: Row; town?: string | nul
           {time && <span className="mt-0.5 block truncate text-body-3 text-slate-600">{time}</span>}
         </span>
       </Link>
-      {/* 하트는 오른쪽 위(12/2): 아래에 두면 떠 있는 "지도" 단추에 가렸다. 제목이 그 자리를 비운다 */}
-      <SaveStar jobId={job.id} heart className="absolute top-2.5 -right-2.5" />
+      {/* 하트는 오른쪽 위(12/2): 아래에 두면 떠 있는 "지도" 단추에 가렸다. 제목이 그 자리를 비운다. 확정안은 홈과 같은 동그라미 별(12/7) */}
+      <SaveStar jobId={job.id} heart={v !== "final"} className={cn("absolute top-2.5", v === "final" ? "-right-1.5" : "-right-2.5")} />
     </div>
   );
 }

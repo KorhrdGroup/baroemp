@@ -58,7 +58,7 @@ export function FadeHeader({ fallback, home, title, after = 180 }: { fallback: s
  * 지원하러 가기를 누르면 그 자리에서 포인트 알림을 띄우고, 실제 지원은 고용24 에서 마저 하도록 단추를 바꾼다
  * (바로 새 창으로 넘기면 알림을 못 본다). 시안이라 실제 찜 · 지원 기록은 남기지 않는다.
  */
-export function ApplyBar({ v, jobId, sourceUrl, source, salaryType, salary }: { v: string; jobId: string; sourceUrl?: string; source: string; salaryType: string; salary: string }) {
+export function ApplyBar({ v, star = false, jobId, sourceUrl, source, salaryType, salary }: { v: string; star?: boolean; jobId: string; sourceUrl?: string; source: string; salaryType: string; salary: string }) {
   const saved = useSaved(jobId);
   const applied = useApplied(jobId);
   const save = () => toggleSave(jobId);
@@ -103,7 +103,11 @@ export function ApplyBar({ v, jobId, sourceUrl, source, salaryType, salary }: { 
                 onClick={save}
                 className={cn("flex h-14 shrink-0 items-center gap-1.5 rounded-xl border px-4 text-body-1 font-medium text-slate-800", saved ? "border-slate-800" : "border-slate-300")}
               >
-                <Heart className={cn("size-5", saved && "zz-pop fill-baro-blue text-baro-blue")} aria-hidden />
+                {star ? (
+                  <Star className={cn("size-5", saved && "zz-pop fill-baro-blue text-baro-blue")} aria-hidden />
+                ) : (
+                  <Heart className={cn("size-5", saved && "zz-pop fill-baro-blue text-baro-blue")} aria-hidden />
+                )}
                 {saved ? "찜 완료" : "찜하기"}
               </button>
               {applied ? goSource("flex-1", `${source}에서 지원하기`) : applyButton("flex-1", "지원하러 가기")}

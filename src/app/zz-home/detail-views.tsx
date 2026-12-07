@@ -23,7 +23,8 @@ const careerOf = (job: Job) => (labelCareerRequirement(job.careerRequirement).re
 const shell = "zz-detail mx-auto min-h-dvh max-w-xl pt-[env(safe-area-inset-top)]";
 
 function Bar({ v, job, row }: Props) {
-  return <ApplyBar v={v} jobId={job.id} sourceUrl={job.sourceUrl} source={row.source} salaryType={row.salaryType} salary={row.salary} />;
+  // 확정안은 B 단추 줄을 쓰되 찜은 별로(12/7)
+  return <ApplyBar v={v === "final" ? "b" : v} star={v === "final"} jobId={job.id} sourceUrl={job.sourceUrl} source={row.source} salaryType={row.salaryType} salary={row.salary} />;
 }
 
 function Description({ job, className }: { job: Job; className?: string }) {
@@ -103,7 +104,7 @@ export function DetailA({ v, job, row }: Props) {
           <Description job={job} className="mt-3" />
         </section>
       )}
-      <Bar v={v === "final" ? "b" : v} job={job} row={row} />
+      <Bar v={v} job={job} row={row} />
     </div>
   );
 }
@@ -229,7 +230,7 @@ export function DetailB({ v, job, row }: Props) {
           </section>
         )}
       </div>
-      <Bar v={v === "final" ? "b" : v} job={job} row={row} />
+      <Bar v={v} job={job} row={row} />
     </div>
   );
 }
@@ -327,7 +328,7 @@ export function DetailC({ v, job, row, near = [], sameCompany = 0 }: Props & { n
           </ul>
         </section>
       )}
-      <Bar v={v === "final" ? "b" : v} job={job} row={row} />
+      <Bar v={v} job={job} row={row} />
     </div>
   );
 }
