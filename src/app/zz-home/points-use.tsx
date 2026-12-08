@@ -14,7 +14,7 @@ import { AmountTags, USE_PLACES, USE_UNIT } from "./variant-b";
   확정안 교육포인트 쓰기(12/7). 마이 · 교육포인트 내역 · 홈 쓰는 곳 시트의 "쓰기"가 여기로.
   쓰는 곳 고르기 → 얼마나 쓸지(쓰는 곳마다 정해진 금액 중에서, USE_PLACES amounts) → 사용 신청.
   12/8: 할인권 번호를 주지 않고, 신청하면 그 기관 상담사가 연락해 상담하면서 포인트만큼 빼 준다.
-  한평생원격교육원(학점은행제)은 국가자격증 과정이라 상담이 꼭 필요하다고 따로 알린다(MUST_TALK).
+  상담이 꼭 필요한 이유를 쓰는 곳마다 알린다(MUST_TALK): 자격증은 발급비 안내, 학점은행제는 나라에서 운영하는 학위 제도.
   상담하려면 이름 · 휴대폰 번호가 그 기관으로 가니, 신청 전에 제3자 제공 동의를 받는다(12/8, 앱스토어 심사 지침 5.1.2(i) · 개인정보보호법).
   동의는 금액 화면 아래 칸에서 받고, 체크 전에는 신청 단추를 꺼 둔다(12/8: 확인 시트로 떼 봤다가 페이지로 되돌림).
   기관을 바꾸면 받는 곳이 달라지므로 동의를 다시 받는다. 보관 기간 문구는 시안 예시라 운영 전 확인이 필요하다.
@@ -39,9 +39,16 @@ const ABOUT: Record<string, string> = {
   cert: "자격증을 딸 때 내는 발급비에서 빠져요",
   credit: "학점은행제 과목 수강료에서 빠져요",
 };
-/** 상담이 꼭 필요한 곳(12/8): 학점은행제는 국가자격증 과정 */
-const MUST_TALK: Record<string, string> = {
-  credit: "한평생원격교육원 학점은행제는 국가자격증 과정이라 상담이 꼭 필요해요.",
+/** 상담이 꼭 필요한 이유(12/8). short: 목록 · 완료 화면, full: 금액 화면 한 문장 */
+const MUST_TALK: Record<string, { short: string; full: string }> = {
+  cert: {
+    short: "정확한 발급비 안내를 위해 상담이 꼭 필요해요",
+    full: "자격증별 발급비와 절차를 정확히 안내해 드리기 위해, 신청하시면 담당\u00a0상담사가 연락드려 상담을 진행해요.",
+  },
+  credit: {
+    short: "나라에서 운영하는 학위 제도라 상담이 꼭 필요해요",
+    full: "학점은행제는 나라에서 운영하는 학위 제도이므로, 신청하시면 담당\u00a0상담사가 연락드려 상담을 진행해요.",
+  },
 };
 
 export function PointsUse({ points, start }: { points: number; start?: string }) {
@@ -154,7 +161,7 @@ export function PointsUse({ points, start }: { points: number; start?: string })
                       {p.org} · {ABOUT[p.id]}
                     </span>
                     <AmountTags amounts={p.amounts} className="mt-2" />
-                    {MUST_TALK[p.id] && <span className="mt-2 block text-body-3 font-semibold break-keep text-slate-700">국가자격증 과정이라 상담이 꼭 필요해요</span>}
+                    {MUST_TALK[p.id] && <span className="mt-2 block text-body-3 font-semibold break-keep text-slate-700">{MUST_TALK[p.id].short}</span>}
                   </span>
                   <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border-2", on ? "border-slate-800 bg-slate-800 text-white" : "border-slate-300")}>
                     {on && <Check className="size-4" strokeWidth={3} aria-hidden />}
@@ -221,9 +228,9 @@ export function PointsUse({ points, start }: { points: number; start?: string })
               <dd className="font-semibold text-slate-900">{n(points - amount)}P</dd>
             </div>
           </dl>
-          {/* 12/8 "한 문장으로 · 구어체 말고 조금 풀어서": 상담 필수(학점은행제)와 연락 안내를 한 문장에 */}
+          {/* 12/8 "한 문장으로 · 구어체 말고 조금 풀어서": 상담 필수 이유와 연락 안내를 한 문장에 */}
           <p className={cn("mt-3 text-body-2 break-keep", MUST_TALK[place.id] ? "font-semibold text-slate-900" : "text-slate-600")}>
-            {MUST_TALK[place.id] ? "국가자격증 과정이므로, 신청하시면 담당\u00a0상담사가 연락드려 상담을 진행해요." : "신청하면 상담사가 연락 드려요."}
+            {MUST_TALK[place.id]?.full ?? "신청하면 상담사가 연락 드려요."}
           </p>
         </section>
 
@@ -301,7 +308,7 @@ function Done({ request }: { request: PointRequest }) {
       <Art name="headset" priority className="size-24" />
       <h1 className="mt-6 text-title-1 font-bold tracking-[-0.02em] text-slate-900">신청했어요. 상담 연락 드릴게요</h1>
       <p className="mt-3 text-body-1 break-keep text-slate-700">교육포인트 {n(request.amount)}P를 {place.label}에 쓰기로 했어요.</p>
-      {MUST_TALK[place.id] && <p className="mt-4 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">{MUST_TALK[place.id]}</p>}
+      {MUST_TALK[place.id] && <p className="mt-4 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">{MUST_TALK[place.id].short}.</p>}
       <RequestCard request={request} className="mt-5" />
       <h2 className="mt-6 text-body-1 font-semibold text-slate-900">이렇게 진행돼요</h2>
       <ol className="mt-3 space-y-2.5">
