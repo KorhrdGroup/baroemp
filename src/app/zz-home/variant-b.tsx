@@ -401,8 +401,10 @@ export function TodayPick({ v, isNew, matched, className, accent = false }: { v:
                   <span className="line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</span>
                   {/* 확정안: 큰 글자(12/8)에서 급여가 "10,32…"로 잘리지 않게 줄을 바꾼다 */}
                   <span className={cn("mt-0.5 block text-body-2 text-slate-600", accent ? "break-keep" : "truncate")}>
-                    {/* 줄을 바꿀 땐 " · " 에서만: "시급 / 10,320원"처럼 이름과 금액이 갈라지지 않게 */}
-                    <span className="whitespace-nowrap">집에서 약 {job.km}km</span> ·{" "}
+                    {/* 줄을 바꿀 땐 " · " 에서만: "시급 / 10,320원"처럼 이름과 금액이 갈라지지 않게.
+                        확정안 큰 글씨(12/8)는 거리 · 급여를 두 줄로 나누고 줄 끝에 매달리던 "·"는 뺀다 */}
+                    <span className={cn("whitespace-nowrap", accent && "[html[data-zz-big]_&]:block")}>집에서 약 {job.km}km</span>
+                    <span className={cn(accent && "[html[data-zz-big]_&]:hidden")}> · </span>
                     <span className="whitespace-nowrap">
                       {job.salaryType} <span className="font-semibold text-slate-900">{job.salary}</span>
                     </span>
