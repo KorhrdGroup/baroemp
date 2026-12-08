@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { randomBytes } from "node:crypto";
 import { buildAuthorizeUrl, isSocialProvider, isSocialProviderConfigured } from "@/lib/auth/social-oauth";
-import { sanitizeNextPath } from "@/lib/auth/redirect";
+import { loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 
 /** 소셜 로그인 시작점: state 쿠키를 심고 provider 인증 페이지로 보낸다. */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ provider: string }> }) {
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.redirect(url);
   }
 
-  const next = sanitizeNextPath(request.nextUrl.searchParams.get("next") ?? "", "/mypage");
+  const next = sanitizeNextPath(request.nextUrl.searchParams.get("next") ?? "", loginLandingPath(request.headers.get("user-agent")));
   const state = randomBytes(16).toString("hex");
   const redirectUri = `${request.nextUrl.origin}/auth/callback/${provider}`;
 

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { CONSULTATION_CHANNEL_LABELS } from "@/lib/consultation/constants";
 import { ACTIVITY_EVENT_LABELS as ACTION_LABEL } from "@/lib/activity/event-labels";
 import { cn } from "@/lib/utils";
+import { POINT_NAME } from "@/lib/points/labels";
 import type { ActivityEvent, UiEvent } from "@/types";
 
 /*
@@ -67,6 +68,7 @@ const SCREEN_NAMES: [RegExp, string][] = [
   [/^\/assessment/, "직업진단"],
   [/^\/consulting/, "취업 상담"],
   [/^\/mypage\/account/, "내 정보"],
+  [/^\/mypage\/points/, POINT_NAME],
   [/^\/mypage/, "마이"],
   [/^\/login/, "로그인"],
   [/^\/signup/, "회원가입"],
@@ -79,6 +81,15 @@ const SCREEN_NAMES: [RegExp, string][] = [
 function screenName(path?: string): string {
   if (!path) return "-";
   return SCREEN_NAMES.find(([re]) => re.test(path))?.[1] ?? path;
+}
+
+/**
+ * 이름이 안 남은 누름(마이 · 이력서처럼 본인 글이 단추 글자가 될 수 있는 화면은 일부러 글자를 안 남긴다)은
+ * 어디로 가는 단추인지로 이름을 붙인다. 갈 곳도 없으면 그 화면의 단추로.
+ */
+function unnamedButton(path?: string, target?: string): string {
+  if (target && target !== path) return `${screenName(target)}(으)로 가는 단추`;
+  return `${screenName(path)} 화면의 단추`;
 }
 
 function toChannel(source?: string): Channel {
@@ -95,7 +106,8 @@ function actionDetail(e: ActivityEvent): string | undefined {
     .map((k) => m[k])
     .find((v) => typeof v === "string" && v.trim());
   if (typeof pick === "string") return pick.slice(0, 60);
-  return e.entityId ? `${e.entityType ?? ""} ${e.entityId}`.trim() : undefined;
+  // 제목을 못 찾은 대상(지워진 공고 · 진단 등)은 번호를 보여 주지 않는다 — 관리자에게 의미가 없다(이사님 요청 15번).
+  return undefined;
 }
 
 function buildRows(actions: ActivityEvent[], ui: UiEvent[]): Row[] {
@@ -134,7 +146,7 @@ function buildRows(actions: ActivityEvent[], ui: UiEvent[]): Row[] {
         at: e.occurredAt,
         kind: "click",
         channel: toChannel(e.source),
-        title: `"${e.label ?? "이름 없는 단추"}"`,
+        title: e.label?.trim() ? `"${e.label.trim()}"` : unnamedButton(e.path, e.target),
         detail: [e.zone, `${screenName(e.path)} 화면`, e.target && e.target !== e.path ? `→ ${screenName(e.target)}` : null]
           .filter(Boolean)
           .join(" · "),

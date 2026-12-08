@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { sanitizeNextPath } from "@/lib/auth/redirect";
+import { headers } from "next/headers";
+import { loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/session";
 import { SignupView } from "@/features/auth/signup-view";
 
@@ -12,7 +13,7 @@ export default async function SignupPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const sp = await searchParams;
-  const next = sanitizeNextPath(sp.next, "/mypage");
+  const next = sanitizeNextPath(sp.next, loginLandingPath((await headers()).get("user-agent")));
 
   // 이미 로그인한 사용자가 뒤로가기 등으로 들어오면 되돌려보낸다.
   // 프록시에도 같은 검사가 있지만 Mock Mode 에서는 프록시가 인증 검사를

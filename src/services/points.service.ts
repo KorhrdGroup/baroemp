@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { ADMIN_POINT_LABELS, POINT_NAME } from "@/lib/points/labels";
 
 /*
   한평생 교육포인트 (설계안 v2.2, DB 0084_points).
@@ -68,7 +69,7 @@ function admin() {
 
 async function loadRules(): Promise<PointRule[]> {
   const { data, error } = await admin().from("point_rules").select("reason, label, amount, enabled").order("sort");
-  if (error) throw new Error(`교육포인트 규칙 조회 실패: ${error.message}`);
+  if (error) throw new Error(`${POINT_NAME} 규칙 조회 실패: ${error.message}`);
   return (data ?? []) as PointRule[];
 }
 
@@ -150,7 +151,7 @@ export async function registerPointPhone(
 ): Promise<{ ok: true; granted: number } | { ok: false; error: string }> {
   const { data, error } = await admin().rpc("register_point_phone", { p_user: userId, p_phone: phone });
   if (error) return { ok: false, error: "인증 정보를 저장하지 못했습니다. 잠시 후 다시 시도해주세요." };
-  if (data === "taken") return { ok: false, error: "이미 다른 계정에서 교육포인트 인증에 쓴 번호입니다." };
+  if (data === "taken") return { ok: false, error: `이미 다른 계정에서 ${POINT_NAME} 인증에 쓴 번호입니다.` };
   if (data === "too_soon") return { ok: false, error: "인증 번호는 30일에 한 번만 바꿀 수 있습니다." };
   const granted = (await grantPoints(userId, "phone_verified")) + (await syncOneTimePoints(userId));
   return { ok: true, granted };
@@ -173,7 +174,7 @@ export async function checkPointSmsAllowed(userId: string, phone: string): Promi
   const myPhone = (mine.data as { phone?: string } | null)?.phone;
   if (myPhone === phone) return "이미 인증한 번호예요.";
   const ownerId = (owner.data as { user_id?: string } | null)?.user_id;
-  if (ownerId && ownerId !== userId) return "이미 다른 계정에서 교육포인트 인증에 쓴 번호입니다.";
+  if (ownerId && ownerId !== userId) return `이미 다른 계정에서 ${POINT_NAME} 인증에 쓴 번호입니다.`;
   if ((sends.count ?? 0) >= SMS_PER_USER_PER_DAY) return "오늘 인증번호를 너무 많이 요청했어요. 내일 다시 시도해주세요.";
   return null;
 }
@@ -263,7 +264,8 @@ export async function getPointsSummary(userId: string): Promise<PointsSummary> {
       id: r.id,
       amount: r.amount,
       reason: r.reason,
-      label: labelOf.get(r.reason as PointReason) ?? r.reason,
+      // 관리자 지급 · 차감 줄은 규칙표에 없다 → 회원에게는 "교육포인트 지급/차감"으로만 보인다(관리자가 적은 사유는 숨김).
+      label: labelOf.get(r.reason as PointReason) ?? ADMIN_POINT_LABELS[r.reason] ?? r.reason,
       remaining: r.remaining,
       expiresAt: r.expires_at,
       createdAt: r.created_at,

@@ -21,6 +21,8 @@ type UiEventPayload = {
   label?: string;
   target?: string;
   zone?: string;
+  /** push_opened 일 때만: 어느 푸시(관리자 발송 기록 번호)였는지 */
+  campaignId?: string;
 };
 
 /** 본인이 쓴 글(이력서 제목 · 경험 문장 · 이름)이 단추 글자로 보일 수 있는 화면. */
@@ -38,9 +40,9 @@ function send(payload: UiEventPayload) {
   }
 }
 
-/** 알림을 눌러 앱이 열렸을 때(app-push 의 리스너가 부른다). target 은 알림이 여는 경로. */
-export function trackPushOpened(target: string) {
-  send({ eventType: "push_opened", target, path: window.location.pathname });
+/** 알림을 눌러 앱이 열렸을 때(app-push 의 리스너가 부른다). target 은 알림이 여는 경로, campaignId 는 알림 데이터의 cid. */
+export function trackPushOpened(target: string, campaignId?: string) {
+  send({ eventType: "push_opened", target, path: window.location.pathname, campaignId });
 }
 
 /** 단추 · 링크 바로 아래 글자만(안에 든 카드 본문까지 읽지 않게). */

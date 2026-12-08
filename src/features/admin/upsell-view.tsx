@@ -5,30 +5,32 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { DESIRED_START_TIMING_LABELS } from "@/lib/labels";
-import { TRAINING_LABELS, UPSELL_SEGMENTS, type UpsellMember, type UpsellSegment } from "@/lib/upsell/classify";
+import { TRAINING_LABELS, type UpsellMember, type UpsellSegment, type UpsellSegmentInfo } from "@/lib/upsell/classify";
 import type { DesiredStartTiming } from "@/types";
 import { useRowOpen } from "./use-row-open";
 
 /*
   관리자 > 업셀링 분류. 2026-12-03 디자인 시안(UpsellClassificationPage) 기준.
-  위: 다섯 묶음 카드(누르면 그 묶음만). 아래: 묶음 순 → 취업 시기 빠른 순 목록. 분류 전 회원은 맨 아래 한 줄로 모은다.
-  분류 규칙은 lib/upsell/classify 에 있다(화면은 보여주기만).
+  위: 묶음 카드(누르면 그 묶음만). 아래: 묶음 순 → 취업 시기 빠른 순 목록. 분류 전 회원은 맨 아래 한 줄로 모은다.
+  2026-12-04 이사님 요청 6번: 묶음은 상품 기준 — 관리자 > 권할 상품에 등록한 상품마다 "○○ 대상" + 공고만 연결 · 해당 없음 · 분류 전.
+  분류 규칙은 lib/upsell/classify(상품 맞추기는 lib/products/match)에 있다(화면은 보여주기만).
 */
 
-/** 이름 · 할 일 문구는 분류 규칙(classify)의 것을 그대로 쓰고, 색 · 순서만 화면이 정한다. */
-const LOOK: Record<UpsellSegment, { cls: string; ring: string; order: number }> = {
-  course_now: { cls: "bg-[#FDECEC] text-[#D93036]", ring: "#D93036", order: 0 },
-  job_now: { cls: "bg-[#E6F6EE] text-[#15803D]", ring: "#15803D", order: 1 },
-  course_short: { cls: "bg-[#FFF1E3] text-[#C2560C]", ring: "#C2560C", order: 2 },
-  nurture: { cls: "bg-[#EAF0FF] text-[#1F5EFF]", ring: "#1F5EFF", order: 3 },
-  unknown: { cls: "bg-[#F1F2F4] text-[#6B7280]", ring: "#6B7280", order: 4 },
+/** 상품 묶음 색(등록 순서대로 돌려 쓴다). 나머지 묶음 색은 고정. */
+const PRODUCT_LOOKS = [
+  { cls: "bg-[#FDECEC] text-[#D93036]", ring: "#D93036" },
+  { cls: "bg-[#FFF1E3] text-[#C2560C]", ring: "#C2560C" },
+  { cls: "bg-[#EAF0FF] text-[#1F5EFF]", ring: "#1F5EFF" },
+  { cls: "bg-[#F3E8FF] text-[#7E22CE]", ring: "#7E22CE" },
+];
+const FIXED_LOOKS: Record<string, { cls: string; ring: string }> = {
+  job_now: { cls: "bg-[#E6F6EE] text-[#15803D]", ring: "#15803D" },
+  none: { cls: "bg-[#F6F7F9] text-[#4B5260]", ring: "#4B5260" },
+  unknown: { cls: "bg-[#F1F2F4] text-[#6B7280]", ring: "#6B7280" },
 };
-const SEG = Object.fromEntries(
-  UPSELL_SEGMENTS.map((s) => [s.key, { ...LOOK[s.key], label: s.label, action: s.offer }]),
-) as Record<UpsellSegment, { label: string; action: string; cls: string; ring: string; order: number }>;
+type SegLook = { label: string; action: string; cls: string; ring: string; order: number };
 /** 분류 전 회원 이름표는 이만큼만 보이고 나머지는 "외 N명". */
 const PENDING_SHOWN = 30;
-const SEG_KEYS = (Object.keys(SEG) as UpsellSegment[]).sort((a, b) => SEG[a].order - SEG[b].order);
 
 const TIMING_ORDER: Record<string, number> = {
   immediately: 0,
@@ -46,38 +48,50 @@ const TRIVIAL_REASONS = new Set(["짧은 교육 가능", "교육 없이 바로 �
 const COLS = "grid-cols-[120px_210px_170px_110px_240px_minmax(0,1fr)]";
 const Empty = () => <span className="text-[#C4C8CF]">—</span>;
 
-function Badge({ seg }: { seg: UpsellSegment }) {
+function Badge({ look }: { look?: SegLook }) {
   return (
-    <span className={cn("justify-self-start rounded-md px-2 py-[3px] text-xs font-semibold whitespace-nowrap", SEG[seg].cls)}>
-      {SEG[seg].label}
+    <span className={cn("justify-self-start rounded-md px-2 py-[3px] text-xs font-semibold whitespace-nowrap", look?.cls)}>
+      {look?.label ?? "—"}
     </span>
   );
 }
 
-export function UpsellView({ members }: { members: UpsellMember[] }) {
+export function UpsellView({ members, segments }: { members: UpsellMember[]; segments: UpsellSegmentInfo[] }) {
   const rowOpen = useRowOpen();
+  const SEG = useMemo(() => {
+    let i = 0;
+    return Object.fromEntries(
+      segments.map((s, order) => [
+        s.key,
+        { ...(FIXED_LOOKS[s.key] ?? PRODUCT_LOOKS[i++ % PRODUCT_LOOKS.length]), label: s.label, action: s.offer, order },
+      ]),
+    ) as Record<UpsellSegment, SegLook>;
+  }, [segments]);
+  const SEG_KEYS = segments.map((s) => s.key);
   // 고른 묶음은 주소(?seg=)가 기준이다. 새로고침 · 회원 상세 갔다 뒤로 와도 · 링크를 넘겨도 같은 묶음이 보인다.
   // history.replaceState 는 Next 가 감지해 useSearchParams 도 같이 바뀐다(서버를 다시 부르지 않음).
   const raw = useSearchParams().get("seg");
-  const seg = raw && raw in SEG ? (raw as UpsellSegment) : null;
+  const seg = raw && Object.hasOwn(SEG, raw) ? (raw as UpsellSegment) : null;
   const setSeg = (next: UpsellSegment | null) =>
     window.history.replaceState(null, "", next ? `/admin/upsell?seg=${next}` : "/admin/upsell");
 
   const [q, setQ] = useState("");
 
   const counts = useMemo(() => {
-    const r = { course_now: 0, job_now: 0, course_short: 0, nurture: 0, unknown: 0 } as Record<UpsellSegment, number>;
-    for (const m of members) r[m.segment]++;
+    const r = Object.fromEntries(segments.map((s) => [s.key, 0])) as Record<UpsellSegment, number>;
+    for (const m of members) r[m.segment] = (r[m.segment] ?? 0) + 1;
     return r;
-  }, [members]);
+  }, [members, segments]);
+  const order = (k: UpsellSegment) => SEG[k]?.order ?? 99;
 
   const term = q.trim().toLowerCase();
   const match = (m: UpsellMember) => !term || m.name.toLowerCase().includes(term);
   const rows = members
     .filter((m) => m.segment !== "unknown" && (!seg || m.segment === seg) && match(m))
-    .sort((a, b) => SEG[a.segment].order - SEG[b.segment].order || timingRank(a.startTiming) - timingRank(b.startTiming));
+    .sort((a, b) => order(a.segment) - order(b.segment) || timingRank(a.startTiming) - timingRank(b.startTiming));
   const pending = members.filter((m) => m.segment === "unknown" && match(m));
   const showPending = (!seg || seg === "unknown") && pending.length > 0;
+  const pendingNoAssess = pending.filter((m) => !m.assessedAt).length;
 
   return (
     <div className="flex flex-col gap-5 text-[#191C22]">
@@ -85,8 +99,8 @@ export function UpsellView({ members }: { members: UpsellMember[] }) {
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-bold tracking-tight">업셀링 분류</h1>
           <p className="text-[13px] text-[#6B7280]">
-            교육 의향 · 취업 희망 시기 · 1순위 직업 필요 자격 기준. <span className="text-[#9AA1AD]">추정</span> 표시는 필수 문항
-            이전 진단(성향 점수 기반)입니다.
+            관리자 &gt; 권할 상품에 등록한 상품 기준. 직업진단 1순위 직업 · 보유 자격 · 학력이 상품 조건과 맞으면 &lsquo;○○ 대상&rsquo;,
+            교육 의향 &lsquo;없음&rsquo;은 &lsquo;공고만 연결&rsquo;, 교육 의향을 직접 답하지 않은 회원은 &lsquo;분류 전&rsquo;에 모읍니다.
           </p>
         </div>
         <input
@@ -138,7 +152,7 @@ export function UpsellView({ members }: { members: UpsellMember[] }) {
               )}
             >
               <span>분류</span>
-              <span>이름 · 판단 근거</span>
+              <span>이름 · 권하는 이유</span>
               <span>교육 의향</span>
               <span>취업 시기</span>
               <span>1순위 직업</span>
@@ -158,7 +172,7 @@ export function UpsellView({ members }: { members: UpsellMember[] }) {
                     COLS,
                   )}
                 >
-                  <Badge seg={m.segment} />
+                  <Badge look={SEG[m.segment]} />
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="flex items-center gap-1.5 font-semibold text-[#191C22]">
                       <span className="truncate">{m.name}</span>
@@ -173,17 +187,10 @@ export function UpsellView({ members }: { members: UpsellMember[] }) {
                         {reason}
                       </span>
                     )}
+                    {m.cautions.length > 0 && <span className="truncate text-[11.5px] text-[#C2560C]">{m.cautions.join(" · ")}</span>}
                   </span>
                   <span className="flex items-center gap-1.5">
                     {m.training ? TRAINING_LABELS[m.training] : <Empty />}
-                    {m.trainingEstimated && (
-                      <span
-                        title="필수 문항 전에 진단해 성향 점수로 추정"
-                        className="rounded border border-[#E2E5EA] px-[5px] text-[10.5px] leading-4 text-[#8A909A]"
-                      >
-                        추정
-                      </span>
-                    )}
                   </span>
                   <span className={soon ? "font-semibold text-[#191C22]" : "text-[#4B5260]"}>
                     {timingLabel(m.startTiming) ?? <Empty />}
@@ -231,9 +238,13 @@ export function UpsellView({ members }: { members: UpsellMember[] }) {
       {showPending && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-dashed border-[#D6D9DF] bg-white px-5 py-4">
           <div className="flex flex-wrap items-center gap-3">
-            <Badge seg="unknown" />
+            <Badge look={SEG.unknown} />
             <span className="text-[13.5px] text-[#2B2F36]">
-              직업진단 전 <b>{pending.length.toLocaleString("ko-KR")}명</b>
+              <b>{pending.length.toLocaleString("ko-KR")}명</b>
+              <span className="ml-1 text-xs text-[#6B7280]">
+                (진단 전 {pendingNoAssess.toLocaleString("ko-KR")} · 교육 의향 답 없음{" "}
+                {(pending.length - pendingNoAssess).toLocaleString("ko-KR")})
+              </span>
             </span>
             <div className="flex flex-wrap gap-1.5">
               {pending.slice(0, PENDING_SHOWN).map((m) => (
@@ -241,6 +252,7 @@ export function UpsellView({ members }: { members: UpsellMember[] }) {
                   key={m.id}
                   href={`/admin/users/${m.id}`}
                   prefetch={false}
+                  title={m.reason}
                   className="rounded-[5px] bg-[#F6F7F9] px-[9px] py-[3px] text-[13px] text-[#4B5260] hover:bg-[#ECEEF1]"
                 >
                   {m.name}

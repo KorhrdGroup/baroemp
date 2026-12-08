@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ChevronLeft, RotateCcw, Search, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, Map as MapIcon, RotateCcw, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { filterPillClass, filterPillOffClass, filterPillOnClass } from "@/lib/ui-classes";
 import { REGION_LABELS } from "@/lib/labels";
@@ -68,8 +69,11 @@ export function JobFiltersForm({
   summary,
   jobCategoryLabel,
   profileRegion,
+  mapHref,
 }: {
   initial: JobFiltersValue;
+  /** 같은 조건의 일자리 지도 주소. 있으면 휴대폰의 지역 · 직종 · 급여 줄 끝에 "지도" 칸을 둔다(넓은 화면은 건수 옆 "지도로 보기"). */
+  mapHref?: string;
   /** 공고 목록. 건수·정렬 줄 아래에 들어간다. */
   children?: React.ReactNode;
   /** 목록 맨 위에 둘 큐레이션 띠. */
@@ -276,11 +280,20 @@ export function JobFiltersForm({
           검색
         </button>
       </form>
-      {/* 세 칸이라 휴대폰 폭에서는 글자를 한 단계 줄이고 옆 여백을 좁힌다. */}
-      <div className="mt-2 grid grid-cols-3 gap-2 sm:hidden">
+      {/* 세 칸(+지도)이라 휴대폰 폭에서는 글자를 한 단계 줄이고 옆 여백을 좁힌다. 지도 칸은 글자가 짧아 좁게. */}
+      <div className={cn("mt-2 grid gap-2 sm:hidden", mapHref ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]" : "grid-cols-3")}>
         {regionButton("h-12 justify-between rounded-xl bg-white px-3 text-body-3 ring-1 ring-[#DDE3EC] ring-inset")}
         {jobButton("h-12 justify-between rounded-xl bg-white px-3 text-body-3 ring-1 ring-[#DDE3EC] ring-inset")}
         {salaryButton("h-12 justify-between rounded-xl bg-white px-3 text-body-3 ring-1 ring-[#DDE3EC] ring-inset")}
+        {mapHref && (
+          <Link
+            href={mapHref}
+            className="flex h-12 items-center justify-center gap-1 rounded-xl bg-white px-3 text-body-3 font-semibold text-slate-800 ring-1 ring-[#DDE3EC] ring-inset"
+          >
+            <MapIcon className="size-4 text-baro-blue" aria-hidden />
+            지도
+          </Link>
+        )}
       </div>
 
       {/*

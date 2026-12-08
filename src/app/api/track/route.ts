@@ -19,6 +19,8 @@ const ANON_ID = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 /** 비회원은 요청마다 새 ID 를 만들어 제한을 피할 수 있어 IP 로도 센다(한 IP 뒤 여러 사람을 생각해 넉넉히). */
 const ANON_IP_LIMIT_PER_MINUTE = 300;
 const LIMIT_PER_MINUTE = 120;
+/** 푸시 발송 기록 번호(push_campaigns.id, uuid). 알림을 열 때 앱이 함께 보낸다. */
+const CAMPAIGN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const buckets = new Map<string, { windowStart: number; count: number }>();
 
 function allow(key: string, limit = LIMIT_PER_MINUTE): boolean {
@@ -85,7 +87,7 @@ export async function POST(request: NextRequest) {
 
     const admin = createAdminSupabaseClient();
     if (!admin) return done;
-    await admin.from("ui_events").insert({
+    const row = {
       user_id: userId,
       anonymous_id: anonymousId,
       event_type: eventType,
@@ -95,7 +97,14 @@ export async function POST(request: NextRequest) {
       label: maskPersonal(clip(body.label, 40)),
       zone: clip(body.zone, 40),
       source: eventSourceFromUserAgent(request.headers.get("user-agent")),
-    });
+    };
+    // 알림 열기면 어느 푸시였는지도 남긴다(관리자 > 앱 푸시의 푸시별 반응).
+    const campaignId =
+      eventType === "push_opened" && typeof body.campaignId === "string" && CAMPAIGN_ID.test(body.campaignId) ? body.campaignId : null;
+    const withCampaign: typeof row & { push_campaign_id?: string } = campaignId ? { ...row, push_campaign_id: campaignId } : row;
+    const { error } = await admin.from("ui_events").insert(withCampaign);
+    // 열(push_campaign_id)이 아직 없으면(0108 적용 전) 푸시 번호 없이라도 열기 기록은 남긴다.
+    if (error && campaignId) await admin.from("ui_events").insert(row);
   } catch {
     /* 기록 실패는 무시한다 */
   }

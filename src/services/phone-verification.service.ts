@@ -4,6 +4,7 @@ import type { PhoneSendBlockReason } from "@/lib/repositories/phone-verification
 import { getSmsProvider } from "@/lib/sms";
 import { notifyOps } from "@/services/ops-alert.service";
 import { isValidKoreanPhone, normalizePhone } from "@/lib/utils/phone";
+import { POINT_NAME } from "@/lib/points/labels";
 import type { PhoneVerificationPurpose } from "@/types";
 
 const CODE_TTL_MS = 3 * 60 * 1000;
@@ -32,7 +33,7 @@ export const PURPOSE_LABELS: Record<PhoneVerificationPurpose, string> = {
   signup: "가입",
   find_id: "아이디 찾기",
   find_password: "비밀번호 찾기",
-  points: "교육포인트",
+  points: POINT_NAME,
 };
 
 /** 코드 원문은 저장하지 않는다. 번호를 섞어 같은 코드라도 번호가 다르면 해시가 달라지게 한다. */

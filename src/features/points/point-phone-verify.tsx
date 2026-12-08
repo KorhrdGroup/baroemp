@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { sendPointPhoneCodeAction, verifyPointPhoneAction } from "./points-actions";
 import { announcePoints } from "./points-toast";
+import { POINT_NAME, POINT_NAME_SUBJ, POINT_NAME_TOPIC } from "@/lib/points/labels";
 
 /**
  * "휴대폰 인증하고 교육포인트 받기" 카드(웹 · 앱 공통).
@@ -43,7 +44,7 @@ export function PointPhoneVerify({ pending, defaultPhone = "" }: { pending: numb
           announcePoints(res.granted ?? 0, "휴대폰 인증 완료");
         } else {
           // 같은 번호로 이미 가입 혜택을 받은 경우(탈퇴 후 재가입).
-          setMessage({ tone: "info", text: "인증됐어요. 이 번호로는 이미 시작 혜택을 받아서 이번엔 적립된 교육포인트가 없어요." });
+          setMessage({ tone: "info", text: `인증됐어요. 이 번호로는 이미 시작 혜택을 받아서 이번엔 적립된 ${POINT_NAME_SUBJ} 없어요.` });
         }
         router.refresh();
       } else {
@@ -60,10 +61,10 @@ export function PointPhoneVerify({ pending, defaultPhone = "" }: { pending: numb
         </span>
         <div className="min-w-0">
           <h2 id="point-verify-title" className="text-title-3 font-bold text-slate-900">
-            휴대폰 인증하고 교육포인트 받기
+            휴대폰 인증하고 {POINT_NAME} 받기
           </h2>
           <p className="mt-1 text-body-2 text-slate-600">
-            교육포인트는 휴대폰 인증을 마친 분께만 쌓여요.
+            {POINT_NAME_TOPIC} 휴대폰 인증을 마친 분께만 쌓여요.
             {pending > 0 && (
               <>
                 {" "}
@@ -131,7 +132,7 @@ export function PointPhoneVerify({ pending, defaultPhone = "" }: { pending: numb
             {message.text}
           </p>
         )}
-        <p className="text-label-1 text-slate-500">한 계정에 번호 하나만 인증할 수 있어요. 인증한 번호는 교육포인트 적립과 부정 사용 방지에만 써요.</p>
+        <p className="text-label-1 text-slate-500">한 계정에 번호 하나만 인증할 수 있어요. 인증한 번호는 {POINT_NAME} 적립과 부정 사용 방지에만 써요.</p>
       </div>
     </section>
   );

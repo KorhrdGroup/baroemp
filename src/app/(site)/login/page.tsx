@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { sanitizeNextPath } from "@/lib/auth/redirect";
+import { headers } from "next/headers";
+import { loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/session";
 import { LoginView } from "@/features/auth/login-view";
 import { isSocialProviderConfigured } from "@/lib/auth/social-oauth";
@@ -13,7 +14,7 @@ export default async function LoginPage({
   searchParams: Promise<{ next?: string; error?: string; provider?: string; reason?: string }>;
 }) {
   const sp = await searchParams;
-  const next = sanitizeNextPath(sp.next, "/mypage");
+  const next = sanitizeNextPath(sp.next, loginLandingPath((await headers()).get("user-agent")));
   const notice = describeLoginError(sp.error, sp.provider, sp.reason);
 
   // 이미 로그인한 사용자가 뒤로가기 등으로 들어오면 되돌려보낸다.

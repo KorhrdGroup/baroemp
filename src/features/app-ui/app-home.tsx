@@ -1,212 +1,610 @@
+import { cache, Suspense } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import {
-  Briefcase,
-  ChevronRight,
-  Coins,
-  FileEdit,
-  FileText,
-  Headset,
-  Mail,
-  Search,
-  SearchCheck,
-} from "lucide-react";
+import { ArrowRight, Briefcase, ChevronRight, GraduationCap, MessageCircle } from "lucide-react";
 import { AppPushNudge } from "@/features/app-shell/app-push-setting";
 import { daysLeft, deadlineLabel, shortLocation } from "@/features/jobs/job-card";
-import { loadActiveJobCount, loadFeaturedTabs, loadMidlifeSupportPrograms } from "@/features/home-draft/load-home-data";
+import { loadFeaturedTabs, loadHomeJobs } from "@/features/home-draft/load-home-data";
+import { ServiceIcon } from "@/features/home-draft/service-icons";
+import { SUPPORT_HIGHLIGHTS } from "@/features/home-draft/support-highlights-data";
+import { LearningCardIllustration } from "@/features/home-draft3/learning-card-illustration";
 import { getCurrentUser } from "@/lib/auth/session";
+import { pointsVisible } from "@/lib/app-shell/points-visible";
+import { labelWorkType } from "@/lib/labels";
 import { splitSalary } from "@/lib/salary";
+import { resolveOrganizationLogo } from "@/lib/support/organization-logo";
 import { cn } from "@/lib/utils";
-import type { Job } from "@/types";
+import {
+  APP_HOME_STEP_IDS,
+  getAppHomeProfile,
+  loadAppHomeMember,
+  loadRegionTabs,
+  profileFilled,
+  type AppHomeStepId,
+} from "@/services/app-home.service";
+import { getJobCuration } from "@/services/job-curation.service";
+import { getPointsBadge } from "@/services/points.service";
+import type { Job, JobCurationResult } from "@/types";
+import { ActivityStrip, AttendCard, HomeJobTabs, type HomeJobRow, type HomeJobTab } from "./app-home-parts";
+import { CardDuck, duckByDone } from "./app-home-duck";
 
 /*
-  앱 전용 홈 (모바일웹 홈은 Draft3Home 그대로).
-  옅은 회색 바탕 위에 둥근 흰 카드를 쌓는 앱 화면. 색은 바로취업 파랑(baro-blue)과 남색(baro-navy) 두 가지와
-  그 옅은 단계만 쓴다. 마감 임박(7일 이내)만 빨강.
-  데이터는 웹 홈과 같은 읽기(load-home-data, 10분 기억)를 쓴다.
+  앱 전용 홈 — 확정안(draft/app-home 의 /zz-home/final, 12/7). 모바일웹 홈은 Draft3Home 그대로.
+  연회색 바탕 위에 흰 카드를 같은 간격으로 쌓는다. 색은 파랑 하나 + 교육포인트 노란 P 동전, 마감 임박만 빨강.
+  - 회원: 오늘의 추천(맞춤 공고 2건) → 다음 할 일(오리) · 구직활동 · 포인트 → 출석 → 조건별로 둘러보기 → 지원금 → 자격증 → 상담
+  - 로그인 전: 지원금 · 직업진단 안내 → 조건별로 둘러보기 → 가입 혜택 → 지원금 → 자격증 → 상담
+  공용 공고(새 공고 · 경력 무관 · 마감 임박)는 웹 홈과 같은 읽기(load-home-data, 10분 기억)를 쓴다.
 */
 
-const QUICK_MENU = [
-  { label: "일자리 찾기", href: "/jobs", icon: Briefcase },
-  { label: "직업진단", href: "/assessment", icon: SearchCheck },
-  { label: "이력서 첨삭", href: "/resume", icon: FileEdit },
-  { label: "자기소개서", href: "/cover-letter", icon: Mail },
-  { label: "지원금 찾기", href: "/benefits", icon: Coins },
-  { label: "취업 상담", href: "/consulting", icon: Headset },
-];
+const LICENSES = ["요양보호사", "사회복지사", "조리사", "간호조무사", "지게차", "전기기사"];
+const TAB_SIZE = 5;
 
 export async function AppHome() {
-  const [activeCount, featuredTabs, supportPrograms, user] = await Promise.all([
-    loadActiveJobCount(),
-    loadFeaturedTabs(),
-    loadMidlifeSupportPrograms(),
-    getCurrentUser(),
-  ]);
-  const closingJobs = featuredTabs.find((t) => t.key === "closing")?.jobs.slice(0, 4) ?? [];
-  const name = user?.name?.trim();
-
+  const user = await getCurrentUser();
   return (
-    <div className="page-gray min-h-full bg-baro-page px-4 pt-1 pb-8">
+    <div className="min-h-full bg-baro-field pt-1">
       {/* 휴대폰 알림을 아직 허용하지 않은 사람에게만 보이는 한 줄 */}
-      <AppPushNudge />
-
-      {/* 첫 카드: 파랑 판 위 인사 · 공고 수 · 검색 */}
-      <section className="rounded-[22px] bg-baro-blue px-5 pt-5 pb-5 text-white">
-        <p className="text-body-3 font-medium text-baro-blue-100">
-          {name ? `${name}님, 반가워요` : "중장년 일자리, 한 곳에서"}
-        </p>
-        <h1 className="mt-1 text-[24px] leading-[1.35] font-bold tracking-[-0.02em]">
-          지금 진행 중인 공고
-          <br />
-          <span className="tabular-nums">{activeCount ? activeCount.toLocaleString("ko-KR") : "수만"}</span>건
-        </h1>
-        <form action="/jobs" className="mt-4 flex h-13 items-center rounded-2xl bg-white pr-2 pl-4">
-          <input
-            name="keyword"
-            type="search"
-            enterKeyHint="search"
-            placeholder="원하는 일을 검색해 보세요"
-            aria-label="일자리 검색"
-            className="h-full min-w-0 flex-1 bg-transparent text-body-2 font-medium text-slate-900 outline-none placeholder:text-slate-500"
-          />
-          <button type="submit" aria-label="검색" className="flex size-10 items-center justify-center rounded-xl text-baro-blue">
-            <Search className="size-6" strokeWidth={2.2} />
-          </button>
-        </form>
-      </section>
-
-      {/* 바로가기 6칸 */}
-      <nav aria-label="바로가기" className="mt-3 grid grid-cols-3 gap-y-4 rounded-[22px] bg-white px-2 py-5">
-        {QUICK_MENU.map(({ label, href, icon: Icon }) => (
-          <Link key={href} href={href} className="flex flex-col items-center gap-2 active:scale-95 transition-transform">
-            <span className="flex size-13 items-center justify-center rounded-2xl bg-baro-blue-50 text-baro-blue">
-              <Icon className="size-6.5" strokeWidth={2} />
-            </span>
-            <span className="text-body-3 font-semibold text-slate-800">{label}</span>
-          </Link>
-        ))}
-      </nav>
-
-      {/* 직업진단 권유 */}
-      <section className="mt-3 rounded-[22px] bg-white p-5">
-        <p className="text-body-3 font-bold text-baro-blue">맞춤 추천</p>
-        <h2 className="mt-1 text-title-3 leading-[1.4] font-bold break-keep text-slate-900">
-          직업진단으로
-          <br />
-          나에게 맞는 직업 찾기
-        </h2>
-        <p className="mt-1.5 text-body-3 font-medium text-slate-600">3~5분이면 끝나요. 결과에 맞는 공고도 골라 드려요.</p>
-        <Link
-          href="/assessment"
-          className="mt-4 flex h-13 items-center justify-center rounded-2xl bg-baro-blue text-body-1 font-bold text-white active:bg-baro-blue-600"
-        >
-          진단 시작하기
-        </Link>
-      </section>
-
-      <RowCard href="/resume" icon={FileText} eyebrow="AI 가 다듬어 드려요" title="이력서 만들기 · 첨삭" />
-
-      {/* 마감이 가까운 공고 */}
-      {closingJobs.length > 0 && (
-        <section className="mt-3 rounded-[22px] bg-white px-5 pt-5 pb-2">
-          <p className="text-body-3 font-bold text-baro-blue">마감이 가까운</p>
-          <div className="flex items-end justify-between">
-            <h2 className="mt-0.5 text-title-3 font-bold text-slate-900">오늘의 추천 일자리</h2>
-            <Link href="/jobs?closingSoon=1&sort=deadline" className="mb-0.5 inline-flex items-center text-body-3 font-semibold text-slate-600">
-              더보기
-              <ChevronRight className="size-4" aria-hidden />
-            </Link>
-          </div>
-          <ul className="mt-2 divide-y divide-slate-100">
-            {closingJobs.map((job) => (
-              <li key={job.id}>
-                <JobRow job={job} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <RowCard
-        href="/benefits"
-        icon={Coins}
-        navy
-        eyebrow="신청할 수 있는 지원금"
-        title={supportPrograms.length > 0 ? `중장년 지원사업 ${supportPrograms.length}건` : "나에게 맞는 지원금 찾기"}
-      />
-
+      <div className="px-4.5">
+        <AppPushNudge />
+      </div>
+      {user ? <MemberSections userId={user.id} name={user.name?.trim() || "회원"} /> : <GuestSections />}
+      <SupportSection />
+      <LicenseSection />
+      <ConsultCard />
       {/* 앱에는 웹 푸터가 없어서, 약관 · 회사 정보는 여기서 연다 */}
-      <p className="mt-8 flex justify-center gap-3 text-caption-1 font-medium text-slate-500">
-        <Link href="/terms">이용약관</Link>
-        <span aria-hidden>·</span>
-        <Link href="/privacy" className="font-semibold text-slate-600">
-          개인정보처리방침
-        </Link>
-      </p>
-      <p className="mt-1.5 text-center text-caption-1 text-slate-400">한평생그룹 · 사업자등록번호 227-88-03196</p>
+      <footer className="pt-4 pb-10">
+        <p className="flex justify-center gap-3 text-caption-1 font-medium text-slate-500">
+          <Link href="/terms">이용약관</Link>
+          <span aria-hidden>·</span>
+          <Link href="/privacy" className="font-semibold text-slate-600">
+            개인정보처리방침
+          </Link>
+        </p>
+        <p className="mt-1.5 text-center text-caption-1 text-slate-400">한평생그룹 · 사업자등록번호 227-88-03196</p>
+      </footer>
     </div>
   );
 }
 
-function RowCard({
-  href,
-  icon: Icon,
-  eyebrow,
-  title,
-  navy = false,
-}: {
-  href: string;
-  icon: typeof Coins;
-  eyebrow: string;
-  title: string;
-  navy?: boolean;
-}) {
+/* ───────── 공고 줄 ───────── */
+
+function toRow(job: Job): HomeJobRow {
+  const salary = splitSalary(job);
+  const left = daysLeft(job);
+  const workType = job.workType ? labelWorkType(job.workType) : "";
+  return {
+    id: job.id,
+    title: job.title,
+    company: job.companyName,
+    location: shortLocation(job),
+    typeLabel: salary.typeLabel,
+    amount: salary.amount,
+    deadline: deadlineLabel(left),
+    urgent: left !== null && left >= 0 && left <= 7,
+    tags: [job.isBeginnerFriendly ? "경력 무관" : "", workType && workType !== "-" ? workType : ""].filter(Boolean),
+  };
+}
+
+const rows = (jobs: Job[]) => jobs.slice(0, TAB_SIZE).map(toRow);
+
+/** 공용(지역 없이) 탭 재료: 웹 홈과 같은 10분 기억 */
+async function loadCommonTabs() {
+  const [latest, featured] = await Promise.all([loadHomeJobs(), loadFeaturedTabs()]);
+  const pick = (key: string) => featured.find((t) => t.key === key)?.jobs ?? [];
+  return {
+    latest: latest.items,
+    beginner: pick("beginner"),
+    closing: pick("closing"),
+    care: pick("care"),
+  };
+}
+
+/* ───────── 로그인 전 ───────── */
+
+async function GuestSections() {
+  const common = await loadCommonTabs();
+  const tabs: HomeJobTab[] = [
+    {
+      id: "latest",
+      label: "새 공고",
+      jobs: rows(common.latest),
+      moreHref: "/jobs?sort=latest",
+      moreLabel: "새 공고 더 보기",
+    },
+    {
+      id: "beginner",
+      label: "경력 무관",
+      jobs: rows(common.beginner),
+      moreHref: "/jobs?beginner=1&sort=latest",
+      moreLabel: "경력 무관 공고 더 보기",
+    },
+    {
+      id: "closing",
+      label: "마감 임박",
+      jobs: rows(common.closing),
+      moreHref: "/jobs?closingSoon=1&sort=deadline",
+      moreLabel: "마감 임박 공고 더 보기",
+    },
+    {
+      id: "care",
+      label: "요양보호사",
+      jobs: rows(common.care),
+      moreHref: "/jobs?category=care_worker&sort=latest",
+      moreLabel: "요양보호사 공고 더 보기",
+    },
+  ];
   return (
-    <Link href={href} className="mt-3 flex items-center gap-3.5 rounded-[22px] bg-white p-5 active:bg-slate-50">
-      <span
-        className={cn(
-          "flex size-12 shrink-0 items-center justify-center rounded-2xl",
-          navy ? "bg-baro-navy text-white" : "bg-baro-blue-100 text-baro-blue",
-        )}
-      >
-        <Icon className="size-6" strokeWidth={2} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-body-3 font-medium text-slate-600">{eyebrow}</span>
-        <span className="block truncate text-body-1 font-bold text-slate-900">{title}</span>
-      </span>
-      <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
-    </Link>
+    <>
+      <div className="px-4.5 pt-1 pb-4">
+        <GuestStart />
+      </div>
+      <HomeJobTabs title="조건별로 둘러보기" tabs={tabs} />
+      <div className="px-4.5 pb-4">
+        <JoinCard showPoints={await pointsVisible()} />
+      </div>
+    </>
   );
 }
 
-/** 공고 한 줄: 회사 · 지역 / 제목 / 급여 · 마감. */
-function JobRow({ job }: { job: Job }) {
-  const salary = splitSalary(job);
-  const location = shortLocation(job);
-  const left = daysLeft(job);
-  const urgent = left !== null && left >= 0 && left <= 7;
+/**
+ * 로그인 전 맨 위 카드: 일자리 추천 대신 지원금 찾기 · 직업진단으로 이끈다. 로그인 없이 바로 해 볼 수 있고 결과가 궁금해지는 두 가지.
+ * 큰 단추는 지원금 하나(단추가 둘이면 망설인다), 직업진단은 아래 한 줄.
+ */
+function GuestStart() {
   return (
-    <Link href={`/jobs/${job.id}`} className="block py-4 active:bg-slate-50">
-      <p className="flex min-w-0 items-center gap-1.5 text-body-3 font-medium text-slate-600">
-        <span className="truncate">{job.companyName}</span>
-        {location && <span aria-hidden className="size-0.5 shrink-0 rounded-full bg-slate-400" />}
-        {location && <span className="shrink-0">{location}</span>}
-      </p>
-      <p className="mt-1 line-clamp-1 text-body-1 font-bold text-slate-900">{job.title}</p>
-      <div className="mt-2 flex items-center gap-2">
-        <span
-          className={cn(
-            "rounded-md px-2 py-0.5 text-caption-1 font-bold",
-            urgent ? "bg-[#FFECEC] text-baro-danger" : "bg-baro-blue-50 text-baro-blue-600",
-          )}
-        >
-          {deadlineLabel(left)}
-        </span>
-        <span className="truncate text-body-2 font-semibold text-slate-800">
-          {salary.typeLabel && <span className="mr-1 font-medium text-slate-600">{salary.typeLabel}</span>}
-          {salary.amount}
+    <section className="rounded-card bg-white p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-body-2 font-semibold text-baro-blue-600">처음 오셨나요?</p>
+          <h1 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
+            받을 수 있는 지원금부터
+            <br />
+            찾아보세요
+          </h1>
+          <p className="mt-1.5 text-body-2 break-keep text-slate-700">몇 가지 조건만 고르면 찾아 드려요. 약 2~3분 걸려요.</p>
+        </div>
+        <span className="flex size-18 shrink-0 items-center justify-center rounded-full bg-baro-field [&>svg]:size-11">
+          <ServiceIcon id="support" />
         </span>
       </div>
-    </Link>
+      <Link
+        href="/benefits"
+        className="mt-4 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white active:bg-baro-blue-600"
+      >
+        지원금 찾기
+        <ArrowRight className="size-5" aria-hidden />
+      </Link>
+      <Link href="/assessment" className="mt-4 flex items-center gap-3 border-t border-slate-100 pt-4">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-field [&>svg]:size-7">
+          <ServiceIcon id="assessment" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body-1 font-semibold text-slate-900">나에게 맞는 일이 궁금하다면</span>
+          <span className="block text-body-2 text-slate-600">직업진단 받기 · 약 3~5분</span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
+      </Link>
+    </section>
+  );
+}
+
+/** 가입 혜택 카드: 회원의 다음 할 일 카드와 같은 하늘색 칸 · 둥지 속 알 + 가입하면 생기는 것 + 가입 단추 */
+function JoinCard({ showPoints }: { showPoints: boolean }) {
+  const benefits = [
+    {
+      icon: Briefcase,
+      title: "맞춤 공고",
+      why: "희망 지역 · 직종에 맞는 공고를 골라 드려요",
+    },
+    ...(showPoints
+      ? [
+          {
+            icon: GraduationCap,
+            title: "교육포인트",
+            why: "모은 포인트로 자격증 발급비 · 학점은행제 수강료를 할인받아요",
+          },
+        ]
+      : []),
+    {
+      icon: MessageCircle,
+      title: "카카오톡 알림",
+      why: "내 조건에 맞는 새 공고를 카톡으로 알려 드려요",
+    },
+  ];
+  return (
+    <div className="rounded-card bg-white p-5">
+      <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">가입하면 이렇게 도와 드려요</h2>
+      <div className="relative mt-3 flex min-h-32 items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28">
+        <span className="min-w-0 flex-1">
+          <span className="block text-body-1 font-semibold break-keep text-slate-900">할 일을 마치면 알이 깨어나요</span>
+          <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">
+            직업진단 · 이력서처럼 취업 준비를 할수록 오리가 자라요
+          </span>
+        </span>
+        <CardDuck stage={0} />
+      </div>
+      <ul className="mt-5 space-y-4">
+        {benefits.map(({ icon: Icon, title, why }) => (
+          <li key={title} className="flex items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
+              <Icon className="size-5" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-body-1 font-semibold text-slate-900">{title}</span>
+              <span className="block text-body-2 break-keep text-slate-700">{why}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Link
+        href="/signup"
+        className="mt-6 flex h-13 w-full items-center justify-center rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900 active:bg-slate-50"
+      >
+        회원가입하고 시작하기
+      </Link>
+      <p className="mt-3 text-center text-body-2 text-slate-600">
+        이미 회원이세요?{" "}
+        <Link href="/login" className="font-semibold text-slate-900 underline underline-offset-4">
+          로그인
+        </Link>
+      </p>
+    </div>
+  );
+}
+
+/* ───────── 회원 ───────── */
+
+const STEPS: Record<AppHomeStepId, { label: string; why: string; href: string }> = {
+  profile: {
+    label: "희망 조건 적기",
+    why: "적어 두면 맞는 공고를 골라 드려요",
+    href: "/mypage/profile",
+  },
+  assessment: {
+    label: "직업진단 받기",
+    why: "나에게 맞는 일을 알아봐요",
+    href: "/assessment",
+  },
+  support: {
+    label: "지원금 찾기",
+    why: "받을 수 있는 지원금을 알아봐요",
+    href: "/benefits",
+  },
+  resume: {
+    label: "이력서 쓰기",
+    why: "지원할 때 낼 이력서를 만들어요",
+    href: "/resume",
+  },
+  review: {
+    label: "이력서 첨삭 받기",
+    why: "지원하기 전에 이력서를 한 번 다듬어요",
+    href: "/resume",
+  },
+};
+const ALL_DONE = {
+  label: "취업 준비를 모두 마쳤어요",
+  why: "오리가 다 자랐어요. 이제 맞는 공고에 지원해 보세요",
+  href: "/jobs",
+};
+
+/** 맞춤 추천은 무거워(후보 공고 수백 건 + 요건 비교) 한 요청 안에서 한 번만 계산해 오늘의 추천 · 추천 탭이 같이 쓴다 */
+const getMatched = cache((userId: string) => getJobCuration(userId, "matched"));
+
+/**
+ * 회원 구역. 셋으로 나눠 각자 준비되는 대로 보낸다(Suspense): 다음 할 일 · 출석처럼 가벼운 카드가
+ * 무거운 맞춤 추천을 기다리지 않는다. 기다리는 동안은 같은 크기의 빈 카드가 자리를 잡는다.
+ */
+function MemberSections({ userId, name }: { userId: string; name: string }) {
+  return (
+    <>
+      <section className="space-y-4 px-4.5 pt-1 pb-4">
+        <Suspense fallback={<CardSkeleton className="h-[22rem]" />}>
+          <MemberTodayPick userId={userId} name={name} />
+        </Suspense>
+        <Suspense fallback={<CardSkeleton className="h-[19rem]" />}>
+          <MemberProgress userId={userId} />
+        </Suspense>
+      </section>
+      <Suspense fallback={<CardSkeleton className="mx-4.5 mb-4 h-[30rem]" />}>
+        <MemberJobTabs userId={userId} />
+      </Suspense>
+    </>
+  );
+}
+
+function CardSkeleton({ className }: { className?: string }) {
+  return <div aria-hidden className={cn("animate-pulse rounded-card bg-white", className)} />;
+}
+
+async function MemberTodayPick({ userId, name }: { userId: string; name: string }) {
+  const [matched, profile] = await Promise.all([getMatched(userId), getAppHomeProfile(userId)]);
+  return <TodayPick name={name} result={matched} hasProfile={profileFilled(profile)} />;
+}
+
+async function MemberProgress({ userId }: { userId: string }) {
+  const showPoints = await pointsVisible();
+  const [data, badge, profile] = await Promise.all([
+    loadAppHomeMember(userId, showPoints),
+    showPoints ? getPointsBadge(userId) : Promise.resolve(null),
+    getAppHomeProfile(userId),
+  ]);
+  const doneCount = APP_HOME_STEP_IDS.filter((id) => data.steps[id]).length;
+  const nextId = APP_HOME_STEP_IDS.find((id) => !data.steps[id]);
+  // 희망 조건은 마이페이지와 같이: 처음이면 첫 설정 화면, 적어 둔 게 있으면 고치는 화면
+  const next = nextId
+    ? { ...STEPS[nextId], ...(nextId === "profile" && !profileFilled(profile) ? { href: "/onboarding/profile" } : {}) }
+    : ALL_DONE;
+  const total = APP_HOME_STEP_IDS.length;
+  const attendance = data.attendance;
+
+  return (
+    <>
+      <div className="rounded-card bg-white pt-5 pb-3">
+        <div className="px-5">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">다음 할 일</h2>
+            <p className="text-body-3 text-slate-600">
+              {!nextId ? `${total}단계 모두 했어요` : doneCount ? `${total}단계 중 ${doneCount}단계 했어요` : `모두 ${total}단계`}
+            </p>
+          </div>
+          <ol aria-hidden className="mt-3 flex gap-1">
+            {APP_HOME_STEP_IDS.map((id) => (
+              <li key={id} className={cn("h-1.5 flex-1 rounded-full", data.steps[id] ? "bg-baro-blue" : "bg-slate-200")} />
+            ))}
+          </ol>
+          <Link
+            href={next.href}
+            className="relative mt-3 flex min-h-32 items-start rounded-card bg-[#EEF3FC] p-5 pr-28 active:bg-[#E3EBFA]"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-body-1 font-semibold break-keep text-slate-900">{next.label}</span>
+              <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">{next.why}</span>
+            </span>
+            <CardDuck stage={duckByDone(doneCount)} />
+          </Link>
+        </div>
+        {/* key: 새 잔액을 받으면 새로 그려 화면에서 더해 둔 값을 지운다 */}
+        <ActivityStrip key={badge?.balance ?? -1} activity={data.recentActivity} points={badge ? badge.balance : null} />
+      </div>
+
+      {/* 출석 규칙을 꺼 두었으면(금액 0) 카드를 두지 않는다 */}
+      {attendance && attendance.amount > 0 && (
+        <AttendCard
+          key={`${attendance.checkedToday}-${attendance.streak}`}
+          userId={userId}
+          verified={attendance.verified}
+          checkedToday={attendance.checkedToday}
+          streak={attendance.streak}
+          amount={attendance.amount}
+          firstWeek={attendance.firstWeek}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * 조건별로 둘러보기(회원). 희망 지역이 있으면 그 지역 안 공고만 보인다. 그 지역에 없는 탭은 빼고 전국 공고로 채우지 않는다
+ * (일자리 찾기 "더 보기"도 희망 지역으로 열려, 전국 공고를 보여 주면 더 보기 결과와 달라진다). 지역이 없으면 공용 목록.
+ * 위 오늘의 추천과 겹치지 않게 "내 지역"부터 열고 "추천"은 맨 뒤로, 추천 탭엔 카드에 이미 보인 2건을 뺀다.
+ */
+async function MemberJobTabs({ userId }: { userId: string }) {
+  // 추천 탭은 맞춤 추천이 끝나기를 기다리지 않고 진행 중인 채로 넘긴다(그 탭만 화면에서 기다림). 지역 · 공용 목록은 함께 출발
+  const matchedRows = getMatched(userId)
+    .then((m) => rows(m.items.map((i) => i.job).slice(2)))
+    .catch(() => [] as HomeJobRow[]);
+  const [regional, commonAll] = await Promise.all([getAppHomeProfile(userId).then(loadRegionTabs), loadCommonTabs()]);
+  const common = regional ? null : commonAll;
+  const tabs: HomeJobTab[] = [
+    regional
+      ? { id: "region", label: "내 지역", jobs: rows(regional.latest), moreHref: "/jobs?sort=latest", moreLabel: "내 지역 공고 더 보기" }
+      : { id: "latest", label: "새 공고", jobs: rows(common?.latest ?? []), moreHref: "/jobs?sort=latest", moreLabel: "새 공고 더 보기" },
+    {
+      id: "beginner",
+      label: "경력 무관",
+      jobs: rows(regional ? regional.beginner : (common?.beginner ?? [])),
+      moreHref: "/jobs?beginner=1&sort=latest",
+      moreLabel: "경력 무관 공고 더 보기",
+    },
+    {
+      id: "closing",
+      label: "마감 임박",
+      jobs: rows(regional ? regional.closing : (common?.closing ?? [])),
+      moreHref: "/jobs?closingSoon=1&sort=deadline",
+      moreLabel: "마감 임박 공고 더 보기",
+    },
+    {
+      id: "matched",
+      label: "추천",
+      jobs: matchedRows,
+      moreHref: "/jobs",
+      moreLabel: "맞는 공고 더 보기",
+    },
+  ];
+  return <HomeJobTabs title="조건별로 둘러보기" tabs={tabs} />;
+}
+
+/** 오늘의 추천: 맞춤 공고 2건을 카드 안에 바로 두고, 큰 단추로 전체 추천으로 보낸다. 희망 조건이 없으면 조건 고르기로 */
+function TodayPick({ name, result, hasProfile }: { name: string; result: JobCurationResult; hasProfile: boolean }) {
+  const jobs = result.items.map((i) => i.job);
+  const top = jobs.slice(0, 2);
+  const needsProfile = result.state === "NEEDS_PROFILE";
+  return (
+    <section className="rounded-card bg-white p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-body-2 font-semibold text-baro-blue-600">오늘의 추천</p>
+          <h1 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
+            {jobs.length > 0 ? (
+              <>
+                {name}님께 맞는
+                <br />
+                공고 {jobs.length}건을 골랐어요
+              </>
+            ) : needsProfile ? (
+              <>
+                희망 지역 · 직종을 적으면
+                <br />
+                맞는 공고를 골라 드려요
+              </>
+            ) : (
+              <>
+                {name}님께 맞는 새 공고를
+                <br />
+                기다리고 있어요
+              </>
+            )}
+          </h1>
+        </div>
+        <Image
+          src="/app-home/ic3d-briefcase.png"
+          alt=""
+          width={256}
+          height={256}
+          priority
+          aria-hidden
+          className="pointer-events-none size-18 shrink-0"
+        />
+      </div>
+      {top.length > 0 && (
+        <ul className="mt-4 divide-y divide-slate-100 border-y border-slate-100">
+          {top.map((job) => {
+            const salary = splitSalary(job);
+            const location = shortLocation(job);
+            return (
+              <li key={job.id}>
+                <Link href={`/jobs/${job.id}`} className="flex items-center gap-3 py-3.5 active:bg-slate-50">
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</span>
+                    <span className="mt-0.5 block truncate text-body-2 text-slate-600">
+                      {location && `${location} · `}
+                      {salary.typeLabel && `${salary.typeLabel} `}
+                      <span className="font-semibold text-slate-900">{salary.amount}</span>
+                    </span>
+                  </span>
+                  <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <Link
+        href={needsProfile ? (hasProfile ? "/mypage/profile" : "/onboarding/profile") : "/jobs"}
+        className="mt-4 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white active:bg-baro-blue-600"
+      >
+        {jobs.length > 0 ? `추천 공고 ${jobs.length}건 모두 보기` : needsProfile ? "희망 지역 · 직종 고르기" : "일자리 둘러보기"}
+        <ArrowRight className="size-5" aria-hidden />
+      </Link>
+    </section>
+  );
+}
+
+/* ───────── 공통 아래 구역 ───────── */
+
+/**
+ * 지원금 카드(웹 홈 home-draft3/support-bento 를 옮김): 맨 앞 국민내일배움카드는 옅은 파랑 바탕에 배움카드 그림,
+ * 나머지는 흰 카드에 기관 로고 · 제목 · 금액. 금액은 핵심(숫자 · 전액 · 무료)만 파랑.
+ */
+const LEAD_SUPPORT = "support-002";
+
+function SupportSection() {
+  const lead = SUPPORT_HIGHLIGHTS.find((s) => s.id === LEAD_SUPPORT) ?? SUPPORT_HIGHLIGHTS[0];
+  const rest = SUPPORT_HIGHLIGHTS.filter((s) => s.id !== lead.id).slice(0, 3);
+  return (
+    <section className="mx-4.5 mb-4 overflow-hidden rounded-card bg-white pt-4 pb-5">
+      <div className="flex items-center justify-between px-5">
+        <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">신청할 수 있는 지원금</h2>
+        <Link href="/benefits" className="flex h-11 items-center gap-0.5 text-body-2 font-medium text-slate-700">
+          더 보기
+          <ChevronRight className="size-4" aria-hidden />
+        </Link>
+      </div>
+      <ul className="scrollbar-hidden mt-2 flex gap-3 overflow-x-auto px-5">
+        <li className="w-72 shrink-0">
+          <Link href="/benefits" className="relative flex h-full min-h-44 flex-col overflow-hidden rounded-card bg-baro-blue-50 p-5">
+            <LearningCardIllustration className="pointer-events-none absolute -right-9 -bottom-5 w-44" />
+            <OrgMark org={lead.org} />
+            <span className="relative mt-3 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{lead.title}</span>
+            <span className="relative mt-auto pt-3 text-title-2 font-bold tracking-[-0.02em] text-baro-blue">{lead.amount}</span>
+          </Link>
+        </li>
+        {rest.map((s) => (
+          <li key={s.id} className="w-60 shrink-0">
+            <Link href="/benefits" className="flex h-full flex-col rounded-card border border-slate-200 p-5">
+              <OrgMark org={s.org} />
+              <span className="mt-3 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{s.title}</span>
+              <span className="mt-auto pt-3 text-title-3 font-semibold text-slate-900">
+                <AmountText amount={s.amount} />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** 기관 로고(중앙부처만 있다). 없으면 기관 이름 글자로 */
+function OrgMark({ org }: { org: string }) {
+  const logo = resolveOrganizationLogo(org);
+  return logo ? (
+    <Image src={logo} alt={org} width={96} height={24} className="relative h-6 w-auto self-start" />
+  ) : (
+    <span className="relative text-body-3 font-semibold text-slate-700">{org}</span>
+  );
+}
+
+/* 금액 글에서 핵심만 파랗게(웹 support-bento 와 같은 규칙): "최대 195만원" → 195만원, "교육비 전액" → 전액 */
+const KEY_PART = /(\d[\d,]*만원|전액|무료)/;
+
+function AmountText({ amount }: { amount: string }) {
+  const [before, key, after] = amount.split(KEY_PART);
+  if (key === undefined) return amount;
+  return (
+    <>
+      {before}
+      <span className="text-baro-blue">{key}</span>
+      {after}
+    </>
+  );
+}
+
+function LicenseSection() {
+  return (
+    <section className="mx-4.5 mb-4 rounded-card bg-white p-5">
+      <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">가진 자격증으로 찾기</h2>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {LICENSES.map((l) => (
+          <li key={l}>
+            <Link
+              href={`/jobs?keyword=${encodeURIComponent(l)}`}
+              className="flex h-11 items-center rounded-full border border-slate-300 px-4 text-body-2 font-medium text-slate-800 active:bg-slate-50"
+            >
+              {l}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ConsultCard() {
+  return (
+    <div className="px-4.5">
+      <Link href="/consulting" className="flex items-center gap-4 rounded-card bg-white p-5 active:bg-slate-50">
+        <span className="[&>svg]:size-11">
+          <ServiceIcon id="consulting" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body-3 font-semibold text-baro-blue-600">무료 1:1 취업 상담</span>
+          <span className="mt-0.5 block text-body-1 font-semibold break-keep text-slate-900">
+            혼자 찾기 어렵다면 상담사가 같이 찾아 드려요
+          </span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-slate-600" aria-hidden />
+      </Link>
+    </div>
   );
 }

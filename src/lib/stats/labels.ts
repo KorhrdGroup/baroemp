@@ -3,6 +3,9 @@
  * DB 값은 바꾸지 않고 보여 줄 때만 한글로 바꾼다(원본 보존).
  */
 
+// 상대 경로: node:test 로 이 파일을 직접 돌릴 때도 불러올 수 있게.
+import { POINT_NAME } from "../points/labels";
+
 /** 광고 링크 꼬리표(utm_source) → 이름. 규칙은 설계 문서 5-4 참고. */
 export const CHANNEL_LABELS: Record<string, string> = {
   instagram: "인스타그램",
@@ -88,7 +91,7 @@ const SCREEN_LABELS: Record<string, string> = {
   "/consulting": "취업 상담",
   "/mypage": "마이페이지",
   "/mypage/account": "계정",
-  "/mypage/points": "교육포인트",
+  "/mypage/points": POINT_NAME,
 };
 
 export function screenLabel(path: string): string {

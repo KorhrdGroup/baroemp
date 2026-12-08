@@ -1,4 +1,6 @@
 import { PushSendForm, type PushDeviceStats } from "@/features/admin/push-send-form";
+import { PushFunnelTable } from "@/features/admin/push-funnel-table";
+import { getPushFunnel } from "@/services/push-funnel.service";
 import { isPushConfigured } from "@/lib/push/fcm";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { assertAdminPage } from "@/lib/auth/admin-page-guard";
@@ -30,7 +32,7 @@ const DATE = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "
 
 export default async function AdminPushPage() {
   const me = await assertAdminPage("/admin/push");
-  const stats = await countDevices(me.id);
+  const [stats, funnel] = await Promise.all([countDevices(me.id), getPushFunnel()]);
   const configured = isPushConfigured();
 
   return (
@@ -63,6 +65,8 @@ export default async function AdminPushPage() {
       </header>
 
       <PushSendForm configured={configured} stats={stats} dateLabel={DATE.format(new Date())} />
+
+      <PushFunnelTable funnel={funnel} />
     </div>
   );
 }

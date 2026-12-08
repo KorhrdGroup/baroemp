@@ -22,6 +22,10 @@
     {
       "path": "/api/cron/refresh-stats",
       "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/cron/geocode-jobs",
+      "schedule": "0 22 * * *"
     }
   ]
 }

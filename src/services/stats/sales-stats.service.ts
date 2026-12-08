@@ -93,7 +93,10 @@ export async function getSalesStats(days: number): Promise<SalesStats> {
     opportunities = fail(leads.error);
   } else {
     // 공고 표를 못 읽었으면 "준비 중"(아직 안 셈)이 아니라 "확인 불가"로 보인다.
-    const table = buildOpportunities(leads.rows, demand.ok ? demand.data.rows : null, demand.ok ? undefined : "확인 불가");
+    // 연락 가능한 회원만 센다(이사님 요청 3번): 마케팅 동의 또는 직접 상담 신청.
+    // 영업 리드 화면의 "연락 가능 N명" · 엑셀 "영업 리드" 시트와 같은 기준.
+    const contactable = leads.rows.filter((r) => r.marketingConsent || r.openConsultation);
+    const table = buildOpportunities(contactable, demand.ok ? demand.data.rows : null, demand.ok ? undefined : "확인 불가");
     opportunities = ok(table);
     const top = table.rows[0];
     if (top && Number(top.targets) > 0) {

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ClipboardList, Coins } from "lucide-react";
+import { POINT_NAME } from "@/lib/points/labels";
 import {
   QuestionRenderer,
   createEmptyAnswerValue,
@@ -271,7 +272,7 @@ export function AiAssessmentFlow({ setup }: { setup: AiAssessmentSetup }) {
       {phase === "fixed" && index === 0 && setup.assessmentPoints > 0 && (
         <p className="mt-5 flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-body-3 font-medium text-amber-800">
           <Coins className="size-5 shrink-0 text-amber-500" aria-hidden />
-          끝까지 하면 교육포인트 {setup.assessmentPoints.toLocaleString("ko-KR")}P를 드려요.
+          끝까지 하면 {POINT_NAME} {setup.assessmentPoints.toLocaleString("ko-KR")}P를 드려요.
         </p>
       )}
 

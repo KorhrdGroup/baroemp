@@ -43,6 +43,19 @@ function isSafeInternalPath(value: string): boolean {
   }
 }
 
+/**
+ * 로그인(가입) 뒤 따로 갈 곳이 없을 때 가는 곳. 앱은 홈(다음 할 일 · 오늘의 추천이 다 모여 있다), 웹은 마이페이지.
+ * 앱인지는 웹뷰 User-Agent 끝의 "BaroJobApp" 표시로 본다(lib/app-shell/is-app.ts 와 같은 기준).
+ */
+export function loginLandingPath(userAgent: string | null | undefined): string {
+  return userAgent?.includes("BaroJobApp") ? "/" : "/mypage";
+}
+
+/** 이번에 처음 가입한 소셜 회원: 온보딩을 한 번 권하고, 끝나면 로그인 뒤 가는 곳으로 */
+export function newMemberLandingPath(userAgent: string | null | undefined): string {
+  return `/onboarding/profile?welcome=1&consent=1&next=${loginLandingPath(userAgent)}`;
+}
+
 export const PROTECTED_ROUTE_PREFIXES = [
   "/assessment",
   "/jobs",
@@ -63,8 +76,9 @@ export const AUTH_ROUTE_PATHS = ["/login", "/signup", "/find-id", "/find-passwor
  *
  * /jobs 는 목록 첫 화면까지 열어 둔다 - 어떤 공고가 있는지 못 보면 가입할 이유도 생기지 않는다.
  * 공고 상세(/jobs/{id})와 두 번째 쪽부터는 페이지에서 다시 로그인을 요구한다.
+ * 일자리 지도(/jobs/map)도 목록 첫 화면처럼 둘러보는 곳이라 열어 둔다(지도에서 공고를 열면 상세가 로그인을 요구한다).
  */
-const PUBLIC_LANDING_PATHS: readonly string[] = ["/assessment", "/benefits", "/jobs"];
+const PUBLIC_LANDING_PATHS: readonly string[] = ["/assessment", "/benefits", "/jobs", "/jobs/map"];
 
 export function isProtectedPath(pathname: string): boolean {
   if (PUBLIC_LANDING_PATHS.includes(pathname)) return false;

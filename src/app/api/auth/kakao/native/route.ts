@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { loginLandingPath, newMemberLandingPath } from "@/lib/auth/redirect";
 import { resolveKakaoNativeProfile, signInWithSocialProfile } from "@/lib/auth/social-oauth";
 
 /**
@@ -41,7 +42,8 @@ export async function POST(request: NextRequest) {
   const result = await signInWithSocialProfile(profile);
   if (!result) return NextResponse.json({ ok: false, reason: "signin" }, { status: 500 });
 
-  // 웹 콜백과 같다: 로그인 성공은 마이페이지, 이번에 새로 가입했으면 온보딩을 한 번 권한다.
-  const redirect = result.isNewUser ? "/onboarding/profile?welcome=1&consent=1&next=/mypage" : "/mypage";
+  // 웹 콜백과 같다: 로그인 성공은 앱 홈(웹은 마이페이지), 이번에 새로 가입했으면 온보딩을 한 번 권한다.
+  const ua = request.headers.get("user-agent");
+  const redirect = result.isNewUser ? newMemberLandingPath(ua) : loginLandingPath(ua);
   return NextResponse.json({ ok: true, redirect });
 }

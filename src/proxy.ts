@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { captureAcquisitionTouch } from "@/lib/acquisition/acquisition-cookies";
-import { buildLoginRedirectUrl, isAdminPath, isAuthPath, isProtectedPath, sanitizeNextPath } from "@/lib/auth/redirect";
+import { buildLoginRedirectUrl, isAdminPath, isAuthPath, isProtectedPath, loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { getSupabaseAnonKey, getSupabaseUrl, hasPublicSupabaseConfig } from "@/lib/supabase/env";
 
 /**
@@ -73,7 +73,7 @@ export async function proxy(request: NextRequest) {
 
   if (isAuthPath(pathname) && user) {
     // 화면 쪽과 같은 검사를 쓴다. "/\\evil.com" · "/%09/evil.com" 처럼 브라우저가 바깥 주소로 읽는 값을 막는다.
-    const target = sanitizeNextPath(request.nextUrl.searchParams.get("next"), "/mypage");
+    const target = sanitizeNextPath(request.nextUrl.searchParams.get("next"), loginLandingPath(request.headers.get("user-agent")));
     return NextResponse.redirect(new URL(target, request.url));
   }
 
@@ -99,6 +99,7 @@ function legacySupportRedirect(request: NextRequest) {
 export const config = {
   matcher: [
     // api/track(화면 · 누름 기록)은 세션을 갱신하지 않게 뺀다 — 기록 요청 때문에 로그아웃 직후 쿠키가 되살아나지 않게.
-    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|api/track|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    // api/jobs/map(일자리 지도, 로그인 불필요)은 공용 캐시(s-maxage)에 담기므로 세션 쿠키가 응답에 붙지 않게 뺀다.
+    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|api/track|api/jobs/map|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };
