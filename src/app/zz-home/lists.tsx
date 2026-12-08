@@ -625,7 +625,10 @@ export function ListB(props: ListProps) {
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 {/* 고르지 않은 조건도 "모든 ○○"로 적어, 무슨 조건으로 찾았는지 한눈에(12/7) */}
-                <p className="text-body-3 font-semibold break-keep text-baro-blue-600">
+                {/* 조건 사이 "·"는 각 조건 앞(왼쪽 여백)에 그리고, 줄을 바꾸면 줄 첫 조건의 "·"는 왼쪽 밖으로 밀려 잘리게 한다.
+                    "영통구 · 모든 직종 · / 모든 시간"처럼 줄 끝에 "·"가 매달리지 않게(12/8 큰 글씨) */}
+                <p className="overflow-hidden text-body-3 font-semibold break-keep text-baro-blue-600">
+                  <span className="-ml-3 flex flex-wrap">
                   {[
                     f.d === "all" ? `${city} 전체` : f.d,
                     f.c !== "all" ? categoryLabel(f.c) : "모든 직종",
@@ -634,15 +637,13 @@ export function ListB(props: ListProps) {
                     f.p && "공공 일자리",
                   ]
                     .filter(Boolean)
-                    .map((t, i, all) => (
+                    .map((t) => (
                       // 조건 하나는 한 줄에(큰 글자에서 "모든 / 시간"처럼 끊기지 않게, 12/8)
-                      <span key={String(t)}>
-                        <span className="whitespace-nowrap">
-                          {t}
-                          {i < all.length - 1 && " ·"}
-                        </span>{" "}
+                      <span key={String(t)} className="relative pl-3 whitespace-nowrap before:absolute before:left-0 before:w-3 before:text-center before:content-['·']">
+                        {t}
                       </span>
                     ))}
+                  </span>
                 </p>
                 <h2 className="mt-1 text-title-3 leading-[1.35] font-bold tracking-[-0.02em] text-slate-900" aria-live="polite">
                   {rows.length ? (
