@@ -16,6 +16,7 @@ import { TabBar } from "./parts";
 import { CHECK_IN, EARN_LOG, read, subscribe, toggleSave, useAppliedIds, useCheckedIn, useEarned, useSavedIds, useStepsDone, useViewedIds, write } from "./toast";
 import { FINAL_EXTRA_POINTS } from "./variant-a";
 import { PointsUse, RequestCard, usePointRequests, useSpent } from "./points-use";
+import { ModeBand } from "./boss";
 
 /*
   확정안 마이 탭(12/7). 웹사이트 마이페이지(/mypage)를 앱 모양으로 옮겼다. 회원만(로그인 전엔 탭이 로그인 시트).
@@ -45,7 +46,7 @@ const ACCOUNT_KEY = "zz-account";
 type Account = { name: string; phone: string };
 const ACCOUNT_DEFAULT: Account = { name: "김영희", phone: "010-0000-0000" };
 const EMAIL = "younghee@example.com";
-function useAccount(): Account {
+export function useAccount(): Account {
   const raw = useSyncExternalStore(subscribe, () => read(ACCOUNT_KEY), () => null);
   return useMemo(() => (raw ? JSON.parse(raw) : ACCOUNT_DEFAULT), [raw]);
 }
@@ -151,7 +152,7 @@ function TextScaleRow() {
   );
 }
 
-function Switch({ on }: { on: boolean }) {
+export function Switch({ on }: { on: boolean }) {
   return (
     <span aria-hidden className={cn("relative inline-flex h-7 w-12 shrink-0 rounded-full transition-colors", on ? "bg-baro-blue" : "bg-slate-300")}>
       <span className={cn("absolute top-0.5 size-6 rounded-full bg-white shadow transition-transform", on ? "translate-x-5.5" : "translate-x-0.5")} />
@@ -239,7 +240,10 @@ export function MyHome() {
         </div>
       </header>
 
-      <div className="space-y-4 px-5 pb-6">
+      {/* 고워크처럼 맨 위 진한 띠: 켜면 사장님 모드(아래 탭이 사장님용으로) */}
+      <ModeBand to="boss" />
+
+      <div className="space-y-4 px-5 pt-4 pb-6">
         {/* 인사 · 희망 조건 */}
         <section className="rounded-card bg-white p-5">
           <div className="flex items-center gap-4">

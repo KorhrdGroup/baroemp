@@ -138,7 +138,7 @@ function Header({ title }: { title: string }) {
 export function SupportHome({ isNew }: { isNew: boolean }) {
   const [quiz, setQuiz] = useState(false);
   return (
-    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field zz-tight">
       <Header title="지원금" />
       {isNew ? <SupportIntro /> : <SupportResult onRestart={() => setQuiz(true)} />}
       <TabBar v="final" isNew={isNew} current="지원금" />
