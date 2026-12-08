@@ -30,7 +30,7 @@ const QUICK_MENU = [
   { label: "직업진단", href: "/assessment", icon: SearchCheck },
   { label: "이력서 첨삭", href: "/resume", icon: FileEdit },
   { label: "자기소개서", href: "/cover-letter", icon: Mail },
-  { label: "지원금 찾기", href: "/support", icon: Coins },
+  { label: "지원금 찾기", href: "/benefits", icon: Coins },
   { label: "취업 상담", href: "/consulting", icon: Headset },
 ];
 
@@ -127,7 +127,7 @@ export async function AppHome() {
       )}
 
       <RowCard
-        href="/support"
+        href="/benefits"
         icon={Coins}
         navy
         eyebrow="신청할 수 있는 지원금"

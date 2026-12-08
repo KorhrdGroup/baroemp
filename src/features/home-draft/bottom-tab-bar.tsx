@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { label: "홈", href: "/", icon: Home },
   { label: "일자리", href: "/jobs", icon: Briefcase },
-  { label: "지원금", href: "/support", icon: Coins },
+  { label: "지원금", href: "/benefits", icon: Coins },
   { label: "이력서", href: "/resume", icon: FileEdit },
   { label: "마이", href: "/mypage", icon: User },
 ];

@@ -12,7 +12,7 @@ import { BottomTabBar } from "@/features/home-draft/bottom-tab-bar";
 */
 const HIDDEN_PATTERNS = [
   /^\/jobs\/[^/]+$/, // 공고 상세
-  /^\/support\/(?!result\/)[^/]+$/, // 지원제도 상세
+  /^\/benefits\/(?!result\/)[^/]+$/, // 지원제도 상세
   /^\/assessment\/.+/, // 진단 문항 · 결과
   /\/edit$/, // 이력서 · 자기소개서 편집기
   /^\/onboarding\//,

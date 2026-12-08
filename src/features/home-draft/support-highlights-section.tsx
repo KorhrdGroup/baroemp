@@ -54,7 +54,7 @@ export function SupportHighlightsSection() {
       <div className="flex items-end justify-between gap-3">
         <h2 className="text-title-3 font-bold tracking-tight text-slate-900 sm:text-title-1">지금 신청할 수 있는 지원금</h2>
         <Link
-          href="/support"
+          href="/benefits"
           className="inline-flex shrink-0 items-center gap-0.5 text-body-2 font-semibold text-slate-700"
         >
           더보기

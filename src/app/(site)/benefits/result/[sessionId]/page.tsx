@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 export default async function SupportResultPage({ params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params;
   // 목록과 같은 이유로 로그인 필요. 로그인 후 이 화면으로 그대로 돌아온다.
-  const user = await requireUser(`/support/result/${sessionId}`);
+  const user = await requireUser(`/benefits/result/${sessionId}`);
   // 남의 진단 결과는 없는 화면으로 보인다(있는지조차 알리지 않는다).
   const session = await getSupportAssessmentSessionRepository().findById(sessionId);
   if (!session || !(await isSessionOwner(session))) notFound();
@@ -102,7 +102,7 @@ export default async function SupportResultPage({ params }: { params: Promise<{ 
           description="조건을 다시 입력하거나 잠시 후 다시 시도해주세요."
           action={
             <Button className="h-12 rounded-xl bg-atomic-blue-600 px-6 text-body-2 font-semibold text-white" asChild>
-              <Link href="/support">다시 진단하기</Link>
+              <Link href="/benefits">다시 진단하기</Link>
             </Button>
           }
         />

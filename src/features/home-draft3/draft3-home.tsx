@@ -68,7 +68,7 @@ export async function Draft3Home() {
       <Reveal className="group">
         {/* 카드 + 목록 구역. group: 오른쪽 목록 줄이 하나씩 따로 떠오르게 */}
         <section className="mx-auto mt-20 max-w-7xl px-4.5 sm:mt-28 lg:px-8">
-          <Draft3Heading eyebrow="지원제도" moreHref="/support">
+          <Draft3Heading eyebrow="지원제도" moreHref="/benefits">
             신청할 수 있는 지원금
           </Draft3Heading>
           <SupportBento />

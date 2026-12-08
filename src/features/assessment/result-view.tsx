@@ -161,7 +161,7 @@ export function ResultView({
                 href={
                   content.externalUrl ??
                   (content.type === "SUPPORT_PROGRAM"
-                    ? "/support"
+                    ? "/benefits"
                     : content.type === "CONSULTING"
                       ? "/consulting"
                       : "/resume")

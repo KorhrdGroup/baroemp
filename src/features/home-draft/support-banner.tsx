@@ -11,7 +11,7 @@ export function SupportBanner() {
   return (
     <div className="@container h-full">
     <Link
-      href="/support"
+      href="/benefits"
       className="relative flex h-full items-center justify-between gap-4 overflow-hidden rounded-2xl bg-gradient-to-r from-[#E4EEFF] via-[#EEF4FF] to-[#F6F9FF] px-5 py-6 @2xl:px-10 @2xl:py-7"
     >
       <Waves />

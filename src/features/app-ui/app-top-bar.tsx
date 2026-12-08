@@ -13,11 +13,11 @@ import { Logo } from "@/components/layout/logo";
   모바일웹에는 그리지 않는다(레이아웃이 앱 요청일 때만 넣는다).
   고정(sticky)하지 않는다 — 편집기 · 진단처럼 화면 안에 자기 고정 줄이 있는 곳과 겹치지 않게(웹 머리글도 휴대폰에서는 고정이 아니다).
 */
-const TAB_ROOTS = new Set(["/jobs", "/support", "/resume", "/mypage"]);
+const TAB_ROOTS = new Set(["/jobs", "/benefits", "/resume", "/mypage"]);
 
 const TITLES: [RegExp, string][] = [
   [/^\/jobs\//, "공고 상세"],
-  [/^\/support\//, "지원금"],
+  [/^\/benefits\//, "지원금"],
   [/^\/resume\//, "이력서"],
   [/^\/cover-letter/, "자기소개서"],
   [/^\/assessment/, "직업진단"],

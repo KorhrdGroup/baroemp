@@ -9,7 +9,7 @@ import { getSupabaseAnonKey, getSupabaseUrl, hasPublicSupabaseConfig } from "@/l
  *
  * 이 파일은 "낙관적(optimistic) 검사"만 수행한다:
  * - Supabase 세션 쿠키를 갱신하고 로그인 여부를 본다 (auth.getClaims(), 현지 JWT 검증).
- * - 로그인 필요 Route(/assessment, /jobs, /support, /mypage)에 비로그인 접근 시 /login?next=로 리다이렉트.
+ * - 로그인 필요 Route(/assessment, /jobs, /benefits, /mypage)에 비로그인 접근 시 /login?next=로 리다이렉트.
  * - 관리자 Route(/admin/**)는 "로그인 여부"까지만 여기서 걸러내고, 실제 role 검사는
  *   각 페이지의 Server Component(requireAdmin())에서 DB를 조회해 수행한다
  *   (Next.js 공식 가이드: Proxy에서 DB 조회를 하지 않는다).
@@ -20,6 +20,9 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const pathname = request.nextUrl.pathname;
+
+  const legacy = legacySupportRedirect(request);
+  if (legacy) return legacy;
 
   if (!hasPublicSupabaseConfig()) {
     // Supabase 환경변수가 없는 개발 초기 상태 - Auth 검사를 건너뛴다 (Mock Mode 호환).
@@ -76,6 +79,20 @@ export async function proxy(request: NextRequest) {
 
   captureAcquisitionTouch(request, response);
   return response;
+}
+
+/**
+ * 2026-12-08 지원금 화면을 /support 에서 /benefits 로 옮겼다(/support 는 고객센터 자리).
+ * 카카오 알림 · 앱 푸시 · 즐겨찾기에 남은 옛 주소를 같은 화면의 새 주소로 넘긴다(검색어 · UTM 그대로).
+ * - 상세 · 결과(/support/…): 영구(308).
+ * - /support 첫 화면: 고객센터가 생기면 그 화면이 되므로 임시(307). 고객센터를 만들 때 이 부분을 지운다.
+ */
+function legacySupportRedirect(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  if (pathname !== "/support" && !pathname.startsWith("/support/")) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = `/benefits${pathname.slice("/support".length)}`;
+  return NextResponse.redirect(url, pathname === "/support" ? 307 : 308);
 }
 
 export const config = {

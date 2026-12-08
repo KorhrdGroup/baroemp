@@ -11,7 +11,7 @@ async function main() {
     password: "TestPass123",
     options: {
       data: { name: "브라우저테스트", phone: undefined, marketing_consent: false, privacy_consent_at: new Date().toISOString() },
-      emailRedirectTo: "http://localhost:3000/auth/confirm?next=%2Fsupport",
+      emailRedirectTo: "http://localhost:3000/auth/confirm?next=%2Fbenefits",
     },
   });
 

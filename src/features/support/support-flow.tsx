@@ -597,7 +597,7 @@ function SupportIntro({
           </Button>
           {latestResultSessionId && (
             <Link
-              href={`/support/result/${latestResultSessionId}`}
+              href={`/benefits/result/${latestResultSessionId}`}
               className="flex h-14 items-center justify-center rounded-xl border border-slate-300 bg-white px-6 text-body-2 font-semibold text-slate-800"
             >
               지난 결과 보기
@@ -728,7 +728,7 @@ export function SupportFlow({
     if (!isLoggedIn) {
       // 로그인 후에는 소개 화면으로 되돌린다. start=1 을 실어 보내면 로그인만
       // 끝냈을 뿐인데 곧바로 문항이 떠서 무엇을 시작한 건지 확인할 틈이 없다.
-      router.push(`/login?next=${encodeURIComponent("/support")}`);
+      router.push(`/login?next=${encodeURIComponent("/benefits")}`);
       return;
     }
     setLoadingPrefill(true);
@@ -848,7 +848,7 @@ export function SupportFlow({
         submitSupportAssessmentAction({ sessionId, anonymousId: anonymousId || undefined, answers }),
         new Promise((resolve) => setTimeout(resolve, ANALYZING_MS)),
       ]);
-      router.push(`/support/result/${result.sessionId}`);
+      router.push(`/benefits/result/${result.sessionId}`);
     } catch {
       setAnalyzing(false);
       setError("결과를 계산하는 중 문제가 발생했어요. 다시 시도해주세요.");

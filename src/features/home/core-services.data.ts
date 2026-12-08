@@ -33,7 +33,7 @@ export const coreServices: CoreServiceItem[] = [
     id: "support",
     title: "지원금 찾기",
     description: "받을 수 있는 취업·훈련 지원",
-    href: "/support",
+    href: "/benefits",
     icon: Coins,
   },
   {

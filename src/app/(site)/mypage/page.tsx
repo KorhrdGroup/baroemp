@@ -314,7 +314,7 @@ export default async function MyPage() {
       step: 3,
       title: "받을 수 있는 지원금 찾기",
       done: Boolean(supportData.latestSessionId),
-      href: "/support?start=1",
+      href: "/benefits?start=1",
       actionLabel: "지원금 찾기 시작하기",
       todoMessage: "몇 가지 조건만 고르면 받을 수 있는 지원금을 찾아드려요. 약 2~3분 걸려요.",
     },
@@ -456,7 +456,7 @@ export default async function MyPage() {
             />
             <MenuRow
               step={3}
-              href={supportData.latestSessionId ? `/support/result/${supportData.latestSessionId}` : "/support?start=1"}
+              href={supportData.latestSessionId ? `/benefits/result/${supportData.latestSessionId}` : "/benefits?start=1"}
               icon={Gift}
               title="지원금 찾기"
               /* 찜한 지원금도 4단계 일자리처럼 결과 줄에 함께 센다 - 찜해 둔 것이 마이페이지 어디에도 안 보였다. */

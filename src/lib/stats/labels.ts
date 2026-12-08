@@ -72,6 +72,10 @@ const SCREEN_LABELS: Record<string, string> = {
   "/assessment/:id": "진단 문항",
   "/assessment/ai": "AI 직업진단",
   "/assessment/result/:id": "진단 결과",
+  "/benefits": "지원금찾기",
+  "/benefits/result": "지원금 결과",
+  "/benefits/:id": "지원금 상세",
+  // 2026-12-08 지원금이 /benefits 로 옮기기 전에 찍힌 주소. /support 는 고객센터 자리라, 고객센터가 생기면 이 셋을 고친다
   "/support": "지원금찾기",
   "/support/result": "지원금 결과",
   "/support/:id": "지원금 상세",

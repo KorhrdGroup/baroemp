@@ -19,7 +19,7 @@ const SERVICES = [
   { id: "assessment", label: "직업진단", href: "/assessment" },
   { id: "resume", label: "이력서 첨삭", href: "/resume" },
   { id: "coverLetter", label: "자기소개서", href: "/cover-letter" },
-  { id: "support", label: "지원금 찾기", href: "/support" },
+  { id: "support", label: "지원금 찾기", href: "/benefits" },
   { id: "consulting", label: "취업 상담", href: "/consulting" },
 ];
 
@@ -133,7 +133,7 @@ export function Draft3NewsList({ programs }: { programs: SupportProgram[] }) {
     <div>
       <div className="flex items-center justify-between border-b border-slate-300 pb-3">
         <h3 className="text-body-1 font-semibold text-slate-900">중장년 지원사업</h3>
-        <Link href="/support" className="inline-flex items-center gap-0.5 text-body-3 font-semibold text-slate-700">
+        <Link href="/benefits" className="inline-flex items-center gap-0.5 text-body-3 font-semibold text-slate-700">
           전체
           <ChevronRight className="size-4" aria-hidden />
         </Link>
@@ -147,7 +147,7 @@ export function Draft3NewsList({ programs }: { programs: SupportProgram[] }) {
               className="py-4 transition-[opacity,translate] duration-500 ease-out group-data-[reveal=hidden]:translate-y-6 group-data-[reveal=hidden]:opacity-0"
               style={{ transitionDelay: `${150 + i * 90}ms` }}
             >
-              <Link href={`/support/${p.id}`} className="line-clamp-1 text-body-2 font-semibold text-slate-800">
+              <Link href={`/benefits/${p.id}`} className="line-clamp-1 text-body-2 font-semibold text-slate-800">
                 {p.title}
               </Link>
               <p className="mt-1 flex items-center gap-1.5 text-body-3 font-medium text-slate-600">

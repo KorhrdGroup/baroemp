@@ -80,7 +80,7 @@ const SERVICES = [
   { id: "assessment", label: "직업진단", href: "/assessment" },
   { id: "resume", label: "이력서 첨삭", href: "/resume" },
   { id: "coverLetter", label: "자기소개서", href: "/cover-letter" },
-  { id: "support", label: "지원금 찾기", href: "/support" },
+  { id: "support", label: "지원금 찾기", href: "/benefits" },
   { id: "consulting", label: "취업 상담", href: "/consulting" },
 ];
 

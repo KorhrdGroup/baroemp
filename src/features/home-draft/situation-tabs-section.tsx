@@ -41,7 +41,7 @@ const TABS: { id: string; label: string; emoji: string; cards: ServiceCard[] }[]
       },
       {
         title: "직업훈련 지원금",
-        href: "/support",
+        href: "/benefits",
         icon: "support",
       },
       CONSULTING,
@@ -64,7 +64,7 @@ const TABS: { id: string; label: string; emoji: string; cards: ServiceCard[] }[]
       },
       {
         title: "받을 수 있는 지원금",
-        href: "/support",
+        href: "/benefits",
         icon: "support",
       },
       CONSULTING,
