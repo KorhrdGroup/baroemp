@@ -14,9 +14,23 @@ const FIT_DUCK = [164, 164, 155, 130, 110];
 /** 칸 바닥에서 이만큼 위를 땅으로 두고 옅은 그림자 위에 세운다 */
 const CARD_GROUND = 18;
 
-const img = (src: string, cls?: string) => (
-  <Image src={src} alt="" width={384} height={384} className={cn("absolute inset-0 size-full", cls)} />
+const img = (src: string, cls?: string, priority = false) => (
+  <Image src={src} alt="" width={384} height={384} priority={priority} className={cn("absolute inset-0 size-full", cls)} />
 );
+
+/** 단계 그림(알은 세 겹). 둘러싼 칸이 크기 · 자리를 정한다 */
+function DuckLayers({ stage, priority = false }: { stage: number; priority?: boolean }) {
+  return stage === 0 ? (
+    // 둥지 안쪽 그림자 · 알 · 둥지 세 겹. 알만 둥근 바닥 조금 위를 축으로 흔들흔들
+    <>
+      {img("/app-home/duck3d-0-under.png", undefined, priority)}
+      {img("/app-home/duck3d-0-egg.png", "ah-wobble origin-[49.7%_91%]", priority)}
+      {img("/app-home/duck3d-0-nest2.png", undefined, priority)}
+    </>
+  ) : (
+    img(stage === 1 ? "/app-home/duck3d-1b.png" : `/app-home/duck3d-${stage}.png`, cn(MOTION[stage], "origin-bottom"), priority)
+  );
+}
 
 /** 하늘색 칸 오른쪽 아래 오리. 부모는 relative 여야 한다 */
 export function CardDuck({ stage }: { stage: number }) {
@@ -38,16 +52,34 @@ export function CardDuck({ stage }: { stage: number }) {
           bottom: CARD_GROUND - (size * 8) / 384,
         }}
       >
-        {stage === 0 ? (
-          // 둥지 안쪽 그림자 · 알 · 둥지 세 겹. 알만 둥근 바닥 조금 위를 축으로 흔들흔들
-          <>
-            {img("/app-home/duck3d-0-under.png")}
-            {img("/app-home/duck3d-0-egg.png", "ah-wobble origin-[49.7%_91%]")}
-            {img("/app-home/duck3d-0-nest2.png")}
-          </>
-        ) : (
-          img(stage === 1 ? "/app-home/duck3d-1b.png" : `/app-home/duck3d-${stage}.png`, cn(MOTION[stage], "origin-bottom"))
-        )}
+        <DuckLayers stage={stage} />
+      </span>
+    </>
+  );
+}
+
+/**
+ * 출석 체크 화면 맨 위 그림 칸의 오리(확정안 attendance.tsx 의 FinalDuck, 12/8 3차). 홈과 같은 단계 · 같은 그림을 가운데에 크게 세운다.
+ * 칸 바닥에서 36px 위를 땅으로 두고 옅은 그림자 위에. 크기는 홈 카드의 1.25배라 단계마다 보이는 키가 비슷하다. 부모는 relative 여야 한다
+ */
+const HERO_DUCK = [205, 205, 194, 163, 146];
+const HERO_GROUND = 36;
+
+export function HeroDuck({ stage }: { stage: number }) {
+  const size = HERO_DUCK[stage];
+  return (
+    <>
+      <span
+        aria-hidden
+        className="absolute left-1/2 h-3 w-24 -translate-x-1/2 rounded-[50%] bg-[#1B2B4B]/10 blur-[3px]"
+        style={{ bottom: HERO_GROUND - 6 }}
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 block -translate-x-1/2"
+        style={{ width: size, height: size, bottom: HERO_GROUND - (size * 8) / 384 }}
+      >
+        <DuckLayers stage={stage} priority />
       </span>
     </>
   );

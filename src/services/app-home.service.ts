@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { findCareerProfileByUserId, getJobRepository, getSupportAssessmentSessionRepository } from "@/lib/repositories";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { addDaysToKey, attendanceDayOf, attendanceSinceKey, kstStartIso } from "@/lib/app-shell/kst-days";
 import type { CareerProfile, Job, JobSearchFilter } from "@/types";
 
 /*
@@ -171,6 +172,27 @@ async function loadAttendance(userId: string): Promise<AttendanceState> {
   }
   const amount = !base?.enabled ? 0 : firstWeek ? Number(firstWeekRule?.amount ?? base.amount) : Number(base.amount ?? 0);
   return { verified: Boolean(p), checkedToday, streak, amount, firstWeek };
+}
+
+/**
+ * 출석 체크 화면(확정안 attendance.tsx, 12/8 3차)의 이번 주 도장 · 이번 달 달력 재료: 이번 주 · 이번 달을 덮는 출석 줄(point_ledger attendance, 본인 것만).
+ * 날짜는 DB 가 적은 한국 날짜(ref_key), 금액은 실제 받은 값(첫 주 금액 포함). 못 읽으면 던진다(화면은 달력 대신 안내).
+ */
+export async function loadAttendanceDays(userId: string, todayKey: string): Promise<{ day: string; amount: number }[]> {
+  const { data, error } = await admin()
+    .from("point_ledger")
+    .select("ref_key, amount, created_at")
+    .eq("user_id", userId)
+    .eq("reason", "attendance")
+    .gt("amount", 0)
+    .gte("created_at", kstStartIso(addDaysToKey(attendanceSinceKey(todayKey), -1)))
+    .order("created_at", { ascending: false })
+    .limit(80);
+  if (error) throw error;
+  return ((data ?? []) as { ref_key: string | null; amount: number; created_at: string }[]).map((r) => ({
+    day: attendanceDayOf(r.ref_key, r.created_at),
+    amount: Number(r.amount ?? 0),
+  }));
 }
 
 export interface AppHomeMemberData {

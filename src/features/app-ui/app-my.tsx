@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Check, ChevronRight, Coins, Headphones, MapPin, Plus, Settings, UserRound } from "lucide-react";
+import { Check, ChevronRight, Headphones, MapPin, Plus, Settings, UserRound } from "lucide-react";
 import type { CurrentUser } from "@/lib/auth/session";
 import { pointsVisible } from "@/lib/app-shell/points-visible";
 import { CONSULTATION_CHANNEL_LABELS } from "@/lib/consultation/constants";
@@ -24,7 +24,8 @@ import { APP_STEPS, appProfileHref, appStepHref } from "./app-steps";
   (site)/mypage/page.tsx 가 앱 요청(isAppRequest)일 때만 그린다. 로그인은 page 가 requireUser 로 이미 확인했다.
   순서: 머리(마이 · 톱니) → 인사 · 희망 조건 → 교육포인트 · 출석 → 찜 · 지원 · 최근 본 → 나의 취업 준비(홈 다음 할 일과 같은 5단계)
   → 상담 신청 내역 → 사장님 보드 → 알림 → 내 계정 → 약관.
-  확정안에서 뺀 것: 사장님 모드 배너(범위 밖, 대신 웹 마이의 사장님 보드 카드를 같은 자리에), 글자 크기 줄(큰 글씨 차례), "받은 알림 ›"(알림함 차례), 앱 버전(설정 차례).
+  확정안에서 뺀 것: 사장님 모드 배너(범위 밖, 대신 웹 마이의 사장님 보드 카드를 같은 자리에), 글자 크기 줄(큰 글씨 차례), "받은 알림 ›"(알림함 차례).
+  하위 화면(3차): 톱니 → 설정(/mypage/settings), 세 칸 → 찜 · 지원 · 최근 본(/mypage/jobs), 출석 줄 → 출석 체크(/mypage/attendance).
   색은 확정안대로 파랑 하나 + 노란 P 동전, 나머지는 무채색.
 */
 
@@ -69,14 +70,11 @@ export async function AppMyHome({ user }: { user: CurrentUser }) {
   return (
     // 웹 마이 바깥 판(draft3-theme)과 나눠 앱 확정안 바탕(연회색 + 흰 카드)으로
     <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
-      {/*
-        머리줄: 위로 밀어도 남는다. 상태바 자리(앱 위쪽 줄이 비워 둔 흰 칸)를 같은 회색으로 덮고 그만큼 안쪽을 띄운다.
-        톱니: 설정 화면은 3차 — 그때까지 내 정보(/mypage/account)로 둔다.
-      */}
+      {/* 머리줄: 위로 밀어도 남는다. 상태바 자리(앱 위쪽 줄이 비워 둔 흰 칸)를 같은 회색으로 덮고 그만큼 안쪽을 띄운다. 톱니는 설정(/mypage/settings) */}
       <header className="sticky top-0 z-30 -mt-[env(safe-area-inset-top)] bg-baro-field pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center justify-between pr-2 pl-5">
           <h1 className="text-title-2 font-bold tracking-[-0.02em] text-slate-900">마이</h1>
-          <Link href="/mypage/account" aria-label="설정" className="flex size-12 items-center justify-center text-slate-800">
+          <Link href="/mypage/settings" aria-label="설정" className="flex size-12 items-center justify-center text-slate-800">
             <Settings className="size-6" aria-hidden />
           </Link>
         </div>
@@ -122,14 +120,7 @@ export async function AppMyHome({ user }: { user: CurrentUser }) {
                 <ChevronRight className="size-5 text-slate-400" aria-hidden />
               </span>
             </Link>
-            {/* 포인트 쓰기 화면은 뒤 차례 — 그때까지 내역 화면으로 */}
-            <Link
-              href="/mypage/points"
-              className="mt-4 flex h-13 w-full items-center justify-center gap-2 rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900"
-            >
-              <Coins className="size-5" aria-hidden />
-              교육포인트 쓰기
-            </Link>
+            {/* "교육포인트 쓰기" 단추(확정안)는 사용 신청 화면(12차례)이 생길 때 넣는다 — 지금 두면 내역으로만 가서 헷갈린다(12/8 리뷰) */}
             {/* 출석 줄: 홈 출석 카드와 같은 데이터 · 같은 누름(인증 전이면 인증으로). 출석 규칙을 꺼 두었으면(금액 0) 두지 않는다 */}
             {attendance && attendance.amount > 0 && (
               <div className="mt-2">
@@ -148,25 +139,18 @@ export async function AppMyHome({ user }: { user: CurrentUser }) {
           </section>
         )}
 
-        {/* 찜 · 지원 · 최근 본. 세 탭 목록(/mypage/jobs?tab=)은 3차 — 그때까지 지금 있는 화면으로 */}
+        {/* 찜 · 지원 · 최근 본: 세 탭 목록(/mypage/jobs, 확정안 MyJobs). 수는 목록과 같은 읽기 · 같은 거르기(loadAppMyCounts) */}
         <section className="rounded-card bg-white">
           <ul className="grid grid-cols-3">
             {(
               [
-                { key: "saved", label: "찜한 공고", count: counts.saved, art: "star", href: "/mypage/bookmarks" },
-                // 지원한 공고 목록 · 단계 바꾸기는 웹 마이 화면에만 있다(앱 마이에서는 ?view=web 으로 연다). 없으면 공고 찾기로
-                {
-                  key: "applied",
-                  label: "지원한 공고",
-                  count: counts.applied,
-                  art: "send",
-                  href: counts.applied > 0 ? "/mypage?view=web#mypage-applied" : "/jobs",
-                },
-                { key: "viewed", label: "최근 본 공고", count: counts.viewed, art: "clock", href: "/jobs" },
-              ] satisfies { key: string; label: string; count: number; art: AppArtName; href: string }[]
+                { key: "saved", label: "찜한 공고", count: counts.saved, art: "star" },
+                { key: "applied", label: "지원한 공고", count: counts.applied, art: "send" },
+                { key: "viewed", label: "최근 본 공고", count: counts.viewed, art: "clock" },
+              ] satisfies { key: string; label: string; count: number; art: AppArtName }[]
             ).map((x, k) => (
               <li key={x.key} className={cn("relative", k > 0 && "before:absolute before:inset-y-5 before:left-0 before:w-px before:bg-slate-200")}>
-                <Link href={x.href} className="flex min-h-22 flex-col items-center justify-center gap-0.5 py-4">
+                <Link href={`/mypage/jobs?tab=${x.key}`} className="flex min-h-22 flex-col items-center justify-center gap-0.5 py-4">
                   <AppArt name={x.art} className="mb-1 size-10" />
                   <span className="text-title-2 font-bold text-slate-900">{x.count.toLocaleString("ko-KR")}</span>
                   <span className="text-body-2 whitespace-nowrap text-slate-700">{x.label}</span>
@@ -292,7 +276,7 @@ export async function AppMyHome({ user }: { user: CurrentUser }) {
             <MyLogoutRow />
           </ul>
         </section>
-        {/* 앱 버전은 3차 설정 화면에 둔다 */}
+        {/* 앱 버전은 설정 화면에 있다 */}
         <p className="flex gap-1.5 px-1 text-body-3 text-slate-500">
           <Link href="/terms">이용약관</Link>
           <span aria-hidden>·</span>

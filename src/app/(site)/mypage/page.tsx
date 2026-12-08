@@ -202,13 +202,10 @@ function MenuRow({
  * ① 인사 · 진행 막대 · 다음 할 일 한 장  ② 나의 취업 준비 - 막대와 같은 다섯 단계를 한 줄씩(넓은 화면은 카드 다섯 장)  ③ 알림 - 공고 알림 · 교육 과정 · 이벤트 소식 두 줄과 "모두 받기".
  * 진단 결과 · 공고 · 서류 목록은 여기 늘어놓지 않고 각 화면으로 보낸다. 줄마다 현황 한 줄이면 된다.
  */
-export default async function MyPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+export default async function MyPage() {
   const user = await requireUser("/mypage");
-  /*
-    앱은 확정안 모양의 앱 마이(features/app-ui/app-my.tsx). 웹은 아래 그대로.
-    view=web: 앱 마이의 "지원한 공고" 칸이 여는 이 화면(지원한 공고 목록 · 단계 바꾸기). 3차 찜 · 지원 · 최근 본 목록 화면이 생기면 뺀다.
-  */
-  if ((await isAppRequest()) && (await searchParams).view !== "web") return <AppMyHome user={user} />;
+  // 앱은 확정안 모양의 앱 마이(features/app-ui/app-my.tsx). 지원한 공고 목록 · 단계 바꾸기는 앱에서는 /mypage/jobs?tab=applied. 웹은 아래 그대로.
+  if (await isAppRequest()) return <AppMyHome user={user} />;
   const [jobAlertSettings, inApp, showPoints] = await Promise.all([getJobAlertSettings(user.id), isAppRequest(), pointsVisible()]);
   const points = showPoints ? await getPointsBadge(user.id) : null;
   // 프로필 행이 아직 없어도(가입 직후, Mock 로그인 등) 인증 정보로 최소 프로필을 만들어 화면을 연다.

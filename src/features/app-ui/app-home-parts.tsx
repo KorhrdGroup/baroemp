@@ -359,6 +359,7 @@ export function ActivityStrip({ activity, points }: { activity: number; points: 
  * 자동 출석이 아직이면 눌러서 바로 출석한다. 휴대폰 인증 전에는 출석 포인트가 쌓이지 않아 인증으로 보낸다.
  * 값은 서버가 준 것이 기준이다. 이 카드가 혼자 "완료"로 정하는 것은 적립 알림을 받았을 때뿐이다.
  * inset = 앱 마이 교육포인트 카드 안의 출석 줄(확정안 MyHome: 회색 칸 · 조금 작은 달력). 데이터 · 누름은 홈 카드와 같다.
+ * 가는 곳: 출석 뒤 → 출석 체크 화면(/mypage/attendance), 인증 전 → 인증 카드가 있는 내 교육포인트(/mypage/points).
  */
 export function AttendCard({
   userId,
@@ -413,9 +414,10 @@ export function AttendCard({
       </Link>
     );
   }
+  // 출석한 뒤에는 출석 체크 화면(이번 주 도장 · 이번 달 달력)으로(확정안: 홈 출석 단추가 출석 뒤 "출석 달력"으로 가는 줄)
   if (checked) {
     return (
-      <Link href="/mypage/points" className={cls}>
+      <Link href="/mypage/attendance" className={cls}>
         {body(days > 1 ? `${days}일째 출석 중` : "오늘 출석했어요", "오늘 출석 완료")}
       </Link>
     );

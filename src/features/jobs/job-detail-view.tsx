@@ -425,7 +425,7 @@ export function JobDetailView({
             ))}
         </dl>
         <div className="mt-6 flex flex-col gap-2">
-          <DirectOrExternalApply job={job} directApply={directApply} className="h-12 w-full rounded-xl bg-atomic-blue-600 text-body-1 font-semibold" />
+          <DirectOrExternalApply job={job} directApply={directApply} inApp={inApp} className="h-12 w-full rounded-xl bg-atomic-blue-600 text-body-1 font-semibold" />
           <JobBookmarkButton
             jobId={job.id}
             jobCategory={job.jobCategory}
@@ -455,7 +455,7 @@ export function JobDetailView({
     <div className="ah-detail fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4.5 py-3 lg:px-8">
         <div className="flex w-full max-w-3xl items-center gap-3">
-        <DirectOrExternalApply job={job} directApply={directApply} className="h-12 flex-1 rounded-xl bg-atomic-blue-600 text-body-1 font-semibold" />
+        <DirectOrExternalApply job={job} directApply={directApply} inApp={inApp} className="h-12 flex-1 rounded-xl bg-atomic-blue-600 text-body-1 font-semibold" />
         <JobBookmarkButton
           jobId={job.id}
           jobCategory={job.jobCategory}
@@ -474,10 +474,12 @@ export function JobDetailView({
 function DirectOrExternalApply({
   job,
   directApply,
+  inApp,
   className,
 }: {
   job: Job;
   directApply: { canApply: boolean; myStatus: string | null; hidden: boolean; isOwner: boolean } | null;
+  inApp: boolean;
   className: string;
 }) {
   if (!directApply) return <JobApplyButton jobId={job.id} sourceUrl={job.sourceUrl} className={className} />;
@@ -497,7 +499,11 @@ function DirectOrExternalApply({
   if (directApply.myStatus && directApply.myStatus !== "cancelled") {
     return (
       <div className="flex-1">
-        <Link href="/mypage#mypage-applied" className={cn(className, "flex items-center justify-center bg-slate-100 text-slate-700")}>
+        {/* 앱 마이에는 #mypage-applied 자리가 없다 → 앱은 지원한 공고 탭으로(12/8 리뷰). 웹은 그대로 */}
+        <Link
+          href={inApp ? "/mypage/jobs?tab=applied" : "/mypage#mypage-applied"}
+          className={cn(className, "flex items-center justify-center bg-slate-100 text-slate-700")}
+        >
           지원 완료 · 현황 보기
         </Link>
         <CancelApplyButton jobId={job.id} />

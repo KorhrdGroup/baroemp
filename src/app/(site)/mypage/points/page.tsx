@@ -12,6 +12,7 @@ import { redirect } from "next/navigation";
 import { pointsVisible } from "@/lib/app-shell/points-visible";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 import { MY_POINT_TITLE, POINT_NAME, POINT_NAME_OBJ, POINT_NAME_TOPIC } from "@/lib/points/labels";
+import { AppPoints } from "@/features/app-ui/app-points";
 
 export const metadata: Metadata = {
   title: `${MY_POINT_TITLE} | 한평생 바로취업`,
@@ -19,12 +20,22 @@ export const metadata: Metadata = {
 
 const DATE = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" });
 
+/** 인증 카드에 가입 때 받은 번호를 미리 채운다(본인 것만). */
+async function loadDefaultPhone(userId: string): Promise<string> {
+  const { data } = (await createAdminSupabaseClient()?.from("profiles").select("phone").eq("id", userId).maybeSingle()) ?? {
+    data: null,
+  };
+  const phone = (data as { phone?: string | null } | null)?.phone;
+  return phone ? formatPhone(phone) : "";
+}
+
 /**
  * 마이페이지 › 내 교육포인트 (웹 · 앱 공통). 한평생 교육포인트 설계안 v2.2.
  * - 휴대폰 인증 전: 인증 카드가 맨 위, "인증하면 받을 포인트"를 보여 준다.
  * - 인증 후: 잔액, 할인 단계까지 남은 포인트, 적립 내역, 30일 안 소멸 예정.
- * - 앱: 할인 금액 · 상품(학점은행제 수강료 등) 대신 "교육 상담 때 혜택"으로 안내하고 상담 신청으로 잇는다.
- *   앱 안에서 앱 밖 디지털 상품(온라인 강의) 구매를 권하면 애플 심사(3.1.1)에 걸린다. 웹은 그대로.
+ * - 앱(12/8 3차부터): 확정안 모양의 앱 화면(features/app-ui/app-points.tsx)을 그린다.
+ *   예전 앱 문구 정책: 앱 안에서 앱 밖 디지털 상품(온라인 강의) 구매를 권하면 애플 심사(3.1.1)에 걸려 "교육 상담 때 혜택"으로만 적었다.
+ *   12/8 사용자 결정("시안대로, 애플 위험 감수")으로 앱 화면은 확정안처럼 쓰는 곳을 적는다(app-points.tsx 주석). 웹은 그대로.
  */
 export default async function MyPointsPage() {
   const user = await requireUser("/mypage/points");
@@ -32,6 +43,8 @@ export default async function MyPointsPage() {
   // 꺼 두었을 때(POINTS_HIDDEN=1)는 마이페이지로 돌려보낸다.
   if (!(await pointsVisible())) redirect("/mypage");
   const summary = await getPointsSummary(user.id).catch(() => null);
+  // 앱은 확정안 모양(features/app-ui/app-points.tsx). 못 읽은 때도 앱 모양 안에서 알린다
+  if (inApp) return <AppPoints summary={summary} defaultPhone={summary && !summary.verified ? await loadDefaultPhone(user.id) : ""} />;
   if (!summary) {
     return (
       <div className="mx-auto max-w-3xl px-4.5 pt-10 pb-20 lg:px-8">
@@ -40,15 +53,7 @@ export default async function MyPointsPage() {
     );
   }
 
-  // 인증 카드에 가입 때 받은 번호를 미리 채운다(본인 것만).
-  let defaultPhone = "";
-  if (!summary.verified) {
-    const { data } = (await createAdminSupabaseClient()?.from("profiles").select("phone").eq("id", user.id).maybeSingle()) ?? {
-      data: null,
-    };
-    const phone = (data as { phone?: string | null } | null)?.phone;
-    defaultPhone = phone ? formatPhone(phone) : "";
-  }
+  const defaultPhone = summary.verified ? "" : await loadDefaultPhone(user.id);
 
   const nextGoal = POINT_GOALS.find((g) => summary.balance < g.amount);
   const goalMax = POINT_GOALS[POINT_GOALS.length - 1].amount;
@@ -59,7 +64,7 @@ export default async function MyPointsPage() {
       <PageHead
         crumbs={[{ label: "마이페이지", href: "/mypage" }, { label: MY_POINT_TITLE }]}
         title={MY_POINT_TITLE}
-        description={inApp ? "활동하면 쌓이고, 교육 상담 때 혜택으로 쓸 수 있어요." : "활동하면 쌓이고, 자격증 · 교육 과정을 할인받을 때 써요. 1P\u00a0=\u00a01원"}
+        description="활동하면 쌓이고, 자격증 · 교육 과정을 할인받을 때 써요. 1P\u00a0=\u00a01원"
       />
       <div className="flex-1 bg-baro-page">
         <div className="mx-auto max-w-3xl space-y-5 px-4.5 pt-8 pb-20 lg:px-8">
@@ -78,19 +83,6 @@ export default async function MyPointsPage() {
               <p className="mt-1 text-label-1 text-slate-500">인증 번호 끝자리 {summary.phoneTail}</p>
             )}
 
-            {inApp ? (
-              <div className="mt-5 rounded-xl bg-baro-blue-50 p-4">
-                <p className="text-body-2 font-medium break-keep text-slate-700">
-                  모은 {POINT_NAME_TOPIC} 교육 상담 때 혜택으로 쓸 수 있어요. 받을 수 있는 혜택은 상담사가 안내해 드려요.
-                </p>
-                <Link
-                  href="/consulting"
-                  className="mt-3 flex h-12 items-center justify-center rounded-xl bg-baro-blue-600 text-body-2 font-bold text-white"
-                >
-                  상담하러 가기
-                </Link>
-              </div>
-            ) : (
             <div className="mt-5">
               <div className="h-3 overflow-hidden rounded-full bg-slate-100">
                 <div className="h-full rounded-full bg-baro-blue-600" style={{ width: `${pct}%` }} />
@@ -112,7 +104,6 @@ export default async function MyPointsPage() {
                 )}
               </p>
             </div>
-            )}
 
             {summary.expiringSoon > 0 && (
               <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-body-3 font-semibold text-amber-800">
@@ -192,11 +183,9 @@ export default async function MyPointsPage() {
             )}
           </section>
 
-          {!inApp && (
-            <p className="text-center text-label-1 text-slate-500">
-              할인권으로 쓰는 기능은 곧 열려요. 지금 모은 {POINT_NAME_TOPIC} 그대로 쌓여 있어요.
-            </p>
-          )}
+          <p className="text-center text-label-1 text-slate-500">
+            할인권으로 쓰는 기능은 곧 열려요. 지금 모은 {POINT_NAME_TOPIC} 그대로 쌓여 있어요.
+          </p>
         </div>
       </div>
     </div>

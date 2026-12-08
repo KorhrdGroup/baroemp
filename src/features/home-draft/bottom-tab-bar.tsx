@@ -64,8 +64,7 @@ export function BottomTabBar({ app = false }: { app?: boolean }) {
                           return;
                         }
                         // 맨 위로는 그 탭 첫 화면에서만. 하위 화면(/mypage/points 등)에서 누르면 탭 첫 화면으로 간다(12/8 리뷰)
-                        // /mypage?view=web(웹 마이 임시 길)에서는 앱 마이로 돌아가게 맨 위로 대신 이동
-                        if (pathname !== href || window.scrollY <= 0 || location.search.includes("view=web")) return;
+                        if (pathname !== href || window.scrollY <= 0) return;
                         e.preventDefault();
                         scrollToTop();
                       }

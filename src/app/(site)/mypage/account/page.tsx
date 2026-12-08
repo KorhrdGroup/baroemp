@@ -5,6 +5,10 @@ import { AccountForm } from "@/features/profile/account-form";
 import { MarketingConsentSwitch } from "@/features/profile/marketing-consent-switch";
 import { WithdrawButton } from "@/features/profile/withdraw-button";
 import { PageHead } from "@/components/layout/page-head";
+import { isAppRequest } from "@/lib/app-shell/is-app";
+import { loginMethodName } from "@/lib/app-shell/my-view";
+import { getVerifiedPointPhone } from "@/services/app-my.service";
+import { AppAccount, AppAccountUnavailable } from "@/features/app-ui/app-account";
 
 export const metadata: Metadata = { title: "내 정보 | 한평생 바로취업" };
 
@@ -12,9 +16,29 @@ export const metadata: Metadata = { title: "내 정보 | 한평생 바로취업"
  * 내 정보 - 이름 · 휴대전화 · 이메일, 마케팅 정보 받기, 탈퇴.
  * 희망 조건(취업 프로필)과 나눠 둔다: 희망 조건을 채우기 전에도 연락처를 고치거나 탈퇴할 수 있어야 한다.
  */
-export default async function MyPageAccountPage() {
+export default async function MyPageAccountPage({ searchParams }: { searchParams: Promise<{ withdraw?: string }> }) {
   const user = await requireUser("/mypage/account");
-  const profile = await getProfileRepository().findById(user.id);
+  const inApp = await isAppRequest();
+  const [profile, verifiedPhone] = await Promise.all([
+    inApp ? getProfileRepository().findById(user.id).catch(() => null) : getProfileRepository().findById(user.id),
+    inApp ? getVerifiedPointPhone(user.id) : Promise.resolve(undefined),
+  ]);
+
+  /*
+    앱은 확정안 모양(features/app-ui/app-account.tsx) — 저장 · 탈퇴 액션은 아래 웹 화면과 같다.
+    ?withdraw=1: 앱 설정의 "회원 탈퇴"가 탈퇴 시트를 바로 열 때.
+  */
+  if (inApp) {
+    if (!profile) return <AppAccountUnavailable />;
+    return (
+      <AppAccount
+        profile={{ name: profile.name ?? "", phone: profile.phone ?? "", email: profile.email ?? "", marketingConsent: profile.marketingConsent }}
+        loginMethod={loginMethodName(user.socialProvider)}
+        verifiedPhone={verifiedPhone}
+        withdraw={(await searchParams).withdraw === "1"}
+      />
+    );
+  }
 
   if (!profile) {
     return (
