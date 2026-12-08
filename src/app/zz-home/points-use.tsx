@@ -1,13 +1,12 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Check, ChevronLeft } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Coin } from "./activity";
 import { BackButton } from "./detail";
 import { Art } from "./duck";
-import { SheetFrame } from "./motion";
 import { read, subscribe, write } from "./toast";
 import { AmountTags, USE_PLACES, USE_UNIT } from "./variant-b";
 
@@ -17,8 +16,8 @@ import { AmountTags, USE_PLACES, USE_UNIT } from "./variant-b";
   12/8: 할인권 번호를 주지 않고, 신청하면 그 기관 상담사가 연락해 상담하면서 포인트만큼 빼 준다.
   한평생원격교육원(학점은행제)은 국가자격증 과정이라 상담이 꼭 필요하다고 따로 알린다(MUST_TALK).
   상담하려면 이름 · 휴대폰 번호가 그 기관으로 가니, 신청 전에 제3자 제공 동의를 받는다(12/8, 앱스토어 심사 지침 5.1.2(i) · 개인정보보호법).
-  동의는 페이지가 아니라 "상담 신청하기"를 누르면 올라오는 확인 시트(ConfirmSheet)에서 받는다(12/8 사용자 결정: 금액 고르기는 페이지, 확인만 시트).
-  시트를 열 때마다 동의를 새로 받는다. 보관 기간 문구는 시안 예시라 운영 전 확인이 필요하다.
+  동의는 금액 화면 아래 칸에서 받고, 체크 전에는 신청 단추를 꺼 둔다(12/8: 확인 시트로 떼 봤다가 페이지로 되돌림).
+  기관을 바꾸면 받는 곳이 달라지므로 동의를 다시 받는다. 보관 기간 문구는 시안 예시라 운영 전 확인이 필요하다.
   신청은 sessionStorage(zz-point-requests)에 쌓아 확정안 잔액(마이 · 홈)에서 빼고, 교육포인트 내역에 보인다.
 */
 export type PointRequest = { id: string; place: string; amount: number; date: string };
@@ -50,7 +49,20 @@ export function PointsUse({ points, start }: { points: number; start?: string })
   const [pick, setPick] = useState<string | null>(USE_PLACES.some((p) => p.id === start) ? start! : null);
   const [step, setStep] = useState<"place" | "amount">(pick ? "amount" : "place");
   const [amount, setAmount] = useState(USE_UNIT);
-  const [confirm, setConfirm] = useState(false);
+  const [agree, setAgree] = useState(false);
+  const [open, setOpen] = useState(false);
+  /** 동의 전에 신청 단추를 누른 횟수(말풍선 · 체크 상자 깜빡임을 다시 틀려고 key 로 쓴다). 1.8초(.zz-bubble 길이) 뒤 지운다.
+      움직임 줄이기 설정에선 .zz-bubble 이 멈춰 animationend 가 오지 않아 타이머로 지운다 */
+  const [nudge, setNudge] = useState<number | null>(null);
+  useEffect(() => {
+    if (nudge === null) return;
+    const t = setTimeout(() => setNudge(null), 1800);
+    return () => clearTimeout(t);
+  }, [nudge]);
+  const remind = () => {
+    setNudge((v) => (v ?? 0) + 1);
+    document.getElementById("zz-consent-box")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
   const [got, setGot] = useState<PointRequest | null>(null);
   const back = "/zz-home/final/my/points";
 
@@ -71,9 +83,22 @@ export function PointsUse({ points, start }: { points: number; start?: string })
       </div>
     </header>
   );
-  const bar = (label: string, onClick: () => void, disabled = false) => (
+  // blocked = 꺼져 있어도 누를 수 있게 두고(aria-disabled) 누르면 부른다. 동의 전 신청 단추가 "왜 안 눌리지?"가 되지 않게(12/8)
+  const bar = (label: string, onClick: () => void, disabled = false, blocked?: () => void) => (
     <div className="sticky bottom-0 z-30 bg-baro-field px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-      <button type="button" disabled={disabled} onClick={onClick} className="h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500">
+      {nudge !== null && (
+        <span key={nudge} role="status" className="zz-bubble absolute bottom-full left-1/2 mb-1 origin-bottom -translate-x-1/2 rounded-full bg-slate-800 px-4 py-2 text-body-2 font-semibold whitespace-nowrap text-white shadow-md">
+          개인정보 제공에 동의해 주세요
+          <span className="absolute top-full left-1/2 -mt-[3px] size-2 -translate-x-1/2 rotate-45 bg-slate-800" />
+        </span>
+      )}
+      <button
+        type="button"
+        disabled={disabled && !blocked}
+        aria-disabled={disabled || undefined}
+        onClick={disabled ? blocked : onClick}
+        className={cn("h-14 w-full rounded-xl text-body-1 font-semibold", disabled ? "bg-slate-200 text-slate-500" : "bg-baro-blue text-white")}
+      >
         {label}
       </button>
     </div>
@@ -118,6 +143,7 @@ export function PointsUse({ points, start }: { points: number; start?: string })
                   onClick={() => {
                     setPick(p.id);
                     setAmount(USE_UNIT);
+                    setAgree(false);
                   }}
                   className={cn("flex w-full items-center gap-4 rounded-card border-2 bg-white p-5 text-left", on ? "border-slate-800" : "border-transparent")}
                 >
@@ -184,86 +210,70 @@ export function PointsUse({ points, start }: { points: number; start?: string })
               );
             })}
           </div>
+          {/* 12/8 "간결하게": 요약 두 줄은 짧은 이름으로, 긴 설명 문장 · 회색 상자는 두 줄 안내로 줄였다(기관 이름은 위 카드에 있다) */}
           <dl className="mt-5 space-y-2 rounded-xl bg-baro-field px-4 py-4 text-body-2">
             <div className="flex justify-between gap-3">
-              <dt className="text-slate-600">할인받는 돈</dt>
+              <dt className="text-slate-600">할인</dt>
               <dd className="font-semibold text-slate-900">{n(amount)}원</dd>
             </div>
             <div className="flex justify-between gap-3">
-              <dt className="text-slate-600">쓰고 남는 교육포인트</dt>
+              <dt className="text-slate-600">남는 포인트</dt>
               <dd className="font-semibold text-slate-900">{n(points - amount)}P</dd>
             </div>
           </dl>
           <p className="mt-3 text-body-2 break-keep text-slate-600">
-            신청하면 {place.org} 상담사가 연락 드려요. 상담하면서 {place.label}에서 {n(amount)}원을 빼 드려요.
+            {MUST_TALK[place.id] && <span className="block font-semibold text-slate-900">국가자격증 과정이라 상담이 꼭 필요해요.</span>}
+            신청하면 상담사가 연락 드려요.
           </p>
-          {MUST_TALK[place.id] && <p className="mt-3 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">{MUST_TALK[place.id]}</p>}
         </section>
-      </div>
-      {bar(`${n(amount)}P 쓰고 상담 신청하기`, () => setConfirm(true))}
-      {confirm && (
-        <ConfirmSheet
-          place={place}
-          amount={amount}
-          onClose={() => setConfirm(false)}
-          onSubmit={() => {
-            const now = new Date();
-            const c: PointRequest = { id: `k${now.getTime()}`, place: place.id, amount, date: ymd(now) };
-            write(REQUEST_KEY, JSON.stringify([c, ...JSON.parse(read(REQUEST_KEY) ?? EMPTY)]));
-            setGot(c);
-            window.scrollTo({ top: 0 });
-          }}
-        />
-      )}
-    </div>
-  );
-}
 
-/** 신청 확인 시트(12/8): 상담 필수 안내 + 제3자 제공 동의. 체크해야 "동의하고 신청하기"가 켜진다 */
-function ConfirmSheet({ place, amount, onClose, onSubmit }: { place: (typeof USE_PLACES)[number]; amount: number; onClose: () => void; onSubmit: () => void }) {
-  const [agree, setAgree] = useState(false);
-  return (
-    <SheetFrame label="교육포인트 사용 신청" onClose={onClose} className="max-h-[90dvh] overflow-y-auto px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-      {(close) => (
-        <>
-          <h2 className="text-title-3 font-semibold break-keep text-slate-900">
-            {place.org}에 {n(amount)}P 사용을 신청할까요?
-          </h2>
-          <p className="mt-1.5 text-body-2 break-keep text-slate-700">신청하면 상담사가 연락 드려요. 상담하면서 {place.label}에서 {n(amount)}원을 빼 드려요.</p>
-          {MUST_TALK[place.id] && <p className="mt-3 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">{MUST_TALK[place.id]}</p>}
-
-          <button type="button" role="checkbox" aria-checked={agree} onClick={() => setAgree(!agree)} className="mt-5 flex w-full items-start gap-3 text-left">
-            <span className={cn("mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md border-2", agree ? "border-slate-800 bg-slate-800 text-white" : "border-slate-300")}>
+        {/* 제3자 제공 동의(12/8): 시트로 떼 봤다가 페이지로 되돌림. 체크해야 아래 신청 단추가 켜진다.
+            내용은 "보기"를 눌러야 펼친다. 높이는 grid-rows 0fr → 1fr 로 부드럽게 */}
+        <section id="zz-consent-box" className="rounded-card bg-white px-5 py-3">
+          {/* "내용 보기"는 동의 문구 아래 줄에(옆에 두면 문구가 두 줄로 꺾였다) */}
+          <button type="button" role="checkbox" aria-checked={agree} onClick={() => { setAgree(!agree); setNudge(null); }} className="flex min-h-11 w-full items-center gap-3 text-left">
+            <span key={nudge ?? 0} className={cn("flex size-6 shrink-0 items-center justify-center rounded-md border-2", agree ? "border-slate-800 bg-slate-800 text-white" : nudge !== null ? "zz-pop border-slate-800" : "border-slate-300")}>
               {agree && <Check className="size-4" strokeWidth={3} aria-hidden />}
             </span>
-            <span className="text-body-1 font-semibold break-keep text-slate-900">[필수] 개인정보 제3자 제공에 동의해요</span>
+            <span className="text-body-1 font-semibold break-keep text-slate-900">[필수] 개인정보 제3자 제공 동의</span>
           </button>
-          <dl className="mt-3 space-y-1.5 rounded-xl bg-baro-field px-4 py-3 text-body-2">
-            {[
-              ["받는 곳", place.org],
-              ["쓰는 곳", "교육포인트 사용 상담 · 연락"],
-              ["주는 정보", "이름 · 휴대폰 번호 · 신청한 교육포인트"],
-              ["보관 기간", "상담을 마치면 바로 지워요"],
-            ].map(([k, v]) => (
-              <div key={k} className="flex gap-3">
-                <dt className="w-18 shrink-0 text-slate-600">{k}</dt>
-                <dd className="min-w-0 font-medium break-keep text-slate-900">{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-3 text-body-3 break-keep text-slate-600">동의하지 않을 수 있어요. 다만 동의하지 않으면 상담 신청을 할 수 없어요.</p>
-
-          <div className="mt-6 grid grid-cols-[1fr_2fr] gap-2">
-            <button type="button" onClick={close} className="h-14 rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-800">
-              취소
-            </button>
-            <button type="button" disabled={!agree} onClick={onSubmit} className="h-14 rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500">
-              동의하고 신청하기
-            </button>
+          <button type="button" aria-expanded={open} aria-controls="zz-consent" onClick={() => setOpen(!open)} className="-mt-1 ml-9 flex h-9 items-center gap-0.5 text-body-2 font-medium text-slate-600">
+            내용 보기
+            <ChevronDown aria-hidden className={cn("size-4 transition-transform duration-300", open && "rotate-180")} />
+          </button>
+          <div id="zz-consent" className={cn("grid transition-[grid-template-rows] duration-300 ease-out", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+            <div className="overflow-hidden" inert={!open}>
+              <dl className="mt-1 space-y-1.5 rounded-xl bg-baro-field px-4 py-3 text-body-2">
+                {[
+                  ["받는 곳", place.org],
+                  ["목적", "포인트 사용 상담"],
+                  ["항목", "이름 · 휴대폰 번호"],
+                  ["보관", "상담 후 바로 삭제"],
+                ].map(([k, v]) => (
+                  <div key={k} className="flex gap-3">
+                    <dt className="w-14 shrink-0 text-slate-600">{k}</dt>
+                    <dd className="min-w-0 font-medium break-keep text-slate-900">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-2 mb-2 text-body-3 break-keep text-slate-600">동의하지 않으면 신청할 수 없어요.</p>
+            </div>
           </div>
-        </>
+        </section>
+      </div>
+      {bar(
+        `${n(amount)}P 쓰고 상담 신청하기`,
+        () => {
+          const now = new Date();
+          const c: PointRequest = { id: `k${now.getTime()}`, place: place.id, amount, date: ymd(now) };
+          write(REQUEST_KEY, JSON.stringify([c, ...JSON.parse(read(REQUEST_KEY) ?? EMPTY)]));
+          setGot(c);
+          window.scrollTo({ top: 0 });
+        },
+        !agree,
+        remind,
       )}
-    </SheetFrame>
+    </div>
   );
 }
 
