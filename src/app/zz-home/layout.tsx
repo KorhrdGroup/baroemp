@@ -71,9 +71,10 @@ export default function ZzHomeLayout({ children }: { children: React.ReactNode }
         /* 큰 글씨 줄바꿈(12/8): 마지막 줄에 한 낱말만 남지 않게(pretty). 제목을 고르게(balance)는 "받을 수 / 있는 지원금부터"처럼 뜻을 갈라 뺐다. 붙어야 하는 묶음은 my.tsx 가 붙인다. 낱말 중간에서는 끊지 않는다(keep-all). text-wrap 묶음 대신 text-wrap-style 을 써야 whitespace-nowrap · truncate 를 풀지 않는다 */
         html[data-zz-big] .zz-soft{word-break:keep-all}
         html[data-zz-big] .zz-soft :is(p,span,a,button,li,dd,dt,label,div):not(.text-balance){text-wrap-style:pretty}
-        /* 큰 글씨 여백(12/8): 화면을 1.2배 키우면 여백도 같이 커져 빈 곳이 늘어난다. .zz-tight 를 붙인 화면은 카드 안 여백 20→16px, 카드 사이 16→12px 로 줄여 확대 뒤 보통 크기와 비슷하게 보이게. 글자 · 단추 높이는 그대로(지금은 마이 · 홈). 오리 카드처럼 오른쪽 여백(pr-)을 따로 둔 곳은 그 값을 지킨다 */
+        /* 큰 글씨 여백(12/8): 화면을 1.2배 키우면 여백도 같이 커져 빈 곳이 늘어난다. .zz-tight 를 붙인 화면은 카드 안 여백 20→16px(24→20px), 카드 사이 16→12px 로 줄여 확대 뒤 보통 크기와 비슷하게 보이게. 글자 · 단추 높이는 그대로(지금은 마이 · 홈 · 일자리). 오리 카드처럼 오른쪽 여백(pr-)을 따로 둔 곳은 그 값을 지킨다 */
         html[data-zz-big] .zz-tight .p-5{padding-block:1rem;padding-left:1rem}
         html[data-zz-big] .zz-tight .p-5:not([class*="pr-"]){padding-right:1rem}
+        html[data-zz-big] .zz-tight .p-6{padding:1.25rem}
         html[data-zz-big] .zz-tight .px-5{padding-inline:1rem}
         html[data-zz-big] .zz-tight .pl-5{padding-left:1rem}
         html[data-zz-big] .zz-tight .pt-5{padding-top:1rem}

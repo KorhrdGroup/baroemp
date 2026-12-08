@@ -597,7 +597,7 @@ export function ListB(props: ListProps) {
     );
 
   return (
-    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+    <div className={cn("mx-auto min-h-dvh max-w-xl bg-baro-field", v === "final" && "zz-tight")}>
       <header className="sticky top-0 z-30 bg-baro-field pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center justify-between pr-2 pl-5">
           <h1 className="text-title-2 font-bold tracking-[-0.02em] text-slate-900">일자리</h1>
