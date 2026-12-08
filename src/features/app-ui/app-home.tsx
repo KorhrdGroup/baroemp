@@ -31,7 +31,7 @@ import { CardDuck, duckByDone } from "./app-home-duck";
 /*
   앱 전용 홈 — 확정안(draft/app-home 의 /zz-home/final, 12/7). 모바일웹 홈은 Draft3Home 그대로.
   연회색 바탕 위에 흰 카드를 같은 간격으로 쌓는다. 색은 파랑 하나 + 교육포인트 노란 P 동전, 마감 임박만 빨강.
-  - 회원: 오늘의 추천(맞춤 공고 2건) → 다음 할 일(오리) · 구직활동 · 포인트 → 출석 → 조건별로 둘러보기 → 지원금 → 자격증 → 상담
+  - 회원: 오늘의 추천(맞춤 공고 2건) → 다음 할 일(오리) · 구직활동 · 포인트 → 바로가기(직업진단 · 자기소개서 · 상담) → 출석 → 조건별로 둘러보기 → 지원금 → 자격증 → 상담
   - 로그인 전: 지원금 · 직업진단 안내 → 조건별로 둘러보기 → 가입 혜택 → 지원금 → 자격증 → 상담
   공용 공고(새 공고 · 경력 무관 · 마감 임박)는 웹 홈과 같은 읽기(load-home-data, 10분 기억)를 쓴다.
 */
@@ -301,7 +301,7 @@ function MemberSections({ userId, name }: { userId: string; name: string }) {
         <Suspense fallback={<CardSkeleton className="h-[22rem]" />}>
           <MemberTodayPick userId={userId} name={name} />
         </Suspense>
-        <Suspense fallback={<CardSkeleton className="h-[19rem]" />}>
+        <Suspense fallback={<CardSkeleton className="h-[26rem]" />}>
           <MemberProgress userId={userId} />
         </Suspense>
       </section>
@@ -367,6 +367,8 @@ async function MemberProgress({ userId }: { userId: string }) {
         <ActivityStrip key={badge?.balance ?? -1} activity={data.recentActivity} points={badge ? badge.balance : null} />
       </div>
 
+      <ServiceGrid />
+
       {/* 출석 규칙을 꺼 두었으면(금액 0) 카드를 두지 않는다 */}
       {attendance && attendance.amount > 0 && (
         <AttendCard
@@ -380,6 +382,31 @@ async function MemberProgress({ userId }: { userId: string }) {
         />
       )}
     </>
+  );
+}
+
+/**
+ * 회원 바로가기(12/8). 확정안에서 바로가기를 빼자 직업진단 · 자기소개서는 다음 할 일 차례가 아니면 홈에서 들어갈 길이 없어져,
+ * 하단 탭(일자리 · 지원금 · 이력서)에 없는 셋만 한 줄로 다음 할 일 아래에 둔다. 6칸은 탭과 겹치고 위 오리 카드와 그림이 몰려 과했다.
+ */
+const SERVICES = [
+  { label: "직업진단", href: "/assessment", art: "assess" },
+  { label: "자기소개서", href: "/cover-letter", art: "send" },
+  { label: "취업 상담", href: "/consulting", art: "headset" },
+];
+
+function ServiceGrid() {
+  return (
+    <ul className="grid grid-cols-3 rounded-card bg-white px-2 py-3">
+      {SERVICES.map((s) => (
+        <li key={s.href}>
+          <Link href={s.href} className="flex flex-col items-center gap-1.5 py-2 active:opacity-70">
+            <Image src={`/app-home/ic3d-${s.art}.png`} alt="" width={256} height={256} aria-hidden className="pointer-events-none size-12" />
+            <span className="text-body-2 font-medium break-keep text-slate-800">{s.label}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
