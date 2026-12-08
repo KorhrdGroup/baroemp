@@ -35,7 +35,7 @@ const FAQ_GROUPS: { id: string; art: ArtName; title: string; items: { q: string;
         q: "탈퇴는 어떻게 하나요?",
         a: (
           <>
-            <Link href="/zz-home/final/my/settings" className={inlineLink}>마이 › 설정</Link> 맨 아래 ‘회원 탈퇴’를 눌러
+            <Link href="/zz-home/final/my/settings" className={inlineLink}>마이 › 설정</Link> 맨 아래 <span className="whitespace-nowrap">‘회원 탈퇴’를</span> 눌러
             주세요. 탈퇴하면 찜한 공고 · 이력서 · 교육포인트가 모두 지워지고 되살릴 수 없어요.
           </>
         ),

@@ -160,8 +160,11 @@ function LinkRow({ href, onClick, icon: Icon, title, value }: { href?: string; o
       <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
         <Icon className="size-5" aria-hidden />
       </span>
-      <span className="flex-1 text-body-1 font-semibold whitespace-nowrap text-slate-900">{title}</span>
-      {value && <span className="min-w-0 truncate text-body-2 text-slate-600">{value}</span>}
+      {/* 큰 글자(12/8)에서 값이 "010-***…"처럼 잘리지 않게, 모자라면 값이 제목 아래로 내려간다 */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
+        <span className="text-body-1 font-semibold whitespace-nowrap text-slate-900">{title}</span>
+        {value && <span className="text-body-2 whitespace-nowrap text-slate-600">{value}</span>}
+      </span>
       <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
     </>
   );
@@ -429,8 +432,10 @@ function InfoRow({ icon: Icon, title, value }: { icon: typeof Bell; title: strin
       <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
         <Icon className="size-5" aria-hidden />
       </span>
-      <span className="flex-1 text-body-1 font-semibold whitespace-nowrap text-slate-900">{title}</span>
-      <span className="min-w-0 truncate text-body-2 text-slate-600">{value}</span>
+      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
+        <span className="text-body-1 font-semibold whitespace-nowrap text-slate-900">{title}</span>
+        <span className="text-body-2 whitespace-nowrap text-slate-600">{value}</span>
+      </span>
     </li>
   );
 }
