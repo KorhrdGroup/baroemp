@@ -308,7 +308,10 @@ function Done({ request }: { request: PointRequest }) {
   return (
     <div className="zz-swap mx-auto flex min-h-dvh max-w-xl flex-col bg-white px-5 pt-[calc(2.5rem+env(safe-area-inset-top))]">
       <Art name="headset" priority className="size-24" />
-      <h1 className="mt-6 text-title-1 font-bold tracking-[-0.02em] text-slate-900">신청했어요. 상담 연락 드릴게요</h1>
+      <h1 className="mt-6 text-title-1 font-bold tracking-[-0.02em] text-slate-900">
+        {/* 좁으면 "상담 / 연락"이 아니라 마침표 뒤에서 넘어가게 */}
+        신청했어요. <span className="whitespace-nowrap">상담 연락 드릴게요</span>
+      </h1>
       <p className="mt-3 text-body-1 break-keep text-slate-700">교육포인트 {n(request.amount)}P를 {place.label}에 쓰기로 했어요.</p>
       {MUST_TALK[place.id] && <p className="mt-4 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">{MUST_TALK[place.id].short}.</p>}
       <RequestCard request={request} className="mt-5" />
