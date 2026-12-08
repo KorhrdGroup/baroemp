@@ -11,7 +11,7 @@ import { resolveOrganizationLogo } from "@/lib/support/organization-logo";
 import { cn } from "@/lib/utils";
 import { ActivityStrip, POINTS, STEPS, STREAK } from "./activity";
 import { useCharStyle } from "./char-style";
-import { Art, FinalDuck, duckBySteps } from "./duck";
+import { Art, FinalDuck, duckBySteps, type ArtName } from "./duck";
 import { zzUrl } from "./categories";
 import { nearFirst, type Row } from "./data";
 import { aTabs, byTab } from "./lists";
@@ -155,6 +155,8 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
               {activity}
             </div>
           )}
+          {/* 12/8: 확정안에서 바로가기를 빼자 회원은 직업진단 · 자기소개서에 홈에서 들어갈 길이 없어져, 탭에 없는 세 곳(직업진단 · 자기소개서 · 상담) 바로가기를 다음 할 일 아래에 둔다 */}
+          {!isNew && <ServiceGrid />}
           {!isNew && <AttendCard checked={checked} />}
         </section>
       ) : (
@@ -326,6 +328,31 @@ function GuestStart() {
     </section>
   );
 }
+
+/**
+ * 확정안 회원 바로가기(12/8): 하단 탭(일자리 · 지원금 · 이력서)에 없는 셋만 한 줄로. 6칸은 탭과 겹치고 위 오리 카드와 그림이 몰려 과했다.
+ * 다음 할 일 카드 아래. 흰 카드 · 3D 그림
+ */
+const SHORTCUTS: { label: string; art: ArtName; href: string }[] = [
+  { label: "직업진단", art: "assess", href: "/assessment" },
+  { label: "자기소개서", art: "send", href: "/zz-home/final/cover-letter" },
+  { label: "취업 상담", art: "headset", href: "/consulting" },
+];
+function ServiceGrid() {
+  return (
+    <ul className="grid grid-cols-3 rounded-card bg-white px-2 py-3">
+      {SHORTCUTS.map((s) => (
+        <li key={s.label}>
+          <Link href={s.href} className="flex flex-col items-center gap-1.5 py-2">
+            <Art name={s.art} className="size-12" />
+            <span className="text-body-2 font-medium break-keep text-slate-800">{s.label}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 
 /**
  * 확정안 출석 카드(12/7 고워크 참고): 다음 할 일 카드 아래 따로 한 장. 그림 칸 + 위 작은 파란 글씨(받는 것) + 아래 굵은 글씨(할 일).
