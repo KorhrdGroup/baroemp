@@ -43,7 +43,7 @@ export default async function BookmarksPage({ searchParams }: { searchParams: Pr
     Promise.all(supportIds.map((id) => getSupportProgramRepository().findById(id))),
   ]);
 
-  const bookmarkedJobs = jobs.filter((job): job is Job => Boolean(job));
+  const bookmarkedJobs = jobs.filter((job): job is Job => job != null && !job.hiddenReason);
   const bookmarkedPrograms = programs.filter((program): program is SupportProgram => Boolean(program));
 
   return (

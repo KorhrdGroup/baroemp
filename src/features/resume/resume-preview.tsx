@@ -1,3 +1,4 @@
+import { resolveShownSections } from "@/lib/resume/shown-sections";
 import type { Region, ResumeDetail, ResumeSectionCode } from "@/types";
 import { formatPhone } from "@/lib/utils/phone";
 import { labelRegion } from "@/lib/labels";
@@ -30,18 +31,6 @@ function InfoRow({ label, value }: { label: string; value: string }) {
  * 그래픽/아이콘/컬러/퍼센트 스킬바 없이, 채용 담당자가 익숙한 단순 문서형 레이아웃만 사용한다.
  * 이 컴포넌트는 편집화면 미리보기와 인쇄(PDF Export) 양쪽에서 동일하게 재사용된다.
  */
-const DEFAULT_SECTION_ORDER: ResumeSectionCode[] = [
-  "BASIC_INFO",
-  "SUMMARY",
-  "EXPERIENCE",
-  "EDUCATION",
-  "QUALIFICATION",
-  "TRAINING",
-  "SKILLS",
-  "PROJECT",
-  "ACTIVITY",
-];
-
 /** 날짜는 문서 전체에서 YYYY.MM 으로 통일한다. 취득일에 일자까지는 필요 없다. */
 function formatMonth(value?: string): string {
   return value ? value.slice(0, 7).replace("-", ".") : "";
@@ -81,11 +70,7 @@ export function ResumePreview({ detail }: { detail: ResumeDetail }) {
     문서에 싣는 항목은 편집 화면이 보여주는 항목과 같아야 한다. 여기서 따로 정하면
     "뺐는데 인쇄물에는 나온다"가 된다. 고른 항목도 양식도 없을 때만 기본 순서를 쓴다.
   */
-  const sectionOrder = detail.resume.sectionCodes?.length
-    ? detail.resume.sectionCodes
-    : detail.template?.sections?.length
-      ? detail.template.sections
-      : DEFAULT_SECTION_ORDER;
+  const sectionOrder = resolveShownSections(detail.resume.sectionCodes, detail.template?.sections);
 
   const awards = items.filter((i) => i.sectionType === "AWARD");
   const projects = items.filter((i) => i.sectionType === "PROJECT");

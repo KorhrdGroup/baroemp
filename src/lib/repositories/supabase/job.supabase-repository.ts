@@ -53,6 +53,9 @@ function mapRow(row: Record<string, unknown>): Job {
     mobileSourceUrl: (row.mobile_source_url as string | null) ?? undefined,
     externalSource: (row.external_source as string | null) ?? undefined,
     externalId: (row.external_id as string | null) ?? undefined,
+    ownerUserId: (row.owner_user_id as string | null) ?? undefined,
+    contactName: (row.contact_name as string | null) ?? undefined,
+    hiddenReason: (row.hidden_reason as string | null) ?? undefined,
     rawPayload: (row.raw_payload as Record<string, unknown> | null) ?? undefined,
     fetchedAt: (row.fetched_at as string | null) ?? undefined,
     sourceUpdatedAt: (row.source_updated_at as string | null) ?? undefined,
@@ -166,6 +169,7 @@ function applySearchFilters(query: any, filter: JobSearchFilter) {
   if (filter.tags && filter.tags.length > 0) {
     q = q.overlaps("tags", filter.tags);
   }
+  if (filter.externalSource) q = q.eq("external_source", filter.externalSource);
   if (filter.keyword) {
     const kw = filter.keyword.trim();
     if (kw) q = q.or(`title.ilike.%${kw}%,company_name.ilike.%${kw}%,description.ilike.%${kw}%`);
@@ -209,7 +213,8 @@ function hasFiltersOutsideRpc(filter: JobSearchFilter): boolean {
     filter.salaryType !== undefined ||
     filter.salaryAtLeast !== undefined ||
     (filter.preferentialCodes?.length ?? 0) > 0 ||
-    (filter.tags?.length ?? 0) > 0
+    (filter.tags?.length ?? 0) > 0 ||
+    Boolean(filter.externalSource)
   );
 }
 

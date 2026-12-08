@@ -20,6 +20,7 @@ import type { JobSortOrder, Region } from "@/types";
 import { parseJobCategories, toJobCategoryPatterns } from "@/lib/jobs/job-category-groups";
 import { parseSalaryAtLeast, parseSalaryUnit } from "@/lib/jobs/salary-filter";
 import { objectParticle } from "@/lib/utils/korean";
+import { EMPLOYER_SOURCE } from "@/lib/employer/constants";
 
 export const metadata: Metadata = {
   title: "일자리 찾기 | 한평생 바로취업",
@@ -38,6 +39,8 @@ interface JobsPageSearchParams {
   category?: string;
   beginner?: string;
   closingSoon?: string;
+  /** "1" 이면 사장님이 직접 올린 공고만. */
+  direct?: string;
   /** 급여 받는 방식(monthly · hourly · daily · annual)과 그 최소 금액(원). lib/jobs/salary-filter. */
   pay?: string;
   payMin?: string;
@@ -89,6 +92,7 @@ export default async function JobsPage({
     jobCategoryPatterns: toJobCategoryPatterns(parseJobCategories(sp.category)),
     isBeginnerFriendly: sp.beginner === "1" ? true : undefined,
     closingWithinDays: sp.closingSoon === "1" ? 7 : undefined,
+    externalSource: sp.direct === "1" ? EMPLOYER_SOURCE : undefined,
     salaryType,
     salaryAtLeast,
     sort: (sp.sort as JobSortOrder | undefined) ?? "recommended",
@@ -144,6 +148,7 @@ export default async function JobsPage({
     if (sp.category) params.set("category", sp.category);
     if (sp.beginner) params.set("beginner", sp.beginner);
     if (sp.closingSoon) params.set("closingSoon", sp.closingSoon);
+    if (sp.direct) params.set("direct", sp.direct);
     if (sp.pay) params.set("pay", sp.pay);
     if (sp.payMin) params.set("payMin", sp.payMin);
     if (sp.sort) params.set("sort", sp.sort);
@@ -154,7 +159,7 @@ export default async function JobsPage({
 
   const mapParams = new URLSearchParams();
   // 급여(pay · payMin)는 지도에 걸리지 않지만 함께 넘겨, 지도가 그렇다고 알리고 "목록"으로 돌아올 때 되살린다.
-  for (const k of ["keyword", "region", "sgg", "category", "beginner", "closingSoon", "pay", "payMin"] as const) {
+  for (const k of ["keyword", "region", "sgg", "category", "beginner", "closingSoon", "direct", "pay", "payMin"] as const) {
     if (sp[k]) mapParams.set(k, sp[k]!);
   }
   mapParams.set("from", "list"); // 지도 "목록" 단추가 뒤로 가기로 돌아오게(지도는 첫 주소 갱신 때 이 표시를 지운다).
@@ -177,6 +182,7 @@ export default async function JobsPage({
           jobCategories: parseJobCategories(sp.category),
           isBeginnerFriendly: sp.beginner === "1",
           closingSoon: sp.closingSoon === "1",
+          directOnly: sp.direct === "1",
           salaryType,
           salaryAtLeast,
           sort: (sp.sort as JobSortOrder | undefined) ?? "recommended",

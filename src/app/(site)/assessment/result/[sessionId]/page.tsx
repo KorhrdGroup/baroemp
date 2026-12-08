@@ -8,6 +8,7 @@ import {
   logAssessmentResultViewed,
 } from "@/features/assessment-engine/assessment-service";
 import { ResultView } from "@/features/assessment/result-view";
+import { isAppRequest } from "@/lib/app-shell/is-app";
 import { getOccupationRepository } from "@/lib/repositories";
 import { listContents } from "@/services/content.service";
 import { countJobsForOccupation } from "@/services/job-search.service";
@@ -47,13 +48,22 @@ export default async function AssessmentResultPage({
     listContents({ status: "published" }),
   ]);
   const occupationsById = new Map(occupations.map((o) => [o.id, o]));
+  /*
+    앱에서는 과정 신청(결제) 페이지로 보내지 않고 상담 신청으로 보낸다(앱스토어 결제 규정).
+    외부 페이지가 있는 과정의 링크를 모두 /consulting 으로 바꿔 두면 카드 · 상담받기 버튼이 그대로 상담으로 간다.
+  */
+  const inApp = await isAppRequest();
+  const courseUrl = (url: string) => (inApp ? "/consulting" : url);
+  const courseRecs = inApp
+    ? contentRecs.map((c) => (c.externalUrl ? { ...c, externalUrl: courseUrl(c.externalUrl) } : c))
+    : contentRecs;
   // "준비하러 가기" 버튼·자격 요건 칩 링크용. 외부 페이지가 등록된 콘텐츠만 추린다.
   const contentUrlById = Object.fromEntries(
-    publishedContents.filter((c) => c.externalUrl).map((c) => [c.id, c.externalUrl as string]),
+    publishedContents.filter((c) => c.externalUrl).map((c) => [c.id, courseUrl(c.externalUrl as string)]),
   );
   const externalCourses = publishedContents
     .filter((c) => c.externalUrl)
-    .map((c) => ({ contentId: c.id, title: c.title, url: c.externalUrl as string }));
+    .map((c) => ({ contentId: c.id, title: c.title, url: courseUrl(c.externalUrl as string) }));
 
   // extractedProfile을 CareerProfile 모양으로 감싸 매칭 건수(highMatchCount) 계산에 재사용한다.
   const now = new Date().toISOString();
@@ -81,7 +91,7 @@ export default async function AssessmentResultPage({
         sessionId={sessionId}
         result={result}
         occupationsById={occupationsById}
-        contentRecs={contentRecs}
+        contentRecs={courseRecs}
         contentUrlById={contentUrlById}
         externalCourses={externalCourses}
         focusOccupationId={focus}

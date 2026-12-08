@@ -19,13 +19,15 @@ export default async function ResumeNewPage({
   const user = await requireUser("/resume/new");
   const { job: targetJobId, occupation: targetOccupationId, title } = await searchParams;
 
-  const [templates, job, prefill, existing] = await Promise.all([
+  const [templates, rawJob, prefill, existing] = await Promise.all([
     getResumeTemplateRepository().findAll({ status: "active" }),
     targetJobId ? getJobRepository().findById(targetJobId) : Promise.resolve(null),
     getResumePrefill(user.id),
     listResumesForUser(user.id),
   ]);
 
+  // 숨겨진 공고는 없는 공고처럼 다룬다.
+  const job = rawJob && !rawJob.hiddenReason ? rawJob : null;
   const ordered = [...templates].sort((a, b) => a.orderIndex - b.orderIndex);
   if (ordered.length === 0) redirect("/resume");
   // 주소로 바로 들어와도 상한이면 시작할 수 없다. 목록에 왜 못 만드는지 적혀 있다.
@@ -60,7 +62,7 @@ export default async function ResumeNewPage({
             skills: prefill.skills.map((s) => s.name),
           }}
           initialTitle={job ? `${job.title} 지원용 이력서` : title}
-          targetJobId={targetJobId}
+          targetJobId={job ? targetJobId : undefined}
           targetOccupationId={targetOccupationId}
         />
       </div>

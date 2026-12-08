@@ -24,6 +24,7 @@ export function JobAlertPanel({
   marketingConsent,
   suggestedRegion,
   recentJobCount = 0,
+  inApp = false,
 }: {
   settings: JobAlertSettings;
   /** 교육 과정 · 이벤트(마케팅) 소식 수신 동의. 내 정보 화면의 스위치와 같은 값. */
@@ -32,6 +33,8 @@ export function JobAlertPanel({
   suggestedRegion?: string;
   /** 이 조건으로 최근 일주일 올라온 새 공고 수(countRecentJobsForAlert). "모두 받기" 줄에서 켤 마음이 들게 보여준다. */
   recentJobCount?: number;
+  /** 앱이면 할인 문구 대신 혜택 소식이라고 쓴다(앱에서는 과정 결제를 안내하지 않는다). */
+  inApp?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -150,7 +153,7 @@ export function JobAlertPanel({
               {countLabel} 새 공고가 최근 일주일 동안 <strong className="font-bold">{recentJobCount.toLocaleString("ko-KR")}건</strong> 올라왔어요
             </span>
           ) : (
-            <span className="mt-1.5 block text-body-2 font-medium break-keep text-slate-600">새 공고도, 자격증 할인 소식도 놓치지 않아요.</span>
+            <span className="mt-1.5 block text-body-2 font-medium break-keep text-slate-600">{inApp ? "새 공고도, 교육 혜택 소식도 놓치지 않아요." : "새 공고도, 자격증 할인 소식도 놓치지 않아요."}</span>
           )}
         </span>
         <SwitchTrack checked={allOn} offClassName="bg-baro-blue-300/70" />
@@ -218,7 +221,8 @@ export function JobAlertPanel({
             교육 과정 · 이벤트 소식 받기
           </p>
           <p className="mt-1.5 text-body-2 font-medium break-keep text-slate-600">
-            광고성 정보 수신에 동의하면 자격증 과정, 할인, 이벤트 소식을 카카오톡 · 문자 · 앱 알림으로 보내드려요.
+            {/* 앱은 "할인" 대신 "혜택"(할인을 포함하는 말이라 동의 범위는 같다) */}
+            광고성 정보 수신에 동의하면 자격증 과정, {inApp ? "혜택" : "할인"}, 이벤트 소식을 카카오톡 · 문자 · 앱 알림으로 보내드려요.
           </p>
         </div>
         <Switch

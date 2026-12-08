@@ -69,6 +69,7 @@ function matchesFilter(job: Job, filter: JobSearchFilter): boolean {
     const hasAnyTag = filter.tags.some((tag) => job.tags.includes(tag));
     if (!hasAnyTag) return false;
   }
+  if (filter.externalSource && job.externalSource !== filter.externalSource) return false;
   if (filter.keyword) {
     const keyword = filter.keyword.trim().toLowerCase();
     const haystack = `${job.title} ${job.companyName} ${job.description} ${job.tags.join(" ")}`.toLowerCase();

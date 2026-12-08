@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { formatPhone } from "@/lib/utils/phone";
 import type { JobApplication } from "@/types";
 import { JobApplicationStatusControl } from "@/features/jobs/job-application-status-control";
+import { listMyDirectApplications } from "@/services/employer/direct-application.service";
 import { countRecentJobsForAlert, getJobAlertSettings } from "@/services/job-alert.service";
 import { signOutAction } from "@/features/auth/auth-actions";
 import { isAppRequest } from "@/lib/app-shell/is-app";
@@ -226,7 +227,7 @@ export default async function MyPage() {
   */
   const { profile, careerProfile, assessmentResults } = detail;
   const latestResult = assessmentResults[0];
-  const [jobBookmarkIds, supportBookmarkIds, supportData, applications, alertJobCount] = await Promise.all([
+  const [jobBookmarkIds, supportBookmarkIds, supportData, applications, alertJobCount, directApps] = await Promise.all([
     getUserJobBookmarkIdsAction().catch(() => [] as string[]),
     getUserSupportBookmarkIdsAction().catch(() => [] as string[]),
     loadMyPageSupportData(user.id),
@@ -240,8 +241,12 @@ export default async function MyPage() {
       regionSigungu: jobAlertSettings.region ? jobAlertSettings.regionSigungu : undefined,
       jobCategories: jobAlertSettings.jobCategories,
     }).catch(() => 0),
+    // 바로취업(사장님 보드)으로 낸 지원. 사장님이 정한 진행 상태를 "지원한 공고" 줄에 붙인다.
+    listMyDirectApplications(user.id).catch(() => []),
   ]);
   /* "지원한 공고" 칸에 쓸 공고 제목 · 회사. 회원이 손으로 표시한 것이라 건수가 적어 한 건씩 불러온다. 공고가 지워졌으면 뺀다. */
+  // 취소한 직접 지원은 단계 표시 대상이 아니다.
+  const directByJob = new Map(directApps.filter((d) => d.status !== "cancelled").map((d) => [d.jobId, d]));
   const appliedJobs = (
     await Promise.all(
       applications.map(async (a) => {
@@ -407,7 +412,7 @@ export default async function MyPage() {
                   카드 안쪽 폭이 16rem 보다 좁으면(375 휴대폰 120%) 동전 아이콘을 빼서 "인증하기 ›"와 나란히 들어가게 한다(zoom 은 미디어 쿼리가 몰라 @container) */}
               <span className="block text-body-1 font-bold whitespace-nowrap text-slate-900">{MY_POINT_TITLE}</span>
               <span className="block text-body-3 break-keep text-slate-600">
-                {points && !points.verified ? `휴대폰 인증하면 ${POINT_NAME_SUBJ} 쌓여요` : "자격증 · 교육 과정 할인에 써요"}
+                {points && !points.verified ? `휴대폰 인증하면 ${POINT_NAME_SUBJ} 쌓여요` : inApp ? "교육 상담 때 혜택으로 써요" : "자격증 · 교육 과정 할인에 써요"}
               </span>
             </span>
           </span>
@@ -519,29 +524,54 @@ export default async function MyPage() {
               면접이나 합격 소식이 있으면 여기서 바로 단계를 바꿔 주세요.
             </p>
             <ul className="mt-3.5 divide-y divide-slate-100 overflow-hidden rounded-card bg-white">
-              {appliedJobs.map(({ application, job }) => (
+              {appliedJobs.map(({ application, job }) => {
+                const direct = directByJob.get(job.id);
+                // 신고 · 관리자로 숨겨진 사장님 공고는 상세로 가도 볼 수 없으니 링크 없이 알려 준다.
+                const hiddenDirect = Boolean(direct && job.hiddenReason);
+                const rowBody = (
+                  <>
+                    <p className="line-clamp-2 text-body-1 leading-snug font-semibold break-keep text-slate-900 sm:line-clamp-1">
+                      {hiddenDirect ? "숨겨진 공고" : job.title}
+                    </p>
+                    {direct && (
+                      <span className="mt-1.5 inline-block rounded bg-baro-blue-50 px-2 py-0.5 text-caption-1 font-semibold text-baro-blue-600">
+                        바로취업 지원 · {({ submitted: "접수", viewed: "사장님이 이력서를 봤어요", contacted: "연락함", hired: "합격", rejected: "불합격" } as Record<string, string>)[direct.status] ?? ""}
+                      </span>
+                    )}
+                    <p className="mt-1.5 flex items-center gap-3 text-body-3 font-medium text-slate-600">
+                      <span className="truncate">
+                        {job.companyName} · {formatKstMonthDay(application.createdAt)} 지원
+                      </span>
+                      {!hiddenDirect && (
+                        <span className="flex shrink-0 items-center font-semibold text-slate-700">
+                          공고 보기
+                          <ChevronRight aria-hidden className="size-4" />
+                        </span>
+                      )}
+                    </p>
+                  </>
+                );
+                return (
                 <li
                   key={application.id}
                   className="flex flex-col gap-3.5 px-5 py-5 sm:flex-row sm:items-center sm:gap-6 sm:px-6"
                 >
                   {/* 화살표만 따로 두면 제목 길이에 따라 줄 가운데 떠 보여, 회사 줄 끝에 "공고 보기"로 붙인다. */}
-                  <Link href={`/jobs/${job.id}`} className="min-w-0 flex-1">
-                    <p className="line-clamp-2 text-body-1 leading-snug font-semibold break-keep text-slate-900 sm:line-clamp-1">{job.title}</p>
-                    <p className="mt-1.5 flex items-center gap-3 text-body-3 font-medium text-slate-600">
-                      <span className="truncate">
-                        {job.companyName} · {formatKstMonthDay(application.createdAt)} 지원
-                      </span>
-                      <span className="flex shrink-0 items-center font-semibold text-slate-700">
-                        공고 보기
-                        <ChevronRight aria-hidden className="size-4" />
-                      </span>
-                    </p>
-                  </Link>
-                  <div className="shrink-0 sm:w-80">
-                    <JobApplicationStatusControl jobId={job.id} status={application.status} layout="block" showClear={false} />
-                  </div>
+                  {hiddenDirect ? (
+                    <div className="min-w-0 flex-1">{rowBody}</div>
+                  ) : (
+                    <Link href={`/jobs/${job.id}`} className="min-w-0 flex-1">
+                      {rowBody}
+                    </Link>
+                  )}
+                  {!direct && (
+                    <div className="shrink-0 sm:w-80">
+                      <JobApplicationStatusControl jobId={job.id} status={application.status} layout="block" showClear={false} />
+                    </div>
+                  )}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </section>
         )}
@@ -573,6 +603,17 @@ export default async function MyPage() {
           </ul>
         </section>
 
+        <Link
+          href="/employer"
+          className="mb-8 mt-8 flex items-center justify-between rounded-card bg-white px-5 py-4 hover:bg-slate-50"
+        >
+          <span>
+            <span className="block text-body-1 font-bold text-slate-900">사장님 보드</span>
+            <span className="block text-body-3 text-slate-600">직원을 구하세요? 사업자 확인 후 바로 공고를 올려요</span>
+          </span>
+          <span aria-hidden className="text-slate-400">›</span>
+        </Link>
+
         <section aria-labelledby="mypage-alert" className="mp-rise mt-11" style={{ ["--mp-d" as string]: "880ms" }}>
           <h2 id="mypage-alert" className="mb-3.5 text-title-3 font-bold text-slate-900">
             알림
@@ -585,6 +626,7 @@ export default async function MyPage() {
               marketingConsent={profile.marketingConsent}
               suggestedRegion={careerProfile?.region}
               recentJobCount={alertJobCount}
+              inApp={inApp}
             />
           </div>
         </section>

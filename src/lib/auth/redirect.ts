@@ -63,6 +63,7 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/mypage",
   "/resume",
   "/cover-letter",
+  "/employer",
 ] as const;
 
 export const ADMIN_ROUTE_PREFIX = "/admin";

@@ -74,6 +74,11 @@ export interface ExternalCourseLink {
   url: string;
 }
 
+/** 새 창으로 여는 바깥 주소인지. 앱에서는 과정 링크가 사이트 안 주소(/consulting)로 바뀌어 들어온다. */
+export function isExternalUrl(url?: string | null): boolean {
+  return Boolean(url) && (!url!.startsWith("/") || url!.startsWith("//"));
+}
+
 /**
  * 자격 이름으로 취득 과정을 찾는다. 콘텐츠에 자격 연결 필드가 따로 없어서
  * 과정 제목에 자격 이름이 들어 있는지로 잇는다 (예: "사회복지사 2급" ↔ "사회복지사 2급 학점은행 과정").
@@ -205,12 +210,12 @@ export function OccupationRecommendationCard({
                 userId={userId}
                 anonymousId={anonymousId}
                 href={consultCourse.url}
-                target="_blank"
-                rel="noopener noreferrer"
+                target={isExternalUrl(consultCourse.url) ? "_blank" : undefined}
+                rel={isExternalUrl(consultCourse.url) ? "noopener noreferrer" : undefined}
                 className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-body-3 font-semibold text-slate-800"
               >
                 상담받기
-                <ExternalLinkIcon className="size-3.5 text-slate-500" />
+                {isExternalUrl(consultCourse.url) && <ExternalLinkIcon className="size-3.5 text-slate-500" />}
               </TrackedLink>
             ) : (
               recommendedCourse && (

@@ -201,7 +201,7 @@ function JoinCard({ showPoints }: { showPoints: boolean }) {
           {
             icon: GraduationCap,
             title: "교육포인트",
-            why: "모은 포인트로 자격증 발급비 · 학점은행제 수강료를 할인받아요",
+            why: "활동하면 쌓이고, 교육 상담 때 혜택으로 쓸 수 있어요",
           },
         ]
       : []),
@@ -625,7 +625,7 @@ function ConsultCard() {
           <ServiceIcon id="consulting" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-body-3 font-semibold text-baro-blue-600">무료 1:1 취업 상담</span>
+          <span className="block text-body-3 font-semibold text-baro-blue-600">1:1 취업 상담</span>
           <span className="mt-0.5 block text-body-1 font-semibold break-keep text-slate-900">
             혼자 찾기 어렵다면 상담사가 같이 찾아 드려요
           </span>

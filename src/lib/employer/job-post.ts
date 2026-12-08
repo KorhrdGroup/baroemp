@@ -1,0 +1,152 @@
+import { JOB_CATEGORY_GROUPS } from "@/lib/jobs/job-category-groups";
+import { DEADLINE_MAX_DAYS, EMPLOYER_SOURCE } from "./constants";
+import { regionFromSido } from "./region-from-sido";
+
+export const EMPLOYER_SALARY_TYPES = [
+  { key: "hourly", label: "시급" },
+  { key: "daily", label: "일급" },
+  { key: "monthly", label: "월급" },
+] as const;
+export type EmployerSalaryType = (typeof EMPLOYER_SALARY_TYPES)[number]["key"];
+
+export const EMPLOYER_WORK_TYPES = [
+  { key: "full_time", label: "정규직" },
+  { key: "part_time", label: "시간제" },
+  { key: "contract", label: "계약직" },
+  { key: "daily", label: "일용직" },
+] as const;
+export type EmployerWorkType = (typeof EMPLOYER_WORK_TYPES)[number]["key"];
+
+export interface EmployerJobForm {
+  title: string;
+  categoryKey: string;
+  address: string;
+  sido: string;
+  sigungu: string;
+  workType: EmployerWorkType;
+  salaryType: EmployerSalaryType;
+  salaryAmount: number;
+  workDays: string;
+  workHours: string;
+  description: string;
+  preferred: string;
+  midlifeWelcome: boolean;
+  careerAny: boolean;
+  /** YYYY-MM-DD (한국 날짜) */
+  deadline: string;
+  contactName: string;
+}
+
+export type EmployerJobFormErrors = Partial<Record<keyof EmployerJobForm, string>>;
+
+const DAY_MS = 86_400_000;
+const KST_DATE = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" });
+
+/** YYYY-MM-DD 이면서 달력에 있는 날짜인지(2026-12-32 · 2026-02-30 은 거절) */
+function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
+export function jobCategoryFromKey(key: string): string {
+  return JOB_CATEGORY_GROUPS.find((g) => g.key === key)?.prefixes[0] ?? "other";
+}
+
+export function validateEmployerJobForm(
+  form: EmployerJobForm,
+  now: Date,
+): { ok: true; value: EmployerJobForm } | { ok: false; errors: EmployerJobFormErrors } {
+  const errors: EmployerJobFormErrors = {};
+  const title = form.title.trim();
+  if (!title) errors.title = "제목을 적어 주세요.";
+  else if (title.length > 60) errors.title = "제목은 60자까지 쓸 수 있어요.";
+  if (!form.address.trim()) errors.address = "근무지 주소를 검색해 골라 주세요.";
+  else if (form.address.trim().length > 200) errors.address = "주소가 너무 길어요.";
+  else if (!regionFromSido(form.sido)) errors.address = "주소를 다시 검색해 골라 주세요.";
+  if (form.sido.trim().length > 30) errors.sido = "시 · 도 이름이 너무 길어요.";
+  if (form.sigungu.trim().length > 30) errors.sigungu = "시 · 군 · 구 이름이 너무 길어요.";
+  else if (form.sigungu.trim() && !form.sido.trim()) errors.sigungu = "주소를 다시 검색해 골라 주세요.";
+  if (!EMPLOYER_WORK_TYPES.some((t) => t.key === form.workType)) errors.workType = "근무 형태를 골라 주세요.";
+  if (!EMPLOYER_SALARY_TYPES.some((t) => t.key === form.salaryType)) errors.salaryType = "급여 방식을 골라 주세요.";
+  if (Number.isNaN(form.salaryAmount)) errors.salaryAmount = "급여는 숫자만 적어 주세요. (예: 12000)";
+  else if (!Number.isFinite(form.salaryAmount) || form.salaryAmount <= 0) errors.salaryAmount = "급여 금액을 적어 주세요.";
+  else if (form.salaryAmount > 100_000_000) errors.salaryAmount = "금액을 다시 확인해 주세요.";
+  if (!form.workDays.trim()) errors.workDays = "근무 요일을 적어 주세요.";
+  else if (form.workDays.trim().length > 50) errors.workDays = "근무 요일이 너무 길어요.";
+  if (!form.workHours.trim()) errors.workHours = "근무 시간을 적어 주세요.";
+  else if (form.workHours.trim().length > 50) errors.workHours = "근무 시간이 너무 길어요.";
+  const description = form.description.trim();
+  if (!description) errors.description = "하는 일을 적어 주세요.";
+  else if (description.length > 3000) errors.description = "3000자까지 쓸 수 있어요.";
+  if (form.preferred.length > 1000) errors.preferred = "1000자까지 쓸 수 있어요.";
+  if (!form.contactName.trim()) errors.contactName = "담당자 이름을 적어 주세요.";
+  else if (form.contactName.trim().length > 30) errors.contactName = "담당자 이름이 너무 길어요.";
+
+  const today = KST_DATE.format(now);
+  const max = KST_DATE.format(new Date(now.getTime() + DEADLINE_MAX_DAYS * DAY_MS));
+  if (!isCalendarDate(form.deadline)) errors.deadline = "마감일을 골라 주세요.";
+  else if (form.deadline < today) errors.deadline = "마감일은 오늘이나 그 뒤로 골라 주세요.";
+  else if (form.deadline > max) errors.deadline = `마감일은 ${DEADLINE_MAX_DAYS}일 안으로 골라 주세요.`;
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    value: {
+      ...form,
+      title,
+      description,
+      contactName: form.contactName.trim(),
+      preferred: form.preferred.trim(),
+      address: form.address.trim(),
+      sido: form.sido.trim(),
+      sigungu: form.sigungu.trim(),
+      workDays: form.workDays.trim(),
+      workHours: form.workHours.trim(),
+    },
+  };
+}
+
+/** 검증을 마친 폼 → jobs 행(snake_case). 마감일은 수집 공고와 같이 UTC 자정으로 넣는다(마감일 당일까지 보임). */
+export function toJobRow(
+  form: EmployerJobForm,
+  owner: { userId: string; businessId: string; businessName: string; businessNumber: string },
+  now: Date,
+): Record<string, unknown> {
+  const region = regionFromSido(form.sido);
+  return {
+    title: form.title,
+    company_name: owner.businessName,
+    business_registration_number: owner.businessNumber,
+    job_category: jobCategoryFromKey(form.categoryKey),
+    region,
+    region_sigungu: form.sigungu || null,
+    address: form.address,
+    location_detail: form.address,
+    work_type: form.workType,
+    salary_type: form.salaryType,
+    salary_min: form.salaryAmount,
+    salary_max: form.salaryAmount,
+    salary_text: `${form.salaryAmount}원`,
+    work_days: form.workDays,
+    work_hours: form.workHours,
+    description: form.description,
+    requirements: form.preferred || null,
+    is_beginner_friendly: form.careerAny,
+    career_requirement: form.careerAny ? "any" : "experienced",
+    recommended_age_groups: form.midlifeWelcome ? ["50s", "60s"] : [],
+    preferred_qualifications: [],
+    tags: [],
+    posted_at: now.toISOString(),
+    apply_deadline: `${form.deadline}T00:00:00.000Z`,
+    status: "published",
+    is_active: true,
+    closed_at: null,
+    source: "direct",
+    external_source: EMPLOYER_SOURCE,
+    external_id: null,
+    owner_user_id: owner.userId,
+    employer_business_id: owner.businessId,
+    contact_name: form.contactName,
+  };
+}

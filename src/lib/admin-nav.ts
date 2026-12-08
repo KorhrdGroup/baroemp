@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { LayoutDashboard, BarChart3, Network, FileText, Users, Target, MessageSquare, BellRing, Smartphone, Layers, Coins, Package } from "lucide-react";
+import { LayoutDashboard, BarChart3, Network, FileText, Users, Target, MessageSquare, BellRing, Smartphone, Layers, Coins, Package, Store } from "lucide-react";
 
 export interface AdminNavItem {
   label: string;
@@ -17,6 +17,7 @@ export const adminNavItems: AdminNavItem[] = [
   { label: "이력서·자소서 첨삭", href: "/admin/resumes", icon: FileText },
   { label: "취업 컨설팅", href: "/admin/consultations", icon: MessageSquare },
   { label: "공고 알림", href: "/admin/job-alerts", icon: BellRing },
+  { label: "사장님 공고", href: "/admin/employer-jobs", icon: Store },
   { label: "앱 푸시", href: "/admin/push", icon: Smartphone },
   // 회원별 포인트 잔액 · 내역, 직접 지급 · 차감, 전체 합계(이사님 요청 19~21번).
   { label: "포인트 관리", href: "/admin/points", icon: Coins },

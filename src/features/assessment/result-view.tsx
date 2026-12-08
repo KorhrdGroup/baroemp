@@ -4,7 +4,7 @@ import { PageHead } from "@/components/layout/page-head";
 import { REGION_LABELS } from "@/lib/labels";
 import { splitRecommendationTracks } from "./recommendation-tracks";
 import type { AssessmentResult, CareerContent, Occupation, OccupationRecommendation } from "@/types";
-import { OccupationRecommendationCard, jobSearchKeyword, type ExternalCourseLink } from "./occupation-recommendation-card";
+import { OccupationRecommendationCard, isExternalUrl, jobSearchKeyword, type ExternalCourseLink } from "./occupation-recommendation-card";
 import { TrackedLink } from "./tracked-link";
 
 interface ResultViewProps {
@@ -166,13 +166,13 @@ export function ResultView({
                       ? "/consulting"
                       : "/resume")
                 }
-                target={content.externalUrl ? "_blank" : undefined}
-                rel={content.externalUrl ? "noopener noreferrer" : undefined}
+                target={isExternalUrl(content.externalUrl) ? "_blank" : undefined}
+                rel={isExternalUrl(content.externalUrl) ? "noopener noreferrer" : undefined}
                 className="rounded-card bg-white p-5"
               >
                 <p className="flex items-center gap-1.5 text-body-2 font-semibold text-slate-800">
                   {content.title}
-                  {content.externalUrl && <ExternalLink className="size-3.5 shrink-0 text-slate-500" />}
+                  {isExternalUrl(content.externalUrl) && <ExternalLink className="size-3.5 shrink-0 text-slate-500" />}
                 </p>
                 {/* 요약이 제목을 그대로 되풀이하는 과정이 있어, 다를 때만 보인다. */}
                 {(() => {
