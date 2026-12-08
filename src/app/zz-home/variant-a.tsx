@@ -509,7 +509,8 @@ function NextStep({ isNew, fit = false }: { isNew: boolean; fit?: boolean }) {
       </ol>
       {/* 캐릭터 시안(12/3): 옅은 하늘색 카드 오른쪽 아래에(앱처럼 카드의 그림으로). 글은 왼쪽에 자리를 비워 둔다.
           3D = 바로취업 앱 새(파란 모자 · 가방) 그림체에 3D 오리의 손 흔드는 자세, 2D = 평면 오리(char-style.tsx 토글).
-          두 벌 다섯 단계는 크기 · 바닥선을 같게 맞춰 두어 자리 값이 하나다 */}
+          두 벌 다섯 단계는 크기 · 바닥선을 같게 맞춰 두어 자리 값이 하나다.
+          확정안 큰 글씨(12/8)는 글 칸이 좁아 "나에게 / 맞는 일을"처럼 쪼개져, 오리 쪽 여백을 조금 줄인다(오리와 겹치지 않는 만큼) */}
       {fit && next && !isNew ? (
         // 확정안 회원: 카드를 누르면 그 할 일을 마친 것으로 하고 오리가 그 자리에서 자란다. 같은 그림(3 → 4단계)이어도 한 번 튀어 오른다
         <button type="button" onClick={() => {
@@ -517,13 +518,13 @@ function NextStep({ isNew, fit = false }: { isNew: boolean; fit?: boolean }) {
             // 그림이 바뀌면 "자랐어요!", 같은 그림(3 → 4단계)이면 다 자라기까지 한 번 남았다고
             setCheer({ text: duckBySteps(doneCount + 1) > duck ? "자랐어요!" : "한 번만 더!", n: doneCount + 1 });
             completeStep(steps.length);
-          }} className="relative mt-3 flex min-h-32 w-full items-start rounded-card bg-[#EEF3FC] p-5 pr-28 text-left">
+          }} className="relative mt-3 flex min-h-32 w-full items-start rounded-card bg-[#EEF3FC] p-5 pr-28 text-left [html[data-zz-big]_&]:pr-24">
           <StepText label={card.label} why={card.why} />
           <span className="sr-only"> (누르면 마친 것으로 표시돼요)</span>
           <CardDuck key={doneCount} stage={duck} swap grow={tapped} say={cheer?.text} />
         </button>
       ) : (
-        <Link href={card.href} className={cn("relative mt-3 flex items-start rounded-card bg-[#EEF3FC] p-5 pr-28", fit ? "min-h-32" : "min-h-29 overflow-hidden")}>
+        <Link href={card.href} className={cn("relative mt-3 flex items-start rounded-card bg-[#EEF3FC] p-5 pr-28", fit ? "min-h-32 [html[data-zz-big]_&]:pr-24" : "min-h-29 overflow-hidden")}>
           <StepText label={card.label} why={card.why} />
           {fit ? (
             // 확정안: 3D 로 정했고 단계마다 움직인다(duck.tsx)

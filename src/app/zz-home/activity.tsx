@@ -29,12 +29,13 @@ const n = (v: number) => v.toLocaleString("ko-KR");
  * A 안의 "다음 할 일": 포인트 설계안의 다섯 단계를 금액 없이 차례로만 빌려 왔다. 회원은 위 기록대로 넷을 마쳤다.
  * 처음 온 사람은 첫 단계부터(가입하면서 희망 조건을 적는다).
  */
+// why 의 \u00a0: 좁은 칸(확정안 큰 글씨)에서 "맞는 / 일을"처럼 뜻 덩어리가 갈라지지 않게(12/8)
 export const STEPS = [
-  { label: "희망 조건 적기", why: "적어 두면 맞는 공고를 골라 드려요", href: "/signup", done: true },
-  { label: "직업진단 받기", why: "나에게 맞는 일을 알아봐요", href: "/assessment", done: true },
-  { label: "지원금 찾기", why: "받을 수 있는 지원금을 알아봐요", href: "/support", done: true },
-  { label: "이력서 쓰기", why: "지원할 때 낼 이력서를 만들어요", href: "/resume", done: true },
-  { label: "이력서 첨삭 받기", why: "지원하기 전에 이력서를 한 번 다듬어요", href: "/resume", done: false },
+  { label: "희망 조건 적기", why: "적어 두면 맞는\u00a0공고를 골라\u00a0드려요", href: "/signup", done: true },
+  { label: "직업진단 받기", why: "나에게 맞는\u00a0일을 알아봐요", href: "/assessment", done: true },
+  { label: "지원금 찾기", why: "받을\u00a0수\u00a0있는 지원금을 알아봐요", href: "/support", done: true },
+  { label: "이력서 쓰기", why: "지원할\u00a0때 낼\u00a0이력서를 만들어요", href: "/resume", done: true },
+  { label: "이력서 첨삭 받기", why: "지원하기 전에 이력서를 한\u00a0번\u00a0다듬어요", href: "/resume", done: false },
 ];
 
 /**

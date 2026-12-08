@@ -171,15 +171,26 @@ export function JobItem({ job, brief = false, v = "a" }: { job: Row; brief?: boo
             {!brief && <span className="truncate">· {job.place || job.district}</span>}
           </span>
         </p>
-        <p className="mt-2 flex items-baseline gap-1.5">
+        <p className={cn("mt-2 flex items-baseline gap-1.5", v === "final" && "[html[data-zz-big]_&]:flex-wrap [html[data-zz-big]_&]:gap-x-2.5")}>
           <span className="shrink-0 text-body-2 text-slate-600">{job.salaryType}</span>
           {/* 확정안: 큰 글자(12/8)에서 급여가 잘리지 않게 줄을 바꾼다 */}
           <span className={cn("text-body-1 font-semibold text-slate-900", v === "final" ? "min-w-0 break-keep" : "truncate")}>{job.salary}</span>
+          {/* 확정안 큰 글씨(12/8): 짧은 줄이 하나씩 쌓여 오른쪽이 비어 보여, 마감을 급여 바로 뒤에 붙여 한 줄을 줄인다.
+              "연봉 2,700만원 ~ 3,500만원"처럼 길면 마감만 다음 줄로 내려가게(flex-wrap), 그때 줄 앞에 "·"가 남지 않게 점 없이 띄우기만 한다 */}
+          {v === "final" && (
+            <span className="hidden shrink-0 text-body-2 font-medium text-slate-700 [html[data-zz-big]_&]:inline">
+              <span className={cn(job.urgent && "font-semibold text-baro-danger")}>{job.deadline}</span>
+            </span>
+          )}
         </p>
-        {/* 마감은 근무 요일 · 시간 줄 끝에(12/3). 급여 줄 오른쪽 끝에 혼자 떠 있어 눈이 오갔다. 7일 안이면 마감만 빨강 */}
-        <p className="mt-0.5 text-body-2 font-medium text-slate-700">
-          {time && `${time} · `}
-          <span className={cn(job.urgent && "font-semibold text-baro-danger")}>{job.deadline}</span>
+        {/* 마감은 근무 요일 · 시간 줄 끝에(12/3). 급여 줄 오른쪽 끝에 혼자 떠 있어 눈이 오갔다. 7일 안이면 마감만 빨강.
+            확정안 큰 글씨에서는 마감이 급여 줄로 가니 여기엔 근무 요일 · 시간만, 없으면 줄째 숨긴다 */}
+        <p className={cn("mt-0.5 text-body-2 font-medium text-slate-700", v === "final" && !time && "[html[data-zz-big]_&]:hidden")}>
+          {time}
+          <span className={cn(v === "final" && "[html[data-zz-big]_&]:hidden")}>
+            {time && " · "}
+            <span className={cn(job.urgent && "font-semibold text-baro-danger")}>{job.deadline}</span>
+          </span>
         </p>
         <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-body-3">
           {job.beginner && <span className="rounded-md bg-baro-field px-2 py-1 font-medium text-slate-700">경력 무관</span>}
