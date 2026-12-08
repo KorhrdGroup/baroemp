@@ -21,6 +21,8 @@ import { parseJobCategories, toJobCategoryPatterns } from "@/lib/jobs/job-catego
 import { parseSalaryAtLeast, parseSalaryUnit } from "@/lib/jobs/salary-filter";
 import { objectParticle } from "@/lib/utils/korean";
 import { EMPLOYER_SOURCE } from "@/lib/employer/constants";
+import { getProfileRepository } from "@/lib/repositories/profile-repository";
+import { listHiddenEmployerJobs } from "@/services/employer/employer-job.service";
 
 export const metadata: Metadata = {
   title: "일자리 찾기 | 한평생 바로취업",
@@ -114,6 +116,13 @@ export default async function JobsPage({
   ]);
   const currentUser = user;
   const isAuthenticated = Boolean(currentUser);
+  /*
+    숨긴 사장님 공고는 게시 중이 아니라 목록에 아무에게도 안 나온다. 테스트 계정(관리자가 회원 상세에서 켜는 profiles.is_test)은
+    시험 공고를 찾을 수 있게 첫 쪽 맨 위에 따로 묶어 보인다. 검색 · 거르기와 상관없이 최근 것부터.
+  */
+  const isTestAccount =
+    page === 1 && currentUser ? Boolean((await getProfileRepository().findById(currentUser.id).catch(() => null))?.isTestAccount) : false;
+  const hiddenForTester = isTestAccount ? await listHiddenEmployerJobs().catch(() => []) : [];
 
   /*
    * 직업진단 결과에서 넘어오는 직종 코드는 검색바의 직종 목록에 없다.
@@ -217,6 +226,27 @@ export default async function JobsPage({
         }
       >
       <div className="mt-2">
+        {hiddenForTester.length > 0 && (
+          <div className="mt-4 rounded-card bg-amber-50 p-5 sm:p-6">
+            <h2 className="text-body-1 font-semibold text-slate-900">
+              숨긴 사장님 공고 <span className="text-amber-700">{hiddenForTester.length}</span>
+            </h2>
+            <p className="mt-1 text-body-3 font-medium break-keep text-slate-600">
+              테스트 계정에만 보여요. 일반 회원에게는 목록 · 상세 모두 안 보여요.
+            </p>
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {hiddenForTester.map((job) => (
+                <JobCard
+                  key={`hidden-${job.id}`}
+                  job={job}
+                  showTags={false}
+                  isAuthenticated={isAuthenticated}
+                  isBookmarked={bookmarkedSet.has(job.id)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
         {result.items.length === 0 ? (
           <EmptyState
             icon={Briefcase}
