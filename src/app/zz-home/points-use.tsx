@@ -152,10 +152,11 @@ export function PointsUse({ points, start }: { points: number; start?: string })
                     setAmount(USE_UNIT);
                     setAgree(false);
                   }}
-                  className={cn("flex w-full items-center gap-4 rounded-card border-2 bg-white p-5 text-left", on ? "border-slate-800" : "border-transparent")}
+                  className={cn("flex w-full items-center gap-4 rounded-card border-2 bg-white p-5 text-left [html[data-zz-big]_&]:flex-wrap [html[data-zz-big]_&]:gap-y-2", on ? "border-slate-800" : "border-transparent")}
                 >
+                  {/* 큰 글씨(12/8): 금액 화면 카드처럼 그림과 고름 동그라미를 윗줄 양끝에, 글자는 아랫줄 전체 폭으로 */}
                   <Art name={p.art} className="size-12 shrink-0" />
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 [html[data-zz-big]_&]:order-last [html[data-zz-big]_&]:basis-full">
                     <span className="block text-body-1 font-semibold break-keep text-slate-900">{p.label}</span>
                     <span className="mt-0.5 block text-body-2 break-keep text-slate-600">
                       {p.org} · {ABOUT[p.id]}
@@ -163,7 +164,7 @@ export function PointsUse({ points, start }: { points: number; start?: string })
                     <AmountTags amounts={p.amounts} className="mt-2" />
                     {MUST_TALK[p.id] && <span className="mt-2 block text-body-3 font-semibold break-keep text-slate-700">{MUST_TALK[p.id].short}</span>}
                   </span>
-                  <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border-2", on ? "border-slate-800 bg-slate-800 text-white" : "border-slate-300")}>
+                  <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border-2 [html[data-zz-big]_&]:ml-auto", on ? "border-slate-800 bg-slate-800 text-white" : "border-slate-300")}>
                     {on && <Check className="size-4" strokeWidth={3} aria-hidden />}
                   </span>
                 </button>
