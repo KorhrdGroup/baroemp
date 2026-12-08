@@ -280,8 +280,13 @@ export function JobFiltersForm({
           검색
         </button>
       </form>
-      {/* 세 칸(+지도)이라 휴대폰 폭에서는 글자를 한 단계 줄이고 옆 여백을 좁힌다. 지도 칸은 글자가 짧아 좁게. */}
-      <div className={cn("mt-2 grid gap-2 sm:hidden", mapHref ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]" : "grid-cols-3")}>
+      {/*
+        세 칸(+지도)이라 휴대폰 폭에서는 글자를 한 단계 줄이고 옆 여백을 좁힌다. 지도 칸은 글자가 짧아 좁게.
+        큰 글씨(화면 크기 120%, zoom)에서는 칸이 "지." 처럼 잘려, 줄 폭이 20rem 보다 좁으면 두 칸씩 두 줄로 놓는다.
+        zoom 은 미디어 쿼리가 모르지만 컨테이너 폭에는 그대로 드러나 @container 로 본다.
+      */}
+      <div className="@container mt-2 sm:hidden">
+      <div className={cn("grid gap-2 @max-xs:grid-cols-2", mapHref ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]" : "grid-cols-3")}>
         {regionButton("h-12 justify-between rounded-xl bg-white px-3 text-body-3 ring-1 ring-[#DDE3EC] ring-inset")}
         {jobButton("h-12 justify-between rounded-xl bg-white px-3 text-body-3 ring-1 ring-[#DDE3EC] ring-inset")}
         {salaryButton("h-12 justify-between rounded-xl bg-white px-3 text-body-3 ring-1 ring-[#DDE3EC] ring-inset")}
@@ -294,6 +299,7 @@ export function JobFiltersForm({
             지도
           </Link>
         )}
+      </div>
       </div>
 
       {/*
@@ -460,7 +466,8 @@ export function JobFiltersForm({
           */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {summary}
-            <div className="ml-auto flex items-center gap-2">
+            {/* 큰 글씨처럼 줄이 모자라면 정렬 단추가 화면 밖으로 밀려나지 않고 다음 줄 오른쪽으로 내려온다 */}
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               data-guest-gated
