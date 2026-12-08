@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Coin } from "./activity";
 import { BackButton } from "./detail";
 import { Art } from "./duck";
+import { SheetFrame } from "./motion";
 import { read, subscribe, write } from "./toast";
 import { AmountTags, USE_PLACES, USE_UNIT } from "./variant-b";
 
@@ -15,6 +16,9 @@ import { AmountTags, USE_PLACES, USE_UNIT } from "./variant-b";
   쓰는 곳 고르기 → 얼마나 쓸지(쓰는 곳마다 정해진 금액 중에서, USE_PLACES amounts) → 사용 신청.
   12/8: 할인권 번호를 주지 않고, 신청하면 그 기관 상담사가 연락해 상담하면서 포인트만큼 빼 준다.
   한평생원격교육원(학점은행제)은 국가자격증 과정이라 상담이 꼭 필요하다고 따로 알린다(MUST_TALK).
+  상담하려면 이름 · 휴대폰 번호가 그 기관으로 가니, 신청 전에 제3자 제공 동의를 받는다(12/8, 앱스토어 심사 지침 5.1.2(i) · 개인정보보호법).
+  동의는 페이지가 아니라 "상담 신청하기"를 누르면 올라오는 확인 시트(ConfirmSheet)에서 받는다(12/8 사용자 결정: 금액 고르기는 페이지, 확인만 시트).
+  시트를 열 때마다 동의를 새로 받는다. 보관 기간 문구는 시안 예시라 운영 전 확인이 필요하다.
   신청은 sessionStorage(zz-point-requests)에 쌓아 확정안 잔액(마이 · 홈)에서 빼고, 교육포인트 내역에 보인다.
 */
 export type PointRequest = { id: string; place: string; amount: number; date: string };
@@ -46,6 +50,7 @@ export function PointsUse({ points, start }: { points: number; start?: string })
   const [pick, setPick] = useState<string | null>(USE_PLACES.some((p) => p.id === start) ? start! : null);
   const [step, setStep] = useState<"place" | "amount">(pick ? "amount" : "place");
   const [amount, setAmount] = useState(USE_UNIT);
+  const [confirm, setConfirm] = useState(false);
   const [got, setGot] = useState<PointRequest | null>(null);
   const back = "/zz-home/final/my/points";
 
@@ -195,14 +200,70 @@ export function PointsUse({ points, start }: { points: number; start?: string })
           {MUST_TALK[place.id] && <p className="mt-3 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">{MUST_TALK[place.id]}</p>}
         </section>
       </div>
-      {bar(`${n(amount)}P 쓰고 상담 신청하기`, () => {
-        const now = new Date();
-        const c: PointRequest = { id: `k${now.getTime()}`, place: place.id, amount, date: ymd(now) };
-        write(REQUEST_KEY, JSON.stringify([c, ...JSON.parse(read(REQUEST_KEY) ?? EMPTY)]));
-        setGot(c);
-        window.scrollTo({ top: 0 });
-      })}
+      {bar(`${n(amount)}P 쓰고 상담 신청하기`, () => setConfirm(true))}
+      {confirm && (
+        <ConfirmSheet
+          place={place}
+          amount={amount}
+          onClose={() => setConfirm(false)}
+          onSubmit={() => {
+            const now = new Date();
+            const c: PointRequest = { id: `k${now.getTime()}`, place: place.id, amount, date: ymd(now) };
+            write(REQUEST_KEY, JSON.stringify([c, ...JSON.parse(read(REQUEST_KEY) ?? EMPTY)]));
+            setGot(c);
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** 신청 확인 시트(12/8): 상담 필수 안내 + 제3자 제공 동의. 체크해야 "동의하고 신청하기"가 켜진다 */
+function ConfirmSheet({ place, amount, onClose, onSubmit }: { place: (typeof USE_PLACES)[number]; amount: number; onClose: () => void; onSubmit: () => void }) {
+  const [agree, setAgree] = useState(false);
+  return (
+    <SheetFrame label="교육포인트 사용 신청" onClose={onClose} className="max-h-[90dvh] overflow-y-auto px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      {(close) => (
+        <>
+          <h2 className="text-title-3 font-semibold break-keep text-slate-900">
+            {place.org}에 {n(amount)}P 사용을 신청할까요?
+          </h2>
+          <p className="mt-1.5 text-body-2 break-keep text-slate-700">신청하면 상담사가 연락 드려요. 상담하면서 {place.label}에서 {n(amount)}원을 빼 드려요.</p>
+          {MUST_TALK[place.id] && <p className="mt-3 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">{MUST_TALK[place.id]}</p>}
+
+          <button type="button" role="checkbox" aria-checked={agree} onClick={() => setAgree(!agree)} className="mt-5 flex w-full items-start gap-3 text-left">
+            <span className={cn("mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md border-2", agree ? "border-slate-800 bg-slate-800 text-white" : "border-slate-300")}>
+              {agree && <Check className="size-4" strokeWidth={3} aria-hidden />}
+            </span>
+            <span className="text-body-1 font-semibold break-keep text-slate-900">[필수] 개인정보 제3자 제공에 동의해요</span>
+          </button>
+          <dl className="mt-3 space-y-1.5 rounded-xl bg-baro-field px-4 py-3 text-body-2">
+            {[
+              ["받는 곳", place.org],
+              ["쓰는 곳", "교육포인트 사용 상담 · 연락"],
+              ["주는 정보", "이름 · 휴대폰 번호 · 신청한 교육포인트"],
+              ["보관 기간", "상담을 마치면 바로 지워요"],
+            ].map(([k, v]) => (
+              <div key={k} className="flex gap-3">
+                <dt className="w-18 shrink-0 text-slate-600">{k}</dt>
+                <dd className="min-w-0 font-medium break-keep text-slate-900">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-body-3 break-keep text-slate-600">동의하지 않을 수 있어요. 다만 동의하지 않으면 상담 신청을 할 수 없어요.</p>
+
+          <div className="mt-6 grid grid-cols-[1fr_2fr] gap-2">
+            <button type="button" onClick={close} className="h-14 rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-800">
+              취소
+            </button>
+            <button type="button" disabled={!agree} onClick={onSubmit} className="h-14 rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500">
+              동의하고 신청하기
+            </button>
+          </div>
+        </>
+      )}
+    </SheetFrame>
   );
 }
 
