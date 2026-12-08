@@ -1,7 +1,7 @@
 import { cache, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Briefcase, ChevronRight, GraduationCap, MessageCircle } from "lucide-react";
+import { ArrowRight, Briefcase, ChevronRight, GraduationCap, MessageCircle, Store } from "lucide-react";
 import { AppPushNudge } from "@/features/app-shell/app-push-setting";
 import { daysLeft, deadlineLabel, shortLocation } from "@/features/jobs/job-card";
 import { loadFeaturedTabs, loadHomeJobs } from "@/features/home-draft/load-home-data";
@@ -51,6 +51,7 @@ export async function AppHome() {
       <SupportSection />
       <LicenseSection />
       <ConsultCard />
+      <EmployerCard />
       {/* 앱에는 웹 푸터가 없어서, 약관 · 회사 정보는 여기서 연다 */}
       <footer className="pt-4 pb-10">
         <p className="flex justify-center gap-3 text-caption-1 font-medium text-slate-500">
@@ -628,6 +629,26 @@ function ConsultCard() {
           <span className="block text-body-3 font-semibold text-baro-blue-600">1:1 취업 상담</span>
           <span className="mt-0.5 block text-body-1 font-semibold break-keep text-slate-900">
             혼자 찾기 어렵다면 상담사가 같이 찾아 드려요
+          </span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-slate-600" aria-hidden />
+      </Link>
+    </div>
+  );
+}
+
+/** 사장님 보드 바로가기(12/8). 앱에선 마이페이지 아래쪽 카드만으로는 찾기 어려워 홈 맨 아래(상담 카드 밑)에 둔다. 비로그인은 로그인 뒤 보드로 간다. */
+function EmployerCard() {
+  return (
+    <div className="mt-3 px-4.5">
+      <Link href="/employer" className="flex items-center gap-4 rounded-card bg-white p-5 active:bg-slate-50">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue-600">
+          <Store className="size-6" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body-3 font-semibold text-baro-blue-600">사장님 보드</span>
+          <span className="mt-0.5 block text-body-1 font-semibold break-keep text-slate-900">
+            직원 구하세요? 사업자 확인하고 바로 공고를 올려요
           </span>
         </span>
         <ChevronRight className="size-5 shrink-0 text-slate-600" aria-hidden />
