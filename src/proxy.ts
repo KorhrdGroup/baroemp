@@ -85,14 +85,15 @@ export async function proxy(request: NextRequest) {
  * 2026-12-08 지원금 화면을 /support 에서 /benefits 로 옮겼다(/support 는 고객센터 자리).
  * 카카오 알림 · 앱 푸시 · 즐겨찾기에 남은 옛 주소를 같은 화면의 새 주소로 넘긴다(검색어 · UTM 그대로).
  * - 상세 · 결과(/support/…): 영구(308).
- * - /support 첫 화면: 고객센터가 생기면 그 화면이 되므로 임시(307). 고객센터를 만들 때 이 부분을 지운다.
+ * - /support 첫 화면은 고객센터다. 다만 진단을 곧바로 시작하던 옛 주소(/support?start=1)만 지원금으로 넘긴다.
  */
 function legacySupportRedirect(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  if (pathname !== "/support" && !pathname.startsWith("/support/")) return null;
+  const { pathname, searchParams } = request.nextUrl;
+  const legacyStart = pathname === "/support" && searchParams.has("start");
+  if (!legacyStart && !pathname.startsWith("/support/")) return null;
   const url = request.nextUrl.clone();
   url.pathname = `/benefits${pathname.slice("/support".length)}`;
-  return NextResponse.redirect(url, pathname === "/support" ? 307 : 308);
+  return NextResponse.redirect(url, 308);
 }
 
 export const config = {

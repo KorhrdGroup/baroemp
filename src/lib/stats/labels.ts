@@ -75,8 +75,9 @@ const SCREEN_LABELS: Record<string, string> = {
   "/benefits": "지원금찾기",
   "/benefits/result": "지원금 결과",
   "/benefits/:id": "지원금 상세",
-  // 2026-12-08 지원금이 /benefits 로 옮기기 전에 찍힌 주소. /support 는 고객센터 자리라, 고객센터가 생기면 이 셋을 고친다
-  "/support": "지원금찾기",
+  // /support 는 2026-12-08 부터 고객센터. 그 전 /support 기록(지원금 첫 화면)도 고객센터로 보인다.
+  "/support": "고객센터",
+  // 아래 둘은 2026-12-08 지원금이 /benefits 로 옮기기 전에 찍힌 주소(지금은 /benefits 로 넘어간다)
   "/support/result": "지원금 결과",
   "/support/:id": "지원금 상세",
   "/resume": "이력서",
@@ -96,7 +97,7 @@ export function screenLabel(path: string): string {
   return SCREEN_LABELS[first] ?? first;
 }
 
-/** "/ > /support > /jobs/:id" → "홈 → 지원금찾기 → 공고 상세" */
+/** "/ > /benefits > /jobs/:id" → "홈 → 지원금찾기 → 공고 상세" */
 export function pathChainLabel(chain: string): string {
   return chain
     .split(" > ")

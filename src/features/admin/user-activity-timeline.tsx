@@ -55,8 +55,8 @@ const SCREEN_NAMES: [RegExp, string][] = [
   [/^\/benefits$/, "지원금"],
   [/^\/benefits\/result/, "지원금 찾기 결과"],
   [/^\/benefits\/.+/, "지원금 상세"],
-  // 2026-12-08 지원금이 /benefits 로 옮기기 전 기록. /support 는 고객센터 자리라, 고객센터가 생기면 이 셋을 고친다
-  [/^\/support$/, "지원금"],
+  // /support 는 2026-12-08 부터 고객센터. 아래 둘은 그 전 지원금 기록(지금은 /benefits 로 넘어간다)
+  [/^\/support$/, "고객센터"],
   [/^\/support\/result/, "지원금 찾기 결과"],
   [/^\/support\/.+/, "지원금 상세"],
   [/^\/resume$/, "이력서"],

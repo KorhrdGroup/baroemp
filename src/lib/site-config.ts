@@ -7,6 +7,14 @@ export const siteConfig = {
   description: "중장년의 새로운 시작, 한평생 함께합니다",
 };
 
+/** 고객센터(/support) 연락처. 메일은 푸터 사업자 정보와 같은 주소. */
+export const customerCenter = {
+  phone: "02-2135-6513",
+  email: "korhrdpartners@naver.com",
+  hours: "평일 09:00 - 18:00",
+  closed: "주말 · 공휴일 휴무",
+};
+
 export interface NavItem {
   label: string;
   href: string;
@@ -30,6 +38,7 @@ export const footerServiceLinks: NavItem[] = [
 ];
 
 export const footerCompanyLinks: NavItem[] = [
+  { label: "고객센터", href: "/support" },
   { label: "이용약관", href: "/terms" },
   { label: "개인정보처리방침", href: "/privacy" },
 ];

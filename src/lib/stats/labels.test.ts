@@ -12,7 +12,7 @@ test("화면 경로 → 한글, 아이디는 묶고 모르는 경로는 첫 단�
 });
 
 test("경로 사슬", () => {
-  assert.equal(pathChainLabel("/ > /support > /jobs/:id"), "홈 → 지원금찾기 → 공고 상세");
+  assert.equal(pathChainLabel("/ > /benefits > /jobs/:id"), "홈 → 지원금찾기 → 공고 상세");
 });
 
 test("유입 경로 이름", () => {
