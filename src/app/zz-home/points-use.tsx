@@ -221,29 +221,31 @@ export function PointsUse({ points, start }: { points: number; start?: string })
               <dd className="font-semibold text-slate-900">{n(points - amount)}P</dd>
             </div>
           </dl>
-          <p className="mt-3 text-body-2 break-keep text-slate-600">
-            {MUST_TALK[place.id] && <span className="block font-semibold text-slate-900">국가자격증 과정이라 상담이 꼭 필요해요.</span>}
-            신청하면 상담사가 연락 드려요.
+          {/* 12/8 "한 문장으로 · 구어체 말고 조금 풀어서": 상담 필수(학점은행제)와 연락 안내를 한 문장에 */}
+          <p className={cn("mt-3 text-body-2 break-keep", MUST_TALK[place.id] ? "font-semibold text-slate-900" : "text-slate-600")}>
+            {MUST_TALK[place.id] ? "국가자격증 과정이므로, 신청하시면 담당\u00a0상담사가 연락드려 상담을 진행해요." : "신청하면 상담사가 연락 드려요."}
           </p>
         </section>
 
         {/* 제3자 제공 동의(12/8): 시트로 떼 봤다가 페이지로 되돌림. 체크해야 아래 신청 단추가 켜진다.
             내용은 "보기"를 눌러야 펼친다. 높이는 grid-rows 0fr → 1fr 로 부드럽게 */}
         <section id="zz-consent-box" className="rounded-card bg-white px-5 py-3">
-          {/* "내용 보기"는 동의 문구 아래 줄에(옆에 두면 문구가 두 줄로 꺾였다) */}
-          <button type="button" role="checkbox" aria-checked={agree} onClick={() => { setAgree(!agree); setNudge(null); }} className="flex min-h-11 w-full items-center gap-3 text-left">
-            <span key={nudge ?? 0} className={cn("flex size-6 shrink-0 items-center justify-center rounded-md border-2", agree ? "border-slate-800 bg-slate-800 text-white" : nudge !== null ? "zz-pop border-slate-800" : "border-slate-300")}>
-              {agree && <Check className="size-4" strokeWidth={3} aria-hidden />}
-            </span>
-            <span className="text-body-1 font-semibold break-keep text-slate-900">[필수] 개인정보 제3자 제공 동의</span>
-          </button>
-          <button type="button" aria-expanded={open} aria-controls="zz-consent" onClick={() => setOpen(!open)} className="-mt-1 ml-9 flex h-9 items-center gap-0.5 text-body-2 font-medium text-slate-600">
-            내용 보기
-            <ChevronDown aria-hidden className={cn("size-4 transition-transform duration-300", open && "rotate-180")} />
-          </button>
+          {/* "내용 보기"는 동의 줄 오른쪽 끝에(12/8). 한 줄에 다 안 들어가는 좁은 화면에선 문구를 꺾지 않고 "내용 보기"만 아랫줄 오른쪽으로 내려간다 */}
+          <div className="flex flex-wrap items-center gap-x-2">
+            <button type="button" role="checkbox" aria-checked={agree} onClick={() => { setAgree(!agree); setNudge(null); }} className="flex min-h-11 min-w-0 items-center gap-3 text-left">
+              <span key={nudge ?? 0} className={cn("flex size-6 shrink-0 items-center justify-center rounded-md border-2", agree ? "border-slate-800 bg-slate-800 text-white" : nudge !== null ? "zz-pop border-slate-800" : "border-slate-300")}>
+                {agree && <Check className="size-4" strokeWidth={3} aria-hidden />}
+              </span>
+              <span className="text-body-1 font-semibold break-keep text-slate-900">[필수] 개인정보 제3자 제공 동의</span>
+            </button>
+            <button type="button" aria-expanded={open} aria-controls="zz-consent" onClick={() => setOpen(!open)} className="ml-auto flex h-11 shrink-0 items-center gap-0.5 text-body-2 font-medium text-slate-600">
+              내용 보기
+              <ChevronDown aria-hidden className={cn("size-4 transition-transform duration-300", open && "rotate-180")} />
+            </button>
+          </div>
           <div id="zz-consent" className={cn("grid transition-[grid-template-rows] duration-300 ease-out", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
             <div className="overflow-hidden" inert={!open}>
-              <dl className="mt-1 space-y-1.5 rounded-xl bg-baro-field px-4 py-3 text-body-2">
+              <dl className="mt-1 space-y-1 rounded-xl bg-baro-field px-4 py-3 text-body-3">
                 {[
                   ["받는 곳", place.org],
                   ["목적", "포인트 사용 상담"],
@@ -256,7 +258,7 @@ export function PointsUse({ points, start }: { points: number; start?: string })
                   </div>
                 ))}
               </dl>
-              <p className="mt-2 mb-2 text-body-3 break-keep text-slate-600">동의하지 않으면 신청할 수 없어요.</p>
+              <p className="mt-2 mb-2 text-body-3 break-keep text-slate-600">동의하지 않으셔도 괜찮지만, 이 경우 <span className="whitespace-nowrap">상담 신청은 어려워요.</span></p>
             </div>
           </div>
         </section>

@@ -99,7 +99,7 @@ type Occ = {
   base: number;
 };
 const OCCS: Occ[] = [
-  { id: "care", name: "요양보호사", cat: "care_worker", cert: "요양보호사", course: { name: "요양보호사 자격 과정", org: "한직훈", time: "약 2개월" }, fields: ["복지/돌봄"], traits: ["care", "body"], base: 44 },
+  { id: "care", name: "요양보호사", cat: "care_worker", cert: "요양보호사", course: { name: "요양보호사 자격 과정", org: "한평생직업훈련", time: "약 2개월" }, fields: ["복지/돌봄"], traits: ["care", "body"], base: 44 },
   { id: "life", name: "생활지원사", cat: "care_worker", q: "생활지원", fields: ["복지/돌봄", "서비스", "교육"], traits: ["care", "people"], base: 40 },
   { id: "office", name: "사무 보조원", cat: "office_admin", fields: ["사무/행정", "영업/상담"], traits: ["admin", "people"], base: 38 },
   { id: "guard", name: "시설 경비원", cat: "security", fields: ["생산/현장", "자영업"], traits: ["body"], base: 42 },
@@ -496,7 +496,7 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
                     </span>
                   </div>
                 )}
-                {!isNew && o.course && ["한직훈", "한평생원격교육원"].includes(o.course.org) && (
+                {!isNew && o.course && ["한평생직업훈련", "한평생원격교육원"].includes(o.course.org) && (
                   <p className="mt-2 text-body-2 break-keep text-slate-700">모은 교육포인트로 수강료를 낼 수 있어요.</p>
                 )}
                 <Link href={`/zz-home/final/consulting?${new URLSearchParams({ ...(isNew ? { who: "new" } : {}), about: o.cert ?? o.name })}`} className="mt-4 flex h-12 items-center justify-center rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
