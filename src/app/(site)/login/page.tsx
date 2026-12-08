@@ -6,7 +6,8 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { LoginView } from "@/features/auth/login-view";
 import { isSocialProviderConfigured } from "@/lib/auth/social-oauth";
 
-export const metadata: Metadata = { title: "로그인 | 한평생 바로취업" };
+// 계정 화면은 검색에 넣지 않는다(로그인이 필요한 주소에서 넘어온 ?next= 주소가 따로따로 잡히지 않게).
+export const metadata: Metadata = { title: "로그인 | 한평생 바로취업", robots: { index: false } };
 
 export default async function LoginPage({
   searchParams,
