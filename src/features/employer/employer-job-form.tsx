@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Check, Lightbulb, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +12,40 @@ import { EMPLOYER_SALARY_TYPES, EMPLOYER_WORK_TYPES, type EmployerJobForm } from
 import { saveEmployerJobAction, type JobFormState } from "./employer-actions";
 import { openPostcode } from "./postcode";
 
+/** 번호 붙은 묶음 카드. 한 카드에 비슷한 칸끼리 모아 어디까지 썼는지 보이게 한다. */
+function Section({ n, title, hint, children, delay }: { n: number; title: string; hint?: string; children: React.ReactNode; delay: number }) {
+  return (
+    <section className="mp-rise rounded-card bg-white p-6 sm:p-8" style={{ ["--mp-d" as string]: `${delay}ms` }}>
+      <div className="flex items-start gap-3">
+        <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-baro-blue-50 text-body-3 font-bold text-baro-blue">
+          {n}
+        </span>
+        <div>
+          <h2 className="text-title-3 font-bold text-slate-900">{title}</h2>
+          {hint && <p className="mt-0.5 text-body-3 font-medium break-keep text-slate-600">{hint}</p>}
+        </div>
+      </div>
+      <div className="mt-6 space-y-5">{children}</div>
+    </section>
+  );
+}
+
+/** 칸 아래 작은 도움말. */
+function Help({ children }: { children: React.ReactNode }) {
+  return <p className="mt-1.5 text-body-3 font-medium break-keep text-slate-500">{children}</p>;
+}
+
+/** 눌러서 켜고 끄는 꼬리표(속은 체크박스라 폼 값은 그대로). */
+function Toggle({ name, label, defaultChecked }: { name: string; label: string; defaultChecked: boolean }) {
+  return (
+    <label className="group flex h-11 cursor-pointer items-center gap-1.5 rounded-full bg-slate-100 px-4 text-body-2 font-semibold text-slate-700 transition-colors has-checked:bg-baro-blue-50 has-checked:text-baro-blue-600 has-focus-visible:ring-2 has-focus-visible:ring-baro-blue">
+      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="sr-only" />
+      <Check aria-hidden className="hidden size-4 group-has-checked:block" />
+      {label}
+    </label>
+  );
+}
+
 export function EmployerJobFormView({ jobId, initial }: { jobId?: string; initial: EmployerJobForm }) {
   const [state, action, pending] = useActionState<JobFormState, FormData>(saveEmployerJobAction, {});
   const v = state.values ?? initial;
@@ -18,72 +53,124 @@ export function EmployerJobFormView({ jobId, initial }: { jobId?: string; initia
   const [picked, setPicked] = useState<{ address: string; sido: string; sigungu: string } | null>(null);
   const place = picked ?? { address: v.address, sido: v.sido, sigungu: v.sigungu };
   const err = (k: keyof EmployerJobForm) =>
-    state.errors?.[k] ? <p className="mt-1 text-body-3 font-semibold text-rose-600">{state.errors[k]}</p> : null;
+    state.errors?.[k] ? <p className="mt-1.5 text-body-3 font-semibold text-rose-600">{state.errors[k]}</p> : null;
 
   return (
-    <form key={state.nonce ?? 0} action={action} className="space-y-6 rounded-card bg-white p-6">
+    <form key={state.nonce ?? 0} action={action} className="space-y-4">
       {jobId && <input type="hidden" name="jobId" value={jobId} />}
       <input type="hidden" name="address" value={place.address} />
       <input type="hidden" name="sido" value={place.sido} />
       <input type="hidden" name="sigungu" value={place.sigungu} />
 
-      <div><Label htmlFor="title">제목</Label>
-        <Input id="title" name="title" defaultValue={v.title} maxLength={60} placeholder="예: 주간 요양보호사 구해요" />{err("title")}</div>
+      <Section n={1} title="어떤 일인가요" hint="제목과 직종은 공고 목록에 그대로 보여요." delay={80}>
+        <div><Label htmlFor="title">제목</Label>
+          <Input id="title" name="title" defaultValue={v.title} maxLength={60} placeholder="예: 주간 요양보호사 구해요" />
+          <Help>하는 일과 시간대를 넣으면 잘 보여요. 60자까지.</Help>{err("title")}</div>
 
-      <div><Label htmlFor="categoryKey">직종</Label>
-        <NativeSelect id="categoryKey" name="categoryKey" defaultValue={v.categoryKey}>
-          {JOB_CATEGORY_GROUPS.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
-          <option value="other">기타</option>
-        </NativeSelect></div>
+        <div><Label htmlFor="categoryKey">직종</Label>
+          <NativeSelect id="categoryKey" name="categoryKey" defaultValue={v.categoryKey}>
+            {JOB_CATEGORY_GROUPS.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
+            <option value="other">기타</option>
+          </NativeSelect></div>
 
-      <div><Label>근무지</Label>
-        <div className="mt-1 flex gap-2">
-          <Input readOnly value={place.address} placeholder="주소 검색을 눌러 골라 주세요" className="flex-1" />
-          <Button type="button" variant="outline" onClick={() => openPostcode((p) => setPicked(p))}>주소 검색</Button>
-        </div>{err("address")}</div>
+        <div><Label htmlFor="description">하는 일</Label>
+          <Textarea id="description" name="description" defaultValue={v.description} rows={6} maxLength={3000}
+            placeholder={"예: 어르신 식사 · 목욕 · 산책 도움\n하루 2~3분 담당, 차량 이동 없음"} />{err("description")}</div>
+        <div><Label htmlFor="preferred">우대 사항 (선택)</Label>
+          <Textarea id="preferred" name="preferred" defaultValue={v.preferred} rows={3} maxLength={1000} placeholder="예: 요양보호사 자격증, 인근 거주자" />{err("preferred")}</div>
+      </Section>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <Section n={2} title="어디서 · 언제 일하나요" delay={120}>
+        <div><Label>근무지</Label>
+          <button type="button" onClick={() => openPostcode((p) => setPicked(p))}
+            className="mt-1 flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-slate-200 px-4 py-3 text-left transition-colors hover:border-baro-blue">
+            <MapPin aria-hidden className="size-5 shrink-0 text-baro-blue" />
+            <span className={place.address ? "flex-1 text-body-1 font-semibold text-slate-900" : "flex-1 text-body-1 font-medium text-slate-500"}>
+              {place.address || "눌러서 주소를 찾아 주세요"}
+            </span>
+            <span className="shrink-0 text-body-3 font-semibold text-baro-blue-600">{place.address ? "바꾸기" : "주소 검색"}</span>
+          </button>{err("address")}</div>
+
         <div><Label htmlFor="workType">근무 형태</Label>
           <NativeSelect id="workType" name="workType" defaultValue={v.workType}>
             {EMPLOYER_WORK_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
           </NativeSelect>{err("workType")}</div>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div><Label htmlFor="workDays">근무 요일</Label>
+            <Input id="workDays" name="workDays" defaultValue={v.workDays} placeholder="예: 월~금" />{err("workDays")}</div>
+          <div><Label htmlFor="workHours">근무 시간</Label>
+            <Input id="workHours" name="workHours" defaultValue={v.workHours} placeholder="예: 09:00~13:00" />{err("workHours")}</div>
+        </div>
+      </Section>
+
+      <Section n={3} title="급여는 얼마인가요" delay={160}>
         <div><Label htmlFor="salaryType">급여</Label>
           <div className="flex gap-2">
             <NativeSelect id="salaryType" name="salaryType" defaultValue={v.salaryType} className="w-28">
               {EMPLOYER_SALARY_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
             </NativeSelect>
-            <Input name="salaryAmount" inputMode="numeric" defaultValue={state.salaryRaw ?? (Number.isFinite(v.salaryAmount) && v.salaryAmount ? v.salaryAmount : "")} placeholder="숫자만, 원 단위 (예: 12000)" />
-          </div>{err("salaryType")}{err("salaryAmount")}</div>
+            <div className="relative flex-1">
+              <Input name="salaryAmount" aria-label="급여 금액" inputMode="numeric" className="pr-9" defaultValue={state.salaryRaw ?? (Number.isFinite(v.salaryAmount) && v.salaryAmount ? v.salaryAmount : "")} placeholder="예: 12000" />
+              <span aria-hidden className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-body-2 font-semibold text-slate-500">원</span>
+            </div>
+          </div>
+          <Help>숫자만 써 주세요.</Help>{err("salaryType")}{err("salaryAmount")}</div>
+      </Section>
+
+      <Section n={4} title="지원은 이렇게 받아요" hint="지원이 오면 사장님 인증 휴대폰으로 문자가 가요." delay={200}>
+        <div><p className="text-body-2 font-semibold text-slate-900">이런 분도 환영해요</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Toggle name="midlifeWelcome" label="중장년 환영" defaultChecked={v.midlifeWelcome} />
+            <Toggle name="careerAny" label="경력 무관" defaultChecked={v.careerAny} />
+          </div></div>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div><Label htmlFor="deadline">마감일</Label>
+            <Input id="deadline" name="deadline" type="date" defaultValue={v.deadline} />{err("deadline")}</div>
+          <div><Label htmlFor="contactName">담당자 이름</Label>
+            <Input id="contactName" name="contactName" defaultValue={v.contactName} maxLength={30} />{err("contactName")}</div>
+        </div>
+      </Section>
+
+      <div className="mp-rise pt-2" style={{ ["--mp-d" as string]: "240ms" }}>
+        {state.error && <p role="alert" className="mb-3 rounded-xl bg-rose-50 px-4 py-3 text-body-2 font-semibold text-rose-700">{state.error}</p>}
+        {state.errors && Object.keys(state.errors).length > 0 && !state.error && (
+          <p role="alert" className="mb-3 rounded-xl bg-rose-50 px-4 py-3 text-body-2 font-semibold text-rose-700">빨간 글씨로 표시된 칸을 고쳐 주세요.</p>
+        )}
+        <Button type="submit" disabled={pending} className="h-14 w-full rounded-xl text-body-1 font-bold">
+          {pending ? "저장하는 중…" : jobId ? "수정 저장하기" : "공고 올리기"}
+        </Button>
       </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div><Label htmlFor="workDays">근무 요일</Label>
-          <Input id="workDays" name="workDays" defaultValue={v.workDays} placeholder="예: 월~금" />{err("workDays")}</div>
-        <div><Label htmlFor="workHours">근무 시간</Label>
-          <Input id="workHours" name="workHours" defaultValue={v.workHours} placeholder="예: 09:00~13:00" />{err("workHours")}</div>
-      </div>
-
-      <div><Label htmlFor="description">하는 일</Label>
-        <Textarea id="description" name="description" defaultValue={v.description} rows={6} maxLength={3000} />{err("description")}</div>
-      <div><Label htmlFor="preferred">우대 사항 (선택)</Label>
-        <Textarea id="preferred" name="preferred" defaultValue={v.preferred} rows={3} maxLength={1000} />{err("preferred")}</div>
-
-      <div className="flex flex-wrap gap-5 text-body-2 font-medium text-slate-800">
-        <label className="flex items-center gap-2"><input type="checkbox" name="midlifeWelcome" defaultChecked={v.midlifeWelcome} /> 중장년 환영</label>
-        <label className="flex items-center gap-2"><input type="checkbox" name="careerAny" defaultChecked={v.careerAny} /> 경력 무관</label>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div><Label htmlFor="deadline">마감일</Label>
-          <Input id="deadline" name="deadline" type="date" defaultValue={v.deadline} />{err("deadline")}</div>
-        <div><Label htmlFor="contactName">담당자 이름</Label>
-          <Input id="contactName" name="contactName" defaultValue={v.contactName} maxLength={30} />{err("contactName")}</div>
-      </div>
-
-      {state.error && <p role="alert" className="text-body-3 font-semibold text-rose-600">{state.error}</p>}
-      <Button type="submit" disabled={pending} className="h-12 w-full rounded-xl text-body-1 font-semibold">
-        {pending ? "저장하는 중…" : jobId ? "수정 저장하기" : "공고 올리기"}
-      </Button>
     </form>
+  );
+}
+
+const TIPS = [
+  "근무 요일 · 시간을 정확히 적으면 맞는 분이 지원해요.",
+  "하는 일은 한 줄에 하나씩 적으면 읽기 쉬워요.",
+  "‘중장년 환영’을 켜 두면 공고에 ‘중장년 추천’ 꼬리표가 붙어요.",
+  "지원은 구직자가 바로취업에 쓴 이력서로 들어와요.",
+];
+
+/** 넓은 화면에서 폼 오른쪽에 붙는 쓰기 도움말. */
+export function JobFormTips() {
+  return (
+    <aside className="mp-rise hidden lg:block" style={{ ["--mp-d" as string]: "160ms" }}>
+      <div className="sticky top-24 rounded-card bg-white p-6">
+        <p className="flex items-center gap-2 text-body-1 font-bold text-slate-900">
+          <Lightbulb aria-hidden className="size-5 text-baro-blue" />
+          이렇게 쓰면 좋아요
+        </p>
+        <ul className="mt-4 space-y-3">
+          {TIPS.map((t) => (
+            <li key={t} className="flex gap-2 text-body-3 font-medium break-keep text-slate-700">
+              <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-baro-blue" />
+              {t}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </aside>
   );
 }
