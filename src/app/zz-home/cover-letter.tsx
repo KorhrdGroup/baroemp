@@ -94,7 +94,7 @@ export function NewRow({ href, top, title }: { href: string; top: string; title:
         <Plus className="size-6" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-body-3 font-semibold text-baro-blue-600">{top}</span>
+        <span className="block text-body-3 font-semibold text-balance text-baro-blue-600">{top}</span>
         <span className="block text-body-1 font-semibold text-slate-900">{title}</span>
       </span>
       <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />

@@ -265,7 +265,10 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
             // 고워크처럼 위 작은 파란 글씨에 무엇인지, 아래 굵은 글씨에 왜 하는지
             <span className="min-w-0 flex-1">
               <span className="block text-body-3 font-semibold text-baro-blue-600">무료 1:1 취업 상담</span>
-              <span className="mt-0.5 block text-body-1 font-semibold break-keep text-slate-900">혼자 찾기 어렵다면 상담사가 같이 찾아 드려요</span>
+              {/* 큰 글씨(12/8)에서 "혼자 찾기 / 어렵다면 상담사가"로 갈라지지 않게 앞 묶음은 한 줄로 */}
+              <span className="mt-0.5 block text-body-1 font-semibold break-keep text-slate-900">
+                <span className="whitespace-nowrap">혼자 찾기 어렵다면</span> 상담사가 같이 찾아 드려요
+              </span>
             </span>
           ) : (
             <span className="min-w-0 flex-1">

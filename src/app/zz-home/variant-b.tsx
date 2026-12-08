@@ -361,7 +361,7 @@ export function TodayPick({ v, isNew, matched, className, accent = false }: { v:
   // 과제("집 근처 요양보호사 공고 찾아 지원")의 답이 첫 화면에 보이게, 추천 카드 안에 맞춤 공고 2건을 바로 둔다(12/2).
   const top = isNew ? [] : matched.slice(0, 2);
   return (
-    <section className={cn("rounded-card bg-white p-5", className)}>
+    <section className={cn("@container rounded-card bg-white p-5", className)}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className={cn("text-body-2", accent ? "flex items-center gap-1 font-semibold text-baro-blue-600" : "font-medium text-slate-600")}>
@@ -384,8 +384,8 @@ export function TodayPick({ v, isNew, matched, className, accent = false }: { v:
           </h1>
         </div>
         {accent ? (
-          // 확정안: 3D 서류가방(duck.tsx Art)
-          <Art name="briefcase" priority className="size-18 shrink-0" />
+          // 확정안: 3D 서류가방(duck.tsx Art). 큰 글씨(12/8)로 카드가 19em 보다 좁으면 그림을 빼 제목을 "김영희님께 맞는 / 공고 5건이 왔어요" 두 줄로 지킨다("왔어요"만 셋째 줄로 떨어졌다)
+          <Art name="briefcase" priority className="size-18 shrink-0 @max-[19em]:hidden" />
         ) : (
           <span className="flex size-18 shrink-0 items-center justify-center rounded-full bg-baro-field [&>svg]:size-11">
             <ServiceIcon id="jobs" />
@@ -401,7 +401,11 @@ export function TodayPick({ v, isNew, matched, className, accent = false }: { v:
                   <span className="line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</span>
                   {/* 확정안: 큰 글자(12/8)에서 급여가 "10,32…"로 잘리지 않게 줄을 바꾼다 */}
                   <span className={cn("mt-0.5 block text-body-2 text-slate-600", accent ? "break-keep" : "truncate")}>
-                    집에서 약 {job.km}km · {job.salaryType} <span className="font-semibold whitespace-nowrap text-slate-900">{job.salary}</span>
+                    {/* 줄을 바꿀 땐 " · " 에서만: "시급 / 10,320원"처럼 이름과 금액이 갈라지지 않게 */}
+                    <span className="whitespace-nowrap">집에서 약 {job.km}km</span> ·{" "}
+                    <span className="whitespace-nowrap">
+                      {job.salaryType} <span className="font-semibold text-slate-900">{job.salary}</span>
+                    </span>
                   </span>
                 </span>
                 <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />

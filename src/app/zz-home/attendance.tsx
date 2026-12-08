@@ -98,15 +98,15 @@ export function Attendance() {
             </li>
             <li className="flex justify-between gap-3">
               <span className="text-slate-700">이번 주 7일 모두 출석</span>
-              <span className="font-semibold text-slate-900">{n(WEEK_BONUS)}P 더</span>
+              <span className="font-semibold whitespace-nowrap text-slate-900">{n(WEEK_BONUS)}P 더</span>
             </li>
           </ul>
         </section>
 
         {/* 이번 달 달력 */}
         <section className="rounded-card bg-white p-5">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-title-3 font-semibold text-slate-900">{month}월 출석</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 className="text-title-3 font-semibold whitespace-nowrap text-slate-900">{month}월 출석</h2>
             <p className="text-body-2 text-slate-600">
               <span className="font-semibold text-slate-900">{monthCount}일</span> · {n(monthCount * CHECK_IN)}P 받았어요
             </p>

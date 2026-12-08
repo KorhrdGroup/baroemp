@@ -68,6 +68,9 @@ export default function ZzHomeLayout({ children }: { children: React.ReactNode }
         @keyframes zz-bob{from{translate:0 0;scale:1 1}to{translate:0 -3%;scale:1 1.02}}
         .zz-sway{animation:zz-sway 3s ease-in-out infinite alternate}
         @keyframes zz-sway{from{rotate:-2.5deg}to{rotate:2.5deg}}
+        /* 큰 글씨 줄바꿈(12/8): 마지막 줄에 한 낱말만 남지 않게(pretty). 제목을 고르게(balance)는 "받을 수 / 있는 지원금부터"처럼 뜻을 갈라 뺐다. 붙어야 하는 묶음은 my.tsx 가 붙인다. 낱말 중간에서는 끊지 않는다(keep-all). text-wrap 묶음 대신 text-wrap-style 을 써야 whitespace-nowrap · truncate 를 풀지 않는다 */
+        html[data-zz-big] .zz-soft{word-break:keep-all}
+        html[data-zz-big] .zz-soft :is(p,span,a,button,li,dd,dt,label,div):not(.text-balance){text-wrap-style:pretty}
         @media (prefers-reduced-motion:reduce){
           .zz-backdrop,.zz-sheet,.zz-backdrop.zz-out,.zz-out .zz-sheet{animation-duration:1ms!important}
           .zz-pop,.zz-swap,.zz-grow,.zz-bubble,.zz-wobble,.zz-hop,.zz-bob,.zz-sway{animation:none} .zz-bar{transition:none}

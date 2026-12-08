@@ -483,7 +483,7 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
                   <span className="rounded-md bg-baro-field px-2 py-1 text-body-3 font-semibold text-slate-700">자격 취득 시 가능</span>
                 </div>
                 <p className="mt-1 text-body-2 text-slate-700">
-                  적합도 <span className="font-semibold text-slate-900">{s}%</span> · 필요한 자격 <span className="font-semibold text-slate-900">{o.cert}</span>
+                  적합도 <span className="font-semibold text-slate-900">{s}%</span> · 필요한 자격 <span className="font-semibold whitespace-nowrap text-slate-900">{o.cert}</span>
                 </p>
                 {o.course && (
                   <div className="mt-3 flex items-center gap-3 rounded-xl bg-baro-field px-4 py-3">

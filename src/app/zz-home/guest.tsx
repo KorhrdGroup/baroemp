@@ -110,5 +110,6 @@ const noSubscribe = () => () => {};
  */
 export function Distance({ km, guest = null, then = "" }: { km: number; guest?: ReactNode; then?: string }) {
   const g = useSyncExternalStore(noSubscribe, isGuest, () => false);
-  return <>{g ? guest : `집에서 약 ${km}km${then}`}</>;
+  // "집에서 약 0.3km"는 한 덩어리로(12/8 큰 글씨에서 "집에서 / 약 0.3km"로 갈라졌다)
+  return <>{g ? guest : `집에서\u00a0약\u00a0${km}km${then}`}</>;
 }

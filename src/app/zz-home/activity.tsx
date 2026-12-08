@@ -74,26 +74,35 @@ export function ActivityStrip({ isNew, from, points = POINTS, action, onPoints, 
       </Link>
     );
   }
+  // 큰 글씨(12/8): 이름표가 칸보다 길면 "최근 7일 / 구직활동"처럼 낱말 단위로 넘긴다(한 줄로 밀면 › 가 가운데 구분선에 붙었다)
   const cell = (label: string, value: string, coin = false) => (
-    <span>
-      <span className="block text-body-3 whitespace-nowrap text-slate-700">{label}</span>
+    <span className="min-w-0">
+      <span className="block text-body-3 break-keep text-slate-700">{label}</span>
       <span className="mt-0.5 flex items-center gap-1.5 text-title-3 font-semibold text-slate-900">
         {coin && <Coin className="size-5 text-[0.6875rem]" />}
         {value}
       </span>
     </span>
   );
+  // 큰 글씨(12/8): 줄이 19em 보다 좁으면(375 휴대폰 120%) 두 칸을 위아래로 쌓는다. 나란히 두면 "내 / 교육포인트"로 쪼개지고 › 가 구분선에 붙었다
+  const stack = !action && "@max-[19em]:grid-cols-1";
   return (
-    <ul className={cn("grid", action ? "grid-cols-[1fr_1fr_auto]" : "grid-cols-2", className)}>
+    <div className={cn("@container", className)}>
+    <ul className={cn("grid", action ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" : "grid-cols-2", stack)}>
       <li>
-        <Link href={`/zz-home/activity?from=${from}`} className="flex min-h-18 items-center justify-between py-3 pr-3 pl-5">
+        <Link href={`/zz-home/activity?from=${from}`} className="flex min-h-18 items-center justify-between gap-1 py-3 pr-3 pl-5">
           {cell("최근 7일 구직활동", `${ACTIVITY_COUNT}번`)}
           <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
         </Link>
       </li>
-      <li className="relative flex min-h-18 items-center before:absolute before:inset-y-4 before:left-0 before:w-px before:bg-slate-300">
+      <li
+        className={cn(
+          "relative flex min-h-18 items-center before:absolute before:inset-y-4 before:left-0 before:w-px before:bg-slate-300",
+          !action && "@max-[19em]:before:inset-x-5 @max-[19em]:before:top-0 @max-[19em]:before:bottom-auto @max-[19em]:before:h-px @max-[19em]:before:w-auto",
+        )}
+      >
         {onPoints ? (
-          <button type="button" onClick={onPoints} className="flex min-h-18 w-full items-center justify-between py-3 pr-3 pl-5 text-left">
+          <button type="button" onClick={onPoints} className="flex min-h-18 w-full items-center justify-between gap-1 py-3 pr-3 pl-5 text-left">
             {cell("내 교육포인트", `${n(points)}P`, true)}
             <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
           </button>
@@ -103,5 +112,6 @@ export function ActivityStrip({ isNew, from, points = POINTS, action, onPoints, 
       </li>
       {action && <li className="flex items-center pr-5">{action}</li>}
     </ul>
+    </div>
   );
 }

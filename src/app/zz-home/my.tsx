@@ -69,6 +69,7 @@ function useAlerts() {
 /*
   글자 크기(12/7). 웹사이트 머리줄의 "가 가"(screen-scale-control)와 같은 방식: 화면 전체를 zoom 으로 키운다(글자 토큰이 px 라).
   단계도 웹사이트처럼 보통 · 크게(120%) 둘. 확정안 화면에서만 켜지고, 테스트 참가자마다 처음으로 돌아가게 sessionStorage 에 둔다.
+  12/8 "글자만 120%"(여백 · 그림은 그대로)와 비교해 보고 지금 방식(전체 120%)으로 정했다.
 */
 export const SCALE_KEY = "zz-text-scale";
 const SCALES = [
@@ -77,6 +78,28 @@ const SCALES = [
 ];
 export const useTextScale = () => useSyncExternalStore(subscribe, () => read(SCALE_KEY) ?? "1", () => "1");
 
+/*
+  큰 글씨 줄바꿈 묶음(12/8). 줄이 좁아지면 "고칠 / 수 있어요" · "약 / 3~5분" · "발급비 / · 학점은행제"처럼 뜻 묶음이 갈라져,
+  큰 글씨일 때만 화면 글의 그 사이 띄어쓰기를 줄 안 바뀌는 띄어쓰기(U+00A0)로 바꾼다. 글이 바뀌면(React 가 다시 그리면) 다시 붙인다.
+*/
+const NBSP = "\u00a0";
+const BINDS: [RegExp, string][] = [
+  [/(\S) 수 (있|없)/g, `$1${NBSP}수${NBSP}$2`], // 고칠 수 있어요 · 알 수 없어요
+  [/약 (\d)/g, `약${NBSP}$1`], // 약 3~5분 · 약 2km
+  [/ · /g, `${NBSP}· `], // 가운뎃점은 앞 낱말에 붙여 줄 머리에 오지 않게
+  [/([가-힣]) (때|것)(?=[\s.,?!]|$)/g, `$1${NBSP}$2`], // 쓸 때 · 할 것
+  [/([가-힣]) (\d[\d,]*P)/g, `$1${NBSP}$2`], // 교육포인트 300P
+  [/(공고만?) 보기/g, `$1${NBSP}보기`], // 요양보호사 / 공고만 보기
+];
+function bindPhrases(root: Node) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const before = n.nodeValue ?? "";
+    const after = BINDS.reduce((t, [re, to]) => t.replace(re, to), before);
+    if (after !== before) n.nodeValue = after;
+  }
+}
+
 /** layout 에 하나. 확정안 주소에서만 고른 크기를 화면 전체에 건다. */
 export function TextScaleHost() {
   const scale = useTextScale();
@@ -84,9 +107,23 @@ export function TextScaleHost() {
   useEffect(() => {
     const on = pathname.startsWith("/zz-home/final") && scale !== "1";
     document.documentElement.style.zoom = on ? scale : "";
+    // 큰 글씨일 때만 줄바꿈 규칙(layout.tsx: 제목 balance · 본문 pretty)을 켠다
+    if (on) document.documentElement.dataset.zzBig = "1";
+    else delete document.documentElement.dataset.zzBig;
     return () => {
       document.documentElement.style.zoom = "";
+      delete document.documentElement.dataset.zzBig;
     };
+  }, [scale, pathname]);
+  useEffect(() => {
+    if (!pathname.startsWith("/zz-home/final") || scale === "1") return;
+    const root = document.querySelector(".zz-soft");
+    if (!root) return;
+    bindPhrases(root);
+    // 바꾼 글은 다시 걸리지 않아(띄어쓰기가 없어짐) 되돌림 없이 멈춘다
+    const watch = new MutationObserver((list) => list.forEach((m) => (m.type === "characterData" ? bindPhrases(m.target) : m.addedNodes.forEach(bindPhrases))));
+    watch.observe(root, { subtree: true, childList: true, characterData: true });
+    return () => watch.disconnect();
   }, [scale, pathname]);
   return null;
 }
@@ -125,8 +162,9 @@ function Switch({ on }: { on: boolean }) {
 function SwitchRow({ icon: Icon, title, desc, on, onChange }: { icon: typeof Bell; title: string; desc: string; on: boolean; onChange: (on: boolean) => void }) {
   return (
     <li>
-      <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center gap-4 px-5 py-4 text-left">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
+      <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="@container flex w-full items-center gap-4 px-5 py-4 text-left">
+        {/* 큰 글씨(12/8)로 줄이 좁으면 그림을 빼 설명이 네 줄로 쪼개지지 않게 */}
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700 @max-[19em]:hidden">
           <Icon className="size-5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">

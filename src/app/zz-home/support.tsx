@@ -71,7 +71,7 @@ function AmountText({ amount }: { amount: string }) {
 }
 
 function GradeBadge({ grade }: { grade: SupportEligibilityGrade }) {
-  return <span className={cn("rounded-md px-2 py-1 text-body-3 font-semibold", GRADE[grade])}>{SUPPORT_ELIGIBILITY_GRADE_LABELS[grade]}</span>;
+  return <span className={cn("shrink-0 rounded-md px-2 py-1 text-body-3 font-semibold whitespace-nowrap", GRADE[grade])}>{SUPPORT_ELIGIBILITY_GRADE_LABELS[grade]}</span>;
 }
 
 /** 찜(별, 공고 찜과 같은 모양). large = 상세 아래 단추(공고 상세 찜 단추와 같은 24px 별). 시안이라 화면 안에서만 켜고 끈다. 로그인 전이면 로그인 시트. */
@@ -159,7 +159,7 @@ function SupportResult({ onRestart }: { onRestart: () => void }) {
   return (
     <div className="space-y-4 px-5 pb-6">
       {/* 고워크 홈 카드처럼(12/7): 위 작은 파란 글씨(무엇) · 아래 굵은 두 줄 · 오른쪽 3D 그림 */}
-      <section className="rounded-card bg-white p-5">
+      <section className="@container rounded-card bg-white p-5">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-body-3 font-semibold text-baro-blue-600">
@@ -171,11 +171,12 @@ function SupportResult({ onRestart }: { onRestart: () => void }) {
               지원제도 <span className="text-atomic-blue-600">{count("HIGH")}개</span>를 찾았어요
             </h2>
           </div>
-          <Art name="pouch" priority className="size-20 shrink-0" />
+          {/* 큰 글씨(12/8)로 카드가 19em 보다 좁으면 그림을 빼 제목이 서너 줄로 쪼개지지 않게 */}
+          <Art name="pouch" priority className="size-20 shrink-0 @max-[19em]:hidden" />
         </div>
         <ul className="mt-4 grid grid-cols-3 divide-x divide-slate-200 rounded-xl bg-baro-field py-3">
           {GRADES.map((g) => (
-            <li key={g} className="text-center">
+            <li key={g} className="flex flex-col justify-end text-center">
               <span className="block text-body-3 text-slate-600">{SUPPORT_ELIGIBILITY_GRADE_LABELS[g]}</span>
               <span className="mt-0.5 block text-title-3 font-semibold text-slate-900">{count(g)}개</span>
             </li>
@@ -238,7 +239,7 @@ function SupportIntro() {
   return (
     <div className="space-y-4 px-5 pb-6">
       {/* 고워크 홈 카드처럼(12/7): 위 작은 파란 글씨 · 굵은 두 줄 · 오른쪽 3D 그림 · 큰 단추 */}
-      <section className="rounded-card bg-white p-5">
+      <section className="@container rounded-card bg-white p-5">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-body-3 font-semibold text-baro-blue-600">무료 · 2~3분이면 끝나요</p>
@@ -251,7 +252,8 @@ function SupportIntro() {
               지원제도 {TOTAL}개 가운데 맞는 것만 골라요
             </p>
           </div>
-          <Art name="pouch" priority className="size-20 shrink-0" />
+          {/* 큰 글씨(12/8)로 카드가 19em 보다 좁으면 그림을 빼 제목이 서너 줄로 쪼개지지 않게 */}
+          <Art name="pouch" priority className="size-20 shrink-0 @max-[19em]:hidden" />
         </div>
         <button type="button" onClick={() => askLogin("support")} className="mt-4 flex h-14 w-full items-center justify-center gap-1 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
           지원금 찾기
