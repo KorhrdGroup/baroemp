@@ -157,10 +157,11 @@ export function JobItem({ job, brief = false, v = "a" }: { job: Row; brief?: boo
   return (
     <li className="relative">
       {/* 묶음 넷(제목 / 회사 · 거리 / 급여 · 근무시간 · 마감 / 꼬리표)을 같은 간격(8px)으로(12/2 간격 다듬기) */}
-      <Link href={`/zz-home/${v}/jobs/${job.id}`} className="block py-5 pr-12">
-        <p className="line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</p>
+      {/* 확정안(12/8): 별은 위쪽에만 있으니 별 자리(pr-12)는 제목 · 회사 줄만 비우고, 급여 · 근무시간 · 꼬리표 줄은 끝까지 써서 큰 글씨에서도 "연봉 2,700만원 ~ 3,500만원" · "파트타임 · 요양보호사 자격 필요"가 한 줄에 */}
+      <Link href={`/zz-home/${v}/jobs/${job.id}`} className={cn("block py-5", v !== "final" && "pr-12")}>
+        <p className={cn("line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900", v === "final" && "pr-12")}>{job.title}</p>
         {/* 큰 글씨(12/8)일 때는 회사 이름이 "삼성노…"처럼 잘리지 않게 회사 한 줄, 거리는 아랫줄로(· 은 뺀다). 보통 크기는 한 줄 */}
-        <p className="mt-2 text-body-2 whitespace-nowrap text-slate-600">
+        <p className={cn("mt-2 text-body-2 whitespace-nowrap text-slate-600", v === "final" && "pr-12")}>
           <span className="flex min-w-0 gap-x-1 [html[data-zz-big]_&]:flex-wrap">
             <span className="truncate [html[data-zz-big]_&]:basis-full">{job.company}</span>
             <span className="shrink-0">
@@ -180,8 +181,7 @@ export function JobItem({ job, brief = false, v = "a" }: { job: Row; brief?: boo
           {time && `${time} · `}
           <span className={cn(job.urgent && "font-semibold text-baro-danger")}>{job.deadline}</span>
         </p>
-        {/* 확정안(12/8): 별은 위쪽에만 있으니 꼬리표 줄은 별 자리(pr-12)까지 써서, 큰 글씨에서도 "파트타임 · 요양보호사 자격 필요"가 한 줄에 */}
-        <p className={cn("mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-body-3", v === "final" && "-mr-12")}>
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-body-3">
           {job.beginner && <span className="rounded-md bg-baro-field px-2 py-1 font-medium text-slate-700">경력 무관</span>}
           {job.workType && <span className="rounded-md bg-baro-field px-2 py-1 font-medium text-slate-700">{job.workType}</span>}
           {job.isPublic && <span className="rounded-md bg-baro-field px-2 py-1 font-medium text-slate-700">공공 일자리</span>}
