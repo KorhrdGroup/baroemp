@@ -71,7 +71,7 @@ export function SupportProgramCard({
     // 찜 버튼은 카드 Link 안에 넣을 수 없어(버튼 중첩) 형제로 두고 위에 겹친다. 공고 카드와 같다.
     <div className="relative h-full">
     <Link
-      href={`/support/${program.id}`}
+      href={`/benefits/${program.id}`}
       /*
         일자리 카드(JobCard)와 같은 틀 · 같은 차례로 둔다: 제목(굵게) → 기관 · 지역 → 맞은 근거 → 아랫줄(등급 · 신청기간 · 찜).
         예전에는 기관 · 등급 알약이 맨 위에 있어 제목이 두 번째 줄로 밀리고, 두 카드가 서로 다른 규칙으로 보였다.

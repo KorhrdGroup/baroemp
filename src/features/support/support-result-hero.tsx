@@ -39,7 +39,7 @@ export function SupportResultHero({
           <li><Link href="/">홈</Link></li>
           <li className="flex items-center gap-1">
             <ChevronRight aria-hidden className="size-3.5 text-slate-500" />
-            <Link href="/support">지원금 찾기</Link>
+            <Link href="/benefits">지원금 찾기</Link>
           </li>
           <li className="flex items-center gap-1">
             <ChevronRight aria-hidden className="size-3.5 text-slate-500" />

@@ -24,7 +24,7 @@ export function SupportBento() {
       {/* 대표 카드는 위 · 아래 두 칸으로 나눈다.
           위 칸: 기관 · 제목 · 설명 · 금액을 왼쪽에 한 덩어리로 모으고, 배움카드 그림은 오른쪽 아래로 내려 아래 칸 경계선 · 오른쪽 끝에서 잘리게 둔다(책 아랫부분이 경계선 밑으로 들어간 느낌).
           아래 칸: 신청 기간 · 지역 · 자세히를 진한 파랑 띠 한 줄로(흰 글자) - 그림이 글을 덮지 않는다. 좁은 휴대폰에서는 그림을 뺀다. */}
-      <Link href="/support" className="flex flex-col overflow-hidden rounded-card bg-baro-blue-50 lg:col-span-5">
+      <Link href="/benefits" className="flex flex-col overflow-hidden rounded-card bg-baro-blue-50 lg:col-span-5">
         <div className="relative flex-1 overflow-hidden p-6 sm:p-8">
           <LearningCardIllustration className="pointer-events-none absolute -right-10 -bottom-7 hidden w-[21rem] sm:block" />
           <div className="relative">
@@ -64,7 +64,7 @@ export function SupportBento() {
             className="transition-[opacity,translate] duration-500 ease-out group-data-[reveal=hidden]:translate-y-6 group-data-[reveal=hidden]:opacity-0"
             style={{ transitionDelay: `${150 + i * 90}ms` }}
           >
-            <Link href="/support" className="flex items-center justify-between gap-4 py-4">
+            <Link href="/benefits" className="flex items-center justify-between gap-4 py-4">
               <div className="min-w-0">
                 <p className="truncate text-body-1 font-semibold text-slate-800">{item.title}</p>
                 <p className="mt-1 text-body-3 font-medium text-slate-600">

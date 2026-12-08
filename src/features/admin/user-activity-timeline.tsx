@@ -53,7 +53,11 @@ const SCREEN_NAMES: [RegExp, string][] = [
   [/^\/$/, "홈"],
   [/^\/jobs$/, "일자리 목록"],
   [/^\/jobs\/.+/, "공고 상세"],
-  [/^\/support$/, "지원금"],
+  [/^\/benefits$/, "지원금"],
+  [/^\/benefits\/result/, "지원금 찾기 결과"],
+  [/^\/benefits\/.+/, "지원금 상세"],
+  // /support 는 2026-12-08 부터 고객센터. 아래 둘은 그 전 지원금 기록(지금은 /benefits 로 넘어간다)
+  [/^\/support$/, "고객센터"],
   [/^\/support\/result/, "지원금 찾기 결과"],
   [/^\/support\/.+/, "지원금 상세"],
   [/^\/resume$/, "이력서"],

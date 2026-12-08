@@ -138,7 +138,7 @@ export function SupportHighlightsSection() {
 
       <div className="mt-10 flex justify-center">
         <Link
-          href="/support"
+          href="/benefits"
           className="inline-flex items-center gap-1.5 rounded-full border border-brand-blue-600 px-6 py-2.5 text-body-2 font-semibold text-brand-blue-600 transition-colors duration-200 hover:bg-brand-blue-600 hover:text-white"
         >
           지원 제도 알아보기

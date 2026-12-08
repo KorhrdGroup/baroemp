@@ -59,7 +59,7 @@ export default async function Draft2HomePage() {
       </section>
 
       <section className="mx-auto mt-20 max-w-7xl px-4.5 sm:mt-28 lg:px-8">
-        <SectionHeading eyebrow="지원제도" moreHref="/support">
+        <SectionHeading eyebrow="지원제도" moreHref="/benefits">
           <Em>신청할 수 있는</Em> 지원금
         </SectionHeading>
         <SupportTable />

@@ -59,7 +59,7 @@ export function newMemberLandingPath(userAgent: string | null | undefined): stri
 export const PROTECTED_ROUTE_PREFIXES = [
   "/assessment",
   "/jobs",
-  "/support",
+  "/benefits",
   "/mypage",
   "/resume",
   "/cover-letter",
@@ -78,7 +78,7 @@ export const AUTH_ROUTE_PATHS = ["/login", "/signup", "/find-id", "/find-passwor
  * 공고 상세(/jobs/{id})와 두 번째 쪽부터는 페이지에서 다시 로그인을 요구한다.
  * 일자리 지도(/jobs/map)도 목록 첫 화면처럼 둘러보는 곳이라 열어 둔다(지도에서 공고를 열면 상세가 로그인을 요구한다).
  */
-const PUBLIC_LANDING_PATHS: readonly string[] = ["/assessment", "/support", "/jobs", "/jobs/map"];
+const PUBLIC_LANDING_PATHS: readonly string[] = ["/assessment", "/benefits", "/jobs", "/jobs/map"];
 
 export function isProtectedPath(pathname: string): boolean {
   if (PUBLIC_LANDING_PATHS.includes(pathname)) return false;

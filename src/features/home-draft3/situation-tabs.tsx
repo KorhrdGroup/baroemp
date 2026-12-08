@@ -33,7 +33,7 @@ const SITUATIONS: {
     cards: [
       { icon: ListChecks, title: "내게 맞는 직업 찾기", desc: "경력과 성향에 맞는 직업 추천", cta: "직업진단", href: "/assessment" },
       { icon: Sprout, title: "경력 없어도 되는 일자리", desc: "처음이어도 괜찮은 공고 모음", cta: "공고 보기", href: "/jobs?beginner=1" },
-      { icon: HandCoins, title: "직업훈련 지원금", desc: "배우는 동안 받는 훈련 지원금", cta: "지원금 찾기", href: "/support" },
+      { icon: HandCoins, title: "직업훈련 지원금", desc: "배우는 동안 받는 훈련 지원금", cta: "지원금 찾기", href: "/benefits" },
     ],
   },
   {
@@ -42,7 +42,7 @@ const SITUATIONS: {
     cards: [
       { icon: AlarmClock, title: "곧 마감되는 공고", desc: "일주일 안에 마감되는 공고", cta: "공고 보기", href: "/jobs?closingSoon=1" },
       { icon: FileText, title: "이력서 다시 쓰기", desc: "쉬었던 기간도 자연스럽게", cta: "이력서 쓰기", href: "/resume" },
-      { icon: HandCoins, title: "받을 수 있는 지원금", desc: "다시 일할 때 받는 지원 제도", cta: "지원금 찾기", href: "/support" },
+      { icon: HandCoins, title: "받을 수 있는 지원금", desc: "다시 일할 때 받는 지원 제도", cta: "지원금 찾기", href: "/benefits" },
     ],
   },
   {

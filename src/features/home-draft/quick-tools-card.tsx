@@ -7,7 +7,7 @@ const TOOLS = [
   { id: "assessment", label: "직업진단", desc: "나에게 맞는 일 찾기", href: "/assessment" },
   { id: "resume", label: "이력서 첨삭", desc: "경력을 이력서로 정리", href: "/resume" },
   { id: "coverLetter", label: "자기소개서", desc: "질문 따라 쉽게 쓰기", href: "/cover-letter" },
-  { id: "support", label: "지원금 찾기", desc: "받을 수 있는 돈 확인", href: "/support" },
+  { id: "support", label: "지원금 찾기", desc: "받을 수 있는 돈 확인", href: "/benefits" },
   { id: "consulting", label: "취업 상담", desc: "전문가와 1:1 상담", href: "/consulting" },
 ];
 

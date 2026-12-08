@@ -76,17 +76,17 @@ async function main() {
     console.log("▶ STEP 6 Member-first E2E 시작 (실제 Supabase Auth + 전체 서비스 Flow)\n");
 
     // 1. 비회원 상태에서 보호 Route 정책 확인 (proxy.ts가 사용하는 순수 함수 재사용)
-    if (!isProtectedPath("/assessment") || !isProtectedPath("/jobs") || !isProtectedPath("/support") || !isProtectedPath("/mypage")) {
-      throw new Error("보호 Route 판정이 스펙(assessment/jobs/support/mypage)과 다름");
+    if (!isProtectedPath("/assessment") || !isProtectedPath("/jobs") || !isProtectedPath("/benefits") || !isProtectedPath("/mypage")) {
+      throw new Error("보호 Route 판정이 스펙(assessment/jobs/benefits/mypage)과 다름");
     }
-    const redirectUrl = buildLoginRedirectUrl("/support", "", "http://localhost:3000");
-    if (redirectUrl.toString() !== "http://localhost:3000/login?next=%2Fsupport") {
-      throw new Error(`/support 접근 시 예상한 로그인 redirect URL이 아님: ${redirectUrl}`);
+    const redirectUrl = buildLoginRedirectUrl("/benefits", "", "http://localhost:3000");
+    if (redirectUrl.toString() !== "http://localhost:3000/login?next=%2Fbenefits") {
+      throw new Error(`/benefits 접근 시 예상한 로그인 redirect URL이 아님: ${redirectUrl}`);
     }
     if (sanitizeNextPath("https://evil.example") !== "/mypage") {
       throw new Error("외부 URL이 next로 허용됨 (open redirect 취약점)");
     }
-    log("비회원 상태 — 보호 Route(/assessment,/jobs,/support,/mypage) 접근 시 /login?next=원래URL로 redirect (외부 URL은 차단)");
+    log("비회원 상태 — 보호 Route(/assessment,/jobs,/benefits,/mypage) 접근 시 /login?next=원래URL로 redirect (외부 URL은 차단)");
 
     // 2. 회원가입 (Supabase Auth) — 0033 트리거가 profiles/user_roles/career_profiles/user_acquisition을 원자적으로 생성
     const { data: created, error: createErr } = await admin.auth.admin.createUser({
@@ -164,7 +164,7 @@ async function main() {
     if (!bookmarkOwnerCount) throw new Error("job_bookmarks.user_id가 로그인한 회원 id로 저장되지 않음");
     log("Job 데이터가 user_id 기준으로 저장됨 확인");
 
-    // 6. 지원금 진단 (/support)
+    // 6. 지원금 진단 (/benefits)
     const supportSyncSummary = await syncSupportProgramsFromProvider({
       triggeredBy: "e2e-member-flow",
       maxPages: 1,
@@ -195,7 +195,7 @@ async function main() {
       entityId: matchedSupportProgramId,
       metadata: {},
     });
-    log(`/support 진단 완료 + 찜 — session_id=${supportSessionId}, 매칭 ${supportCompletion?.matches.length ?? 0}건`);
+    log(`/benefits 진단 완료 + 찜 — session_id=${supportSessionId}, 매칭 ${supportCompletion?.matches.length ?? 0}건`);
 
     const { count: supportOwnerCount } = await admin
       .from("support_assessment_sessions")

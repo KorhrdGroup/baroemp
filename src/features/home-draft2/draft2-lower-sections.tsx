@@ -56,7 +56,7 @@ export function SupportNewsList({ programs }: { programs: SupportProgram[] }) {
     <div className="flex h-full flex-col rounded-lg border border-border">
       <div className="flex items-center justify-between border-b border-border px-5 py-4">
         <h3 className="text-body-1 font-bold text-slate-900">중장년 지원사업</h3>
-        <Link href="/support" aria-label="지원사업 더보기" className="text-slate-600">
+        <Link href="/benefits" aria-label="지원사업 더보기" className="text-slate-600">
           <Plus className="size-5" />
         </Link>
       </div>
@@ -64,7 +64,7 @@ export function SupportNewsList({ programs }: { programs: SupportProgram[] }) {
         <ul className="flex-1 divide-y divide-border px-5">
           {programs.map((p) => (
             <li key={p.id} className="py-3.5">
-              <Link href={`/support/${p.id}`} className="line-clamp-1 text-body-2 font-semibold text-slate-800">
+              <Link href={`/benefits/${p.id}`} className="line-clamp-1 text-body-2 font-semibold text-slate-800">
                 {p.title}
               </Link>
               <p className="mt-1 flex items-center gap-1.5 text-body-3 font-medium text-slate-600">
@@ -172,7 +172,7 @@ export function SupportTable() {
               </td>
               <td className="col-span-2 mt-3 lg:mt-0 lg:px-4 lg:py-5">
                 <Link
-                  href="/support"
+                  href="/benefits"
                   className="flex h-10 items-center justify-center rounded-md border border-slate-300 text-body-3 font-semibold text-slate-800 lg:h-9"
                 >
                   자세히
@@ -193,7 +193,7 @@ const SITUATIONS = [
     links: [
       { label: "내게 맞는 직업 찾기", href: "/assessment" },
       { label: "경력 없어도 되는 일자리", href: "/jobs?beginner=1" },
-      { label: "직업훈련 지원금", href: "/support" },
+      { label: "직업훈련 지원금", href: "/benefits" },
       { label: "1:1 취업컨설팅", href: "/consulting" },
     ],
   },
@@ -203,7 +203,7 @@ const SITUATIONS = [
     links: [
       { label: "곧 마감되는 공고", href: "/jobs?closingSoon=1" },
       { label: "이력서 다시 쓰기", href: "/resume" },
-      { label: "받을 수 있는 지원금", href: "/support" },
+      { label: "받을 수 있는 지원금", href: "/benefits" },
       { label: "1:1 취업컨설팅", href: "/consulting" },
     ],
   },

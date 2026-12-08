@@ -192,18 +192,18 @@ async function main() {
     console.log("\n[5] 보호 Route 정책 함수 검증 (proxy.ts가 사용하는 순수 함수)");
     check("isProtectedPath('/assessment')===true", () => isProtectedPath("/assessment") === true);
     check("isProtectedPath('/jobs/123')===true", () => isProtectedPath("/jobs/123") === true);
-    check("isProtectedPath('/support')===true", () => isProtectedPath("/support") === true);
+    check("isProtectedPath('/benefits')===true", () => isProtectedPath("/benefits") === true);
     check("isProtectedPath('/mypage/profile')===true", () => isProtectedPath("/mypage/profile") === true);
     check("isProtectedPath('/')===false", () => isProtectedPath("/") === false);
     check("isAdminPath('/admin/users')===true", () => isAdminPath("/admin/users") === true);
     check("isAuthPath('/login')===true", () => isAuthPath("/login") === true);
     check(
-      "buildLoginRedirectUrl('/support','','http://localhost:3000') -> /login?next=%2Fsupport",
+      "buildLoginRedirectUrl('/benefits','','http://localhost:3000') -> /login?next=%2Fbenefits",
       () =>
-        buildLoginRedirectUrl("/support", "", "http://localhost:3000").toString() ===
-        "http://localhost:3000/login?next=%2Fsupport",
+        buildLoginRedirectUrl("/benefits", "", "http://localhost:3000").toString() ===
+        "http://localhost:3000/login?next=%2Fbenefits",
     );
-    check("sanitizeNextPath('/support')==='/support' (내부 경로 허용)", () => sanitizeNextPath("/support") === "/support");
+    check("sanitizeNextPath('/benefits')==='/benefits' (내부 경로 허용)", () => sanitizeNextPath("/benefits") === "/benefits");
     check(
       "sanitizeNextPath('https://evil.example')==='/mypage' (외부 URL 차단)",
       () => sanitizeNextPath("https://evil.example") === "/mypage",

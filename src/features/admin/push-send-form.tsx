@@ -30,7 +30,7 @@ const TARGETS: { id: PushTarget; label: string; sub: string }[] = [
 const LINKS = [
   { label: "홈", path: "/" },
   { label: "일자리", path: "/jobs" },
-  { label: "지원금", path: "/support" },
+  { label: "지원금", path: "/benefits" },
   { label: "상담", path: "/consulting" },
 ];
 

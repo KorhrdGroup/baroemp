@@ -7,6 +7,14 @@ export const siteConfig = {
   description: "중장년의 새로운 시작, 한평생 함께합니다",
 };
 
+/** 고객센터(/support) 연락처. 메일은 푸터 사업자 정보와 같은 주소. */
+export const customerCenter = {
+  phone: "02-2135-6513",
+  email: "korhrdpartners@naver.com",
+  hours: "평일 09:00 - 18:00",
+  closed: "주말 · 공휴일 휴무",
+};
+
 export interface NavItem {
   label: string;
   href: string;
@@ -15,7 +23,7 @@ export interface NavItem {
 export const mainNavItems: NavItem[] = [
   { label: "직업진단", href: "/assessment" },
   { label: "일자리찾기", href: "/jobs" },
-  { label: "지원금찾기", href: "/support" },
+  { label: "지원금찾기", href: "/benefits" },
   { label: "이력서 첨삭", href: "/resume" }, // 푸터에서는 "이력서·자소서 첨삭" (가로 여유가 있어 전체 명칭 사용)
   // 취업컨설팅은 공개 전이라 숨겨 둔다. 열 때 아래 주석을 풀면 된다 (푸터도 같이).
   // { label: "취업컨설팅", href: "/consulting" },
@@ -24,12 +32,13 @@ export const mainNavItems: NavItem[] = [
 export const footerServiceLinks: NavItem[] = [
   { label: "직업진단", href: "/assessment" },
   { label: "일자리찾기", href: "/jobs" },
-  { label: "지원금찾기", href: "/support" },
+  { label: "지원금찾기", href: "/benefits" },
   { label: "이력서·자소서 첨삭", href: "/resume" },
   // { label: "취업컨설팅", href: "/consulting" },
 ];
 
 export const footerCompanyLinks: NavItem[] = [
+  { label: "고객센터", href: "/support" },
   { label: "이용약관", href: "/terms" },
   { label: "개인정보처리방침", href: "/privacy" },
 ];

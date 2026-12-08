@@ -110,7 +110,7 @@ export function SupportDetailView({
     <div className="draft3-theme page-gray bg-white">
       <SupportViewTracker supportProgramId={program.id} matchScore={match?.score} eligibilityGrade={match?.grade} />
       <PageHead icon="support"
-        crumbs={[{ label: "지원금 찾기", href: "/support" }, { label: "지원제도 상세" }]}
+        crumbs={[{ label: "지원금 찾기", href: "/benefits" }, { label: "지원제도 상세" }]}
         title={<span className="text-balance">{program.title}</span>}
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -220,7 +220,7 @@ export function SupportDetailView({
           <div className="mt-10 flex flex-col items-start gap-3 rounded-card bg-baro-blue-50 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <p className="text-body-2 font-semibold break-keep text-slate-800">지원금 진단을 받으면 이 제도와 내 조건을 비교해볼 수 있어요.</p>
             <Link
-              href="/support"
+              href="/benefits"
               className="inline-flex h-12 shrink-0 items-center rounded-xl bg-atomic-blue-600 px-5 text-body-2 font-semibold text-white"
             >
               지원금 찾기 진단하기

@@ -168,7 +168,7 @@ function GuestStart() {
         </span>
       </div>
       <Link
-        href="/support"
+        href="/benefits"
         className="mt-4 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white active:bg-baro-blue-600"
       >
         지원금 찾기
@@ -268,7 +268,7 @@ const STEPS: Record<AppHomeStepId, { label: string; why: string; href: string }>
   support: {
     label: "지원금 찾기",
     why: "받을 수 있는 지원금을 알아봐요",
-    href: "/support",
+    href: "/benefits",
   },
   resume: {
     label: "이력서 쓰기",
@@ -515,14 +515,14 @@ function SupportSection() {
     <section className="mx-4.5 mb-4 overflow-hidden rounded-card bg-white pt-4 pb-5">
       <div className="flex items-center justify-between px-5">
         <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">신청할 수 있는 지원금</h2>
-        <Link href="/support" className="flex h-11 items-center gap-0.5 text-body-2 font-medium text-slate-700">
+        <Link href="/benefits" className="flex h-11 items-center gap-0.5 text-body-2 font-medium text-slate-700">
           더 보기
           <ChevronRight className="size-4" aria-hidden />
         </Link>
       </div>
       <ul className="scrollbar-hidden mt-2 flex gap-3 overflow-x-auto px-5">
         <li className="w-72 shrink-0">
-          <Link href="/support" className="relative flex h-full min-h-44 flex-col overflow-hidden rounded-card bg-baro-blue-50 p-5">
+          <Link href="/benefits" className="relative flex h-full min-h-44 flex-col overflow-hidden rounded-card bg-baro-blue-50 p-5">
             <LearningCardIllustration className="pointer-events-none absolute -right-9 -bottom-5 w-44" />
             <OrgMark org={lead.org} />
             <span className="relative mt-3 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{lead.title}</span>
@@ -531,7 +531,7 @@ function SupportSection() {
         </li>
         {rest.map((s) => (
           <li key={s.id} className="w-60 shrink-0">
-            <Link href="/support" className="flex h-full flex-col rounded-card border border-slate-200 p-5">
+            <Link href="/benefits" className="flex h-full flex-col rounded-card border border-slate-200 p-5">
               <OrgMark org={s.org} />
               <span className="mt-3 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{s.title}</span>
               <span className="mt-auto pt-3 text-title-3 font-semibold text-slate-900">

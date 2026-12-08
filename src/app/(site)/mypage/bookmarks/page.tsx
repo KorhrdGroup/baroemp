@@ -113,7 +113,7 @@ export default async function BookmarksPage({ searchParams }: { searchParams: Pr
             description="받을 수 있는 지원금을 찾아 찜해두면 여기 모입니다."
             action={
               <Button className="h-12 rounded-xl bg-atomic-blue-600 px-5 text-body-2 font-semibold text-white" asChild>
-                <Link href="/support">지원금 찾아보기</Link>
+                <Link href="/benefits">지원금 찾아보기</Link>
               </Button>
             }
           />

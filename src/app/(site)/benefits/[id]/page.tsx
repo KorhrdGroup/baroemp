@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function SupportDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   // 목록과 같은 이유로 로그인 필요. 로그인 후 이 화면으로 그대로 돌아온다.
-  await requireUser(`/support/${id}`);
+  await requireUser(`/benefits/${id}`);
   const program = await getSupportProgramRepository().findById(id);
   if (!program) notFound();
 
