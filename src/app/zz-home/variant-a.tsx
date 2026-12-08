@@ -97,7 +97,7 @@ export function VariantA({ v = "a", isNew, matched, jobs }: { v?: string; isNew:
 
   return (
     // 확정안(12/7 고워크 참고): 맨 아래까지 연회색 바탕에 흰 카드를 같은 간격으로 쌓는다. 색은 파랑 하나 + 노란 P 동전
-    <div className={cn("mx-auto max-w-xl pt-[env(safe-area-inset-top)]", fin ? "bg-baro-field" : "bg-white")}>
+    <div className={cn("mx-auto max-w-xl pt-[env(safe-area-inset-top)]", fin ? "bg-baro-field zz-tight" : "bg-white")}>
       <header className={cn("flex h-14 items-center justify-between pr-2 pl-5", fin && "bg-baro-field")}>
         <Logo height={18} priority />
         {isNew ? (
