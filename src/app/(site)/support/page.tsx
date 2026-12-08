@@ -116,7 +116,7 @@ const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
 /**
  * 고객센터: 자주 묻는 질문 → 해결되지 않으면 전화 · 메일.
  * 휴대폰에서는 연락처 카드가 먼저, 넓은 화면에서는 오른쪽에 따라 내려온다(공고 상세와 같은 2단 틀).
- * 질문은 <details> 로 펼친다 - 자바스크립트 없이 열리고, 글자 찾기(Ctrl+F)로도 닫힌 답이 찾아진다.
+ * 질문은 <details> 로 펼친다 - 자바스크립트 없이 열리고, 글자 찾기(Ctrl+F)로도 닫힌 답이 찾아진다. 여닫힘은 globals.css .smooth-details 로 부드럽게.
  */
 export default function CustomerCenterPage() {
   return (
@@ -138,7 +138,7 @@ export default function CustomerCenterPage() {
                 <ul className="divide-y divide-slate-100 pb-2">
                   {group.items.map((item) => (
                     <li key={item.q}>
-                      <details className="group">
+                      <details className="group smooth-details">
                         <summary className="flex cursor-pointer list-none items-center gap-3 px-6 py-4 sm:px-8 [&::-webkit-details-marker]:hidden">
                           <span className="text-body-1 font-bold text-baro-blue" aria-hidden>
                             Q
@@ -146,7 +146,7 @@ export default function CustomerCenterPage() {
                           <span className="min-w-0 flex-1 text-body-1 font-semibold break-keep text-slate-900">{item.q}</span>
                           <ChevronDown
                             aria-hidden
-                            className="size-5 shrink-0 text-slate-500 transition-transform group-open:rotate-180"
+                            className="size-5 shrink-0 text-slate-500 transition-transform duration-300 group-open:rotate-180"
                           />
                         </summary>
                         <div className="mx-6 mb-4 rounded-xl bg-baro-page px-5 py-4 text-body-2 leading-7 font-medium break-keep text-slate-700 sm:mx-8">
