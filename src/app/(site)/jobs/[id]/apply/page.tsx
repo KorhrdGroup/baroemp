@@ -26,7 +26,7 @@ export default async function ApplyPage({ params }: { params: Promise<{ id: stri
         {resumes.length === 0 ? (
           <div className="rounded-card bg-white p-6 text-body-2 font-medium text-slate-700">
             지원하려면 이력서가 필요해요.
-            <Link href="/resume/new" className="mt-4 block font-semibold text-baro-blue-600">이력서 쓰러 가기 ›</Link>
+            <Link href={`/resume/new?job=${id}`} className="mt-4 block font-semibold text-baro-blue-600">이력서 쓰러 가기 ›</Link>
           </div>
         ) : (
           <ApplyForm

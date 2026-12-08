@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
-import { getResumeRepository, getResumeTemplateRepository } from "@/lib/repositories";
+import { getJobRepository, getResumeRepository, getResumeTemplateRepository } from "@/lib/repositories";
+import { canApply } from "@/lib/employer/rules";
+import { getMyDirectApplication } from "@/services/employer/direct-application.service";
 import { getResumeDetail } from "@/services/resume.service";
 import { buildResumeSectionOptions } from "@/lib/resume/completeness";
 import { ResumeEditor } from "@/features/resume/resume-editor";
@@ -28,6 +31,15 @@ export default async function ResumeEditPage({
   ]);
   if (!detail) notFound();
 
+  // 사장님 공고의 "바로 지원하기"에서 이력서가 없어 쓰러 왔다면(?job= 로 만든 이력서), 다 쓴 뒤 지원 화면으로 돌아갈 길을 둔다.
+  const targetJob = resume.targetJobId ? await getJobRepository().findById(resume.targetJobId).catch(() => null) : null;
+  const applyJob =
+    targetJob && !targetJob.hiddenReason && canApply(targetJob, new Date()) && targetJob.ownerUserId !== user.id
+      ? targetJob
+      : null;
+  const applied = applyJob ? await getMyDirectApplication(user.id, applyJob.id).catch(() => null) : null;
+  const showApplyLink = Boolean(applyJob && (!applied || applied.status === "cancelled"));
+
   const ordered = [...templates].sort((a, b) => a.orderIndex - b.orderIndex);
   const templateOptions = ordered.map((t) => ({
     id: t.id,
@@ -43,6 +55,18 @@ export default async function ResumeEditPage({
     // 흰 머리 아래 회색 바탕에 흰 카드(테두리 · 그림자 없음). /draft3 색 구성 (globals.css .draft3-theme).
     <div className="draft3-theme min-h-screen bg-baro-page print:min-h-0 print:bg-transparent">
       {/* 화면 머리와 두 칸 짜임(폭 · 여백)은 편집기가 직접 잡는다 - 머리는 화면 끝까지, 본문은 max-w-7xl. */}
+      {showApplyLink && applyJob && (
+        <div className="bg-baro-blue-50 print:hidden">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4.5 py-3 lg:px-8">
+            <p className="min-w-0 text-body-3 font-semibold break-keep text-baro-navy">
+              다 쓰셨으면 {applyJob.companyName}에 이 이력서로 바로 지원할 수 있어요.
+            </p>
+            <Link href={`/jobs/${applyJob.id}/apply`} className="shrink-0 text-body-3 font-semibold text-baro-blue-600">
+              지원하러 가기 ›
+            </Link>
+          </div>
+        </div>
+      )}
       <ResumeEditor initialDetail={detail} templates={templateOptions} sectionOptions={sectionOptions} />
     </div>
   );
