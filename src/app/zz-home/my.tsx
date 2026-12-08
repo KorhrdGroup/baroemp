@@ -255,7 +255,15 @@ export function MyHome() {
             <MapPin className="size-5 shrink-0 text-slate-600" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-body-3 text-slate-600">희망 조건</span>
-              <span className="block text-body-2 font-semibold break-keep text-slate-900">{wishText(wish)}</span>
+              {/* 큰 글씨(12/8): "수원시 영통구 · / 요양보호사"처럼 줄 끝에 "·"가 매달려, 조건마다 한 줄씩 두고 "·"는 뺀다 */}
+              <span className="block text-body-2 font-semibold break-keep text-slate-900">
+                {wishText(wish).split(" · ").map((part, i) => (
+                  <span key={part} className="[html[data-zz-big]_&]:block">
+                    {i > 0 && <span className="[html[data-zz-big]_&]:hidden"> · </span>}
+                    {part}
+                  </span>
+                ))}
+              </span>
             </span>
             <span className="shrink-0 text-body-2 font-medium text-slate-700">바꾸기</span>
           </Link>
@@ -281,10 +289,11 @@ export function MyHome() {
             교육포인트 쓰기
           </Link>
           {/* 출석(고워크처럼 위 작은 색 글씨에 받는 것, 아래 큰 글씨에 할 일) */}
+          {/* 큰 글씨(12/8): "오늘 / 출석하면 300P"로 갈라져, 그림을 조금 줄여 한 줄에 넣는다. 더 좁으면 "오늘 출석하면 / 300P" */}
           <Link href="/zz-home/final/attendance" className="mt-2 flex items-center gap-3 rounded-xl bg-baro-field px-4 py-3">
-            <Art name="calendar" className="size-10 shrink-0" />
+            <Art name="calendar" className="size-10 shrink-0 [html[data-zz-big]_&]:size-8" />
             <span className="min-w-0 flex-1">
-              <span className="block text-body-3 font-semibold text-baro-blue-600">{checked ? "내일 또 만나요" : `오늘 출석하면 ${CHECK_IN}P`}</span>
+              <span className="block text-body-3 font-semibold text-baro-blue-600">{checked ? "내일 또 만나요" : `오늘\u00a0출석하면 ${CHECK_IN}P`}</span>
               <span className="block text-body-1 font-semibold text-slate-900">{checked ? "오늘 출석 완료" : "출석 체크하기"}</span>
             </span>
             <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
