@@ -35,6 +35,10 @@ export const metadata: Metadata = {
     description: siteDescription,
     images: [ogImage],
   },
+  // 네이버 서치어드바이저 사이트 소유 확인(www.job24.co.kr). 지우면 소유 확인이 풀린다.
+  verification: {
+    other: { "naver-site-verification": "7f9469fa99efd793f3b9c2c91993e8e99b3ab6e7" },
+  },
 };
 
 /*
