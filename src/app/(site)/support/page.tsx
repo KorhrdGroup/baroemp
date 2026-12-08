@@ -189,7 +189,11 @@ function ContactCard() {
         <Mail aria-hidden className="size-6 shrink-0 text-slate-700" />
         <span className="min-w-0">
           <span className="block text-body-3 font-semibold text-slate-600">메일 문의</span>
-          <span className="block text-body-1 font-semibold break-all text-slate-900">{email}</span>
+          {/* 좁은 칸 · 큰 글씨에서 "korhrdpartners@nav / er.com"처럼 아무 데서나 끊지 않고 @ 뒤에서 넘긴다 */}
+          <span className="block text-body-1 font-semibold break-words text-slate-900">
+            {email.split("@")[0]}@<wbr />
+            {email.split("@")[1]}
+          </span>
         </span>
       </a>
     </aside>

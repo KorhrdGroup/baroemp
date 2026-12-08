@@ -156,7 +156,7 @@ function MenuRow({
             <span className="sr-only">{done ? " (완료)" : isNext ? " (다음에 할 일)" : ""}</span>
           </span>
           {done ? (
-            <span className="mt-0.5 block truncate text-body-2 font-medium text-slate-600 sm:hidden xl:mt-2 xl:block xl:leading-relaxed xl:font-semibold xl:break-keep xl:whitespace-normal">
+            <span className="mt-0.5 block text-body-2 font-medium break-keep text-slate-600 sm:hidden xl:mt-2 xl:block xl:leading-relaxed xl:font-semibold xl:break-keep xl:whitespace-normal">
               {result}
             </span>
           ) : (
@@ -395,16 +395,18 @@ export default async function MyPage() {
         {showPoints && (
         <Link
           href="/mypage/points"
-          className="mp-rise mb-8 flex items-center justify-between gap-3 rounded-card bg-white px-5 py-4 hover:bg-slate-50"
+          className="@container mp-rise mb-8 flex items-center justify-between gap-3 rounded-card bg-white px-5 py-4 hover:bg-slate-50"
           style={{ ["--mp-d" as string]: "120ms" }}
         >
           <span className="flex min-w-0 items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-500">
+            <span className="flex size-10 shrink-0 items-center justify-center @max-[16rem]:hidden rounded-full bg-amber-50 text-amber-500">
               <Coins className="size-5" aria-hidden />
             </span>
             <span className="min-w-0">
-              <span className="block text-body-1 font-bold text-slate-900">{MY_POINT_TITLE}</span>
-              <span className="block truncate text-body-3 text-slate-600">
+              {/* 큰 글씨(화면 크기 120%)에서 제목이 "내 / 교육포인트"로 쪼개지거나 설명이 잘리지 않게: 제목은 한 줄, 설명은 줄바꿈.
+                  카드 안쪽 폭이 16rem 보다 좁으면(375 휴대폰 120%) 동전 아이콘을 빼서 "인증하기 ›"와 나란히 들어가게 한다(zoom 은 미디어 쿼리가 몰라 @container) */}
+              <span className="block text-body-1 font-bold whitespace-nowrap text-slate-900">{MY_POINT_TITLE}</span>
+              <span className="block text-body-3 break-keep text-slate-600">
                 {points && !points.verified ? `휴대폰 인증하면 ${POINT_NAME_SUBJ} 쌓여요` : "자격증 · 교육 과정 할인에 써요"}
               </span>
             </span>

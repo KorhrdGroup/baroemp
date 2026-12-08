@@ -118,9 +118,10 @@ export function SupportProgramCard({
         찜 버튼은 링크 밖에 겹쳐 놓아 그 폭(pr-9)만큼 비워 둔다. 일자리 카드의 태그 · 남은 날 줄과 같은 크기.
       */}
       <div className="mt-auto flex items-center gap-2 pt-4 pr-9">
-        <div className="flex h-6 min-w-0 flex-1">
+        {/* 큰 글씨(화면 크기 120%)에서 "가능성 / 있음"으로 두 줄이 되어 h-6 배지 밖으로 넘치지 않게: 배지는 한 줄, 줄어드는 쪽은 신청기간 */}
+        <div className="flex h-6 flex-1">
           {grade && (
-            <span className={cn("flex h-6 items-center rounded px-2 pt-px text-caption-1 font-semibold", GRADE_BADGE_CLASS[grade])}>
+            <span className={cn("flex h-6 items-center rounded px-2 pt-px text-caption-1 font-semibold whitespace-nowrap", GRADE_BADGE_CLASS[grade])}>
               {SUPPORT_ELIGIBILITY_GRADE_LABELS[grade]}
             </span>
           )}
