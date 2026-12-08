@@ -9,6 +9,8 @@ import { formatPhoneInput } from "@/lib/utils/phone";
 
 export const metadata: Metadata = {
   title: "1:1 취업컨설팅 | 한평생 바로취업",
+  // 메뉴에서 숨긴 공개 전 화면이라 검색에 넣지 않는다. 메뉴에 열 때 이 줄을 지우고 사이트맵(src/app/sitemap.ts)에 넣는다.
+  robots: { index: false },
 };
 
 export default async function ConsultingPage() {

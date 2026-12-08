@@ -7,6 +7,12 @@ export const siteConfig = {
   description: "중장년의 새로운 시작, 한평생 함께합니다",
 };
 
+/**
+ * 검색엔진에 알리는 운영 주소(사이트맵 · robots.txt). www 가 붙은 쪽이 대표 주소다.
+ * NEXT_PUBLIC_SITE_URL 은 미리보기 배포에서 다른 값일 수 있어 여기서는 쓰지 않는다.
+ */
+export const SITE_ORIGIN = "https://www.job24.co.kr";
+
 /** 고객센터(/support) 연락처. 메일은 푸터 사업자 정보와 같은 주소. */
 export const customerCenter = {
   phone: "02-2135-6513",
