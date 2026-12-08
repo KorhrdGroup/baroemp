@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowUp, Check, ChevronDown, ChevronLeft, List as ListIcon, Map as MapIcon, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, List as ListIcon, Map as MapIcon, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CATEGORIES, categoryLabel, recommend, zzUrl } from "./categories";
 import type { Row } from "./data";
 import { CategoryIcon, FeedItem, JobCard, JobItem, scrollToTop, Sheet, TabBar } from "./parts";
 import { MapScreen } from "./map";
 import { Art } from "./duck";
+import { useAssessTop } from "./assessment";
 import { SheetFrame } from "./motion";
 import { LIST_KEY } from "./remember";
 
@@ -730,8 +732,12 @@ export function ListB(props: ListProps) {
         <Empty text="조건에 맞는 공고가 없어요" onReset={reset} />
       ) : (
         <div key={`${s}-${JSON.stringify(f)}`} className="zz-swap space-y-4 px-5 pt-4 pb-8">
-          {rows.slice(0, limit).map((job) => (
-            <JobCard key={job.id} job={job} v={v} />
+          {rows.slice(0, limit).map((job, i) => (
+            <Fragment key={job.id}>
+              <JobCard job={job} v={v} />
+              {/* 확정안(12/8): 3번째 공고 뒤에 직업진단 카드 한 장. 웹 /jobs 의 진단 맞춤 공고 · 목록 사이 묶음과 같은 자리 */}
+              {v === "final" && i === Math.min(2, rows.length - 1) && <AssessCard isNew={isNew} f={f} pick={pick} />}
+            </Fragment>
           ))}
           {rows.length > limit && <More onClick={more} />}
         </div>
@@ -741,6 +747,36 @@ export function ListB(props: ListProps) {
       {sheetEl}
       {filterSheet}
     </div>
+  );
+}
+
+/**
+ * 확정안 일자리 목록의 직업진단 카드(12/8). 출석 · 상담 카드와 같은 모양(그림 + 위 작은 파란 글씨 + 아래 굵은 글씨).
+ * 진단 전이면 진단으로, 받았으면 맨 위 추천 직업의 공고로 목록을 좁힌다. 이미 그 직업을 보고 있으면 결과 화면으로
+ */
+function AssessCard({ isNew, f, pick }: { isNew: boolean; f: Filters; pick: (patch: Record<string, string | null>) => void }) {
+  const top = useAssessTop(isNew);
+  const result = `/zz-home/final/assessment${isNew ? "?who=new" : ""}`;
+  const showing = top && (top.q ? f.q === top.q : f.c === top.cat && !f.q);
+  const inner = (
+    <>
+      <Art name="assess" className="size-12 shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-body-3 font-semibold text-baro-blue-600">{!top ? "어떤 일이 맞을지 모르겠다면" : showing ? "진단에서 잘 맞았던 일이에요" : "직업진단에서 잘 맞았던 일"}</span>
+        <span className="mt-0.5 block text-body-1 font-semibold break-keep text-slate-900">{!top ? "직업진단 받기 · 약 3~5분" : showing ? "직업진단 결과 다시 보기" : `${top.name} 공고만 보기`}</span>
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-slate-600" aria-hidden />
+    </>
+  );
+  const cls = "flex w-full items-center gap-4 rounded-card bg-white p-5 text-left";
+  return !top || showing ? (
+    <Link href={result} className={cls}>
+      {inner}
+    </Link>
+  ) : (
+    <button type="button" onClick={() => pick(top.q ? { q: top.q, c: null } : { c: top.cat, q: null })} className={cls}>
+      {inner}
+    </button>
   );
 }
 

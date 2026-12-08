@@ -45,7 +45,8 @@ const hoursName = (h: string) => HOURS.find((x) => x.id === h)?.label.split(" ("
 export const wishText = (w: Wish) => [`${CITY} ${w.d}`, w.c !== "all" ? jobName(w.c) : "모든 일", w.h !== "all" ? hoursName(w.h) : ""].filter(Boolean).join(" · ");
 
 const JOBS = CATEGORIES.filter((c) => c.id !== "all");
-const TIMES = HOURS.filter((h) => h.id !== "short");
+// 맨 위에서 HOURS 를 바로 읽지 않는다: lists → assessment → onboarding → lists 로 돌아 와 HOURS 가 아직 비어 있을 때가 있다(12/8 일자리 진단 카드)
+const times = () => HOURS.filter((h) => h.id !== "short");
 
 type Step = "text" | "place" | "job" | "time" | "done";
 
@@ -209,7 +210,7 @@ export function Onboarding({ jobs, fromMy }: { jobs: Row[]; fromMy: boolean }) {
             <h1 className="text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">언제 일하고 싶으세요?</h1>
             <p className="mt-2 text-body-1 break-keep text-slate-700">공고에 적힌 근무 시간으로 골라 드려요.</p>
             <div role="radiogroup" aria-label="일하는 시간" className="mt-6 space-y-2">
-              {TIMES.map((h) => {
+              {times().map((h) => {
                 const on = (w.h ?? "all") === h.id;
                 const [title, sub] = h.id === "all" ? ["상관없어요", "모든 시간 공고를 볼게요"] : [h.label.split(" (")[0], h.label.match(/\((.+)\)/)?.[1] ?? ""];
                 return (

@@ -151,6 +151,12 @@ function useAnswers(isNew: boolean): Answers | null {
   return useMemo(() => (raw ? (JSON.parse(raw) as Answers) : isNew ? null : MEMBER), [raw, isNew]);
 }
 
+/** 일자리 목록의 진단 카드(12/8)가 쓰는 맨 위 추천 직업. 진단 전(손님)이면 null */
+export function useAssessTop(isNew: boolean): { name: string; cat: string; q?: string } | null {
+  const answers = useAnswers(isNew);
+  return useMemo(() => (answers ? (analyze(answers).ready[0]?.o ?? null) : null), [answers]);
+}
+
 /* ───────── 화면 ───────── */
 
 export function AssessmentHome({ isNew, jobs }: { isNew: boolean; jobs: Row[] }) {
