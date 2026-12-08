@@ -204,7 +204,7 @@ function BossHome() {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-title-3 font-semibold text-slate-900">사업자 확인하기</span>
-              <span className="mt-0.5 block text-body-2 break-keep text-slate-600">공고를 올리려면 사업자 확인이 필요해요</span>
+              <span className="mt-0.5 block text-body-2 break-keep text-slate-600">{"공고를 올리려면 사업자\u00a0확인이\u00a0필요해요"}</span>
             </span>
             <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
           </Link>
