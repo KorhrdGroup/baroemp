@@ -74,10 +74,10 @@ export function EmployerJobFormView({ jobId, initial }: { jobId?: string; initia
           </NativeSelect></div>
 
         <div><Label htmlFor="description">하는 일</Label>
-          <Textarea id="description" name="description" defaultValue={v.description} rows={6} maxLength={3000}
+          <Textarea id="description" name="description" defaultValue={v.description} rows={6} maxLength={3000} className="min-h-40"
             placeholder={"예: 어르신 식사 · 목욕 · 산책 도움\n하루 2~3분 담당, 차량 이동 없음"} />{err("description")}</div>
         <div><Label htmlFor="preferred">우대 사항 (선택)</Label>
-          <Textarea id="preferred" name="preferred" defaultValue={v.preferred} rows={3} maxLength={1000} placeholder="예: 요양보호사 자격증, 인근 거주자" />{err("preferred")}</div>
+          <Textarea id="preferred" name="preferred" defaultValue={v.preferred} rows={3} maxLength={1000} className="min-h-24" placeholder="예: 요양보호사 자격증, 인근 거주자" />{err("preferred")}</div>
       </Section>
 
       <Section n={2} title="어디서 · 언제 일하나요" delay={120}>

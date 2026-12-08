@@ -231,8 +231,16 @@ function ApplicantDetail({ app, jobId }: { app: DirectApplication; jobId: string
             <p className="text-title-2 font-extrabold tracking-[-0.02em] text-slate-900">{s?.name ?? "지원자"}</p>
             <StatusChip status={app.status} />
           </div>
+          {/* 큰 글씨에서 날짜가 "2026-12-" 에서 끊기지 않게 항목마다 한 덩어리로 둔다. */}
           <p className="mt-1 text-body-2 font-medium text-slate-600">
-            {joinMeta(birthYear(s?.birthDate), s?.addressArea, `${kstDate(app.createdAt)} 지원`)}
+            {[birthYear(s?.birthDate), s?.addressArea, `${kstDate(app.createdAt)} 지원`]
+              .filter(Boolean)
+              .map((t, i) => (
+                <span key={i} className="whitespace-nowrap">
+                  {i > 0 && " · "}
+                  {t}
+                </span>
+              ))}
           </p>
         </div>
       </div>
