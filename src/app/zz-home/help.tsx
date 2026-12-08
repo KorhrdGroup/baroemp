@@ -1,20 +1,25 @@
 import Link from "next/link";
 import { ChevronDown, Mail, Phone } from "lucide-react";
 import { BackButton } from "./detail";
+import { Art, type ArtName } from "./duck";
 
 /*
   확정안 고객센터(12/8). 웹사이트 /support 고객센터를 앱 모양으로: 연락처(전화 · 메일 · 운영 시간) → 자주 묻는 질문.
   마이 › 내 계정 › 고객센터에서 온다. 연락처는 웹사이트와 같다(site-config customerCenter). 질문 답은 이 시안의 화면대로
   고쳤다 - 앱 로그인(카카오 · 네이버), 휴대폰 알림, 출석 · 구직활동 포인트, 할인권, 무료 상담(12/7 사용자 결정).
   질문은 <details> 로 펼치고 globals.css .smooth-details 로 부드럽게 여닫는다(웹사이트 고객센터와 같게).
+  고워크식(12/8 요청): 회색 바탕에 흰 카드를 쌓는다. 맨 위 카드는 홈 카드처럼 위 작은 파란 글씨 · 굵은 두 줄 · 오른쪽 3D 그림 ·
+  꽉 찬 단추(전화). 묶음마다 머리에 3D 그림. 동그란 그림 바로가기 카드는 과하다고 해 뺐다(12/8). 파랑은 작은 글씨 · 전화 단추 · 답 속 링크에만(파랑 + 노란 P 동전 원칙), 질문 줄은 무채색.
 */
 const PHONE = "02-2135-6513";
 const EMAIL = "korhrdpartners@naver.com";
 
 const inlineLink = "font-semibold text-baro-blue underline underline-offset-4";
 
-const FAQ_GROUPS: { title: string; items: { q: string; a: React.ReactNode }[] }[] = [
+const FAQ_GROUPS: { id: string; art: ArtName; title: string; items: { q: string; a: React.ReactNode }[] }[] = [
   {
+    id: "member",
+    art: "check",
     title: "회원 · 로그인",
     items: [
       { q: "어떻게 가입하나요?", a: "카카오 · 네이버 계정으로 바로 시작할 수 있어요. 따로 아이디와 비밀번호를 만들지 않아도 돼요." },
@@ -38,6 +43,8 @@ const FAQ_GROUPS: { title: string; items: { q: string; a: React.ReactNode }[] }[
     ],
   },
   {
+    id: "jobs",
+    art: "briefcase",
     title: "일자리 · 지원금",
     items: [
       { q: "일자리 공고는 어디서 가져오나요?", a: "고용24 등 공공 채용 정보를 모아 보여 드려요. 공고마다 출처가 적혀 있고, 지원 방법은 공고 상세에서 볼 수 있어요." },
@@ -49,6 +56,8 @@ const FAQ_GROUPS: { title: string; items: { q: string; a: React.ReactNode }[] }[
     ],
   },
   {
+    id: "alerts",
+    art: "bell",
     title: "알림",
     items: [
       {
@@ -72,6 +81,8 @@ const FAQ_GROUPS: { title: string; items: { q: string; a: React.ReactNode }[] }[
     ],
   },
   {
+    id: "points",
+    art: "pouch",
     title: "교육포인트",
     items: [
       { q: "교육포인트는 어떻게 쌓이나요?", a: "매일 출석하면 300P가 쌓이고, 희망 조건 적기 · 직업진단 · 이력서 완성 같은 구직활동을 마칠 때도 쌓여요. 1P는 1원이에요." },
@@ -87,6 +98,8 @@ const FAQ_GROUPS: { title: string; items: { q: string; a: React.ReactNode }[] }[
     ],
   },
   {
+    id: "consult",
+    art: "send",
     title: "취업 상담",
     items: [
       {
@@ -111,49 +124,50 @@ export function HelpScreen() {
         </div>
       </header>
       <div className="space-y-4 px-5 pb-10">
-        <div className="px-1">
-          <h1 className="text-title-1 font-bold tracking-[-0.02em] text-slate-900">고객센터</h1>
-          <p className="mt-1 text-body-2 break-keep text-slate-600">궁금한 점을 먼저 찾아보시고, 해결되지 않으면 전화로 물어봐 주세요.</p>
-        </div>
+        <h1 className="px-1 text-title-1 font-bold tracking-[-0.02em] text-slate-900">고객센터</h1>
 
-        {/* 흰 카드로 한 번 더 감싸지 않는다 - 큰 글자(12/8)에서 전화번호가 한 줄에 들어갈 폭을 남긴다 */}
-        <section aria-label="연락처">
-          <a href={`tel:${PHONE.replaceAll("-", "")}`} className="flex items-center gap-3 rounded-card bg-baro-blue px-5 py-4 text-white">
-            <Phone aria-hidden className="size-6 shrink-0" />
-            <span className="min-w-0">
-              <span className="block text-body-2 font-medium text-white/85">전화 상담</span>
-              <span className="block text-title-2 font-bold tracking-tight whitespace-nowrap">{PHONE}</span>
+        {/* 연락처: 고워크 홈 카드처럼 위 작은 파란 글씨(언제) · 굵은 두 줄(무엇) · 오른쪽 3D 그림 · 아래 꽉 찬 단추 */}
+        <section aria-label="연락처" className="rounded-card bg-white p-5">
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-body-2 font-semibold whitespace-nowrap text-baro-blue">평일 09:00 - 18:00</p>
+              <p className="mt-1 text-title-2 font-bold break-keep text-slate-900">
+                궁금한 건<br />
+                전화로 물어보세요
+              </p>
+            </div>
+            <Art name="headset" className="size-20 shrink-0" />
+          </div>
+          {/* 큰 글자(12/8)에서도 번호가 한 줄에 들어가게 번호와 "전화하기"를 묶어 두고, 모자라면 둘 사이에서만 나뉜다 */}
+          <a
+            href={`tel:${PHONE.replaceAll("-", "")}`}
+            className="mt-4 flex min-h-14 flex-wrap items-center justify-center gap-x-2 rounded-xl bg-baro-blue px-4 py-2 text-white"
+          >
+            <span className="flex items-center gap-2 text-title-3 font-bold whitespace-nowrap">
+              <Phone aria-hidden className="size-5 shrink-0" />
+              {PHONE}
             </span>
+            <span className="text-body-1 font-semibold whitespace-nowrap">전화하기</span>
           </a>
-          {/* 줄이 모자라면 시간과 휴무 사이에서만 나뉜다 */}
-          <p className="mt-2.5 text-center text-body-2 text-slate-600">
-            <span className="whitespace-nowrap">평일 09:00 - 18:00</span> · <span className="whitespace-nowrap">주말 · 공휴일 휴무</span>
-          </p>
-          <a href={`mailto:${EMAIL}`} className="mt-3 flex items-center gap-3 rounded-card bg-white px-5 py-4">
-            <Mail aria-hidden className="size-6 shrink-0 text-slate-700" />
-            <span className="min-w-0">
-              <span className="block text-body-2 font-medium text-slate-600">메일 문의</span>
-              {/* 좁거나 큰 글자일 때는 @ 뒤에서 줄을 나눈다 */}
-              <span className="block text-body-1 font-semibold [overflow-wrap:anywhere] text-slate-900">
-                {EMAIL.split("@")[0]}@<wbr />
-                {EMAIL.split("@")[1]}
-              </span>
-            </span>
+          <a href={`mailto:${EMAIL}`} className="mt-2 flex min-h-13 items-center justify-center gap-2 rounded-xl bg-baro-field px-4 text-body-1 font-semibold text-slate-800">
+            <Mail aria-hidden className="size-5 shrink-0 text-slate-600" />
+            메일로 문의하기
           </a>
+          <p className="mt-3 text-center text-body-2 text-slate-500">주말 · 공휴일은 쉬어요</p>
         </section>
 
         <h2 className="px-1 pt-2 text-title-3 font-semibold text-slate-900">자주 묻는 질문</h2>
         {FAQ_GROUPS.map((group) => (
-          <section key={group.title} aria-label={group.title} className="rounded-card bg-white">
-            <h3 className="px-5 pt-5 pb-1 text-body-1 font-semibold text-slate-600">{group.title}</h3>
+          <section key={group.id} aria-label={group.title} className="rounded-card bg-white">
+            <h2 className="flex items-center gap-2 px-5 pt-5 pb-1 text-title-3 font-semibold text-slate-900">
+              <Art name={group.art} className="size-8 shrink-0" />
+              {group.title}
+            </h2>
             <ul className="divide-y divide-slate-100 pb-1">
               {group.items.map((item) => (
                 <li key={item.q}>
                   <details className="group smooth-details">
                     <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
-                      <span aria-hidden className="text-body-1 font-bold text-baro-blue">
-                        Q
-                      </span>
                       <span className="min-w-0 flex-1 text-body-1 font-semibold break-keep text-slate-900">{item.q}</span>
                       <ChevronDown aria-hidden className="size-5 shrink-0 text-slate-400 transition-transform duration-300 group-open:rotate-180" />
                     </summary>
