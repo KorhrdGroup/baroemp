@@ -229,7 +229,7 @@ export function MyHome() {
   const allOn = alerts.kakao && alerts.news;
 
   return (
-    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field zz-tight">
       <header className="sticky top-0 z-30 bg-baro-field pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center justify-between pr-2 pl-5">
           <h1 className="text-title-2 font-bold tracking-[-0.02em] text-slate-900">마이</h1>
