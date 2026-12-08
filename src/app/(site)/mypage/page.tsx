@@ -527,7 +527,10 @@ export default async function MyPage({ searchParams }: { searchParams: Promise<{
               <span className="text-title-3 font-bold text-baro-blue-600">{appliedJobs.length}</span>
             </div>
             <p className="mt-1 text-body-3 font-medium break-keep text-slate-600">
-              면접이나 합격 소식이 있으면 여기서 바로 단계를 바꿔 주세요.
+              {/* 바로취업 지원은 사장님이 단계를 정해 회원이 바꿀 칸이 없다. 모두 바로취업 지원일 때만 문구를 바꾼다. */}
+              {appliedJobs.every(({ job }) => directByJob.has(job.id))
+                ? "사장님이 이력서를 보거나 연락하면 여기에 표시돼요."
+                : "면접이나 합격 소식이 있으면 여기서 바로 단계를 바꿔 주세요."}
             </p>
             <ul className="mt-3.5 divide-y divide-slate-100 overflow-hidden rounded-card bg-white">
               {appliedJobs.map(({ application, job }) => {

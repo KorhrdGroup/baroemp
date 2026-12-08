@@ -55,12 +55,14 @@ export function isMidlifeRecommended(job: Job): boolean {
   );
 }
 
+const DIRECT_TAG = "사장님 직접 · 바로 지원";
+
 /** 카드 아래 태그: 사장님 직접 · 바로 지원 · 경력 조건 · 고용형태 · 중장년 추천. */
 function jobTags(job: Job): string[] {
   const career = job.isBeginnerFriendly ? "신입가능" : labelCareerRequirement(job.careerRequirement);
   const workType = labelWorkType(job.workType);
   return [
-    job.externalSource === EMPLOYER_SOURCE ? "사장님 직접 · 바로 지원" : null,
+    job.externalSource === EMPLOYER_SOURCE ? DIRECT_TAG : null,
     career !== "-" ? career : null,
     workType !== "-" ? workType : null,
     isMidlifeRecommended(job) ? "중장년 추천" : null,
@@ -109,7 +111,8 @@ export function JobCard({
   const location = shortLocation(job);
   const left = daysLeft(job);
   const urgent = left !== null && left >= 0 && left <= 7;
-  const tags = showTags ? jobTags(job) : [];
+  // 태그를 끈 목록(일자리 찾기 전체)에서도 사장님 공고 표시는 남긴다: 바로 지원할 수 있는 공고인지가 갈리는 표시라서.
+  const tags = showTags ? jobTags(job) : job.externalSource === EMPLOYER_SOURCE ? [DIRECT_TAG] : [];
   return (
     // 찜 버튼은 카드 Link 안에 넣을 수 없어(버튼 중첩) 형제로 두고 위에 겹친다.
     <div className={cn("relative h-full", className)}>

@@ -10,6 +10,7 @@ import { compareUserToJobRequirements } from "@/services/job-requirement-compari
 import { JobDetailView } from "@/features/jobs/job-detail-view";
 import { isJobBookmarkedAction } from "@/features/jobs/job-actions";
 import { getCurrentUser, isAdminRole, requireUser } from "@/lib/auth/session";
+import { getProfileRepository } from "@/lib/repositories/profile-repository";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 import { EMPLOYER_SOURCE } from "@/lib/employer/constants";
 import { canApply } from "@/lib/employer/rules";
@@ -41,10 +42,15 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
   const anonymousId = (await cookies()).get("baro_anonymous_id")?.value;
   const [anonymousSignal, currentUser] = await Promise.all([getAnonymousCareerSignal(anonymousId), getCurrentUser()]);
-  // 신고 · 관리자 · 차단으로 숨긴 사장님 글은 주인과 관리자만 본다.
+  // 신고 · 관리자 · 차단으로 숨긴 사장님 글은 주인 · 관리자 · 테스트 계정만 본다.
+  // 테스트 계정은 관리자가 회원 상세에서 켜는 profiles.is_test 로 본다(이메일 주소로 정하면 누구나 흉내 낼 수 있어서).
   // 탈퇴로 owner_user_id 가 비면 비로그인(undefined)과 같아지므로 둘 다 값이 있을 때만 주인으로 본다.
   const isOwner = Boolean(currentUser?.id && job.ownerUserId && job.ownerUserId === currentUser.id);
-  const isHiddenViewer = isOwner || Boolean(currentUser && isAdminRole(currentUser.role));
+  let isHiddenViewer = isOwner || Boolean(currentUser && isAdminRole(currentUser.role));
+  if (job.hiddenReason && !isHiddenViewer && currentUser) {
+    const profile = await getProfileRepository().findById(currentUser.id).catch(() => null);
+    isHiddenViewer = Boolean(profile?.isTestAccount);
+  }
   if (job.hiddenReason && !isHiddenViewer) notFound();
   const isEmployerPost = job.externalSource === EMPLOYER_SOURCE;
   /*
