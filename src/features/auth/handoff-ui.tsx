@@ -201,8 +201,9 @@ export function PrimaryButton({
 /**
  * 앱 안이면 카카오톡 · 네이버 앱으로 바로 로그인한다(다른 앱들처럼 "동의" 한 번). 웹 브라우저이거나 그 로그인이 든
  * 앱 빌드가 아니면 onClick 이 아무것도 하지 않아 링크(웹 로그인)가 그대로 열린다.
+ * q = 웹 로그인으로 넘어갈 때 붙일 "?next=…"(없으면 ""). 앱 로그인 시트(app-ui/app-login-sheet.tsx)도 같은 길을 쓴다.
  */
-function useNativeLogin(provider: NativeLoginProvider, q: string) {
+export function useNativeLogin(provider: NativeLoginProvider, q: string) {
   const [busy, setBusy] = React.useState(false);
   // 토큰을 받아 서버 확인 중이면 true. 이때는 아래 타이머가 단추를 풀지 않는다(두 번 로그인 방지).
   const serverStep = React.useRef(false);
@@ -240,9 +241,15 @@ function useNativeLogin(provider: NativeLoginProvider, q: string) {
     setBusy(true);
     serverStep.current = false;
     const mine = ++attempt.current;
-    void loginWithNative(provider, () => {
-      serverStep.current = true;
-    }).then((outcome) => {
+    // 웹 로그인으로 넘길 때와 같은 next 를 앱 로그인에도 넘긴다(앱이면 로그인 뒤 그 화면으로)
+    const next = new URLSearchParams(q).get("next") ?? undefined;
+    void loginWithNative(
+      provider,
+      () => {
+        serverStep.current = true;
+      },
+      next,
+    ).then((outcome) => {
       serverStep.current = false;
       // 로그인이 실제로 됐으면(세션 쿠키가 생김) 늦게 왔어도 이동한다. 그 밖의 늦은 결과는 버린다.
       if (outcome.kind === "done") {

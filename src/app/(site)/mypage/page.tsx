@@ -20,13 +20,14 @@ import { AppPushSetting } from "@/features/app-shell/app-push-setting";
 import { getMyPageDetail } from "@/services/user-crm.service";
 import { requireUser } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
-import { formatPhone } from "@/lib/utils/phone";
+import { maskPhone } from "@/lib/utils/phone";
 import type { JobApplication } from "@/types";
 import { JobApplicationStatusControl } from "@/features/jobs/job-application-status-control";
 import { listMyDirectApplications } from "@/services/employer/direct-application.service";
 import { countRecentJobsForAlert, getJobAlertSettings } from "@/services/job-alert.service";
 import { signOutAction } from "@/features/auth/auth-actions";
 import { isAppRequest } from "@/lib/app-shell/is-app";
+import { AppMyHome } from "@/features/app-ui/app-my";
 import { MY_POINT_TITLE, POINT_NAME_SUBJ } from "@/lib/points/labels";
 
 interface MyPageSupportData {
@@ -201,8 +202,13 @@ function MenuRow({
  * ① 인사 · 진행 막대 · 다음 할 일 한 장  ② 나의 취업 준비 - 막대와 같은 다섯 단계를 한 줄씩(넓은 화면은 카드 다섯 장)  ③ 알림 - 공고 알림 · 교육 과정 · 이벤트 소식 두 줄과 "모두 받기".
  * 진단 결과 · 공고 · 서류 목록은 여기 늘어놓지 않고 각 화면으로 보낸다. 줄마다 현황 한 줄이면 된다.
  */
-export default async function MyPage() {
+export default async function MyPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const user = await requireUser("/mypage");
+  /*
+    앱은 확정안 모양의 앱 마이(features/app-ui/app-my.tsx). 웹은 아래 그대로.
+    view=web: 앱 마이의 "지원한 공고" 칸이 여는 이 화면(지원한 공고 목록 · 단계 바꾸기). 3차 찜 · 지원 · 최근 본 목록 화면이 생기면 뺀다.
+  */
+  if ((await isAppRequest()) && (await searchParams).view !== "web") return <AppMyHome user={user} />;
   const [jobAlertSettings, inApp, showPoints] = await Promise.all([getJobAlertSettings(user.id), isAppRequest(), pointsVisible()]);
   const points = showPoints ? await getPointsBadge(user.id) : null;
   // 프로필 행이 아직 없어도(가입 직후, Mock 로그인 등) 인증 정보로 최소 프로필을 만들어 화면을 연다.
@@ -653,7 +659,3 @@ export default async function MyPage() {
   );
 }
 
-/** "010-****-5678". 마이페이지 한 줄에 번호를 다 드러내지 않는다(고치는 화면에는 다 보인다). */
-function maskPhone(phone: string | undefined): string | undefined {
-  return phone ? formatPhone(phone).replace(/-\d{3,4}-/, "-****-") : undefined;
-}

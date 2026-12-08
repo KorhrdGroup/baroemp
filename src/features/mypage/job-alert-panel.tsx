@@ -1,14 +1,12 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
 import { BellRing, Megaphone, MessageCircle, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { REGION_LABELS } from "@/lib/labels";
 import { jobCategoryLabel } from "@/lib/jobs/job-category-groups";
 import { JobAlertSettingsForm, jobAlertSummary } from "./job-alert-settings-form";
-import { saveJobAlertSettingsAction } from "./job-alert-actions";
-import { setMarketingConsentAction } from "@/features/profile/marketing-consent-actions";
+import { useJobAlertSwitches } from "./use-job-alert-switches";
 import type { JobAlertSettings } from "@/services/job-alert.service";
 
 /**
@@ -36,21 +34,12 @@ export function JobAlertPanel({
   /** 앱이면 할인 문구 대신 혜택 소식이라고 쓴다(앱에서는 과정 결제를 안내하지 않는다). */
   inApp?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  /*
-    저장 중인 동안 스위치에 먼저 보일 값. useOptimistic 은 저장(transition)이 끝나 새 서버 값이 화면에 들어올 때까지 이 값을 쥐고 있다.
-    저장이 끝나자마자 지우면 새 값이 오기 전 잠깐 옛 값으로 돌아가 스위치가 켜짐 → 꺼짐 → 켜짐으로 깜빡였다.
-  */
-  const [optimistic, setOptimistic] = useOptimistic<{ job?: boolean; marketing?: boolean }, { job?: boolean; marketing?: boolean }>(
-    {},
-    (current, next) => ({ ...current, ...next }),
-  );
-  const [pending, startSave] = useTransition();
-  const quickRegion = settings.region ?? suggestedRegion;
-  const jobOn = optimistic.job ?? settings.enabled;
-  const marketingOn = optimistic.marketing ?? marketingConsent;
-  const allOn = jobOn && marketingOn;
+  // 저장 규칙(모두 받기 · 공고 알림 · 소식 동의)은 앱 마이와 같은 것을 쓴다(use-job-alert-switches)
+  const { open, setOpen, error, pending, quickRegion, jobOn, marketingOn, allOn, toggleJob, toggleAll, toggleMarketing } = useJobAlertSwitches({
+    settings,
+    marketingConsent,
+    suggestedRegion,
+  });
   /* "충남 요양보호사" - 숫자를 센 조건 그대로. 직종을 여럿 골랐으면 길어지니 지역만. */
   const countLabel = [
     quickRegion === "all" ? "전국" : quickRegion ? REGION_LABELS[quickRegion as keyof typeof REGION_LABELS] : undefined,
@@ -59,58 +48,6 @@ export function JobAlertPanel({
   ]
     .filter(Boolean)
     .join(" ");
-
-  function run(next: { job?: boolean; marketing?: boolean }, task: () => Promise<string | null>) {
-    setError(null);
-    startSave(async () => {
-      setOptimistic(next);
-      try {
-        const message = await task();
-        if (message) setError(message);
-      } catch {
-        setError("저장하지 못했어요. 잠시 후 다시 시도해주세요.");
-      }
-    });
-  }
-
-  async function saveJob(enabled: boolean): Promise<string | null> {
-    const result = await saveJobAlertSettingsAction({
-      enabled,
-      region: enabled ? quickRegion : settings.region,
-      regionSigungu: settings.regionSigungu,
-      jobCategories: settings.jobCategories,
-    });
-    return result.ok ? null : result.error;
-  }
-
-  async function saveMarketing(consent: boolean): Promise<null> {
-    await setMarketingConsentAction({ consent });
-    return null;
-  }
-
-  function toggleJob() {
-    if (jobOn) run({ job: false }, () => saveJob(false));
-    else if (quickRegion) run({ job: true }, () => saveJob(true));
-    else setOpen(true);
-  }
-
-  function toggleAll() {
-    if (allOn) {
-      run({ job: false, marketing: false }, async () => {
-        await saveMarketing(false);
-        return saveJob(false);
-      });
-      return;
-    }
-    const jobNow = jobOn || Boolean(quickRegion);
-    run({ job: jobNow, marketing: true }, async () => {
-      if (!marketingOn) await saveMarketing(true);
-      if (jobOn) return null;
-      if (quickRegion) return saveJob(true);
-      setOpen(true);
-      return null;
-    });
-  }
 
   return (
     <div className="overflow-hidden rounded-card bg-white">
@@ -229,7 +166,7 @@ export function JobAlertPanel({
           checked={marketingOn}
           labelledBy="alert-marketing"
           disabled={pending}
-          onClick={() => run({ marketing: !marketingOn }, () => saveMarketing(!marketingOn))}
+          onClick={toggleMarketing}
         />
       </div>
 

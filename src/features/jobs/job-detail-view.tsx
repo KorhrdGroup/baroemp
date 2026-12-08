@@ -451,7 +451,8 @@ export function JobDetailView({
     </div>
 
     {/* ── 하단 고정 CTA (좁은 화면) ── */}
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+    {/* ah-detail: 모양 없는 표시. 앱에서만 포인트 알림을 이 줄 위로 올린다(globals.css --ah-toast-bottom). 웹은 그대로 */}
+    <div className="ah-detail fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4.5 py-3 lg:px-8">
         <div className="flex w-full max-w-3xl items-center gap-3">
         <DirectOrExternalApply job={job} directApply={directApply} className="h-12 flex-1 rounded-xl bg-atomic-blue-600 text-body-1 font-semibold" />

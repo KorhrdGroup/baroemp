@@ -48,12 +48,58 @@ function isSafeInternalPath(value: string): boolean {
  * 앱인지는 웹뷰 User-Agent 끝의 "BaroJobApp" 표시로 본다(lib/app-shell/is-app.ts 와 같은 기준).
  */
 export function loginLandingPath(userAgent: string | null | undefined): string {
-  return userAgent?.includes("BaroJobApp") ? "/" : "/mypage";
+  return isAppUserAgent(userAgent) ? "/" : "/mypage";
 }
 
-/** 이번에 처음 가입한 소셜 회원: 온보딩을 한 번 권하고, 끝나면 로그인 뒤 가는 곳으로 */
-export function newMemberLandingPath(userAgent: string | null | undefined): string {
-  return `/onboarding/profile?welcome=1&consent=1&next=${loginLandingPath(userAgent)}`;
+/** 바로취업 앱 웹뷰의 User-Agent 인지("BaroJobApp" 표시, lib/app-shell/is-app.ts 와 같은 기준) */
+export function isAppUserAgent(userAgent: string | null | undefined): boolean {
+  return Boolean(userAgent?.includes("BaroJobApp"));
+}
+
+/** 로그인 뒤 되돌아가지 않는 곳: 로그인 · 가입 · 계정 찾기 화면과 로그인 처리 주소(다시 로그인으로 돌고 돌지 않게) */
+const NO_RETURN_PATH = /^\/(?:login|signup|find-id|find-password|auth|api)(?:[/?#]|$)/;
+
+/**
+ * 로그인(가입) 뒤 갈 곳. 앱 요청이고 next 가 있으면(앱 로그인 시트 · 로그인이 필요한 화면에서 넘어온 "보던 화면") 그 화면으로,
+ * 웹이거나 next 가 없으면 지금 규칙 그대로(웹 마이페이지 · 앱 홈 — 운영 결정 #112 · 250a4d5).
+ * next 는 sanitizeNextPath 로 우리 사이트 안 주소만 받는다(바깥 주소 · //evil.com 등은 기본 자리로).
+ */
+export function afterLoginPath(userAgent: string | null | undefined, next: string | null | undefined): string {
+  const landing = loginLandingPath(userAgent);
+  if (!isAppUserAgent(userAgent) || !next) return landing;
+  const safe = sanitizeNextPath(next, landing);
+  return NO_RETURN_PATH.test(safe) || NO_RETURN_PATH.test(normalizedPath(safe)) ? landing : safe;
+}
+
+/** 브라우저가 실제로 갈 경로("/./login" · "/jobs/../login" · "/%6Cogin" → "/login"). 깨진 % 가 섞여도 풀 수 있는 %XX 만 푼다 */
+function normalizedPath(path: string): string {
+  let pathname = path;
+  try {
+    pathname = new URL(path, "https://x.invalid").pathname;
+  } catch {
+    /* 그대로 */
+  }
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname.replace(/%[0-9a-f]{2}/gi, (m) => {
+      try {
+        return decodeURIComponent(m);
+      } catch {
+        return m;
+      }
+    });
+  }
+}
+
+/**
+ * 이번에 처음 가입한 소셜 회원: 온보딩을 한 번 권하고, 끝나면 로그인 뒤 가는 곳으로.
+ * next = 온보딩을 마친 뒤 갈 곳(afterLoginPath 로 고른 값). 없으면 로그인 뒤 가는 곳.
+ */
+export function newMemberLandingPath(userAgent: string | null | undefined, next?: string): string {
+  const landing = loginLandingPath(userAgent);
+  const after = next && next !== landing ? encodeURIComponent(next) : landing;
+  return `/onboarding/profile?welcome=1&consent=1&next=${after}`;
 }
 
 export const PROTECTED_ROUTE_PREFIXES = [

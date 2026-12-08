@@ -57,10 +57,14 @@ function serverBody(
 /** 서버가 이렇게 답하면 앱 로그인 설정 문제라 웹 로그인으로 넘긴다(회원 쪽 문제가 아님). */
 const SETUP_FAILURES = new Set(["config", "invalid_client", "unauthorized_client"]);
 
-/** onTokenReceived: 토큰을 받아 서버 확인을 시작할 때 부른다(그 뒤로는 화면이 단추를 다시 풀지 않게). */
+/**
+ * onTokenReceived: 토큰을 받아 서버 확인을 시작할 때 부른다(그 뒤로는 화면이 단추를 다시 풀지 않게).
+ * next: 로그인 뒤 돌아갈 화면(로그인 시트를 연 화면). 서버가 앱 요청일 때만 걸러 쓴다(lib/auth/redirect afterLoginPath).
+ */
 export async function loginWithNative(
   provider: NativeLoginProvider,
   onTokenReceived?: () => void,
+  next?: string,
 ): Promise<NativeLoginOutcome> {
   const p = plugin(provider);
   if (!p) return { kind: "fallback" };
@@ -79,7 +83,7 @@ export async function loginWithNative(
     const res = await fetch(`/api/auth/${provider}/native`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify(next ? { ...body, next } : body),
       credentials: "same-origin",
     });
     const json = (await res.json()) as { ok?: boolean; redirect?: string; reason?: string };

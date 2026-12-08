@@ -10,14 +10,15 @@ import {
   syncPushToken,
 } from "./app-push";
 
-type PushState = "hidden" | "granted" | "denied" | "prompt" | "busy";
+export type PushState = "hidden" | "granted" | "denied" | "prompt" | "busy";
 
 /**
  * 지금 허용 상태. 앱이 아니면 "hidden".
  * 처음 그릴 때 한 번, 허용 창에 답한 뒤(온보딩 포함), 앱이 다시 앞으로 올 때(휴대폰 설정에서 켜고 돌아온 경우) 다시 읽는다.
  * 토큰은 앱을 켤 때 런처가 보낸다. 여기서는 꺼져 있다가 켜진 것을 본 때만 보낸다.
+ * 앱 마이의 "휴대폰 알림" 미니 스위치(app-ui/app-my-parts.tsx)도 같은 상태를 쓴다.
  */
-function usePushState() {
+export function usePushState() {
   const [state, setState] = useState<PushState>("hidden");
   const last = useRef<PushState>("hidden");
   // 허용 창이 떠 있는 동안에는 다시 읽은 값으로 "busy"를 덮어쓰지 않는다(단추가 다시 눌려 창이 겹치지 않게).

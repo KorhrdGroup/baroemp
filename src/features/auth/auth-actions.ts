@@ -6,7 +6,7 @@ import { cookies, headers } from "next/headers";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getSmsProvider } from "@/lib/sms";
-import { loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
+import { afterLoginPath, loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { validateSignup } from "./signup-validation";
 import { normalizePhone, phoneMatchCandidates } from "@/lib/utils/phone";
 import { logActivityEvent } from "@/lib/activity/event-logger";
@@ -215,6 +215,8 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
   const password = String(formData.get("password") ?? "");
   // 로그인 성공 후에는 늘 내 상태가 모인 곳(웹은 마이페이지, 앱은 홈)으로 보낸다. next 로 원래 있던 화면에 되돌려 보내면
   // 회원이 자기 상태(진행 절차·프로필)를 못 보고 넘어가서, 아직 안 한 다음 할 일을 놓친다.
+  // 다만 앱은 확정안대로 로그인 시트를 연 화면(next)에 그대로 남는다(afterLoginPath: 앱 + next 가 있을 때만, 우리 사이트 주소만).
+  const after = afterLoginPath((await headers()).get("user-agent"), String(formData.get("next") ?? ""));
 
   if (!identifier || !password) {
     return { error: "이메일(또는 휴대전화번호)과 비밀번호를 입력해주세요." };
@@ -243,7 +245,7 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
     // Mock Mode: Supabase 미설정 시 아무 이메일/비밀번호로나 가짜 세션을 만들어 로그인시킨다.
     const { createMockSession } = await import("@/lib/auth/mock-session");
     await createMockSession(email);
-    redirect(await landingPath(), RedirectType.replace);
+    redirect(after, RedirectType.replace);
   }
 
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -268,7 +270,7 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
   await afterAuthSuccess(data.user.id);
 
   // 로그인 화면을 기록에서 바꿔치기한다: 앱에서 밀어 뒤로 가면 로그인 화면으로 갔다가 곧바로 되돌려져 "제자리"처럼 보였다
-  redirect(await landingPath(), RedirectType.replace);
+  redirect(after, RedirectType.replace);
 }
 
 export async function signOutAction(): Promise<void> {
