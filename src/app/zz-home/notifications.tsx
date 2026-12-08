@@ -8,14 +8,14 @@ import { useConsults } from "./consulting";
 import type { Row } from "./data";
 import { BackButton } from "./detail";
 import { jobName, useWish, wishJobs } from "./onboarding";
-import { useCoupons } from "./points-use";
+import { usePointRequests } from "./points-use";
 import { CHECK_IN, read, subscribe, useCheckedIn, write } from "./toast";
 
 /*
   확정안 알림함(12/7). 홈 머리줄 종 · 마이 알림 칸 "받은 알림"에서 온다. 회원만.
   - 마이의 알림 스위치로 받기로 한 것들이 여기 쌓인다고 보고 그렸다: 새 공고(카카오톡 공고 알림), 출석 · 지원 소식(휴대폰 알림),
     교육 과정 소식(광고성 정보 - 마이에서 켰을 때만 보인다)
-  - 새 공고 · 마감 알림은 맞춤 공고(실제 데이터)로, 상담 · 할인권 · 출석은 이 시안에서 한 일로 바뀐다. 나머지는 예시
+  - 새 공고 · 마감 알림은 맞춤 공고(실제 데이터)로, 상담 · 교육포인트 사용 신청 · 출석은 이 시안에서 한 일로 바뀐다. 나머지는 예시
   - 누르면 읽음(진한 점 · 굵은 제목이 빠진다). 읽은 것은 sessionStorage(zz-noti-read). 홈 종에는 안 읽은 게 있으면 점
 */
 type Kind = "job" | "point" | "prep";
@@ -42,7 +42,7 @@ export function useNotis(all: Row[]): Noti[] {
   const wish = useWish();
   const checked = useCheckedIn();
   const consults = useConsults();
-  const coupons = useCoupons();
+  const requests = usePointRequests();
   const newsOn = useSyncExternalStore(subscribe, () => Boolean(JSON.parse(read(ALERT_KEY) ?? "{}").news), () => false);
   return useMemo(() => {
     const rows = wishJobs(all, wish).rows;
@@ -50,8 +50,8 @@ export function useNotis(all: Row[]): Noti[] {
     const jobs = fresh.length ? fresh : rows.slice(0, 5);
     const list: Noti[] = [];
     // 이 시안에서 한 일(방금)
-    for (const c of coupons)
-      list.push({ id: `cp-${c.id}`, kind: "point", icon: Ticket, title: "할인권을 받았어요", body: `${n(c.amount)}원 할인권 · ${c.until}까지 쓸 수 있어요`, time: "방금", day: "오늘", href: "/zz-home/final/my/points" });
+    for (const c of requests)
+      list.push({ id: `cp-${c.id}`, kind: "point", icon: Ticket, title: "교육포인트 사용을 신청했어요", body: `${n(c.amount)}P · 상담사가 확인한 뒤 연락드릴게요`, time: "방금", day: "오늘", href: "/zz-home/final/my/points" });
     for (const c of consults.filter((x) => x.status === "접수"))
       list.push({ id: `cs-${c.id}`, kind: "prep", icon: Headphones, title: "상담 신청을 받았어요", body: `${c.channel} · 담당 컨설턴트가 확인한 뒤 연락드릴게요`, time: "방금", day: "오늘", href: "/zz-home/final/my" });
 
@@ -81,13 +81,13 @@ export function useNotis(all: Row[]): Noti[] {
       { id: "resume", kind: "prep", icon: FileText, title: "이력서 첨삭을 받아 보세요", body: "지원하기 전에 이력서를 한 번 다듬어요", time: "어제 오전 11:00", day: "어제", href: "/zz-home/final/resume" },
     );
     if (newsOn)
-      list.push({ id: "news", kind: "point", icon: Megaphone, title: "(광고) 민간자격증 발급비, 교육포인트로 내요", body: "모은 교육포인트를 1만 · 2만P 할인권으로 바꿀 수 있어요", time: "3일 전", day: "이번 주", href: "/zz-home/final/my/points/use" });
+      list.push({ id: "news", kind: "point", icon: Megaphone, title: "(광고) 민간자격증 발급비, 교육포인트로 내요", body: "모은 교육포인트를 1만 · 2만P씩 발급비에 쓸 수 있어요", time: "3일 전", day: "이번 주", href: "/zz-home/final/my/points/use" });
     list.push(
       { id: "bonus", kind: "point", icon: CalendarCheck, title: "7일 연속 출석 · 1,000P 받았어요", body: "지난주 7일을 모두 출석했어요", time: "5일 전", day: "이번 주", href: "/zz-home/final/my/points" },
       { id: "consult-done", kind: "prep", icon: Headphones, title: "상담이 끝났어요", body: "11.28 전화 상담 · 이력서 · 면접", time: "11.28", day: "이번 주", href: "/zz-home/final/my" },
     );
     return list;
-  }, [all, wish, checked, consults, coupons, newsOn]);
+  }, [all, wish, checked, consults, requests, newsOn]);
 }
 
 /** 홈 종의 안 읽은 알림 수 */

@@ -248,7 +248,7 @@ export function AmountTags({ amounts, className }: { amounts: number[]; classNam
 
 /**
  * 확정안 쓰는 곳 본문(12/4): 두 곳 줄마다 "쓰기". 12/7부터 "쓰기"는 교육포인트 쓰기 화면(/zz-home/final/my/points/use)으로
- * 그 곳을 고른 채 넘어가, 쓸 만큼 고르고 할인권을 받는다.
+ * 그 곳을 고른 채 넘어가, 쓸 만큼 고르고 사용 신청(12/8 상담사가 연락, 할인권 번호는 없앰).
  */
 function FinalUse({ points }: { points: number }) {
   const usable = Math.floor(points / USE_UNIT) * USE_UNIT;

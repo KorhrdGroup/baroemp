@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Check, ChevronLeft, Copy } from "lucide-react";
+import { Check, ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Coin } from "./activity";
 import { BackButton } from "./detail";
@@ -12,21 +12,21 @@ import { AmountTags, USE_PLACES, USE_UNIT } from "./variant-b";
 
 /*
   확정안 교육포인트 쓰기(12/7). 마이 · 교육포인트 내역 · 홈 쓰는 곳 시트의 "쓰기"가 여기로.
-  쓰는 곳 고르기 → 얼마나 쓸지(쓰는 곳마다 정해진 금액 중에서, USE_PLACES amounts) → 할인권 받기.
-  웹사이트 교육포인트 화면의 "할인권으로 쓰는 기능은 곧 열려요"를 앱에서 먼저 그려 본 것: 포인트만큼 원이 빠지는 할인권 번호를 주고,
-  기관 누리집에서 낼 때 번호를 넣는다. 할인권 번호 · 기한(받은 날부터 90일)은 시안 예시다.
-  받은 할인권은 sessionStorage(zz-coupons)에 쌓아 확정안 잔액(마이 · 홈)에서 빼고, 교육포인트 내역에 보인다.
+  쓰는 곳 고르기 → 얼마나 쓸지(쓰는 곳마다 정해진 금액 중에서, USE_PLACES amounts) → 사용 신청.
+  12/8: 할인권 번호를 주지 않고, 신청하면 그 기관 상담사가 연락해 상담하면서 포인트만큼 빼 준다.
+  한평생원격교육원(학점은행제)은 국가자격증 과정이라 상담이 꼭 필요하다고 따로 알린다(MUST_TALK).
+  신청은 sessionStorage(zz-point-requests)에 쌓아 확정안 잔액(마이 · 홈)에서 빼고, 교육포인트 내역에 보인다.
 */
-export type Coupon = { id: string; place: string; amount: number; code: string; date: string; until: string };
-const COUPON_KEY = "zz-coupons";
+export type PointRequest = { id: string; place: string; amount: number; date: string };
+const REQUEST_KEY = "zz-point-requests";
 const EMPTY = "[]";
 
-export function useCoupons(): Coupon[] {
-  const raw = useSyncExternalStore(subscribe, () => read(COUPON_KEY) ?? EMPTY, () => EMPTY);
-  return useMemo(() => JSON.parse(raw) as Coupon[], [raw]);
+export function usePointRequests(): PointRequest[] {
+  const raw = useSyncExternalStore(subscribe, () => read(REQUEST_KEY) ?? EMPTY, () => EMPTY);
+  return useMemo(() => JSON.parse(raw) as PointRequest[], [raw]);
 }
-/** 할인권으로 쓴 교육포인트 합. 확정안 잔액에서 뺀다. */
-export const useSpent = () => useCoupons().reduce((sum, c) => sum + c.amount, 0);
+/** 사용 신청한 교육포인트 합. 확정안 잔액에서 뺀다. */
+export const useSpent = () => usePointRequests().reduce((sum, c) => sum + c.amount, 0);
 
 const n = (v: number) => v.toLocaleString("ko-KR");
 const ymd = (d: Date) => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
@@ -36,16 +36,20 @@ const ABOUT: Record<string, string> = {
   cert: "민간자격증을 딸 때 내는 발급비에서 빠져요",
   credit: "학점은행제 과목 수강료에서 빠져요",
 };
+/** 상담이 꼭 필요한 곳(12/8): 학점은행제는 국가자격증 과정 */
+const MUST_TALK: Record<string, string> = {
+  credit: "한평생원격교육원 학점은행제는 국가자격증 과정이라 상담이 꼭 필요해요.",
+};
 
 export function PointsUse({ points, start }: { points: number; start?: string }) {
   const usable = Math.floor(points / USE_UNIT) * USE_UNIT;
   const [pick, setPick] = useState<string | null>(USE_PLACES.some((p) => p.id === start) ? start! : null);
   const [step, setStep] = useState<"place" | "amount">(pick ? "amount" : "place");
   const [amount, setAmount] = useState(USE_UNIT);
-  const [got, setGot] = useState<Coupon | null>(null);
+  const [got, setGot] = useState<PointRequest | null>(null);
   const back = "/zz-home/final/my/points";
 
-  if (got) return <Done coupon={got} />;
+  if (got) return <Done request={got} />;
 
   const place = pick ? placeOf(pick) : null;
   const header = (
@@ -119,6 +123,7 @@ export function PointsUse({ points, start }: { points: number; start?: string })
                       {p.org} · {ABOUT[p.id]}
                     </span>
                     <AmountTags amounts={p.amounts} className="mt-2" />
+                    {MUST_TALK[p.id] && <span className="mt-2 block text-body-3 font-semibold break-keep text-slate-700">국가자격증 과정이라 상담이 꼭 필요해요</span>}
                   </span>
                   <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border-2", on ? "border-slate-800 bg-slate-800 text-white" : "border-slate-300")}>
                     {on && <Check className="size-4" strokeWidth={3} aria-hidden />}
@@ -185,17 +190,15 @@ export function PointsUse({ points, start }: { points: number; start?: string })
             </div>
           </dl>
           <p className="mt-3 text-body-2 break-keep text-slate-600">
-            {n(amount)}원짜리 할인권을 드려요. {place.org}에서 {place.label}를 낼 때 할인권 번호를 넣으면 그만큼 빠져요.
+            신청하면 {place.org} 상담사가 연락 드려요. 상담하면서 {place.label}에서 {n(amount)}원을 빼 드려요.
           </p>
+          {MUST_TALK[place.id] && <p className="mt-3 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">{MUST_TALK[place.id]}</p>}
         </section>
       </div>
-      {bar(`${n(amount)}P 쓰고 할인권 받기`, () => {
+      {bar(`${n(amount)}P 쓰고 상담 신청하기`, () => {
         const now = new Date();
-        const until = new Date(now);
-        until.setDate(until.getDate() + 90);
-        const digits = String(now.getTime()).slice(-8);
-        const c: Coupon = { id: `k${now.getTime()}`, place: place.id, amount, code: `BARO-${digits.slice(0, 4)}-${digits.slice(4)}`, date: ymd(now), until: ymd(until) };
-        write(COUPON_KEY, JSON.stringify([c, ...JSON.parse(read(COUPON_KEY) ?? EMPTY)]));
+        const c: PointRequest = { id: `k${now.getTime()}`, place: place.id, amount, date: ymd(now) };
+        write(REQUEST_KEY, JSON.stringify([c, ...JSON.parse(read(REQUEST_KEY) ?? EMPTY)]));
         setGot(c);
         window.scrollTo({ top: 0 });
       })}
@@ -203,49 +206,31 @@ export function PointsUse({ points, start }: { points: number; start?: string })
   );
 }
 
-/** 할인권 한 장: 다 쓴 화면과 교육포인트 내역이 함께 쓴다. */
-export function CouponCard({ coupon, className }: { coupon: Coupon; className?: string }) {
-  const place = placeOf(coupon.place);
-  const [copied, setCopied] = useState(false);
+/** 사용 신청 한 건: 다 쓴 화면과 교육포인트 내역이 함께 쓴다. */
+export function RequestCard({ request, className }: { request: PointRequest; className?: string }) {
+  const place = placeOf(request.place);
   return (
     <div className={cn("rounded-card border border-border bg-white p-5", className)}>
       <p className="text-body-2 text-slate-600">
         {place.org} · {place.label}
       </p>
-      <p className="mt-1 text-title-2 font-bold text-slate-900">{n(coupon.amount)}원 할인권</p>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-baro-field py-2 pr-2 pl-4">
-        <span className="min-w-0">
-          <span className="block text-body-3 text-slate-600">할인권 번호</span>
-          <span className="block text-body-1 font-semibold tracking-wide whitespace-nowrap text-slate-900">{coupon.code}</span>
-        </span>
-        <button
-          type="button"
-          onClick={() => {
-            navigator.clipboard?.writeText(coupon.code).catch(() => {});
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
-          }}
-          className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-body-2 font-medium text-slate-800"
-        >
-          {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-          <span aria-live="polite">{copied ? "복사했어요" : "번호 복사"}</span>
-        </button>
-      </div>
-      <p className="mt-3 text-body-2 text-slate-600">{coupon.until}까지 쓸 수 있어요</p>
+      <p className="mt-1 text-title-2 font-bold text-slate-900">{n(request.amount)}P 사용 신청</p>
+      <p className="mt-2 text-body-2 break-keep text-slate-600">{request.date} 신청 · 상담사가 연락 드려요</p>
     </div>
   );
 }
 
-function Done({ coupon }: { coupon: Coupon }) {
-  const place = placeOf(coupon.place);
-  const how = [`${place.org} 누리집이나 앱에 들어가요`, `${place.label}를 낼 때 "할인권"에 번호를 넣어요`, `${n(coupon.amount)}원이 빠진 금액만 내요`];
+function Done({ request }: { request: PointRequest }) {
+  const place = placeOf(request.place);
+  const how = [`${place.org} 상담사가 가입한 휴대폰 번호로 연락 드려요`, `상담하면서 ${place.label}를 안내받아요`, `낼 돈에서 ${n(request.amount)}원이 빠져요`];
   return (
     <div className="zz-swap mx-auto flex min-h-dvh max-w-xl flex-col bg-white px-5 pt-[calc(2.5rem+env(safe-area-inset-top))]">
-      <Art name="coupon" priority className="size-24" />
-      <h1 className="mt-6 text-title-1 font-bold tracking-[-0.02em] text-slate-900">할인권을 받았어요</h1>
-      <p className="mt-3 text-body-1 break-keep text-slate-700">교육포인트 {n(coupon.amount)}P를 썼어요.</p>
-      <CouponCard coupon={coupon} className="mt-5" />
-      <h2 className="mt-6 text-body-1 font-semibold text-slate-900">이렇게 써요</h2>
+      <Art name="headset" priority className="size-24" />
+      <h1 className="mt-6 text-title-1 font-bold tracking-[-0.02em] text-slate-900">신청했어요. 상담 연락 드릴게요</h1>
+      <p className="mt-3 text-body-1 break-keep text-slate-700">교육포인트 {n(request.amount)}P를 {place.label}에 쓰기로 했어요.</p>
+      {MUST_TALK[place.id] && <p className="mt-4 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">{MUST_TALK[place.id]}</p>}
+      <RequestCard request={request} className="mt-5" />
+      <h2 className="mt-6 text-body-1 font-semibold text-slate-900">이렇게 진행돼요</h2>
       <ol className="mt-3 space-y-2.5">
         {how.map((h, i) => (
           <li key={h} className="flex items-start gap-3 text-body-1 break-keep text-slate-800">
@@ -254,7 +239,7 @@ function Done({ coupon }: { coupon: Coupon }) {
           </li>
         ))}
       </ol>
-      <p className="mt-5 text-body-2 break-keep text-slate-600">받은 할인권은 마이 › 교육포인트에서 다시 볼 수 있어요.</p>
+      <p className="mt-5 text-body-2 break-keep text-slate-600">신청한 내역은 마이 › 교육포인트에서 다시 볼 수 있어요.</p>
       <div className="sticky bottom-0 mt-auto space-y-2 bg-white pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
         <Link href="/zz-home/final/my/points" className="flex h-14 items-center justify-center rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
           교육포인트 보기

@@ -15,7 +15,7 @@ import { SheetFrame } from "./motion";
 import { TabBar } from "./parts";
 import { CHECK_IN, EARN_LOG, read, subscribe, toggleSave, useAppliedIds, useCheckedIn, useEarned, useSavedIds, useStepsDone, useViewedIds, write } from "./toast";
 import { FINAL_EXTRA_POINTS } from "./variant-a";
-import { CouponCard, PointsUse, useCoupons, useSpent } from "./points-use";
+import { PointsUse, RequestCard, usePointRequests, useSpent } from "./points-use";
 
 /*
   확정안 마이 탭(12/7). 웹사이트 마이페이지(/mypage)를 앱 모양으로 옮겼다. 회원만(로그인 전엔 탭이 로그인 시트).
@@ -30,7 +30,7 @@ import { CouponCard, PointsUse, useCoupons, useSpent } from "./points-use";
 const n = (v: number) => v.toLocaleString("ko-KR");
 const ids = (raw: string) => raw.split(",").filter(Boolean);
 
-/** 교육포인트 잔액: 홈과 같은 값(예시 기록 + 지난달까지 + 이 시안에서 쌓은 것 - 할인권으로 쓴 것). */
+/** 교육포인트 잔액: 홈과 같은 값(예시 기록 + 지난달까지 + 이 시안에서 쌓은 것 - 사용 신청한 것). */
 function usePoints() {
   return POINTS + FINAL_EXTRA_POINTS + useEarned() - useSpent();
 }
@@ -805,13 +805,13 @@ const EARN_EMPTY = "[]";
 
 export function MyPoints() {
   const points = usePoints();
-  const coupons = useCoupons();
+  const requests = usePointRequests();
   const logRaw = useSyncExternalStore(subscribe, () => read(EARN_LOG) ?? EARN_EMPTY, () => EARN_EMPTY);
   const fresh: Log[] = JSON.parse(logRaw);
   const today = new Date();
   const todayYmd = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, "0")}.${String(today.getDate()).padStart(2, "0")}`;
   const rows = [
-    ...coupons.map((c) => ({ when: c.date === todayYmd ? "오늘" : c.date.slice(5), title: "할인권으로 바꿈", point: -c.amount })),
+    ...requests.map((c) => ({ when: c.date === todayYmd ? "오늘" : c.date.slice(5), title: "사용 신청(상담 후 차감)", point: -c.amount })),
     ...fresh.map((l) => ({ when: "방금", title: l.reason, point: l.point })),
     ...RECORDS.filter((r) => r.point > 0).map((r) => ({ when: r.when, title: r.title, point: r.point })),
     { when: "11월까지", title: "지난달까지 모은 교육포인트", point: FINAL_EXTRA_POINTS },
@@ -837,19 +837,19 @@ export function MyPoints() {
           </Link>
         </section>
 
-        {coupons.length > 0 && (
+        {requests.length > 0 && (
           <section className="rounded-card bg-white p-5">
-            <h2 className="text-title-3 font-semibold text-slate-900">받은 할인권</h2>
+            <h2 className="text-title-3 font-semibold text-slate-900">사용 신청</h2>
             <div className="mt-1 divide-y divide-slate-100">
-              {coupons.map((c) => (
-                <CouponCard key={c.id} coupon={c} className="rounded-none border-0 px-0 py-4" />
+              {requests.map((c) => (
+                <RequestCard key={c.id} request={c} className="rounded-none border-0 px-0 py-4" />
               ))}
             </div>
           </section>
         )}
 
         <section className="rounded-card bg-white">
-          <h2 className="px-5 pt-5 text-title-3 font-semibold text-slate-900">{coupons.length ? "쌓고 쓴 내역" : "쌓인 내역"}</h2>
+          <h2 className="px-5 pt-5 text-title-3 font-semibold text-slate-900">{requests.length ? "쌓고 쓴 내역" : "쌓인 내역"}</h2>
           <ul className="divide-y divide-slate-100 px-5 pb-2">
             {rows.map((r, k) => (
               <li key={k} className="flex items-center justify-between gap-3 py-4">
