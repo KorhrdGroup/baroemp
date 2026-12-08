@@ -378,7 +378,7 @@ export function MyHome() {
           <h2 className="px-5 pt-5 pb-1 text-title-3 font-semibold text-slate-900">내 계정</h2>
           <ul className="divide-y divide-slate-100 pb-1">
             <LinkRow href="/zz-home/final/my/account" icon={UserRound} title="내 정보" value={maskPhone(account.phone)} />
-            <LinkRow href="/help" icon={Headphones} title="고객센터" />
+            <LinkRow href="/zz-home/final/my/help" icon={Headphones} title="고객센터" />
             <LinkRow onClick={() => setLogout(true)} icon={LogOut} title="로그아웃" />
           </ul>
         </section>
