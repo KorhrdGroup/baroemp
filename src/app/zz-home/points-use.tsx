@@ -47,7 +47,7 @@ const MUST_TALK: Record<string, { short: string; full: string }> = {
   },
   credit: {
     short: "나라에서 운영하는 학위\u00a0제도라 상담이\u00a0꼭\u00a0필요해요",
-    full: "학점은행제는 나라에서 운영하는 학위 제도이므로, 신청하시면 담당\u00a0상담사가 연락드려 상담을 진행해요.",
+    full: "학점은행제는 나라에서 운영하는 학위\u00a0제도이므로, 신청하시면 담당\u00a0상담사가 연락드려 상담을 진행해요.",
   },
 };
 
@@ -183,13 +183,14 @@ export function PointsUse({ points, start }: { points: number; start?: string })
       <div className="flex-1 space-y-4 px-5 pb-6">
         <h1 className="px-1 pt-2 text-title-1 font-bold tracking-[-0.02em] break-keep text-slate-900">얼마나 쓸까요?</h1>
         <section className="rounded-card bg-white p-5">
-          <div className="flex items-center gap-4">
+          {/* 큰 글씨(12/8): 그림 · 글자 · 바꾸기가 한 줄이면 "한평생원격교/육원"처럼 끊기니, 그림과 바꾸기를 윗줄 양끝에 두고 글자는 아랫줄 전체 폭으로 */}
+          <div className="flex items-center gap-4 [html[data-zz-big]_&]:flex-wrap [html[data-zz-big]_&]:gap-y-2">
             <Art name={place.art} className="size-12 shrink-0" />
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 flex-1 [html[data-zz-big]_&]:order-last [html[data-zz-big]_&]:basis-full">
               <span className="block text-body-1 font-semibold break-keep text-slate-900">{place.label}</span>
-              <span className="mt-0.5 block text-body-2 text-slate-600">{place.org}에서 써요</span>
+              <span className="mt-0.5 block text-body-2 break-keep text-slate-600">{place.org}에서 써요</span>
             </span>
-            <button type="button" onClick={() => setStep("place")} className="h-11 shrink-0 px-2 text-body-2 font-medium text-slate-700">
+            <button type="button" onClick={() => setStep("place")} className="h-11 shrink-0 px-2 text-body-2 font-medium text-slate-700 [html[data-zz-big]_&]:ml-auto">
               바꾸기
             </button>
           </div>
