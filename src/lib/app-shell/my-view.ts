@@ -31,25 +31,18 @@ export function kstMonthDay(iso: string): string {
   return `${d.getUTCMonth() + 1}.${d.getUTCDate()}`;
 }
 
-/**
- * 지원한 공고 수: 회원이 직접 표시한 지원(job_applications)과 사장님 보드 직접 지원(direct_applications) 의 공고를 합쳐 한 번씩.
- * 직접 지원은 job_applications 에도 함께 남지만(direct-application.service), 예전 기록 · 실패로 한쪽에만 있어도 센다. 취소한 직접 지원은 뺀다.
- */
-export function countAppliedJobs(applicationJobIds: string[], direct: { jobId: string; status: string }[]): number {
-  const ids = new Set(applicationJobIds);
-  for (const d of direct) if (d.status !== "cancelled") ids.add(d.jobId);
-  return ids.size;
-}
-
-/** 최근 본 공고 수: 공고 상세 보기 기록(job_detail_viewed)의 서로 다른 공고 수. 공고 번호가 없는 기록은 뺀다 */
-export function countDistinctJobs(entityIds: (string | null)[]): number {
-  return new Set(entityIds.filter((id): id is string => Boolean(id))).size;
-}
-
 /** 인사 아래 한 줄 "카카오로 로그인했어요". 소셜이 아니면 null(줄을 그리지 않는다) */
 export function loginMethodText(provider: "kakao" | "naver" | "apple" | undefined): string | null {
   if (provider === "kakao") return "카카오로 로그인했어요";
   if (provider === "naver") return "네이버로 로그인했어요";
   if (provider === "apple") return "Apple로 로그인했어요";
   return null;
+}
+
+/** 설정 "로그인 방식" 값. 소셜이 아니면 이메일(아이디 · 비밀번호) 회원 */
+export function loginMethodName(provider: "kakao" | "naver" | "apple" | undefined): string {
+  if (provider === "kakao") return "카카오";
+  if (provider === "naver") return "네이버";
+  if (provider === "apple") return "Apple";
+  return "이메일";
 }

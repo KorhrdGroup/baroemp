@@ -16,6 +16,11 @@ import { AppLoginLink } from "./app-login-sheet";
   고정(sticky)하지 않는다 — 편집기 · 진단처럼 화면 안에 자기 고정 줄이 있는 곳과 겹치지 않게(웹 머리글도 휴대폰에서는 고정이 아니다).
 */
 const TAB_ROOTS = new Set(["/jobs", "/benefits", "/resume", "/mypage"]);
+/**
+ * 자기 머리(AppScreenHeader "← 마이", 위로 밀어도 남음)를 그리는 앱 하위 화면(12/8 3차, 확정안 my.tsx · attendance.tsx · help.tsx).
+ * 여기서는 위쪽 줄을 그리지 않고 상태바 자리만 비운다(머리가 두 줄로 겹치지 않게)
+ */
+const SELF_HEADED = /^\/(mypage\/(jobs|settings|account|attendance|points)|support)$/;
 
 const TITLES: [RegExp, string][] = [
   [/^\/jobs\/map$/, "일자리 지도"],
@@ -68,8 +73,8 @@ export function AppTopBar({ signedIn = false }: { signedIn?: boolean }) {
     );
   }
 
-  // 아래 탭 첫 화면(일자리 · 지원금 · 이력서 · 마이)은 화면 안에 이미 큰 제목(PageHead)이 있어 위쪽 줄은 상태바 자리만 비운다.
-  if (TAB_ROOTS.has(pathname)) {
+  // 아래 탭 첫 화면(일자리 · 지원금 · 이력서 · 마이)은 화면 안에 이미 큰 제목(PageHead)이 있어 위쪽 줄은 상태바 자리만 비운다. 자기 머리가 있는 하위 화면도.
+  if (TAB_ROOTS.has(pathname) || SELF_HEADED.test(pathname)) {
     return <div aria-hidden className="bg-white pt-[env(safe-area-inset-top)]" />;
   }
 

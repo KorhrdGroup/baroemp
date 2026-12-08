@@ -3,6 +3,10 @@ import Link from "next/link";
 import { ChevronDown, Mail, Phone } from "lucide-react";
 import { PageHead } from "@/components/layout/page-head";
 import { customerCenter } from "@/lib/site-config";
+import { getCurrentUser } from "@/lib/auth/session";
+import { isAppRequest } from "@/lib/app-shell/is-app";
+import { pointsVisible } from "@/lib/app-shell/points-visible";
+import { AppHelp } from "@/features/app-ui/app-help";
 
 export const metadata: Metadata = {
   title: "고객센터 | 한평생 바로취업",
@@ -118,7 +122,12 @@ const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
  * 휴대폰에서는 연락처 카드가 먼저, 넓은 화면에서는 오른쪽에 따라 내려온다(공고 상세와 같은 2단 틀).
  * 질문은 <details> 로 펼친다 - 자바스크립트 없이 열리고, 글자 찾기(Ctrl+F)로도 닫힌 답이 찾아진다. 여닫힘은 globals.css .smooth-details 로 부드럽게.
  */
-export default function CustomerCenterPage() {
+export default async function CustomerCenterPage() {
+  // 앱은 확정안 모양의 고객센터(features/app-ui/app-help.tsx). 웹은 아래 그대로.
+  if (await isAppRequest()) {
+    const [user, showPoints] = await Promise.all([getCurrentUser(), pointsVisible()]);
+    return <AppHelp showPoints={showPoints} signedIn={Boolean(user)} />;
+  }
   return (
     <div className="draft3-theme page-fill flex flex-1 flex-col">
       <PageHead

@@ -18,10 +18,16 @@ const HIDDEN_PATTERNS = [
   /^\/onboarding\//,
 ];
 
+/** 앱에서만 아래에 고정 단추가 붙는 화면(웹은 같은 주소라도 고정 단추가 없어 탭을 둔다) */
+const APP_HIDDEN_PATTERNS = [
+  /^\/mypage\/account$/, // 앱 내 정보: 아래 붙은 "저장하기"(확정안 AccountScreen)
+];
+
 /** app = 앱 요청((site)/layout 의 isAppRequest). 앱에서만 확정안 탭(조금 높고 글자 큼 · 보던 탭 다시 누르면 맨 위로) */
 export function SiteBottomTabs({ app = false }: { app?: boolean }) {
   const pathname = usePathname();
   if (HIDDEN_PATTERNS.some((p) => p.test(pathname))) return null;
+  if (app && APP_HIDDEN_PATTERNS.some((p) => p.test(pathname))) return null;
   return (
     // draft3-theme: 고른 탭의 파랑이 세부 화면과 같은 바로취업 파랑으로 나오게 한다 (레이아웃에서 그려져 화면의 테마 밖이다).
     <div className="site-bottom-tabs draft3-theme lg:hidden" data-track-zone="하단탭">
