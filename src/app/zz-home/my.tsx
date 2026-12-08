@@ -831,7 +831,7 @@ export function MyPoints() {
             <Coin className="size-8" />
             {n(points)}P
           </p>
-          <p className="mt-2 text-body-2 break-keep text-slate-600">민간자격증 발급비 · 학점은행제 수강료를 1만P부터 낼 수 있어요. 1P는 1원이에요.</p>
+          <p className="mt-2 text-body-2 break-keep text-slate-600">자격증 발급비 · 학점은행제 수강료를 1만P부터 낼 수 있어요. 1P는 1원이에요.</p>
           <Link href="/zz-home/final/my/points/use" className="mt-4 flex h-13 w-full items-center justify-center rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
             교육포인트 쓰기
           </Link>

@@ -36,7 +36,7 @@ const ymd = (d: Date) => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart
 const placeOf = (id: string) => USE_PLACES.find((p) => p.id === id) ?? USE_PLACES[0];
 /** 쓰는 곳 한 줄 설명 */
 const ABOUT: Record<string, string> = {
-  cert: "민간자격증을 딸 때 내는 발급비에서 빠져요",
+  cert: "자격증을 딸 때 내는 발급비에서 빠져요",
   credit: "학점은행제 과목 수강료에서 빠져요",
 };
 /** 상담이 꼭 필요한 곳(12/8): 학점은행제는 국가자격증 과정 */

@@ -81,7 +81,7 @@ export function useNotis(all: Row[]): Noti[] {
       { id: "resume", kind: "prep", icon: FileText, title: "이력서 첨삭을 받아 보세요", body: "지원하기 전에 이력서를 한 번 다듬어요", time: "어제 오전 11:00", day: "어제", href: "/zz-home/final/resume" },
     );
     if (newsOn)
-      list.push({ id: "news", kind: "point", icon: Megaphone, title: "(광고) 민간자격증 발급비, 교육포인트로 내요", body: "모은 교육포인트를 1만 · 2만P씩 발급비에 쓸 수 있어요", time: "3일 전", day: "이번 주", href: "/zz-home/final/my/points/use" });
+      list.push({ id: "news", kind: "point", icon: Megaphone, title: "(광고) 자격증 발급비, 교육포인트로 내요", body: "모은 교육포인트를 1만 · 2만P씩 발급비에 쓸 수 있어요", time: "3일 전", day: "이번 주", href: "/zz-home/final/my/points/use" });
     list.push(
       { id: "bonus", kind: "point", icon: CalendarCheck, title: "7일 연속 출석 · 1,000P 받았어요", body: "지난주 7일을 모두 출석했어요", time: "5일 전", day: "이번 주", href: "/zz-home/final/my/points" },
       { id: "consult-done", kind: "prep", icon: Headphones, title: "상담이 끝났어요", body: "11.28 전화 상담 · 이력서 · 면접", time: "11.28", day: "이번 주", href: "/zz-home/final/my" },

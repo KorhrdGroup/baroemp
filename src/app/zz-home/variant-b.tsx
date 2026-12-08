@@ -226,10 +226,10 @@ function ResumeNudge() {
   );
 }
 
-/** 확정안 쓰는 곳 두 곳(12/4 사용자 결정). amounts = 고를 수 있는 금액(만P, 12/7: 민간자격증 1 · 2, 학점은행제 1 · 3 · 5 · 7 · 10). 쓰기 화면도 함께 쓴다 */
+/** 확정안 쓰는 곳 두 곳(12/4 사용자 결정). amounts = 고를 수 있는 금액(만P, 12/7: 자격증 1 · 2, 학점은행제 1 · 3 · 5 · 7 · 10). 쓰기 화면도 함께 쓴다 */
 export const USE_UNIT = 10_000;
 export const USE_PLACES = [
-  { id: "cert", label: "민간자격증 발급비", org: "한평생직업훈련", art: "cert" as ArtName, amounts: [1, 2] },
+  { id: "cert", label: "자격증 발급비", org: "한평생직업훈련", art: "cert" as ArtName, amounts: [1, 2] },
   { id: "credit", label: "학점은행제 수강료", org: "한평생원격교육원", art: "gradcap" as ArtName, amounts: [1, 3, 5, 7, 10] },
 ];
 
@@ -296,7 +296,7 @@ function FinalUse({ points }: { points: number }) {
 
 /**
  * 포인트 쓰는 곳: 설계안의 한 가지(자격증 쿠폰)만. 시안이라 바꾸기는 하지 않는다.
- * final = 확정안 홈(12/4): 민간자격증 발급비 · 학점은행제 수강료 두 곳에 1만P 단위로 쓴다(사용자 결정). 확정안엔 이번 주 미션이 없어 모으는 길에서 뺀다.
+ * final = 확정안 홈(12/4): 자격증 발급비(12/8 "민간" 뺌) · 학점은행제 수강료 두 곳에 1만P 단위로 쓴다(사용자 결정). 확정안엔 이번 주 미션이 없어 모으는 길에서 뺀다.
  */
 export function UseSheet({ points, onClose, final = false }: { points: number; onClose: () => void; final?: boolean }) {
   const left = Math.max(0, COUPON.cost - points);

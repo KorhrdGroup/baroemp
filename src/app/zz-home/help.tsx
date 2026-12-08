@@ -90,7 +90,7 @@ const FAQ_GROUPS: { id: string; art: ArtName; title: string; items: { q: string;
         q: "교육포인트는 어디에 쓰나요?",
         a: (
           <>
-            1만P부터 민간자격증 발급비 · 학점은행제 수강료에 쓸 수 있어요. 쓰기를 신청하면 상담사가 연락 드려요. 학점은행제는 국가자격증 과정이라 상담이 꼭 필요해요.{" "}
+            1만P부터 자격증 발급비 · 학점은행제 수강료에 쓸 수 있어요. 쓰기를 신청하면 상담사가 연락 드려요. 학점은행제는 국가자격증 과정이라 상담이 꼭 필요해요.{" "}
             <Link href="/zz-home/final/my/points" className={inlineLink}>마이 › 교육포인트</Link>에서 볼 수 있어요.
           </>
         ),
