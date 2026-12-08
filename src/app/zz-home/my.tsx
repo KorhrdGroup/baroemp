@@ -16,7 +16,7 @@ import { TabBar } from "./parts";
 import { CHECK_IN, EARN_LOG, read, subscribe, toggleSave, useAppliedIds, useCheckedIn, useEarned, useSavedIds, useStepsDone, useViewedIds, write } from "./toast";
 import { FINAL_EXTRA_POINTS } from "./variant-a";
 import { PointsUse, RequestCard, usePointRequests, useSpent } from "./points-use";
-import { ModeBand } from "./boss";
+import { BossBanner } from "./boss";
 
 /*
   확정안 마이 탭(12/7). 웹사이트 마이페이지(/mypage)를 앱 모양으로 옮겼다. 회원만(로그인 전엔 탭이 로그인 시트).
@@ -240,10 +240,7 @@ export function MyHome() {
         </div>
       </header>
 
-      {/* 고워크처럼 맨 위 진한 띠: 켜면 사장님 모드(아래 탭이 사장님용으로) */}
-      <ModeBand to="boss" />
-
-      <div className="space-y-4 px-5 pt-4 pb-6">
+      <div className="space-y-4 px-5 pb-6">
         {/* 인사 · 희망 조건 */}
         <section className="rounded-card bg-white p-5">
           <div className="flex items-center gap-4">
@@ -390,6 +387,9 @@ export function MyHome() {
             새 상담 신청하기
           </Link>
         </section>
+
+        {/* 사장님 모드 배너(12/8): 구직 내용 아래, 설정 묶음 위에. 누르면 사장님 화면으로 */}
+        <BossBanner />
 
         {/* 알림: 알림함 "받을 알림 고르기"가 #alerts 로 온다 */}
         <section id="alerts" className="scroll-mt-20 rounded-card bg-white">

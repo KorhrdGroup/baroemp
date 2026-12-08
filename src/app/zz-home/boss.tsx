@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { CATEGORIES } from "./categories";
 import { BackButton } from "./detail";
 import { CategoryIcon, scrollToTop } from "./parts";
+import { Art } from "./duck";
 import { Switch, useAccount } from "./my";
 import { read, subscribe, write } from "./toast";
 
@@ -68,6 +69,28 @@ export function ModeBand({ to }: { to: "boss" | "seeker" }) {
     >
       <span className="text-body-1 font-semibold text-white">{to === "boss" ? "사장님 모드로 바꾸기" : "구직자 모드로 바꾸기"}</span>
       <Switch on={false} />
+    </button>
+  );
+}
+
+/** 마이 아래쪽 사장님 모드 배너. 진한 카드에 가방 그림, 누르면 사장님 모드로. 큰 글씨에서 "사장님 모드로 / 바꾸기"로 갈라져 그림 · 틈을 줄인다 */
+export function BossBanner() {
+  const router = useRouter();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        write(MODE_KEY, "boss");
+        router.push(BASE);
+      }}
+      className="flex w-full items-center gap-4 rounded-card bg-slate-800 p-5 text-left [html[data-zz-big]_&]:gap-3"
+    >
+      <Art name="briefcase" className="size-12 shrink-0 [html[data-zz-big]_&]:size-9" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-body-2 font-medium break-keep text-slate-300">직원을 구하시나요?</span>
+        <span className="mt-0.5 block text-title-3 font-semibold break-keep text-white">사장님 모드로 바꾸기</span>
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
     </button>
   );
 }
