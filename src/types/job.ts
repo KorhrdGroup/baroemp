@@ -96,6 +96,12 @@ export interface Job {
   externalSource?: string;
   /** STEP 4: Provider 측 원본 공고 ID. (externalSource, externalId) 조합으로 중복 수집을 방지한다. */
   externalId?: string;
+  /** 사장님 보드 글이면 올린 회원(profiles.id). 수집 공고는 비어 있다. */
+  ownerUserId?: string;
+  /** 사장님 보드 글의 담당자 이름(직업안정법상 업체 표시와 함께 보인다) */
+  contactName?: string;
+  /** 숨김 사유(reports · admin · business_blocked · owner_withdrawn). 마감과 구분한다. */
+  hiddenReason?: string;
   /** STEP 4: Provider 원본 응답 스냅샷. Normalize 로직 감사/재현용. */
   rawPayload?: Record<string, unknown>;
   /** STEP 4: 외부 API에서 마지막으로 가져온 시각. */
@@ -145,6 +151,8 @@ export interface JobSearchFilter {
   /** 중장년 우대(Work24 pfPreferential) 코드 필터. 예: ["14","B"] */
   preferentialCodes?: string[];
   tags?: Tag[];
+  /** 출처로 거르기. "employer_board" 면 사장님 직접 공고만. */
+  externalSource?: string;
   /** true(기본값)면 마감되지 않은 공고만 검색한다. false를 명시하면 비활성 공고도 포함. */
   activeOnly?: boolean;
   sort?: JobSortOrder;

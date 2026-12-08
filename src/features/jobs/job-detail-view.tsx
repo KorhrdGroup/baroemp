@@ -9,6 +9,7 @@ import { JobApplyButton } from "./job-apply-button";
 import { JobApplicationStatusControl } from "./job-application-status-control";
 import { JobBookmarkButton } from "./job-bookmark-button";
 import { JobViewTracker } from "./job-view-tracker";
+import { CancelApplyButton } from "@/features/employer/cancel-apply-button";
 import type { CareerContent, Job, JobApplicationStatus } from "@/types";
 import type { JobMatchDetail } from "@/services/job-match.service";
 import type { JobRequirementComparisonItem } from "@/services/job-requirement-comparison.service";
@@ -132,6 +133,8 @@ export function JobDetailView({
   isBookmarked,
   requirementComparison,
   applicationStatus = null,
+  inApp = false,
+  directApply = null,
 }: {
   job: Job;
   match: JobMatchDetail | null;
@@ -142,6 +145,10 @@ export function JobDetailView({
   requirementComparison?: JobRequirementComparisonItem[];
   /** 회원이 이 공고에 표시한 지원 상태. 로그인 회원에게만 표시 줄을 그린다. */
   applicationStatus?: JobApplicationStatus | null;
+  /** 앱 안에서 열었는지. 앱은 교육 판매 사이트로 바로 보내지 않고 상담 신청으로 잇는다(애플 심사 3.1.1). */
+  inApp?: boolean;
+  /** 사장님이 직접 올린 공고면 채운다(바로 지원 · 신고). 고용24 등 외부 공고는 null. */
+  directApply?: { canApply: boolean; myStatus: string | null; hidden: boolean; isOwner: boolean } | null;
 }) {
   const showRequirements = Boolean(isAuthenticated && requirementComparison && requirementComparison.length > 0);
 
@@ -231,6 +238,14 @@ export function JobDetailView({
         </div>
       </Section>
 
+      {directApply && job.requirements && (
+        <Section title="우대 사항">
+          <div className="rounded-card bg-white p-5 sm:p-6">
+            <p className="text-body-2-reading font-medium whitespace-pre-line text-slate-800">{job.requirements}</p>
+          </div>
+        </Section>
+      )}
+
       {/*
         희망 조건과 공고 요구조건을 한 묶음에 담는다.
         예전에는 두 섹션으로 나뉘어 있었는데 재료가 다를 뿐(프로필 매칭 vs 원문 요건 추출)
@@ -283,8 +298,17 @@ export function JobDetailView({
                         </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-3">
-                        {/* 못 갖춘 자격은 취득 경로를 바로 열어준다. 외부 사이트라 새 창으로. */}
-                        {prepUrl && (
+                        {/* 못 갖춘 자격은 취득 경로를 바로 열어준다. 외부 사이트라 새 창으로.
+                            앱은 교육 과정 판매 사이트로 보내면 애플 심사(앱 밖 디지털 상품 구매 유도)에 걸려 상담 신청으로 잇는다. */}
+                        {prepUrl && inApp && (
+                          <Link
+                            href="/consulting"
+                            className="relative tap-44 flex items-center gap-1 rounded-full bg-white px-3 py-1 text-caption-1 font-semibold text-slate-700"
+                          >
+                            자격 상담받기
+                          </Link>
+                        )}
+                        {prepUrl && !inApp && (
                           <a
                             href={prepUrl}
                             target="_blank"
@@ -347,7 +371,7 @@ export function JobDetailView({
         마이페이지 5단계가 완료로 바뀐다. 목록을 늘어놓는 대신 공고마다 이 한 줄이 기록 자리다.
       */}
       {/* 넓은 화면에서는 지원 단추 옆(오른쪽 요약 카드)에 두므로 여기서는 좁은 화면만. */}
-      {isAuthenticated && (
+      {!directApply && isAuthenticated && (
         <section className="mt-4 flex flex-col lg:hidden gap-3 rounded-card bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="min-w-0">
             <p className="text-body-2 font-semibold text-slate-900">이 공고에 지원하셨나요?</p>
@@ -364,6 +388,15 @@ export function JobDetailView({
             ? `지원 방법은 위 내용을 보시고 시설${formatTelUrl(job.sourceUrl) ? `(${formatTelUrl(job.sourceUrl)})` : ""}에 전화로 문의해 주세요.`
             : "지원 시 원본 페이지로 이동합니다."}
         </p>
+      )}
+
+      {directApply && (
+        <div className="mt-6 space-y-2 text-center text-body-3 font-medium text-slate-600">
+          <p>사장님이 바로취업에 직접 올린 공고예요. {job.companyName}{job.contactName ? ` · 담당 ${job.contactName}` : ""}</p>
+          {!directApply.isOwner && (
+            <Link href={`/jobs/${job.id}/report`} className="font-semibold text-slate-500 underline">거짓 공고 신고</Link>
+          )}
+        </div>
       )}
 
       {/* 하단 고정 CTA가 마지막 내용을 가리지 않도록 비워둔다. 넓은 화면은 CTA가 오른쪽 카드에 있어 필요 없다. */}
@@ -390,7 +423,7 @@ export function JobDetailView({
             ))}
         </dl>
         <div className="mt-6 flex flex-col gap-2">
-          <JobApplyButton jobId={job.id} sourceUrl={job.sourceUrl} className="h-12 w-full rounded-xl bg-atomic-blue-600 text-body-1 font-semibold" />
+          <DirectOrExternalApply job={job} directApply={directApply} className="h-12 w-full rounded-xl bg-atomic-blue-600 text-body-1 font-semibold" />
           <JobBookmarkButton
             jobId={job.id}
             jobCategory={job.jobCategory}
@@ -401,7 +434,7 @@ export function JobDetailView({
           />
         </div>
         {/* 지원은 바깥 사이트에서 해 우리가 알 수 없다. 지원 단추 바로 아래에 두어 다녀온 뒤 표시하기 쉽게 한다. */}
-        {isAuthenticated && (
+        {!directApply && isAuthenticated && (
           <div className="mt-6 border-t border-slate-100 pt-5">
             <p className="text-body-2 font-semibold text-slate-900">이 공고에 지원하셨나요?</p>
             <p className="mt-0.5 text-body-3 font-medium break-keep text-slate-600">표시해 두면 마이페이지에 기록돼요.</p>
@@ -419,7 +452,7 @@ export function JobDetailView({
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4.5 py-3 lg:px-8">
         <div className="flex w-full max-w-3xl items-center gap-3">
-        <JobApplyButton jobId={job.id} sourceUrl={job.sourceUrl} className="h-12 flex-1 rounded-xl bg-atomic-blue-600 text-body-1 font-semibold" />
+        <DirectOrExternalApply job={job} directApply={directApply} className="h-12 flex-1 rounded-xl bg-atomic-blue-600 text-body-1 font-semibold" />
         <JobBookmarkButton
           jobId={job.id}
           jobCategory={job.jobCategory}
@@ -432,5 +465,48 @@ export function JobDetailView({
       </div>
     </div>
     </div>
+  );
+}
+
+function DirectOrExternalApply({
+  job,
+  directApply,
+  className,
+}: {
+  job: Job;
+  directApply: { canApply: boolean; myStatus: string | null; hidden: boolean; isOwner: boolean } | null;
+  className: string;
+}) {
+  if (!directApply) return <JobApplyButton jobId={job.id} sourceUrl={job.sourceUrl} className={className} />;
+  // 버튼(button.tsx)과 같은 호버 · 눌림 · 포커스 모양.
+  const btnFx =
+    "transition-colors duration-200 ease-in-out outline-none hover:bg-brand-blue-600 active:bg-brand-blue-700 focus-visible:ring-3 focus-visible:ring-ring/50";
+  if (directApply.isOwner) {
+    return (
+      <Link href="/employer" className={cn(className, btnFx, "flex items-center justify-center text-white")}>
+        내 공고 관리하기
+      </Link>
+    );
+  }
+  if (directApply.hidden) {
+    return <span className={cn(className, "flex items-center justify-center bg-slate-100 text-slate-500")}>숨겨진 공고예요(관리자 확인 중)</span>;
+  }
+  if (directApply.myStatus && directApply.myStatus !== "cancelled") {
+    return (
+      <div className="flex-1">
+        <Link href="/mypage#mypage-applied" className={cn(className, "flex items-center justify-center bg-slate-100 text-slate-700")}>
+          지원 완료 · 현황 보기
+        </Link>
+        <CancelApplyButton jobId={job.id} />
+      </div>
+    );
+  }
+  if (!directApply.canApply) {
+    return <span className={cn(className, "flex items-center justify-center bg-slate-100 text-slate-500")}>마감된 공고예요</span>;
+  }
+  return (
+    <Link href={`/jobs/${job.id}/apply`} className={cn(className, btnFx, "flex items-center justify-center text-white")}>
+      바로 지원하기
+    </Link>
   );
 }

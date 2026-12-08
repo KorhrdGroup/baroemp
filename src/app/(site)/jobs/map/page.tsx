@@ -28,6 +28,8 @@ interface JobsMapSearchParams {
   /** 목록의 급여 조건 — 지도에는 걸리지 않아 알리기만 하고, "목록"으로 돌아갈 때 되살린다. */
   pay?: Param;
   payMin?: Param;
+  /** 목록의 "사장님 직접만" — 지도에는 걸리지 않아 알리기만 하고, "목록"으로 돌아갈 때 되살린다. */
+  direct?: Param;
   /** 지도가 스스로 적어 두는 마지막 자리(공고를 보고 뒤로 왔을 때 그대로). */
   lat?: Param;
   lng?: Param;
@@ -113,9 +115,9 @@ export default async function JobsMapPage({ searchParams }: { searchParams: Prom
     }
   }
 
-  // 지도에서 "목록"으로 갈 때 지도에 걸리지 않는 목록 조건(지역 · 급여)은 처음 값 그대로 되살린다.
+  // 지도에서 "목록"으로 갈 때 지도에 걸리지 않는 목록 조건(지역 · 급여 · 사장님 직접만)은 처음 값 그대로 되살린다.
   const listExtra: Record<string, string> = {};
-  for (const k of ["region", "sgg", "pay", "payMin"] as const) {
+  for (const k of ["region", "sgg", "pay", "payMin", "direct"] as const) {
     const v = one(sp[k]);
     if (v) listExtra[k] = v.slice(0, 200);
   }
@@ -132,7 +134,11 @@ export default async function JobsMapPage({ searchParams }: { searchParams: Prom
       listExtra={listExtra}
       fromList={one(sp.from) === "list"}
       categoryNames={categoryNames}
-      initialNotice={listExtra.pay ? "급여 조건은 지도에 적용되지 않아요. 목록으로 돌아가면 다시 걸려요." : undefined}
+      initialNotice={
+        listExtra.pay || listExtra.direct
+          ? `${[listExtra.pay && "급여 조건", listExtra.direct && "사장님 직접 공고"].filter(Boolean).join(" · ")} 거르기는 지도에 적용되지 않아요. 목록으로 돌아가면 다시 걸려요.`
+          : undefined
+      }
     />
     </GuestGate>
   );

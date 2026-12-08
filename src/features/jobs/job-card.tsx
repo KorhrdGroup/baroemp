@@ -3,6 +3,7 @@ import { Check, createLucideIcon } from "lucide-react";
 import { labelCareerRequirement, labelRegion, labelWorkType } from "@/lib/labels";
 import { splitSalary } from "@/lib/salary";
 import { cn } from "@/lib/utils";
+import { EMPLOYER_SOURCE } from "@/lib/employer/constants";
 import { JobBookmarkButton } from "./job-bookmark-button";
 import { READINESS_BADGE_CLASS, type JobReadiness } from "./job-readiness";
 import type { Job } from "@/types";
@@ -54,11 +55,12 @@ export function isMidlifeRecommended(job: Job): boolean {
   );
 }
 
-/** 카드 아래 태그: 경력 조건 · 고용형태 · 중장년 추천. */
+/** 카드 아래 태그: 사장님 직접 · 바로 지원 · 경력 조건 · 고용형태 · 중장년 추천. */
 function jobTags(job: Job): string[] {
   const career = job.isBeginnerFriendly ? "신입가능" : labelCareerRequirement(job.careerRequirement);
   const workType = labelWorkType(job.workType);
   return [
+    job.externalSource === EMPLOYER_SOURCE ? "사장님 직접 · 바로 지원" : null,
     career !== "-" ? career : null,
     workType !== "-" ? workType : null,
     isMidlifeRecommended(job) ? "중장년 추천" : null,

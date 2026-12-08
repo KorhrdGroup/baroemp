@@ -10,7 +10,16 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { submitConsultingRequestAction } from "@/features/consulting/consulting-actions";
 import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
 
-export function ConsultingRequestForm({ defaultName = "", defaultPhone = "" }: { defaultName?: string; defaultPhone?: string }) {
+export function ConsultingRequestForm({
+  defaultName = "",
+  defaultPhone = "",
+  inApp = false,
+}: {
+  defaultName?: string;
+  defaultPhone?: string;
+  /** 앱이면 "유료"는 알리되 결제 안내 문장은 빼고 상담사가 비용을 먼저 알려준다고 쓴다 */
+  inApp?: boolean;
+}) {
   const [submitted, setSubmitted] = useState(false);
   const [name, setName] = useState(defaultName);
   const [phone, setPhone] = useState(defaultPhone);
@@ -129,7 +138,9 @@ export function ConsultingRequestForm({ defaultName = "", defaultPhone = "" }: {
       {/* 폼 안의 다른 컨트롤과 같은 rounded-xl(12px). 입력칸을 rounded-xl 로 맞췄으니 이 안내도 따라간다. */}
       {/* 두 줄로 접힐 때 "결제 / 안내" 처럼 붙어야 할 말이 갈렸다. 낱말을 지키고 줄 길이를 고르게 나눈다. */}
         <div className="rounded-xl bg-baro-blue-50 px-4 py-3 text-center text-body-3 font-medium break-keep text-balance text-baro-navy">
-        1:1 취업컨설팅은 유료 서비스예요. 상담을 시작하기 전에 결제를 안내해 드려요.
+        {inApp
+          ? "1:1 취업컨설팅은 유료 상담이에요. 비용과 받을 수 있는 혜택은 상담 전에 상담사가 먼저 안내해 드려요."
+          : "1:1 취업컨설팅은 유료 서비스예요. 상담을 시작하기 전에 결제를 안내해 드려요."}
       </div>
 
       {/* 사람에게는 보이지 않는 칸: 화면 밖에 두고 읽기 프로그램 · 탭 이동에서도 뺀다. */}

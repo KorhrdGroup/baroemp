@@ -14,7 +14,17 @@ import { POINT_NAME, POINT_NAME_SUBJ, POINT_NAME_TOPIC } from "@/lib/points/labe
  * 번호 입력 → 문자 인증번호 6자리 → 인증되면 가입 축하 + 이미 한 활동 포인트를 한꺼번에 받는다.
  * 인증번호 칸은 아이폰 문자 자동 채우기(one-time-code)를 켠다 — 중장년 회원이 가장 많이 막히는 곳.
  */
-export function PointPhoneVerify({ pending, defaultPhone = "" }: { pending: number; defaultPhone?: string }) {
+export function PointPhoneVerify({
+  pending,
+  defaultPhone = "",
+  purpose = "points",
+}: {
+  pending: number;
+  defaultPhone?: string;
+  /** employer: 사장님 보드 사업자 등록 전 인증(포인트 안내 없이 인증만 보여 준다). 인증 기록은 같은 곳(point_phones)에 남는다. */
+  purpose?: "points" | "employer";
+}) {
+  const forEmployer = purpose === "employer";
   const router = useRouter();
   const [phone, setPhone] = useState(defaultPhone);
   const [code, setCode] = useState("");
@@ -40,7 +50,10 @@ export function PointPhoneVerify({ pending, defaultPhone = "" }: { pending: numb
     startTransition(async () => {
       const res = await verifyPointPhoneAction({ phone, code });
       if (res.ok) {
-        if ((res.granted ?? 0) > 0) {
+        if (forEmployer) {
+          // 인증되면 화면을 새로 그려 사업자 등록 칸으로 넘어간다(그 사이 멈춘 것처럼 보이지 않게 안내).
+          setMessage({ tone: "info", text: "인증됐어요. 사업자 등록으로 넘어가요." });
+        } else if ((res.granted ?? 0) > 0) {
           announcePoints(res.granted ?? 0, "휴대폰 인증 완료");
         } else {
           // 같은 번호로 이미 가입 혜택을 받은 경우(탈퇴 후 재가입).
@@ -61,11 +74,11 @@ export function PointPhoneVerify({ pending, defaultPhone = "" }: { pending: numb
         </span>
         <div className="min-w-0">
           <h2 id="point-verify-title" className="text-title-3 font-bold text-slate-900">
-            휴대폰 인증하고 {POINT_NAME} 받기
+            {forEmployer ? "휴대폰 인증" : <>휴대폰 인증하고 {POINT_NAME} 받기</>}
           </h2>
           <p className="mt-1 text-body-2 text-slate-600">
-            {POINT_NAME_TOPIC} 휴대폰 인증을 마친 분께만 쌓여요.
-            {pending > 0 && (
+            {forEmployer ? "사장님 보드는 휴대폰 인증을 마친 회원만 쓸 수 있어요. 인증하면 바로 사업자 등록으로 넘어가요." : <>{POINT_NAME_TOPIC} 휴대폰 인증을 마친 분께만 쌓여요.</>}
+            {!forEmployer && pending > 0 && (
               <>
                 {" "}
                 지금 인증하면 <b className="text-baro-blue-600">{pending.toLocaleString("ko-KR")}P</b>를 바로 받아요.
@@ -132,7 +145,11 @@ export function PointPhoneVerify({ pending, defaultPhone = "" }: { pending: numb
             {message.text}
           </p>
         )}
-        <p className="text-label-1 text-slate-500">한 계정에 번호 하나만 인증할 수 있어요. 인증한 번호는 {POINT_NAME} 적립과 부정 사용 방지에만 써요.</p>
+        <p className="text-label-1 text-slate-500">
+          {forEmployer
+            ? "한 계정에 번호 하나만 인증할 수 있어요. 인증한 번호로 새 지원자 알림 문자를 보내 드려요."
+            : <>한 계정에 번호 하나만 인증할 수 있어요. 인증한 번호는 {POINT_NAME} 적립과 부정 사용 방지에만 써요.</>}
+        </p>
       </div>
     </section>
   );

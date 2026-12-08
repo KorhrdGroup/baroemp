@@ -47,6 +47,8 @@ export interface JobFiltersValue {
   regionSigungus?: string[];
   isBeginnerFriendly?: boolean;
   closingSoon?: boolean;
+  /** 사장님이 직접 올린 공고만. */
+  directOnly?: boolean;
   /** 급여 받는 방식과 그 최소 금액(원). 금액 없이 방식만 고르면 그 방식 공고를 모두 본다. */
   salaryType?: SalaryFilterUnit;
   salaryAtLeast?: number;
@@ -148,6 +150,7 @@ export function JobFiltersForm({
   const [jobCategories, setJobCategories] = useState<string[]>(initial.jobCategories ?? []);
   const [beginnerOnly, setBeginnerOnly] = useState(Boolean(initial.isBeginnerFriendly));
   const [closingSoon, setClosingSoon] = useState(Boolean(initial.closingSoon));
+  const [directOnly, setDirectOnly] = useState(Boolean(initial.directOnly));
   const [salaryType, setSalaryType] = useState<SalaryFilterUnit | undefined>(initial.salaryType);
   const [salaryAtLeast, setSalaryAtLeast] = useState<number | undefined>(initial.salaryAtLeast);
   const [sort, setSort] = useState<JobSortOrder>(initial.sort ?? "recommended");
@@ -155,7 +158,7 @@ export function JobFiltersForm({
   const regionActive = region !== "all";
   const jobActive = jobCategories.length > 0;
   const salaryActive = salaryType !== undefined;
-  const anyActive = regionActive || jobActive || salaryActive || beginnerOnly || closingSoon;
+  const anyActive = regionActive || jobActive || salaryActive || beginnerOnly || closingSoon || directOnly;
   const nameOfJob = (key: string) => labelOfJobCategory(key, jobCategoryLabel);
 
   /* 알약에 적을 말. 여럿을 골랐으면 첫 것 + "외 n". */
@@ -176,6 +179,7 @@ export function JobFiltersForm({
       jobCategories: jobCategories.length > 0 ? jobCategories : undefined,
       isBeginnerFriendly: beginnerOnly || undefined,
       closingSoon: closingSoon || undefined,
+      directOnly: directOnly || undefined,
       salaryType,
       salaryAtLeast,
       sort,
@@ -189,6 +193,7 @@ export function JobFiltersForm({
     if (next.jobCategories?.length) params.set("category", next.jobCategories.join(","));
     if (next.isBeginnerFriendly) params.set("beginner", "1");
     if (next.closingSoon) params.set("closingSoon", "1");
+    if (next.directOnly) params.set("direct", "1");
     if (next.salaryType) {
       params.set("pay", next.salaryType);
       if (next.salaryAtLeast !== undefined) params.set("payMin", String(next.salaryAtLeast));
@@ -207,6 +212,7 @@ export function JobFiltersForm({
     setJobCategories(next.jobCategories ?? []);
     setBeginnerOnly(Boolean(next.isBeginnerFriendly));
     setClosingSoon(Boolean(next.closingSoon));
+    setDirectOnly(Boolean(next.directOnly));
     setSalaryType(next.salaryType);
     setSalaryAtLeast(next.salaryType ? next.salaryAtLeast : undefined);
     const anonymousId = getOrCreateAnonymousId();
@@ -401,6 +407,7 @@ export function JobFiltersForm({
   }
   if (beginnerOnly) chips.push({ key: "beginner", label: "신입가능만", remove: { isBeginnerFriendly: undefined } });
   if (closingSoon) chips.push({ key: "closing", label: "마감임박만", remove: { closingSoon: undefined } });
+  if (directOnly) chips.push({ key: "direct", label: "사장님 직접만", remove: { directOnly: undefined } });
 
   const chipRow = anyActive && (
     <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -428,6 +435,7 @@ export function JobFiltersForm({
             jobCategories: undefined,
             isBeginnerFriendly: undefined,
             closingSoon: undefined,
+            directOnly: undefined,
             salaryType: undefined,
             salaryAtLeast: undefined,
           })
@@ -461,7 +469,7 @@ export function JobFiltersForm({
           </div>
 
           {/*
-            건수는 왼쪽, 신입가능만 · 마감임박만 · 정렬은 오른쪽 끝(기존 job24 구성). 두 거르기는 누를 때마다 바로 켜고 끈다.
+            건수는 왼쪽, 신입가능만 · 마감임박만 · 사장님 직접만 · 정렬은 오른쪽 끝(기존 job24 구성). 세 거르기는 누를 때마다 바로 켜고 끈다.
             목록을 다시 부르는 단추라 문지기(data-guest-gated)에 걸린다.
           */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -487,6 +495,16 @@ export function JobFiltersForm({
             >
               {closingSoon && <Check aria-hidden className="size-3.5" strokeWidth={2.6} />}
               마감임박만
+            </button>
+            <button
+              type="button"
+              data-guest-gated
+              aria-pressed={directOnly}
+              onClick={() => void submit({ directOnly: !directOnly || undefined })}
+              className={cn(filterPillClass, directOnly ? filterPillOnClass : filterPillOffClass, "flex items-center gap-1")}
+            >
+              {directOnly && <Check aria-hidden className="size-3.5" strokeWidth={2.6} />}
+              사장님 직접만
             </button>
             <div className="relative">
               {sortOpen && (

@@ -9,7 +9,11 @@ import { findContentForMissingQualifications } from "@/services/job-content-reco
 import { compareUserToJobRequirements } from "@/services/job-requirement-comparison.service";
 import { JobDetailView } from "@/features/jobs/job-detail-view";
 import { isJobBookmarkedAction } from "@/features/jobs/job-actions";
-import { getCurrentUser, requireUser } from "@/lib/auth/session";
+import { getCurrentUser, isAdminRole, requireUser } from "@/lib/auth/session";
+import { isAppRequest } from "@/lib/app-shell/is-app";
+import { EMPLOYER_SOURCE } from "@/lib/employer/constants";
+import { canApply } from "@/lib/employer/rules";
+import { getMyDirectApplication } from "@/services/employer/direct-application.service";
 
 export async function generateMetadata({
   params,
@@ -18,8 +22,15 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const job = await getJobRepository().findById(id);
-  return { title: job ? `${job.title} - ${job.companyName} | 한평생 바로취업` : "일자리 찾기 | 한평생 바로취업" };
+  return { title: job && !job.hiddenReason ? `${job.title} - ${job.companyName} | 한평생 바로취업` : "일자리 찾기 | 한평생 바로취업" };
 }
+
+const HIDDEN_REASON_LABEL: Record<string, string> = {
+  reports: "신고 누적",
+  admin: "관리자 숨김",
+  business_blocked: "사업자 차단",
+  owner_withdrawn: "사장님 탈퇴",
+};
 
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -30,6 +41,12 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
   const anonymousId = (await cookies()).get("baro_anonymous_id")?.value;
   const [anonymousSignal, currentUser] = await Promise.all([getAnonymousCareerSignal(anonymousId), getCurrentUser()]);
+  // 신고 · 관리자 · 차단으로 숨긴 사장님 글은 주인과 관리자만 본다.
+  // 탈퇴로 owner_user_id 가 비면 비로그인(undefined)과 같아지므로 둘 다 값이 있을 때만 주인으로 본다.
+  const isOwner = Boolean(currentUser?.id && job.ownerUserId && job.ownerUserId === currentUser.id);
+  const isHiddenViewer = isOwner || Boolean(currentUser && isAdminRole(currentUser.role));
+  if (job.hiddenReason && !isHiddenViewer) notFound();
+  const isEmployerPost = job.externalSource === EMPLOYER_SOURCE;
   /*
     로그인 회원은 취업 프로필(온보딩·진단으로 채운 값)로 비교한다. 전에는 비회원용 익명 진단 신호만 봐서,
     진단을 마친 회원에게도 "직업진단을 받으면 비교해볼 수 있어요"가 떴다.
@@ -54,6 +71,11 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   return (
     // /draft3 색 구성 (globals.css .draft3-theme)
     <div className="draft3-theme">
+    {job.hiddenReason && (
+      <p className="mx-auto mb-3 max-w-6xl rounded-md bg-amber-50 px-4 py-2 text-sm text-amber-800">
+        숨김 상태인 공고예요 (사유: {HIDDEN_REASON_LABEL[job.hiddenReason] ?? job.hiddenReason})
+      </p>
+    )}
     <JobDetailView
       job={job}
       match={match}
@@ -63,6 +85,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       isBookmarked={isBookmarked}
       requirementComparison={requirementComparison}
       applicationStatus={applicationStatus}
+      inApp={await isAppRequest()}
+      directApply={isEmployerPost ? { canApply: canApply(job, new Date()), hidden: Boolean(job.hiddenReason), isOwner, myStatus: currentUser ? ((await getMyDirectApplication(currentUser.id, job.id).catch(() => null))?.status ?? null) : null } : null}
     />
     </div>
   );

@@ -26,6 +26,10 @@
     {
       "path": "/api/cron/geocode-jobs",
       "schedule": "0 22 * * *"
+    },
+    {
+      "path": "/api/cron/employer-board-daily",
+      "schedule": "30 15 * * *"
     }
   ]
 }
