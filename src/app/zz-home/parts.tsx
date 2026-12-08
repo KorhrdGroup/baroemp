@@ -168,7 +168,8 @@ export function JobItem({ job, brief = false, v = "a" }: { job: Row; brief?: boo
         </p>
         <p className="mt-2 flex items-baseline gap-1.5">
           <span className="shrink-0 text-body-2 text-slate-600">{job.salaryType}</span>
-          <span className="truncate text-body-1 font-semibold text-slate-900">{job.salary}</span>
+          {/* 확정안: 큰 글자(12/8)에서 급여가 잘리지 않게 줄을 바꾼다 */}
+          <span className={cn("text-body-1 font-semibold text-slate-900", v === "final" ? "min-w-0 break-keep" : "truncate")}>{job.salary}</span>
         </p>
         {/* 마감은 근무 요일 · 시간 줄 끝에(12/3). 급여 줄 오른쪽 끝에 혼자 떠 있어 눈이 오갔다. 7일 안이면 마감만 빨강 */}
         <p className="mt-0.5 text-body-2 font-medium text-slate-700">
@@ -200,9 +201,19 @@ export function JobCard({ job, v = "b" }: { job: Row; v?: string }) {
   const tags = [job.workType, job.category ? categoryLabel(job.category) : "", job.isPublic ? "공공 일자리" : "", job.beginner ? "경력 무관" : ""].filter(Boolean);
   return (
     <article className="rounded-card border border-border bg-white p-6">
-      <p className="truncate text-body-2 text-slate-600">
-        {job.company} · <span className="font-medium text-slate-800"><Distance km={job.km} guest={job.district} /></span>
-      </p>
+      {v === "final" ? (
+        // 큰 글자(12/8)에서도 거리는 다 보이게: 회사 이름만 줄이고 "· 집에서 약 ○km"는 그대로
+        <p className="flex min-w-0 gap-1 text-body-2 whitespace-nowrap text-slate-600">
+          <span className="truncate">{job.company}</span>
+          <span className="shrink-0">
+            · <span className="font-medium text-slate-800"><Distance km={job.km} guest={job.district} /></span>
+          </span>
+        </p>
+      ) : (
+        <p className="truncate text-body-2 text-slate-600">
+          {job.company} · <span className="font-medium text-slate-800"><Distance km={job.km} guest={job.district} /></span>
+        </p>
+      )}
       <h3 className="mt-1.5 line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</h3>
       <p className="mt-3 flex flex-wrap gap-1.5">
         {tags.map((t) => (
@@ -215,7 +226,7 @@ export function JobCard({ job, v = "b" }: { job: Row; v?: string }) {
         <li className="flex items-center gap-2">
           <WonCoin className="size-5 shrink-0 text-slate-500" aria-hidden />
           <span className="text-slate-600">{job.salaryType}</span>
-          <span className="truncate font-semibold text-slate-900">{job.salary}</span>
+          <span className={cn("font-semibold text-slate-900", v === "final" ? "min-w-0 break-keep" : "truncate")}>{job.salary}</span>
         </li>
         {/* 근무 요일이 없는 공고도 마감은 늘 보인다(12/3) */}
         <li className="flex items-center gap-2 text-slate-800">

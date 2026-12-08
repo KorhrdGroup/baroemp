@@ -399,8 +399,9 @@ export function TodayPick({ v, isNew, matched, className, accent = false }: { v:
               <Link href={`/zz-home/${v}/jobs/${job.id}`} className="flex items-center gap-3 py-3.5">
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</span>
-                  <span className="mt-0.5 block truncate text-body-2 text-slate-600">
-                    집에서 약 {job.km}km · {job.salaryType} <span className="font-semibold text-slate-900">{job.salary}</span>
+                  {/* 확정안: 큰 글자(12/8)에서 급여가 "10,32…"로 잘리지 않게 줄을 바꾼다 */}
+                  <span className={cn("mt-0.5 block text-body-2 text-slate-600", accent ? "break-keep" : "truncate")}>
+                    집에서 약 {job.km}km · {job.salaryType} <span className="font-semibold whitespace-nowrap text-slate-900">{job.salary}</span>
                   </span>
                 </span>
                 <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />

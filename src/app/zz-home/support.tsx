@@ -203,7 +203,7 @@ function SupportResult({ onRestart }: { onRestart: () => void }) {
               type="button"
               aria-pressed={on}
               onClick={() => setGrade(g)}
-              className={cn("relative h-10 rounded-lg text-body-2 whitespace-nowrap transition-colors duration-300", on ? "font-semibold text-slate-900" : "font-medium text-slate-600")}
+              className={cn("relative min-h-10 rounded-lg px-1 py-1 text-body-2 leading-tight break-keep transition-colors duration-300", on ? "font-semibold text-slate-900" : "font-medium text-slate-600")}
             >
               {g === "all" ? "전체" : SUPPORT_ELIGIBILITY_GRADE_LABELS[g]}
             </button>
@@ -243,7 +243,7 @@ function SupportIntro() {
           <div className="min-w-0 flex-1">
             <p className="text-body-3 font-semibold text-baro-blue-600">무료 · 2~3분이면 끝나요</p>
             <h2 className="mt-1 text-title-3 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
-              놓치고 있는 취업 · 교육
+              놓치고 있는 취업{"\u00a0·\u00a0"}교육
               <br />
               혜택을 찾아 드려요
             </h2>

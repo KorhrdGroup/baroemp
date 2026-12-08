@@ -632,7 +632,15 @@ export function ListB(props: ListProps) {
                     f.p && "공공 일자리",
                   ]
                     .filter(Boolean)
-                    .join(" · ")}
+                    .map((t, i, all) => (
+                      // 조건 하나는 한 줄에(큰 글자에서 "모든 / 시간"처럼 끊기지 않게, 12/8)
+                      <span key={String(t)}>
+                        <span className="whitespace-nowrap">
+                          {t}
+                          {i < all.length - 1 && " ·"}
+                        </span>{" "}
+                      </span>
+                    ))}
                 </p>
                 <h2 className="mt-1 text-title-3 leading-[1.35] font-bold tracking-[-0.02em] text-slate-900" aria-live="polite">
                   {rows.length ? (

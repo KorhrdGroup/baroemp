@@ -308,12 +308,13 @@ export function MyHome() {
 
         {/* 상담 신청 내역(12/7): 상담 신청 화면(consulting.tsx)에서 보낸 것 + 예시 하나. 새것이 위 */}
         <section className="rounded-card bg-white pt-5 pb-2">
-          <div className="flex items-center justify-between px-5">
-            <h2 className="flex items-center gap-2 text-title-3 font-semibold text-slate-900">
+          {/* 큰 글자(12/8)에서 제목 · 오른쪽 글이 서로 눌려 두 줄로 쪼개지지 않게, 모자라면 오른쪽 글이 아래로 */}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5">
+            <h2 className="flex items-center gap-2 text-title-3 font-semibold whitespace-nowrap text-slate-900">
               <Art name="headset" className="size-8 shrink-0" />
               상담 신청 내역
             </h2>
-            <p className="text-body-3 text-slate-600">무료 1:1 취업 상담</p>
+            <p className="text-body-3 whitespace-nowrap text-slate-600">무료 1:1 취업 상담</p>
           </div>
           <ul className="mt-2 divide-y divide-slate-100 px-5">
             {consults.map((c) => (
@@ -680,7 +681,8 @@ export function MyJobs({ jobs, tab: first }: { jobs: Row[]; tab: string }) {
         <div className="flex h-14 items-center">
           <BackButton fallback="/zz-home/final/my" label="마이" />
         </div>
-        <div role="tablist" className="flex border-b border-border px-2">
+        {/* 탭은 글자 너비만큼은 늘 차지하고(큰 글자에서 "최근 본 공고 1"이 두 줄로 깨지지 않게), 모자라면 옆으로 민다 */}
+        <div role="tablist" className="scrollbar-hidden flex overflow-x-auto border-b border-border px-2">
           {TABS.map((t) => {
             const on = t.id === tab;
             const count = ids(raw[t.id]).length;
@@ -691,7 +693,7 @@ export function MyJobs({ jobs, tab: first }: { jobs: Row[]; tab: string }) {
                 role="tab"
                 aria-selected={on}
                 onClick={() => setTab(t.id)}
-                className={cn("relative h-13 flex-1 text-body-1", on ? "font-semibold text-slate-900" : "font-medium text-slate-600")}
+                className={cn("relative h-13 flex-[1_0_auto] px-2 text-body-1 whitespace-nowrap", on ? "font-semibold text-slate-900" : "font-medium text-slate-600")}
               >
                 {t.label} {count > 0 && <span className={on ? "text-slate-900" : "text-slate-500"}>{count}</span>}
                 {on && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-slate-900" />}
