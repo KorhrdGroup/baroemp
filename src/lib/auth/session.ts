@@ -17,7 +17,14 @@ export interface CurrentUser {
   name?: string;
   role: AppRole;
   emailConfirmedAt?: string | null;
+  /**
+   * 소셜로 가입한 회원의 로그인 방식(카카오 · 네이버 · 애플). 소셜 가입 때 auth user_metadata.social_provider 에 남긴 값
+   * (lib/auth/social-oauth.ts signInWithSocialProfile). 이메일 · 휴대폰 회원은 없다. 화면 표시(앱 마이 인사)에만 쓴다.
+   */
+  socialProvider?: "kakao" | "naver" | "apple";
 }
+
+const SOCIAL_PROVIDERS = ["kakao", "naver", "apple"] as const;
 
 /**
  * 현재 로그인 사용자를 조회한다 (DAL - Data Access Layer).
@@ -54,6 +61,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     name: (profile?.name as string | null) ?? undefined,
     role: (profile?.role as AppRole | undefined) ?? "USER",
     emailConfirmedAt: user.email_confirmed_at ?? null,
+    socialProvider: SOCIAL_PROVIDERS.find((p) => p === user.user_metadata?.social_provider),
   };
 });
 

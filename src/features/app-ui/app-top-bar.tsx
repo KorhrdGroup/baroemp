@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft, Search, User } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { MY_POINT_TITLE } from "@/lib/points/labels";
+import { AppLoginLink } from "./app-login-sheet";
 
 /*
   앱 전용 위쪽 줄. 웹의 큰 머리글(메뉴 · 로그인 단추) 대신:
@@ -57,9 +58,10 @@ export function AppTopBar({ signedIn = false }: { signedIn?: boolean }) {
               </Link>
             </div>
           ) : (
-            <Link href="/login" className="-mr-3 flex h-12 items-center px-3 text-body-2 font-medium text-slate-800">
+            // 확정안 손님: 로그인 화면으로 넘기지 않고 로그인 시트(네이버 · 카카오 · 이메일)를 띄운다
+            <AppLoginLink href="/login" className="-mr-3 flex h-12 items-center px-3 text-body-2 font-medium text-slate-800">
               로그인
-            </Link>
+            </AppLoginLink>
           )}
         </div>
       </header>

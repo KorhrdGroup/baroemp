@@ -1,17 +1,20 @@
 "use client";
 
 import { Suspense, use, useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Star } from "lucide-react";
+import { toggleJobBookmarkAction } from "@/features/jobs/job-actions";
+import { JOB_BOOKMARK_SYNC_EVENT } from "@/features/jobs/job-bookmark-button";
 import { checkInAction } from "@/features/points/points-actions";
 import { checkedInHereToday, markCheckedInHere } from "@/features/points/points-checkin";
 import { announcePoints, CHECK_IN_LABEL, POINTS_EARNED_EVENT } from "@/features/points/points-toast";
 import { cn } from "@/lib/utils";
+import { AppArt } from "./app-art";
+import { askLogin } from "./app-login-sheet";
 
 /*
-  앱 홈(확정안)에서 누르면 화면이 바뀌는 조각: 조건별 공고 탭 · 출석 카드 · 교육포인트 칸.
+  앱 홈(확정안)에서 누르면 화면이 바뀌는 조각: 조건별 공고 탭(별 = 찜) · 출석 카드 · 교육포인트 칸.
   공고는 서버에서 줄 단위로 줄여(HomeJobRow) 넘긴다. 데이터는 features/app-ui/app-home.tsx 가 읽는다.
 */
 
@@ -25,6 +28,8 @@ export interface HomeJobRow {
   amount: string;
   deadline: string;
   urgent: boolean;
+  /** 근무 요일 · 시간 "주5일 · 09:00~18:00"(원문에서 읽음, 없으면 "") */
+  time: string;
   tags: string[];
 }
 
@@ -37,10 +42,113 @@ export interface HomeJobTab {
   moreLabel: string;
 }
 
-/** 확정안 "조건별로 둘러보기": 알약 탭 + 공고 다섯 줄 + 탭에 맞춘 "… 더 보기" */
-export function HomeJobTabs({ title, tabs }: { title: string; tabs: HomeJobTab[] }) {
+/**
+ * 이 회원이 이번 방문 중 바꾼 찜(공고 번호 → 켬/끔). 공고를 열었다가 뒤로 돌아와 옛 화면 데이터(라우터 기억)가 다시 보여도
+ * 방금 바꾼 별이 되돌아가 보이지 않게, 서버가 준 찜 목록 위에 덮어 쓴다.
+ * - 공고 상세 · 마이 찜 목록의 찜 단추(JobBookmarkButton)가 보내는 알림도 받아 같이 적는다(홈이 화면에 없을 때 바꾼 것 포함)
+ * - 다른 회원으로 바뀌면 비운다(같은 기기에서 앞 회원의 별이 남지 않게, 12/8 리뷰)
+ */
+const savedOverrides = new Map<string, boolean>();
+let overridesOwner: string | null = null;
+if (typeof window !== "undefined") {
+  window.addEventListener(JOB_BOOKMARK_SYNC_EVENT, (e) => {
+    const { jobId, bookmarked } = (e as CustomEvent<{ jobId: string; bookmarked: boolean }>).detail;
+    savedOverrides.set(jobId, bookmarked);
+  });
+}
+
+/** 서버 찜 목록 위에 이 회원의 기억을 덮는다. 다른 회원이면 기억부터 비운다 */
+function withOverrides(viewerId: string, savedIds: string[]) {
+  if (overridesOwner !== viewerId) {
+    savedOverrides.clear();
+    overridesOwner = viewerId;
+  }
+  const set = new Set(savedIds);
+  for (const [id, on] of savedOverrides) {
+    if (on) set.add(id);
+    else set.delete(id);
+  }
+  return set;
+}
+
+/** 찜(별). 회원은 실제 찜(toggleJobBookmarkAction)에 바로 저장하고, 손님은 로그인 시트(askLogin "save")를 띄운다 */
+function useSavedJobs(viewerId: string | null, savedIds: string[]) {
+  // 손님은 찜이 없다(로그아웃 뒤 같은 화면에서 회원 때 켠 별이 남아 보이지 않게)
+  const [saved, setSaved] = useState(() => (viewerId ? withOverrides(viewerId, savedIds) : new Set<string>()));
+  // 서버가 새 찜 목록을 주면(새로 고침 · 다시 그리기) 그 값 위에 다시 맞춘다
+  const idsKey = savedIds.join(",");
+  const [seenKey, setSeenKey] = useState(idsKey);
+  if (seenKey !== idsKey) {
+    setSeenKey(idsKey);
+    setSaved(viewerId ? withOverrides(viewerId, savedIds) : new Set<string>());
+  }
+  const router = useRouter();
+  /** 방금 켠 별만 한 번 톡 튄다(목록을 다시 그릴 때마다 튀지 않게) */
+  const [popped, setPopped] = useState<string | null>(null);
+  const pending = useRef(new Set<string>());
+
+  const apply = (jobId: string, on: boolean) => {
+    setSaved((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(jobId);
+      else next.delete(jobId);
+      return next;
+    });
+  };
+
+  // 화면에 함께 떠 있는 다른 찜 단추와 맞춘다(같은 알림을 보내고 받는다)
+  useEffect(() => {
+    if (!viewerId) return;
+    const onSync = (e: Event) => {
+      const { jobId, bookmarked } = (e as CustomEvent<{ jobId: string; bookmarked: boolean }>).detail;
+      apply(jobId, bookmarked);
+    };
+    window.addEventListener(JOB_BOOKMARK_SYNC_EVENT, onSync);
+    return () => window.removeEventListener(JOB_BOOKMARK_SYNC_EVENT, onSync);
+  }, [viewerId]);
+
+  const broadcast = (jobId: string, bookmarked: boolean) =>
+    window.dispatchEvent(new CustomEvent(JOB_BOOKMARK_SYNC_EVENT, { detail: { jobId, bookmarked } }));
+
+  const toggle = (jobId: string) => {
+    if (!viewerId) {
+      // 시트를 띄울 수 없으면(서버가 본 로그인 상태와 잠깐 엇갈린 때) 로그인 화면으로
+      if (!askLogin("save")) router.push(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+      return;
+    }
+    // 저장이 끝나기 전에 또 누르면 무시한다(켬 · 끔 요청이 엇갈려 도착하지 않게)
+    if (pending.current.has(jobId)) return;
+    const on = !saved.has(jobId);
+    broadcast(jobId, on);
+    setPopped(on ? jobId : null);
+    pending.current.add(jobId);
+    toggleJobBookmarkAction({ jobId, action: on ? "add" : "remove" })
+      .catch(() => broadcast(jobId, !on))
+      .finally(() => pending.current.delete(jobId));
+  };
+
+  return { saved, popped, toggle };
+}
+
+/** 확정안 "조건별로 둘러보기": 알약 탭 + 공고 다섯 줄(별 = 찜) + 탭에 맞춘 "… 더 보기" */
+export function HomeJobTabs({
+  title,
+  tabs,
+  signedIn,
+  viewerId = null,
+  savedIds = [],
+}: {
+  title: string;
+  tabs: HomeJobTab[];
+  signedIn: boolean;
+  /** 로그인한 회원 번호(손님은 없음). 찜 기억을 회원마다 따로 두는 데 쓴다 */
+  viewerId?: string | null;
+  /** 회원이 이미 찜한 공고 번호 */
+  savedIds?: string[];
+}) {
   const usable = tabs.filter((t) => !Array.isArray(t.jobs) || t.jobs.length > 0);
   const [tabId, setTabId] = useState(usable[0]?.id);
+  const saves = useSavedJobs(signedIn ? viewerId : null, savedIds);
   const tab = usable.find((t) => t.id === tabId) ?? usable[0];
   if (!tab) return null;
   return (
@@ -73,13 +181,13 @@ export function HomeJobTabs({ title, tabs }: { title: string; tabs: HomeJobTab[]
       </p>
       <div role="tabpanel" id="home-tab-panel" aria-labelledby={`home-tab-${tab.id}`}>
         {Array.isArray(tab.jobs) ? (
-          <JobList key={tab.id} jobs={tab.jobs} />
+          <JobList key={tab.id} jobs={tab.jobs} saves={saves} />
         ) : (
           <Suspense
             key={tab.id}
             fallback={<p className="px-5 py-10 text-center text-body-2 text-slate-500">맞는 공고를 고르는 중이에요…</p>}
           >
-            <PendingJobList jobs={tab.jobs} />
+            <PendingJobList jobs={tab.jobs} saves={saves} />
           </Suspense>
         )}
       </div>
@@ -96,30 +204,37 @@ export function HomeJobTabs({ title, tabs }: { title: string; tabs: HomeJobTab[]
   );
 }
 
-function JobList({ jobs }: { jobs: HomeJobRow[] }) {
+type Saves = ReturnType<typeof useSavedJobs>;
+
+function JobList({ jobs, saves }: { jobs: HomeJobRow[]; saves: Saves }) {
   return (
     <ul className="ah-swap mt-2 divide-y divide-slate-100 px-5">
       {jobs.map((job) => (
-        <li key={job.id}>
+        <li key={job.id} className="relative">
           <HomeJobItem job={job} />
+          <SaveStar on={saves.saved.has(job.id)} pop={saves.popped === job.id} onClick={() => saves.toggle(job.id)} />
         </li>
       ))}
     </ul>
   );
 }
 
-function PendingJobList({ jobs }: { jobs: Promise<HomeJobRow[]> }) {
+function PendingJobList({ jobs, saves }: { jobs: Promise<HomeJobRow[]>; saves: Saves }) {
   const list = use(jobs);
   if (list.length === 0) return <p className="px-5 py-10 text-center text-body-2 text-slate-500">아직 더 보여 드릴 맞는 공고가 없어요</p>;
-  return <JobList jobs={list} />;
+  return <JobList jobs={list} saves={saves} />;
 }
 
-/** 공고 한 줄: 제목 / 회사 · 지역 / 급여 / 마감 / 꼬리표 */
+/**
+ * 공고 한 줄(확정안 JobItem): 제목 / 회사 · 지역 / 급여 / 근무 요일 · 시간 · 마감 / 꼬리표.
+ * 별은 위쪽에만 있으니 별 자리(pr-12)는 제목 · 회사 줄만 비우고, 급여 · 근무시간 · 꼬리표 줄은 끝까지 쓴다.
+ * 급여는 자르지 않고(…) 줄을 바꾼다. 마감은 근무 요일 · 시간 줄 끝에, 7일 안이면 마감만 빨강.
+ */
 function HomeJobItem({ job }: { job: HomeJobRow }) {
   return (
     <Link href={`/jobs/${job.id}`} className="block py-5 active:bg-slate-50">
-      <p className="line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</p>
-      <p className="mt-2 flex min-w-0 gap-1 text-body-2 whitespace-nowrap text-slate-600">
+      <p className="line-clamp-2 pr-12 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</p>
+      <p className="mt-2 flex min-w-0 gap-1 pr-12 text-body-2 whitespace-nowrap text-slate-600">
         <span className="truncate">{job.company}</span>
         {job.location && (
           <span className="shrink-0">
@@ -129,9 +244,13 @@ function HomeJobItem({ job }: { job: HomeJobRow }) {
       </p>
       <p className="mt-2 flex items-baseline gap-1.5">
         {job.typeLabel && <span className="shrink-0 text-body-2 text-slate-600">{job.typeLabel}</span>}
-        <span className="truncate text-body-1 font-semibold text-slate-900">{job.amount}</span>
+        <span className="min-w-0 text-body-1 font-semibold break-keep text-slate-900">{job.amount}</span>
       </p>
-      <p className={cn("mt-0.5 text-body-2 font-medium text-slate-700", job.urgent && "font-semibold text-baro-danger")}>{job.deadline}</p>
+      <p className="mt-0.5 text-body-2 font-medium text-slate-700">
+        {job.time}
+        {job.time && " · "}
+        <span className={cn(job.urgent && "font-semibold text-baro-danger")}>{job.deadline}</span>
+      </p>
       {job.tags.length > 0 && (
         <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-body-3">
           {job.tags.map((t) => (
@@ -145,8 +264,30 @@ function HomeJobItem({ job }: { job: HomeJobRow }) {
   );
 }
 
-/** 포인트가 쌓였다는 알림(points-toast)을 듣는다. 홈에 머무는 동안 잔액 · 출석 카드가 바로 바뀌게 */
-function usePointsEarned(onEarned: (amount: number, label: string) => void) {
+/** 공고 줄 오른쪽 위 별(찜). 누르는 칸은 44px, 보이는 동그라미는 32px. 켤 때 한 번 톡(.ah-pop) */
+function SaveStar({ on, pop, onClick }: { on: boolean; pop: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={on ? "찜 취소" : "찜하기"}
+      aria-pressed={on}
+      className="absolute top-2.5 -right-1.5 flex size-11 items-center justify-center rounded-full"
+    >
+      <span
+        className={cn(
+          "flex size-8 items-center justify-center rounded-full border",
+          on ? "border-baro-blue-100 bg-baro-blue-50 text-baro-blue" : "border-border bg-white text-slate-400",
+        )}
+      >
+        <Star className={cn("size-[18px]", on && "fill-current", on && pop && "ah-pop")} aria-hidden />
+      </span>
+    </button>
+  );
+}
+
+/** 포인트가 쌓였다는 알림(points-toast)을 듣는다. 홈 · 마이에 머무는 동안 잔액 · 출석 카드가 바로 바뀌게 */
+export function usePointsEarned(onEarned: (amount: number, label: string) => void) {
   const latest = useRef(onEarned);
   useEffect(() => {
     latest.current = onEarned;
@@ -202,7 +343,7 @@ export function ActivityStrip({ activity, points }: { activity: number; points: 
         </Link>
       </li>
       {points !== null && (
-        <li className="relative before:absolute before:inset-y-4 before:left-0 before:w-px before:bg-slate-200">
+        <li className="relative before:absolute before:inset-y-4 before:left-0 before:w-px before:bg-slate-300">
           <Link href="/mypage/points" className="flex min-h-18 items-center justify-between py-3 pr-3 pl-5">
             {cell("내 교육포인트", `${(points + added).toLocaleString("ko-KR")}P`, true)}
             <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
@@ -217,6 +358,7 @@ export function ActivityStrip({ activity, points }: { activity: number; points: 
  * 출석 카드. 출석은 홈을 열면 자동으로 된다(points-checkin). 그 알림을 들으면 "출석 완료"로 바뀌고(화면 데이터는 위 ActivityStrip 이 새로 받는다),
  * 자동 출석이 아직이면 눌러서 바로 출석한다. 휴대폰 인증 전에는 출석 포인트가 쌓이지 않아 인증으로 보낸다.
  * 값은 서버가 준 것이 기준이다. 이 카드가 혼자 "완료"로 정하는 것은 적립 알림을 받았을 때뿐이다.
+ * inset = 앱 마이 교육포인트 카드 안의 출석 줄(확정안 MyHome: 회색 칸 · 조금 작은 달력). 데이터 · 누름은 홈 카드와 같다.
  */
 export function AttendCard({
   userId,
@@ -225,6 +367,7 @@ export function AttendCard({
   streak,
   amount,
   firstWeek,
+  inset = false,
 }: {
   userId: string;
   verified: boolean;
@@ -232,6 +375,7 @@ export function AttendCard({
   streak: number;
   amount: number;
   firstWeek: boolean;
+  inset?: boolean;
 }) {
   const router = useRouter();
   const [justChecked, setJustChecked] = useState(false);
@@ -250,14 +394,7 @@ export function AttendCard({
 
   const body = (eyebrow: string, title: string) => (
     <>
-      <Image
-        src="/app-home/ic3d-calendar.png"
-        alt=""
-        width={256}
-        height={256}
-        aria-hidden
-        className="pointer-events-none size-12 shrink-0"
-      />
+      <AppArt name="calendar" className={cn("shrink-0", inset ? "size-10" : "size-12")} />
       <span className="min-w-0 flex-1">
         <span className="block text-body-3 font-semibold text-baro-blue-600">{eyebrow}</span>
         <span className="block text-body-1 font-semibold text-slate-900">{title}</span>
@@ -265,7 +402,9 @@ export function AttendCard({
       <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
     </>
   );
-  const cls = "flex w-full items-center gap-3 rounded-card bg-white px-5 py-4 text-left active:bg-slate-50";
+  const cls = inset
+    ? "flex w-full items-center gap-3 rounded-xl bg-baro-field px-4 py-3 text-left"
+    : "flex w-full items-center gap-3 rounded-card bg-white px-5 py-4 text-left active:bg-slate-50";
 
   if (!verified) {
     return (

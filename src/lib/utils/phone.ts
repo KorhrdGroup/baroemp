@@ -14,6 +14,11 @@ export function formatPhone(input: string | undefined | null): string {
   return input;
 }
 
+/** "010-****-5678". 마이페이지 한 줄에 번호를 다 드러내지 않는다(고치는 화면에는 다 보인다). 웹 · 앱 마이가 함께 쓴다. */
+export function maskPhone(phone: string | undefined): string | undefined {
+  return phone ? formatPhone(phone).replace(/-\d{3,4}-/, "-****-") : undefined;
+}
+
 /** 한국 휴대전화번호로서 최소한의 형식 검증 (01x + 7~8자리). */
 export function isValidKoreanPhone(input: string): boolean {
   const digits = input.replace(/[^0-9]/g, "");

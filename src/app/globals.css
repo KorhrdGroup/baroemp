@@ -757,3 +757,42 @@ html.app-onboard .app-onboard-cover {
 @media (prefers-reduced-motion:reduce){
   .ah-swap,.ah-wobble,.ah-hop,.ah-bob,.ah-sway{animation:none}
 }
+
+/*
+ * 앱 전용 바탕(확정안 draft/app-home layout.tsx 를 옮김, 12/8). .ah-app 은 (site)/layout.tsx 가 앱 요청(isAppRequest)일 때만
+ * 화면 맨 바깥 판에 붙인다 — 모바일웹 · PC 웹에는 이 아래 규칙이 하나도 걸리지 않는다.
+ * - 글자색 900~600 을 한 단계씩 눅인 쿨그레이로(#222 → #31363E 등), 줄 간격을 넓힘(클래스의 leading-* 보다 앞선다)
+ * - 바텀시트 · 화면 전체 판(app-ui/app-sheet.tsx): 아래에서 올라오고 뒤가 서서히 어두워짐. 닫을 때는 조금 더 빨리 내려감
+ * - 단추 · 알약 · 단추 모양 링크: 누르는 동안 살짝 작아지고(.97), 색은 부드럽게 바뀜
+ * - 찜 별: 켤 때 한 번 톡(.ah-pop). 막대: 늘어나는 것이 보임(.ah-bar). 오리: 막 자람(.ah-grow) · 말풍선(.ah-bubble)
+ * - 포인트 알림(.ah-toast): 아래 탭 바로 위에서 떠오름. 아래 고정 단추가 있는 화면(.ah-detail)에서는 그 위로(--ah-toast-bottom)
+ * - 움직임 줄이기를 켠 기기에서는 모두 끈다(시트는 닫힘을 알리려고 1ms 만 남긴다)
+ */
+.draft-cool-grey.ah-app{--atomic-mono-900:#31363E;--atomic-mono-800:#444A54;--atomic-mono-700:#565D68;--atomic-mono-600:#686E79}
+.ah-app .text-title-1{line-height:1.35} .ah-app .text-title-2{line-height:1.4} .ah-app .text-title-3{line-height:1.45}
+.ah-app .text-body-1{line-height:1.55} .ah-app .text-body-2{line-height:1.55} .ah-app .text-body-3{line-height:1.5}
+.ah-app:has(.ah-detail){--ah-toast-bottom:10rem}
+.ah-toast{animation:ah-toast-in .28s ease-out both}
+@keyframes ah-toast-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.ah-backdrop{animation:ah-dim-in .24s ease-out both}
+.ah-backdrop.ah-out{animation:ah-dim-out .22s ease-in both}
+.ah-sheet{animation:ah-sheet-in .34s cubic-bezier(.22,1,.36,1) both}
+.ah-out .ah-sheet{animation:ah-sheet-out .22s cubic-bezier(.4,0,1,1) both}
+@keyframes ah-dim-in{from{background-color:rgb(0 0 0/0)}}
+@keyframes ah-dim-out{to{background-color:rgb(0 0 0/0)}}
+@keyframes ah-sheet-in{from{transform:translateY(100%)}}
+@keyframes ah-sheet-out{to{transform:translateY(100%)}}
+.ah-app :is(button,a:is(.rounded-full,.rounded-xl,.rounded-2xl,.rounded-card)){-webkit-tap-highlight-color:transparent;transition:scale .16s cubic-bezier(.22,1,.36,1),background-color .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease}
+.ah-app :is(button:not(:disabled),a:is(.rounded-full,.rounded-xl,.rounded-2xl,.rounded-card)):active{scale:.97}
+.ah-pop{animation:ah-pop .34s cubic-bezier(.34,1.56,.64,1)}
+@keyframes ah-pop{0%{scale:1}40%{scale:1.28}100%{scale:1}}
+.ah-bar{transition:width .6s cubic-bezier(.22,1,.36,1)}
+.ah-grow{animation:ah-grow .7s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes ah-grow{0%{scale:.7;opacity:.4}55%{scale:1.12;opacity:1}100%{scale:1}}
+.ah-bubble{animation:ah-bubble 1.8s ease-out both}
+@keyframes ah-bubble{0%{opacity:0;scale:.5}15%{opacity:1;scale:1.08}22%{scale:1}82%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  .ah-backdrop,.ah-sheet,.ah-backdrop.ah-out,.ah-out .ah-sheet{animation-duration:1ms!important}
+  .ah-toast,.ah-pop,.ah-grow,.ah-bubble{animation:none} .ah-bar{transition:none}
+  .ah-app :is(button,a){transition:none} .ah-app :is(button,a):active{scale:none}
+}

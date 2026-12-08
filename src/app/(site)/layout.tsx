@@ -5,12 +5,16 @@ import { BookmarkMergeOnLogin } from "@/features/auth/bookmark-merge-on-login";
 import { SessionSync } from "@/features/auth/session-sync";
 import { SiteHeaderDraft } from "@/features/home-draft/site-header-draft";
 import { AppTopBar } from "@/features/app-ui/app-top-bar";
+import { AppLoginSheetHost } from "@/features/app-ui/app-login-sheet";
+import { isSocialProviderConfigured } from "@/lib/auth/social-oauth";
+import { AppPointsToast } from "@/features/app-ui/app-points-toast";
 import { UiEventTracker } from "@/features/activity/ui-event-tracker";
 import { PointsCheckIn } from "@/features/points/points-checkin";
 import { PointsToast } from "@/features/points/points-toast";
 import { getCurrentUser } from "@/lib/auth/session";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 import { pointsVisible } from "@/lib/app-shell/points-visible";
+import { cn } from "@/lib/utils";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const [user, inApp, showPoints] = await Promise.all([getCurrentUser(), isAppRequest(), pointsVisible()]);
@@ -18,8 +22,10 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     /*
       디자인 리뉴얼: 세부 화면도 두 홈 시안(/draft · /draft2)과 같은 머리글 · 쿨그레이를 쓴다 -
       어느 시안에서 들어와도 머리글이 바뀌지 않게. 휴대폰 아래 탭 줄도 같이 두되, 고정 단추가 있는 화면에서는 SiteBottomTabs 가 감춘다.
+      ah-app:앱 안에서만 붙는 표시. 앱 확정안의 글자색 · 줄 간격 · 누름 움직임 · 시트 움직임이 이 아래에서만 걸린다(globals.css .ah-app).
+      모바일웹 · PC 웹에는 붙지 않아 그대로다.
     */
-    <div className="draft-cool-grey flex min-h-screen flex-col bg-white">
+    <div className={cn("draft-cool-grey flex min-h-screen flex-col bg-white", inApp && "ah-app")}>
       {/* /draft3 머리글(시안 D)로 맞춘다 - 홈 시안에서 세부 화면으로 넘어가도 머리글이 바뀌지 않게. */}
       {/* 앱 안에서는 웹 머리글 대신 앱 전용 위쪽 줄(로고 · 제목 · 뒤로). 모바일웹은 그대로. */}
       {inApp ? (
@@ -42,16 +48,19 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           <SiteFooter />
         </SiteFooterGate>
       )}
-      <SiteBottomTabs />
+      <SiteBottomTabs app={inApp} />
       {/* 화면 이동 · 버튼 누름 기록(웹 · 앱 모두). 앱인지는 서버가 User-Agent 로 붙인다. */}
       <UiEventTracker />
       {/* 교육포인트: 하루 한 번 출석 자동 처리 + 적립 알림. 웹 · 앱 모두(pointsVisible). */}
       {showPoints && (
         <>
           <PointsCheckIn userId={user?.id ?? null} />
-          <PointsToast />
+          {/* 적립 알림: 앱은 확정안 카드 모양(아래 탭 위), 웹은 알약 모양 그대로 */}
+          {inApp ? <AppPointsToast /> : <PointsToast />}
         </>
       )}
+      {/* 앱 로그인 시트: 손님이 찜 등을 누르면 askLogin 으로 띄운다(app-ui/app-login-sheet.tsx). 웹에는 두지 않는다. */}
+      {inApp && <AppLoginSheetHost signedIn={Boolean(user)} apple={isSocialProviderConfigured("apple")} showPoints={showPoints} />}
     </div>
   );
 }

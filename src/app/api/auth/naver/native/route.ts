@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { loginLandingPath, newMemberLandingPath } from "@/lib/auth/redirect";
+import { afterLoginPath, newMemberLandingPath } from "@/lib/auth/redirect";
 import { resolveNaverNativeProfile, signInWithSocialProfile } from "@/lib/auth/social-oauth";
 
 /**
@@ -25,9 +25,12 @@ export async function POST(request: NextRequest) {
   }
 
   let refreshToken = "";
+  // 로그인 시트를 연 화면(앱에서만 쓴다, 아래 afterLoginPath 가 거른다)
+  let next = "";
   try {
-    const body = (await request.json()) as { refreshToken?: unknown };
+    const body = (await request.json()) as { refreshToken?: unknown; next?: unknown };
     if (typeof body.refreshToken === "string") refreshToken = body.refreshToken.trim();
+    if (typeof body.next === "string" && body.next.length <= 2000) next = body.next;
   } catch {
     /* 아래에서 처리 */
   }
@@ -43,6 +46,8 @@ export async function POST(request: NextRequest) {
 
   // 웹 콜백과 같다: 로그인 성공은 앱 홈(웹은 마이페이지), 이번에 새로 가입했으면 온보딩을 한 번 권한다.
   const ua = request.headers.get("user-agent");
-  const redirect = result.isNewUser ? newMemberLandingPath(ua) : loginLandingPath(ua);
+  // 앱은 보던 화면(next)이 있으면 그 화면으로 돌아간다(웹 콜백과 같은 afterLoginPath).
+  const back = afterLoginPath(ua, next);
+  const redirect = result.isNewUser ? newMemberLandingPath(ua, back) : back;
   return NextResponse.json({ ok: true, redirect });
 }
