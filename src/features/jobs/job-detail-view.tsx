@@ -10,6 +10,7 @@ import { JobApplicationStatusControl } from "./job-application-status-control";
 import { JobBookmarkButton } from "./job-bookmark-button";
 import { JobViewTracker } from "./job-view-tracker";
 import { CancelApplyButton } from "@/features/employer/cancel-apply-button";
+import { EMPLOYER_SOURCE } from "@/lib/employer/constants";
 import type { CareerContent, Job, JobApplicationStatus } from "@/types";
 import type { JobMatchDetail } from "@/services/job-match.service";
 import type { JobRequirementComparisonItem } from "@/services/job-requirement-comparison.service";
@@ -121,6 +122,7 @@ function Section({ title, description, children }: { title: string; description?
 function jobSourceLabel(source?: string): string {
   if (source === "work24") return "고용24";
   if (source === "ssis_welfare") return "한국사회보장정보원(사회복지시설)";
+  if (source === EMPLOYER_SOURCE) return "사장님 직접";
   return "외부";
 }
 
