@@ -4,6 +4,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getJobRepository } from "@/lib/repositories";
 import { toJobRow, validateEmployerJobForm, type EmployerJobForm, type EmployerJobFormErrors } from "@/lib/employer/job-post";
 import { canApply, snapshotPurgeAfter } from "@/lib/employer/rules";
+import { EMPLOYER_SOURCE } from "@/lib/employer/constants";
 import { JOB_CATEGORY_GROUPS } from "@/lib/jobs/job-category-groups";
 import { REGION_LABELS } from "@/lib/labels";
 import { geocodeAddress } from "@/services/job-geocode.service";
@@ -193,6 +194,25 @@ export async function listEmployerJobs(userId: string): Promise<EmployerJobListI
       applicantCount: rows.filter((r) => r.job_id === job.id).length,
       newCount: rows.filter((r) => r.job_id === job.id && r.status === "submitted").length,
     }));
+}
+
+/**
+ * 숨긴 사장님 공고(신고 · 관리자 · 차단 · 탈퇴). 일자리 목록은 게시 중인 공고만 보여 숨긴 공고가 아무에게도 안 나오므로,
+ * 테스트 계정(profiles.is_test)이 시험 공고를 목록에서 찾을 수 있게 따로 불러온다. 부르는 쪽이 테스트 계정인지 확인한다.
+ */
+export async function listHiddenEmployerJobs(limit = 12): Promise<Job[]> {
+  const { data, error } = await admin()
+    .from("jobs")
+    .select("id")
+    .eq("external_source", EMPLOYER_SOURCE)
+    .not("hidden_reason", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  const jobs = await Promise.all(
+    ((data ?? []) as { id: string }[]).map((r) => getJobRepository().findById(r.id).catch(() => null)),
+  );
+  return jobs.filter((j): j is Job => j !== null);
 }
 
 /** 수정 화면 초기값. 지역은 시 · 도 이름으로 되돌린다(우편번호 위젯 값과 같은 꼴). */
