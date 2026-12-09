@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, FileEdit, GraduationCap, Headphones, RotateCcw, X } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, FileEdit, GraduationCap, Headphones, RotateCcw, Sparkles, X } from "lucide-react";
 import { Art } from "./duck";
 import { cn } from "@/lib/utils";
 import { CITY, type Row } from "./data";
@@ -128,6 +128,13 @@ function score(o: Occ, a: Answers) {
   return Math.max(52, Math.min(96, Math.round(o.base + traits * 8 + field + years + weekend)));
 }
 const fitLabel = (s: number) => (s >= 85 ? "매우 잘 맞아요" : s >= 75 ? "잘 맞아요" : s >= 65 ? "도전해볼 만해요" : "준비가 더 필요해요");
+// 적합도 색(웹사이트 진단 결과처럼): 매우 잘 맞아요 초록 · 잘 맞아요 파랑 · 그 아래 주황
+const fitTone = (s: number) =>
+  s >= 85
+    ? { pill: "bg-emerald-50 text-emerald-700", num: "text-emerald-700", bar: "bg-emerald-500" }
+    : s >= 75
+      ? { pill: "bg-blue-50 text-baro-blue", num: "text-baro-blue", bar: "bg-baro-blue" }
+      : { pill: "bg-amber-50 text-amber-700", num: "text-amber-600", bar: "bg-amber-500" };
 
 function analyze(a: Answers) {
   const certs = (a.certs as string[] | undefined) ?? [];
@@ -417,12 +424,19 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
   return (
     <div className="zz-swap space-y-4 px-5 pb-10">
       <section className="rounded-card bg-white p-6">
-        <p className="text-body-2 font-medium text-slate-600">{isNew ? "진단 결과" : "김영희님의 진단 결과"}</p>
-        <h1 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
-          지금 가장 잘 맞는 일은
-          <br />
-          {top.o.name}예요
-        </h1>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-body-2 font-medium text-baro-blue">{isNew ? "진단 결과" : "김영희님의 진단 결과"}</p>
+            <h1 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
+              지금 가장 잘 맞는 일은
+              <br />
+              <span className="text-baro-blue">{top.o.name}</span>예요
+            </h1>
+          </div>
+          <span className="flex size-18 shrink-0 items-center justify-center rounded-full bg-blue-50">
+            <Art name="assess" priority className="size-13" />
+          </span>
+        </div>
         <p className="mt-2 text-body-1 break-keep text-slate-700">{top.why.length ? `${top.why.join(", ")}.` : "답하신 성향과 경력을 바탕으로 골랐어요."}</p>
       </section>
 
@@ -432,36 +446,42 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
         <ul className="mt-3 space-y-3">
           {ready.map(({ o, s, why }, k) => {
             const n = count(o);
+            const t = fitTone(s);
             return (
               <li key={o.id} className="rounded-card bg-white p-5">
                 <div className="flex items-center gap-3">
-                  <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
+                  <span className="relative flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
                     <CategoryIcon id={o.cat} className="size-8" />
+                    <span className={cn("absolute -top-1.5 -left-1.5 flex size-6 items-center justify-center rounded-full text-body-3 font-bold ring-2 ring-white", k === 0 ? "bg-baro-blue text-white" : "bg-slate-200 text-slate-700")}>{k + 1}</span>
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5">
-                      {k === 0 && <span className="rounded-md bg-slate-800 px-1.5 py-0.5 text-body-3 font-semibold text-white">추천</span>}
-                      <span className="text-body-1 font-semibold text-slate-900">{o.name}</span>
-                    </span>
-                    <span className="mt-0.5 block text-body-2 text-slate-700">
-                      {fitLabel(s)} · 적합도 <span className="font-semibold text-slate-900">{s}%</span>
-                    </span>
+                    <span className="block text-body-1 font-semibold text-slate-900">{o.name}</span>
+                    <span className={cn("mt-1 inline-flex rounded-full px-2.5 py-0.5 text-body-3 font-semibold", t.pill)}>{fitLabel(s)}</span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className={cn("block text-title-2 leading-none font-extrabold", t.num)}>{s}</span>
+                    <span className="mt-1 block text-caption-1 font-medium text-slate-600">적합도</span>
                   </span>
                 </div>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200">
-                  <span className="zz-bar block h-full rounded-full bg-slate-800" style={{ width: `${s}%` }} />
+                <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
+                  <span className={cn("zz-bar block h-full rounded-full", t.bar)} style={{ width: `${s}%` }} />
                 </div>
                 {why.length > 0 && (
-                  <ul className="mt-3 space-y-1">
-                    {why.map((w) => (
-                      <li key={w} className="flex items-center gap-2 text-body-2 text-slate-800">
-                        <Check className="size-4 shrink-0 text-slate-700" strokeWidth={2.6} aria-hidden />
-                        {w}
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="mt-4 rounded-xl bg-blue-50/70 px-4 py-3">
+                    <p className="flex items-center gap-1.5 text-body-2 font-semibold text-slate-900">
+                      <Sparkles className="size-4 shrink-0 text-baro-blue" aria-hidden />왜 추천되었나요
+                    </p>
+                    <ul className="mt-1.5 space-y-1">
+                      {why.map((w) => (
+                        <li key={w} className="flex items-center gap-2 text-body-2 text-slate-800">
+                          <Check className="size-4 shrink-0 text-baro-blue" strokeWidth={2.8} aria-hidden />
+                          {w}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
-                <Link href={list(o)} className="mt-4 flex h-12 items-center justify-center gap-1 rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-900">
+                <Link href={list(o)} className={cn("mt-4 flex h-12 items-center justify-center gap-1 rounded-xl text-body-1 font-semibold", k === 0 ? "bg-baro-blue text-white" : "bg-slate-100 text-slate-900")}>
                   {n ? `${where} 공고 ${n}건 보기` : "채용공고 보기"}
                   <ChevronRight className="size-5" aria-hidden />
                 </Link>
@@ -480,14 +500,14 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
               <li key={o.id} className="rounded-card bg-white p-5">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-body-1 font-semibold text-slate-900">{o.name}</span>
-                  <span className="rounded-md bg-baro-field px-2 py-1 text-body-3 font-semibold text-slate-700">자격 취득 시 가능</span>
+                  <span className="rounded-full bg-amber-50 px-2.5 py-1 text-body-3 font-semibold text-amber-700">자격 취득 시 가능</span>
                 </div>
                 <p className="mt-1 text-body-2 text-slate-700">
-                  적합도 <span className="font-semibold text-slate-900">{s}%</span> · 필요한 자격 <span className="font-semibold whitespace-nowrap text-slate-900">{o.cert}</span>
+                  적합도 <span className={cn("font-semibold", fitTone(s).num)}>{s}%</span> · 필요한 자격 <span className="font-semibold whitespace-nowrap text-slate-900">{o.cert}</span>
                 </p>
                 {o.course && (
-                  <div className="mt-3 flex items-center gap-3 rounded-xl bg-baro-field px-4 py-3">
-                    <GraduationCap className="size-6 shrink-0 text-slate-700" aria-hidden />
+                  <div className="mt-3 flex items-center gap-3 rounded-xl bg-emerald-50/70 px-4 py-3">
+                    <GraduationCap className="size-6 shrink-0 text-emerald-600" aria-hidden />
                     <span className="min-w-0 flex-1">
                       <span className="block text-body-2 font-semibold break-keep text-slate-900">{o.course.name}</span>
                       <span className="block text-body-3 text-slate-600">
