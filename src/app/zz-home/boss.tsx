@@ -116,41 +116,26 @@ const deadlineLabel = (v: string) => {
 const chip = (on: boolean) => cn("flex h-11 items-center gap-1.5 rounded-full border px-4 text-body-2 font-semibold", on ? "border-baro-blue bg-blue-50 text-baro-blue" : "border-slate-300 bg-white text-slate-700");
 
 /** 구직자 ↔ 사장님 모드 바꾸기 띠(고워크처럼 진한 바탕에 스위치). 누르면 바로 다른 모드 첫 화면으로 */
-export function ModeBand({ to }: { to: "boss" | "seeker" }) {
+/**
+ * 모드 바꾸기 배너. 마이 아래쪽(사장님 모드로)과 사장님 더보기 아래쪽(구직자 모드로, 12/9)이 같은 모양.
+ * 진한 카드에 3D 그림, 누르면 그 모드로. 큰 글씨에서 "… 모드로 / 바꾸기"로 갈라져 그림 · 틈을 줄인다
+ */
+export function BossBanner({ to = "boss" }: { to?: "boss" | "seeker" }) {
   const router = useRouter();
+  const boss = to === "boss";
   return (
     <button
       type="button"
-      role="switch"
-      aria-checked={false}
       onClick={() => {
         write(MODE_KEY, to);
-        router.push(to === "boss" ? BASE : "/zz-home/final/my");
-      }}
-      className="flex min-h-16 w-full items-center justify-between gap-3 bg-slate-800 px-5 py-3 text-left"
-    >
-      <span className="text-body-1 font-semibold text-white">{to === "boss" ? "사장님 모드로 바꾸기" : "구직자 모드로 바꾸기"}</span>
-      <Switch on={false} />
-    </button>
-  );
-}
-
-/** 마이 아래쪽 사장님 모드 배너. 진한 카드에 가방 그림, 누르면 사장님 모드로. 큰 글씨에서 "사장님 모드로 / 바꾸기"로 갈라져 그림 · 틈을 줄인다 */
-export function BossBanner() {
-  const router = useRouter();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        write(MODE_KEY, "boss");
-        router.push(BASE);
+        router.push(boss ? BASE : "/zz-home/final/my");
       }}
       className="flex w-full items-center gap-4 rounded-card bg-slate-800 p-5 text-left [html[data-zz-big]_&]:gap-3"
     >
-      <Art name="briefcase" className="size-12 shrink-0 [html[data-zz-big]_&]:size-9" />
+      <Art name={boss ? "briefcase" : "resume"} className="size-12 shrink-0 [html[data-zz-big]_&]:size-9" />
       <span className="min-w-0 flex-1">
-        <span className="block text-body-2 font-medium break-keep text-slate-300">직원을 구하시나요?</span>
-        <span className="mt-0.5 block text-title-3 font-semibold break-keep text-white">사장님 모드로 바꾸기</span>
+        <span className="block text-body-2 font-medium break-keep text-slate-300">{boss ? "직원을 구하시나요?" : "일자리를 찾으시나요?"}</span>
+        <span className="mt-0.5 block text-title-3 font-semibold break-keep text-white">{boss ? "사장님 모드로 바꾸기" : "구직자 모드로 바꾸기"}</span>
       </span>
       <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
     </button>
@@ -739,7 +724,6 @@ function MoreTab() {
   return (
     <>
       <Head title="더보기" />
-      <ModeBand to="seeker" />
       <div className="space-y-4 px-5 pt-4 pb-6">
         <section className="rounded-card bg-white p-5">
           <div className="flex items-center gap-4">
@@ -819,6 +803,8 @@ function MoreTab() {
             <MoreRow href="/zz-home/final/my/help" icon={Headphones} title="고객센터" />
           </ul>
         </section>
+        {/* 12/9: 맨 위 스위치 띠 대신, 마이의 사장님 모드 배너와 짝인 카드로 아래쪽에 */}
+        <BossBanner to="seeker" />
       </div>
       {editing && <ShopSheet onClose={() => setEditing(false)} />}
     </>
