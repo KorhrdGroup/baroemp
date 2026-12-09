@@ -17,7 +17,8 @@ type Faq = { q: string; a: React.ReactNode };
 const inlineLink = "font-semibold text-baro-blue underline underline-offset-4";
 
 /* 답은 지금 화면에 있는 기능 그대로 적는다. 기능이 바뀌면 여기도 고친다. */
-const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
+/** 교육포인트를 숨긴 때(12-10: 웹은 숨김, pointsVisible)는 포인트 묶음을 빼고 탈퇴 답에서도 말하지 않는다 — 앱 고객센터(AppHelp)와 같은 규칙. */
+const faqGroups = (showPoints: boolean): { title: string; items: Faq[] }[] => [
   {
     title: "회원 · 로그인",
     items: [
@@ -49,7 +50,7 @@ const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         a: (
           <>
             <Link href="/mypage/account" className={inlineLink}>마이페이지 › 내 정보</Link> 맨 아래 ‘탈퇴하기’를 눌러
-            주세요. 탈퇴하면 찜한 공고 · 이력서 · 교육포인트가 모두 지워지고 되살릴 수 없어요.
+            주세요. 탈퇴하면 찜한 공고 · 이력서{showPoints ? " · 교육포인트" : ""}가 모두 지워지고 되살릴 수 없어요.
           </>
         ),
       },
@@ -101,20 +102,24 @@ const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
       },
     ],
   },
-  {
-    title: "교육포인트",
-    items: [
+  ...(showPoints
+    ? [
       {
-        q: "교육포인트는 무엇인가요?",
-        a: (
-          <>
-            활동하면 쌓이고, 자격증 · 교육 과정을 할인받을 때 쓰는 포인트예요. 1P는 1원이에요. 쌓인 포인트는{" "}
-            <Link href="/mypage/points" className={inlineLink}>마이페이지 › 교육포인트</Link>에서 볼 수 있어요.
-          </>
-        ),
+        title: "교육포인트",
+        items: [
+          {
+            q: "교육포인트는 무엇인가요?",
+            a: (
+              <>
+                활동하면 쌓이고, 자격증 · 교육 과정을 할인받을 때 쓰는 포인트예요. 1P는 1원이에요. 쌓인 포인트는{" "}
+                <Link href="/mypage/points" className={inlineLink}>마이페이지 › 교육포인트</Link>에서 볼 수 있어요.
+              </>
+            ),
+          },
+        ],
       },
-    ],
-  },
+      ]
+    : []),
 ];
 
 /**
@@ -128,6 +133,7 @@ export default async function CustomerCenterPage() {
     const [user, showPoints] = await Promise.all([getCurrentUser(), pointsVisible()]);
     return <AppHelp showPoints={showPoints} signedIn={Boolean(user)} />;
   }
+  const showPoints = await pointsVisible();
   return (
     <div className="draft3-theme page-fill flex flex-1 flex-col">
       <PageHead
@@ -141,7 +147,7 @@ export default async function CustomerCenterPage() {
 
           <div className="space-y-5 lg:order-first">
             <h2 className="text-title-2 font-bold text-slate-900">자주 묻는 질문</h2>
-            {FAQ_GROUPS.map((group) => (
+            {faqGroups(showPoints).map((group) => (
               <section key={group.title} aria-label={group.title} className="rounded-card bg-white">
                 <h3 className="px-6 pt-6 pb-2 text-body-1 font-bold text-slate-900 sm:px-8">{group.title}</h3>
                 <ul className="divide-y divide-slate-100 pb-2">

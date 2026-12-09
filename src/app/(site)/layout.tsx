@@ -58,7 +58,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <SiteBottomTabs app={inApp} />
       {/* 화면 이동 · 버튼 누름 기록(웹 · 앱 모두). 앱인지는 서버가 User-Agent 로 붙인다. */}
       <UiEventTracker />
-      {/* 교육포인트: 하루 한 번 출석 자동 처리 + 적립 알림. 웹 · 앱 모두(pointsVisible). */}
+      {/* 교육포인트: 하루 한 번 출석 자동 처리 + 적립 알림. 12-10 부터 앱에서만(pointsVisible). */}
       {showPoints && (
         <>
           <PointsCheckIn userId={user?.id ?? null} />
