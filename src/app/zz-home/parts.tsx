@@ -338,16 +338,23 @@ export function Sheet({
 
 /** C 안의 공고 한 줄(홈 · 목록 · 지도 공용, 당근 글 줄 모양): 왼쪽 큰 직종 그림, 오른쪽 제목 · 동네 · 거리 · 언제 · 급여 · 근무시간, 오른쪽 아래 하트. */
 /** town = 머리에 이미 보이는 동네. 그 동네 공고면 구 이름을 빼고 거리 · 언제만(12/2 글자 줄이기). */
-export function FeedItem({ job, town, v = "c" }: { job: Row; town?: string | null; v?: string }) {
+/** thumb = 확정안이어도 작은 직종 그림을 왼쪽에(지도 판 공고 줄, 12/9 글자만이라 밋밋해서). 홈 · 목록은 그대로 */
+export function FeedItem({ job, town, v = "c", thumb = false }: { job: Row; town?: string | null; v?: string; thumb?: boolean }) {
   const time = workTime(job);
   return (
     <div className="relative">
       <Link href={`/zz-home/${v}/jobs/${job.id}`} className="flex gap-4 py-5">
         {/* 확정안 지도 목록은 사진이 없어 그림 칸을 뺀다(12/7, 고워크 목록처럼 글자만) */}
-        {v !== "final" && (
+        {v !== "final" ? (
           <span className="flex size-26 shrink-0 items-center justify-center rounded-xl bg-baro-field">
             <CategoryIcon id={job.category} className="size-12" />
           </span>
+        ) : (
+          thumb && (
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
+              <CategoryIcon id={job.category} className="size-8" />
+            </span>
+          )
         )}
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 pr-9 text-body-1 leading-[1.4] font-medium break-keep text-slate-900">{job.title}</span>

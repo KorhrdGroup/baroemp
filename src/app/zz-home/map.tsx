@@ -132,17 +132,21 @@ function Marker({ look, row, on, named }: { look: Look; row: Row; on: boolean; n
   );
 }
 
-/** 가까운 핀 묶음 "○건": 지도가 탁해 보이지 않게 셋 다 흰 바탕(12/2). A 는 진한 테두리 둥근 네모, B 는 옅은 둘레 동그라미, C 는 그냥 흰 동그라미. 고르면 파랗게. */
+/**
+ * 가까운 핀 묶음 "○건": 지도가 탁해 보이지 않게 셋 다 흰 바탕(12/2). A 는 진한 테두리 둥근 네모, B 는 옅은 둘레 동그라미, C 는 그냥 흰 동그라미. 고르면 파랗게.
+ * C(확정안 지도)는 숫자만 있으면 밋밋해 앞에 작은 가방 · 옅은 파란 테두리를 둔다(12/9). 멀리서도 공고 묶음인 게 보이게
+ */
 function Cluster({ look, count, on }: { look: Look; count: number; on: boolean }) {
   return (
     <span
       className={cn(
         "flex h-9 min-w-9 items-center justify-center px-2.5 text-body-3 font-semibold",
         SHADOW,
-        look === "a" ? "rounded-xl border-2" : look === "b" ? "rounded-full ring-4" : "rounded-full",
-        on ? "border-baro-blue bg-baro-blue text-white ring-baro-blue/20" : cn("bg-white text-slate-900", look === "a" && "border-slate-700", look === "b" && "ring-slate-900/10"),
+        look === "a" ? "rounded-xl border-2" : look === "b" ? "rounded-full ring-4" : "gap-1 rounded-full pl-2 ring-2",
+        on ? "border-baro-blue bg-baro-blue text-white ring-baro-blue/20" : cn("bg-white text-slate-900", look === "a" && "border-slate-700", look === "b" && "ring-slate-900/10", look === "c" && "ring-baro-blue/35"),
       )}
     >
+      {look === "c" && <Briefcase className={cn("size-4 shrink-0", on ? "text-white" : "text-baro-blue")} strokeWidth={2.4} aria-hidden />}
       {count}건
     </span>
   );

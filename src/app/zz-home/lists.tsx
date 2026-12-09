@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, List as ListIcon, Map as MapIcon, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Hourglass, Landmark, List as ListIcon, type LucideIcon, Map as MapIcon, RotateCcw, Search, SlidersHorizontal, Sun, Sunrise, Sunset, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CATEGORIES, categoryLabel, recommend, zzUrl } from "./categories";
 import type { Row } from "./data";
@@ -827,6 +827,14 @@ export function ListC(props: ListProps) {
     { id: "p", label: "공공 일자리", on: f.p, toggle: () => pick({ p: f.p ? null : "1" }) },
   ];
   const town = f.d === "all" ? `${city} 전체` : f.d;
+  // 지도 위 알약 앞 작은 그림(12/9, 글자만이라 밋밋해서). 다 파라면 단조로워 저마다 어울리는 색으로. 목록 화면 알약은 그대로
+  const quickIcon: Record<string, { Icon: LucideIcon; color: string }> = {
+    "h:morning": { Icon: Sunrise, color: "text-amber-500" },
+    "h:afternoon": { Icon: Sunset, color: "text-orange-600" },
+    "h:full": { Icon: Sun, color: "text-red-500" },
+    "h:short": { Icon: Hourglass, color: "text-violet-500" },
+    p: { Icon: Landmark, color: "text-emerald-600" },
+  };
 
   // 지도: 당근 동네지도처럼 위에 둥근 검색 막대(동네 ▾ | 검색)와 떠 있는 칩, 판 맨 위에 직종 그림 칸, 판 위에 떠 있는 "목록" 단추.
   if (map.on)
@@ -862,18 +870,22 @@ export function ListC(props: ListProps) {
                 )}
               </div>
               <div className="scrollbar-hidden pointer-events-auto flex gap-2 overflow-x-auto px-4 pt-2.5 pb-3">
-                {quick.map((q) => (
-                  <button
-                    key={q.id}
-                    type="button"
-                    aria-pressed={q.on}
-                    onClick={q.toggle}
-                    className={cn("flex h-11 shrink-0 items-center gap-1 rounded-full px-4 text-body-2 whitespace-nowrap shadow-md", q.on ? "bg-slate-800 font-semibold text-white" : "bg-white font-medium text-slate-800")}
-                  >
-                    {q.on && <Check className="size-4" strokeWidth={2.6} aria-hidden />}
-                    {q.label}
-                  </button>
-                ))}
+                {quick.map((q) => {
+                  const mark = quickIcon[q.id];
+                  const Icon = q.on ? Check : mark?.Icon;
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      aria-pressed={q.on}
+                      onClick={q.toggle}
+                      className={cn("flex h-11 shrink-0 items-center gap-1.5 rounded-full pr-4 pl-3.5 text-body-2 whitespace-nowrap shadow-md", q.on ? "bg-slate-800 font-semibold text-white" : "bg-white font-medium text-slate-800")}
+                    >
+                      {Icon && <Icon className={cn("size-4 shrink-0", !q.on && mark?.color)} strokeWidth={q.on ? 2.6 : 2.2} aria-hidden />}
+                      {q.label}
+                    </button>
+                  );
+                })}
               </div>
             </>
           }
@@ -904,7 +916,7 @@ export function ListC(props: ListProps) {
             <ul className="border-t border-border px-5">
               {shown.map((job, i) => (
                 <li key={job.id} className={cn(i > 0 && "border-t border-border")}>
-                  <FeedItem job={job} v={v} />
+                  <FeedItem job={job} v={v} thumb />
                 </li>
               ))}
             </ul>
