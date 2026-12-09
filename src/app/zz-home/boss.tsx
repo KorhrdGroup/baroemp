@@ -576,7 +576,8 @@ function ApplicantsTab({ job }: { job?: string }) {
                                     key={s}
                                     type="button"
                                     aria-pressed={on}
-                                    onClick={() => (on ? undefined : s === "contacted" ? setStatus(a.id, s) : setAsking({ id: a.id, s }))}
+                                    // 연락함은 다시 누르면 풀린다(12/9, 열람으로). 합격 · 불합격은 물어본 뒤 정하고 되돌리지 않는다
+                                    onClick={() => (s === "contacted" ? setStatus(a.id, on ? "viewed" : s) : on ? undefined : setAsking({ id: a.id, s }))}
                                     className={cn("flex h-11 items-center justify-center gap-1 rounded-xl border text-body-2 font-semibold", on ? PICKED[s] : "border-slate-300 bg-white text-slate-800")}
                                   >
                                     {on && <Check className="size-4" strokeWidth={2.8} aria-hidden />}
