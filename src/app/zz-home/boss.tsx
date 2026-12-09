@@ -487,8 +487,8 @@ function ApplicantsTab({ job }: { job?: string }) {
                           </span>
                           <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-body-3 font-semibold", STATUS[a.status].tone)}>{STATUS[a.status].label}</span>
                         </button>
-                        {open && (
-                          <div className="mt-4 rounded-xl bg-baro-field p-5">
+                        <div className={cn("grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")} inert={!open}>
+                          <div className="min-h-0 overflow-hidden"><div className="mt-4 rounded-xl bg-baro-field p-5">
                             <p className="text-body-1 break-keep text-slate-900">“{cv.intro}”</p>
                             <dl className="mt-4 space-y-2 text-body-2 break-keep">
                               {[
@@ -568,8 +568,8 @@ function ApplicantsTab({ job }: { job?: string }) {
                                 </div>
                               </div>
                             )}
-                          </div>
-                        )}
+                          </div></div>
+                        </div>
                       </li>
                     );
                   })}

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowRight, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, FileEdit, GraduationCap, Headphones, Info, MapPin, RotateCcw, Sparkles, X } from "lucide-react";
-import { Art } from "./duck";
+import { Art, FinalDuck, type ArtName } from "./duck";
 import { cn } from "@/lib/utils";
 import { CITY, type Row } from "./data";
 import { BackButton } from "./detail";
@@ -348,6 +348,14 @@ function Intro({ onStart }: { onStart: (field?: string) => void }) {
   );
 }
 
+/** 오리 둘레에 단계마다 하나씩 떠오르는 그림과 자리, 오리 말풍선(12/9) */
+const ORBIT: { art: ArtName; at: string }[] = [
+  { art: "resume", at: "left-0 top-8" },
+  { art: "assess", at: "right-0 top-6" },
+  { art: "cert", at: "left-1 bottom-10" },
+  { art: "briefcase", at: "right-1 bottom-12" },
+];
+const SAY = ["경력을 살펴보고 있어요", "성향에 맞는 직업을 고르는 중이에요", "자격과 공고를 확인하고 있어요", "거의 다 됐어요"];
 const ANALYZE = ["답하신 경력을 정리하고 있어요", "AI가 성향에 맞는 직업을 고르고 있어요", "필요한 자격과 공고를 확인하고 있어요", "결과를 준비하고 있어요"];
 
 function Quiz({ start, onClose, onDone }: { start: Answers; onClose: () => void; onDone: (a: Answers) => void }) {
@@ -367,20 +375,46 @@ function Quiz({ start, onClose, onDone }: { start: Answers; onClose: () => void;
 
   useEffect(() => {
     if (analyzing < 0) return;
-    if (analyzing >= ANALYZE.length) return onDone(answers);
-    const t = setTimeout(() => setAnalyzing((x) => x + 1), 700);
+    if (analyzing > ANALYZE.length) return onDone(answers);
+    const t = setTimeout(() => setAnalyzing((x) => x + 1), analyzing === ANALYZE.length ? 1100 : 900);
     return () => clearTimeout(t);
   }, [analyzing, answers, onDone]);
 
-  if (analyzing >= 0)
+  if (analyzing >= 0) {
+    // 12/9: 글자만 있으면 지루해서 오리가 찾아 주는 모습으로. 단계마다 둘레에 그림이 하나씩 떠오르고, 다 찾으면 가방 든 오리로 바뀐다
+    const done = analyzing >= ANALYZE.length;
+    const pct = Math.round((Math.min(analyzing, ANALYZE.length) / ANALYZE.length) * 100);
     return (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white px-8">
-        <h2 className="text-title-2 font-bold text-slate-900">맞는 직업을 찾고 있어요</h2>
-        <ul className="mt-8 w-full max-w-xs space-y-4">
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white px-8" role="status" aria-live="polite">
+        <div className="relative size-64">
+          <span aria-hidden className="absolute inset-6 rounded-full bg-blue-50" />
+          {ORBIT.map((p, k) =>
+            k < analyzing ? (
+              <span key={p.art} aria-hidden className={cn("zz-grow absolute flex size-14 items-center justify-center rounded-2xl bg-white shadow-[0_4px_14px_rgba(15,23,42,0.1)]", p.at)}>
+                <Art name={p.art} className="zz-bob size-10" />
+              </span>
+            ) : null,
+          )}
+          <FinalDuck key={done ? "done" : "look"} stage={done ? 4 : 3} priority className={cn("absolute inset-x-12 bottom-6 top-10", done && "zz-grow")} />
+        </div>
+        <p key={analyzing} className="zz-swap relative mt-1 rounded-2xl bg-slate-900 px-4 py-2.5 text-body-1 font-semibold break-keep text-white">
+          <span aria-hidden className="absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 bg-slate-900" />
+          {done ? "다 찾았어요!" : SAY[analyzing]}
+        </p>
+        <div className="mt-8 w-full max-w-xs">
+          <div className="flex items-baseline justify-between">
+            <span className="text-body-2 font-semibold text-slate-900">맞는 직업을 찾고 있어요</span>
+            <span className="text-body-2 font-semibold text-baro-blue">{pct}%</span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+            <span className="zz-bar block h-full rounded-full bg-baro-blue" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+        <ul className="mt-6 w-full max-w-xs space-y-3">
           {ANALYZE.map((t, k) => (
-            <li key={t} className={cn("flex items-center gap-3 text-body-1 break-keep transition-colors", k <= analyzing ? "font-semibold text-slate-900" : "text-slate-400")}>
-              <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full", k < analyzing ? "bg-baro-blue text-white" : "border border-slate-300")}>
-                {k < analyzing && <Check className="size-4" aria-hidden />}
+            <li key={t} className={cn("flex items-center gap-3 text-body-2 break-keep transition-colors", k <= analyzing ? "font-semibold text-slate-900" : "text-slate-400")}>
+              <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-full", k < analyzing ? "bg-baro-blue text-white" : "border border-slate-300")}>
+                {k < analyzing && <Check className="size-3.5" strokeWidth={3} aria-hidden />}
               </span>
               {t}
             </li>
@@ -388,6 +422,7 @@ function Quiz({ start, onClose, onDone }: { start: Answers; onClose: () => void;
         </ul>
       </div>
     );
+  }
 
   const optionClass = (on: boolean) => cn("flex min-h-15 w-full items-center gap-3 rounded-xl border px-4 text-left text-body-1", on ? "border-baro-blue bg-blue-50 font-semibold text-baro-blue" : "border-slate-300 font-medium text-slate-800");
   return (
@@ -567,10 +602,10 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
                     <span className={cn("block text-title-2 leading-none font-extrabold", t.num)}>{s}</span>
                     <span className="mt-1 block text-caption-1 font-medium text-slate-600">적합도</span>
                   </span>
-                  <ChevronDown className={cn("size-5 shrink-0 text-slate-400 transition-transform", shown && "rotate-180")} aria-hidden />
+                  <ChevronDown className={cn("size-5 shrink-0 text-slate-400 transition-transform duration-300", shown && "rotate-180")} aria-hidden />
                 </button>
-                {shown && (
-                  <div className="px-5 pb-5">
+                <div className={cn("grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none", shown ? "grid-rows-[1fr]" : "grid-rows-[0fr]")} inert={!shown}>
+                  <div className="min-h-0 overflow-hidden"><div className="px-5 pb-5">
                     {why.length > 0 && (
                       <div className="rounded-xl bg-blue-50/70 px-4 py-3">
                         <p className="flex items-center gap-1.5 text-body-2 font-semibold text-slate-900">
@@ -636,8 +671,8 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
                         {o.name} 이력서 쓰기
                       </Link>
                     )}
-                  </div>
-                )}
+                  </div></div>
+                </div>
               </li>
             );
           })}
