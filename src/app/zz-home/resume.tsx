@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Download, Ellipsis, Eye, FileCheck2, FileText, HandHeart, Sparkles, PenLine, Plus, Star, ThumbsUp, Trash2, UserRound, X } from "lucide-react";
+import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Download, Ellipsis, Eye, FileCheck2, FileText, HandHeart, Sparkles, PenLine, Plus, Star, ThumbsUp, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CoverLetterSection, ExperienceBank, NewRow } from "./cover-letter";
 import { BackButton } from "./detail";
 import { Art } from "./duck";
 import { SheetFrame } from "./motion";
 import { TabBar } from "./parts";
+import { read, subscribe, write } from "./toast";
 
 /*
   확정안 이력서 탭(12/7). 웹사이트 이력서(/resume · features/resume)를 앱 모양으로 옮겼다. 회원만(로그인 전엔 탭이 로그인 시트).
@@ -477,6 +478,7 @@ const PREVIEW: Record<string, Pick<typeof ME, "job" | "intro" | "career" | "lice
 };
 
 function PreviewSheet({ resumeId, title, onClose }: { resumeId: string; title: string; onClose: () => void }) {
+  const photo = usePhoto();
   const age = new Date().getFullYear() - Number(ME.birth) - 1;
   const r = PREVIEW[resumeId] ?? PREVIEW.r1;
   const [note, setNote] = useState(false);
@@ -505,13 +507,14 @@ function PreviewSheet({ resumeId, title, onClose }: { resumeId: string; title: s
           </div>
           <div className="mx-auto w-full max-w-xl flex-1 overflow-y-auto bg-baro-field px-4 pt-4 pb-6">
             {/* 종이 한 장처럼(12/9): 흰 카드 · 그림자 · 사진 칸 · 굵은 구역 제목 */}
-            <article className="rounded-lg bg-white px-6 py-8 shadow-[0_2px_12px_rgba(15,23,42,0.08)]">
+            <article className="rounded-lg bg-white px-6 py-8 shadow-[0_2px_12px_rgba(15,23,42,0.08)] [html[data-zz-big]_&]:px-5">
               <p className="text-center text-title-3 font-bold tracking-[0.3em] text-slate-900">이력서</p>
               <div className="mt-7 flex gap-4">
-                <span className="flex h-24 w-[4.5rem] shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 text-slate-400">
-                  <UserRound className="size-8" aria-hidden />
-                  <span className="text-caption-1">사진</span>
-                </span>
+                {/* 사진은 올렸을 때만(12/9). 없으면 빈 사진 칸 없이 이름부터 */}
+                {photo && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={photo} alt="증명사진" className="h-24 w-[4.5rem] shrink-0 rounded-md object-cover [html[data-zz-big]_&]:h-20 [html[data-zz-big]_&]:w-15" />
+                )}
                 <div className="min-w-0 flex-1">
                   <p className="text-title-3 font-bold text-slate-900">{ME.name}</p>
                   <p className="mt-0.5 text-body-3 text-slate-700">
@@ -520,13 +523,14 @@ function PreviewSheet({ resumeId, title, onClose }: { resumeId: string; title: s
                       희망 <b className="font-semibold text-slate-900">{r.job}</b>
                     </span>
                   </p>
-                  <dl className="mt-2 grid grid-cols-[3.5rem_1fr] gap-y-1 text-body-3">
-                    <dt className="text-slate-500">휴대폰</dt>
-                    <dd className="text-slate-900">{ME.phone}</dd>
-                    <dt className="text-slate-500">이메일</dt>
-                    <dd className="truncate text-slate-900">{ME.email}</dd>
-                    <dt className="text-slate-500">희망지역</dt>
-                    <dd className="text-slate-900">{ME.area}</dd>
+                  {/* 큰 글자(12/9)는 이름표를 위, 값을 아래로 한 칸씩: 번호가 둘로 쪼개지거나 메일이 잘리지 않게 */}
+                  <dl className="mt-2 grid grid-cols-[3.5rem_1fr] gap-y-1 text-body-3 [html[data-zz-big]_&]:grid-cols-1 [html[data-zz-big]_&]:gap-y-0">
+                    <dt className="text-slate-500 [html[data-zz-big]_&]:mt-1.5">휴대폰</dt>
+                    <dd className="whitespace-nowrap text-slate-900">{ME.phone}</dd>
+                    <dt className="text-slate-500 [html[data-zz-big]_&]:mt-1.5">이메일</dt>
+                    <dd className="truncate text-slate-900 [html[data-zz-big]_&]:break-all [html[data-zz-big]_&]:whitespace-normal">{ME.email}</dd>
+                    <dt className="text-slate-500 [html[data-zz-big]_&]:mt-1.5">희망지역</dt>
+                    <dd className="break-keep text-slate-900">{ME.area}</dd>
                   </dl>
                 </div>
               </div>
@@ -535,8 +539,9 @@ function PreviewSheet({ resumeId, title, onClose }: { resumeId: string; title: s
                 "경력",
                 r.career.map((c) => (
                   <div key={c.company}>
-                    <p className="flex items-baseline justify-between gap-2">
-                      <span className="text-body-1 font-semibold text-slate-900">{c.company}</span>
+                    {/* 자리가 모자라면(큰 글자) 기간이 회사 이름 아래 줄로 */}
+                    <p className="flex flex-wrap items-baseline justify-between gap-x-2">
+                      <span className="text-body-1 font-semibold break-keep whitespace-nowrap text-slate-900">{c.company}</span>
                       <span className="shrink-0 text-body-3 text-slate-600">{c.period}</span>
                     </p>
                     <p className="text-body-2 text-slate-700">{c.role}</p>
@@ -547,8 +552,8 @@ function PreviewSheet({ resumeId, title, onClose }: { resumeId: string; title: s
               {block(
                 "보유 자격",
                 r.license.map((l) => (
-                  <p key={l.name} className="flex justify-between gap-2 text-body-2">
-                    <span className="font-medium text-slate-900">{l.name}</span>
+                  <p key={l.name} className="flex flex-wrap justify-between gap-x-2 text-body-2">
+                    <span className="font-medium break-keep text-slate-900">{l.name}</span>
                     <span className="text-slate-600">{l.org}</span>
                   </p>
                 )),
@@ -719,6 +724,7 @@ export function ResumeEdit({ id = "r1" }: { id?: string }) {
         {card(
           "basic",
           <>
+            <PhotoField onChange={dirty} />
             <label className={label}>
               이름
               <input defaultValue={ME.name} className={field} />
@@ -870,6 +876,65 @@ export function ResumeEdit({ id = "r1" }: { id?: string }) {
         </div>
       </div>
       {preview && <PreviewSheet resumeId={isNew ? "r1" : id} title={title} onClose={() => setPreview(false)} />}
+    </div>
+  );
+}
+
+/**
+ * 증명사진(12/9). 사이트 이력서 편집(resume-editor.tsx)과 같게: 사진 칸을 누르면 올리기 · 바꾸기, 아래 "사진 빼기".
+ * 시안이라 서버에 올리지 않고 이 창(sessionStorage)에만 작게 줄여 둔다. 미리보기 종이에도 같은 사진이 나온다.
+ */
+const PHOTO_KEY = "zz-resume-photo";
+function usePhoto() {
+  return useSyncExternalStore(subscribe, () => read(PHOTO_KEY) ?? "", () => "");
+}
+function PhotoField({ onChange }: { onChange: () => void }) {
+  const photo = usePhoto();
+  const input = useRef<HTMLInputElement>(null);
+  const pick = (file?: File) => {
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      // 3:4 증명사진 비율로 가운데를 잘라 240x320 으로 줄인다
+      const c = document.createElement("canvas");
+      c.width = 240;
+      c.height = 320;
+      const r = Math.max(240 / img.width, 320 / img.height);
+      const w = img.width * r;
+      const h = img.height * r;
+      c.getContext("2d")?.drawImage(img, (240 - w) / 2, (320 - h) / 2, w, h);
+      write(PHOTO_KEY, c.toDataURL("image/jpeg", 0.85));
+      URL.revokeObjectURL(img.src);
+      onChange();
+    };
+    img.src = URL.createObjectURL(file);
+  };
+  return (
+    <div className="flex items-end gap-4">
+      <input ref={input} type="file" accept="image/jpeg,image/png" className="hidden" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+      <button type="button" onClick={() => input.current?.click()} aria-label={photo ? "사진 바꾸기" : "사진 올리기"} className="relative h-32 w-24 shrink-0 overflow-hidden rounded-xl ring-1 ring-slate-200">
+        {photo ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo} alt="증명사진" className="size-full object-cover" />
+            <span className="absolute inset-x-0 bottom-0 bg-slate-900/60 py-1 text-center text-caption-1 text-white">사진 바꾸기</span>
+          </>
+        ) : (
+          <span className="flex size-full flex-col items-center justify-center gap-1.5 bg-slate-50 text-body-3 font-medium text-slate-600">
+            <Plus className="size-6" aria-hidden />
+            사진 올리기
+          </span>
+        )}
+      </button>
+      <div className="min-w-0 pb-1 text-body-3 break-keep text-slate-600">
+        <p className="text-body-2 font-medium text-slate-700">증명사진 (선택)</p>
+        <p className="mt-0.5">JPG · PNG 5MB 이하</p>
+        {photo && (
+          <button type="button" onClick={() => { write(PHOTO_KEY, ""); onChange(); }} className="mt-2 h-9 text-body-2 font-medium text-slate-700 underline underline-offset-2">
+            사진 빼기
+          </button>
+        )}
+      </div>
     </div>
   );
 }
