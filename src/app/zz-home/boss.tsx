@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, Briefcase, Check, ChevronRight, ClipboardList, Ellipsis, FileText, Headphones, Copy, Home, Phone, Plus, ShieldCheck, Smartphone, UserRound, Users, X } from "lucide-react";
+import { Bell, Briefcase, Check, ChevronRight, ClipboardList, Clock, Ellipsis, FileText, Headphones, Copy, Home, MapPin, Phone, Plus, ShieldCheck, Smartphone, UserRound, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CATEGORIES } from "./categories";
 import { BackButton } from "./detail";
 import { CategoryIcon, scrollToTop } from "./parts";
-import { Art } from "./duck";
+import { Art, FinalDuck } from "./duck";
 import { SheetFrame } from "./motion";
 import { Switch, useAccount } from "./my";
 import { read, subscribe, write } from "./toast";
@@ -20,7 +20,10 @@ import { read, subscribe, write } from "./toast";
   사이트 사장님 보드(/employer, 12/8 배포)와 같은 흐름: 사업자 확인(사업자등록번호 · 상호 · 대표자) → 공고 올리기(같은 항목) → 지원자 상태(열람 · 연락함 · 합격 · 불합격).
   시안이라 국세청 조회 없이 번호 10자리면 확인한 것으로 하고, 공고 · 지원자는 sessionStorage 에만 둔다. 지원자는 공고를 올리면 예시 둘이 붙는다(가짜 이름).
 */
-type Biz = { name: string; no: string; owner: string };
+type Biz = { name: string; no: string; owner: string; at?: number };
+/** 12/9: 더보기 업체 정보(공고 쓸 때 미리 채움) · 알림 설정 */
+type Shop = { addr: string; tel: string; contact: string };
+type Alarm = { apply: boolean; due: boolean };
 export type BossJob = { id: string; title: string; cat: string; place: string; type: string; payType: string; pay: number; days: string; hours: string; desc: string; deadline: string; contact: string; midlife: boolean; careerAny: boolean; open: boolean };
 type Status = "new" | "viewed" | "contacted" | "hired" | "rejected";
 type Applicant = { id: string; jobId: string; name: string; age: number; town: string; career: string; status: Status };
@@ -28,6 +31,8 @@ type Applicant = { id: string; jobId: string; name: string; age: number; town: s
 const BIZ_KEY = "zz-boss-biz";
 const JOBS_KEY = "zz-boss-jobs";
 const APPL_KEY = "zz-boss-applicants";
+const SHOP_KEY = "zz-boss-shop";
+const ALARM_KEY = "zz-boss-alarm";
 export const MODE_KEY = "zz-mode";
 const BASE = "/zz-home/final/boss";
 
@@ -43,6 +48,8 @@ function useJson<T>(key: string, empty: string): T {
 const useBiz = () => useJson<Biz | null>(BIZ_KEY, "null");
 const useJobs = () => useJson<BossJob[]>(JOBS_KEY, "[]");
 const useApplicants = () => useJson<Applicant[]>(APPL_KEY, "[]");
+const useShop = () => useJson<Shop>(SHOP_KEY, JSON.stringify({ addr: "수원시 영통구 매탄동 123", tel: "031-000-0000", contact: "" }));
+const useAlarm = () => useJson<Alarm>(ALARM_KEY, JSON.stringify({ apply: true, due: true }));
 const saveJobs = (jobs: BossJob[]) => write(JOBS_KEY, JSON.stringify(jobs));
 const saveApplicants = (list: Applicant[]) => write(APPL_KEY, JSON.stringify(list));
 
@@ -198,6 +205,8 @@ function Empty({ title, desc, action }: { title: string; desc: string; action?: 
 export function BossApp({ tab, cat, job, edit }: { tab: string; cat?: string; job?: string; edit?: string }) {
   if (tab === "new") return <NewJob cat={cat} edit={edit} />;
   if (tab === "biz") return <BizCheck />;
+  if (tab === "done") return <Posted job={job} edited={edit === "1"} />;
+  if (tab === "alerts") return <BossAlerts />;
   const current = TABS.some((t) => t.id === tab) ? tab : "home";
   return (
     <div className="mx-auto min-h-dvh max-w-xl bg-baro-field zz-tight">
@@ -218,6 +227,7 @@ function BossHome() {
   const applicants = useApplicants();
   const open = jobs.filter((j) => j.open);
   const fresh = applicants.filter((a) => a.status === "new").length;
+  const newest = applicants.filter((a) => a.status === "new").slice(0, 3);
   // 사업자 확인 전이면 공고 올리기 화면이 확인부터 띄우고, 확인 뒤 바로 공고 칸으로 이어진다
   const post = (c?: string) => `${BASE}?tab=new${c ? `&cat=${c}` : ""}`;
   return (
@@ -225,8 +235,9 @@ function BossHome() {
       <Head
         title="홈"
         right={
-          <Link href="/zz-home/final/notifications" aria-label="알림" className="flex size-12 items-center justify-center text-slate-800">
+          <Link href={`${BASE}?tab=alerts`} aria-label={fresh ? `알림, 새 지원 ${fresh}건` : "알림"} className="relative flex size-12 items-center justify-center text-slate-800">
             <Bell className="size-6" aria-hidden />
+            {fresh > 0 && <span aria-hidden className="absolute top-2.5 right-2.5 size-2.5 rounded-full bg-rose-500 ring-2 ring-baro-field" />}
           </Link>
         }
       />
@@ -275,33 +286,46 @@ function BossHome() {
           </Link>
         </section>
 
+        {/* 12/9: 숫자 셋(더보기와 겹쳤다) 대신 새로 지원한 사람을 바로. 사장님이 제일 먼저 할 일이라서 */}
         <section className="rounded-card bg-white p-6">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-title-3 font-bold text-slate-900">내 공고</h2>
-            {jobs.length > 0 && (
-              <Link href={`${BASE}?tab=jobs`} className="flex items-center text-body-2 font-medium text-slate-600">
+            <h2 className="text-title-3 font-bold text-slate-900">
+              새 지원자 {fresh > 0 && <span className="text-baro-blue">{fresh}</span>}
+            </h2>
+            {applicants.length > 0 && (
+              <Link href={`${BASE}?tab=applicants`} className="flex items-center text-body-2 font-medium text-slate-600">
                 전체 보기
                 <ChevronRight className="size-5 text-slate-400" aria-hidden />
               </Link>
             )}
           </div>
-          {jobs.length ? (
-            <ul className="mt-5 grid grid-cols-3 divide-x divide-slate-200 rounded-xl bg-baro-field py-4 text-center">
-              {[
-                { label: "게시 중", value: open.length, href: `${BASE}?tab=jobs` },
-                { label: "지원자", value: applicants.length, href: `${BASE}?tab=applicants` },
-                { label: "새 지원", value: fresh, href: `${BASE}?tab=applicants` },
-              ].map((s) => (
-                <li key={s.label}>
-                  <Link href={s.href} className="block">
-                    <span className={cn("block text-title-2 font-bold", s.label === "새 지원" && s.value ? "text-baro-blue" : "text-slate-900")}>{s.value}</span>
-                    <span className="text-body-3 text-slate-600">{s.label}</span>
+          {newest.length ? (
+            <ul className="mt-3 divide-y divide-slate-100">
+              {newest.map((a) => (
+                <li key={a.id}>
+                  <Link href={`${BASE}?tab=applicants&job=${a.jobId}`} className="flex items-center gap-3 py-3.5">
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-field text-body-1 font-bold text-slate-700">{a.name.slice(0, 1)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-body-1 font-semibold text-slate-900">
+                        {a.name} <span className="font-medium text-slate-600">· {a.age}세 · {a.town}</span>
+                      </span>
+                      <span className="mt-0.5 block truncate text-body-2 text-slate-600">{jobs.find((j) => j.id === a.jobId)?.title}</span>
+                    </span>
+                    <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
                   </Link>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="mt-2 text-body-2 break-keep text-slate-600">공고를 올리면 지원자 현황을 여기서 볼 수 있어요.</p>
+            <p className="mt-2 text-body-2 break-keep text-slate-600">{jobs.length ? "새로 지원한 사람은 모두 확인했어요." : "공고를 올리면 지원한 사람을 여기서 바로 볼 수 있어요."}</p>
+          )}
+          {jobs.length > 0 && (
+            <Link href={`${BASE}?tab=jobs`} className="mt-4 flex h-13 items-center justify-between rounded-xl bg-baro-field px-4 text-body-1 font-semibold text-slate-900">
+              <span>
+                게시 중인 공고 <span className="text-baro-blue">{open.length}</span>개
+              </span>
+              <ChevronRight className="size-5 text-slate-400" aria-hidden />
+            </Link>
           )}
         </section>
       </div>
@@ -692,6 +716,9 @@ function MoreTab() {
   const jobs = useJobs();
   const applicants = useApplicants();
   const account = useAccount();
+  const shop = useShop();
+  const alarm = useAlarm();
+  const [editing, setEditing] = useState(false);
   return (
     <>
       <Head title="더보기" />
@@ -730,11 +757,53 @@ function MoreTab() {
         </section>
 
         <section className="rounded-card bg-white">
+          <h2 className="px-5 pt-5 pb-1 text-title-3 font-semibold text-slate-900">업체 정보</h2>
+          <p className="px-5 text-body-2 break-keep text-slate-600">공고를 쓸 때 미리 채워 드려요.</p>
+          <ul className="py-2">
+            {[
+              { icon: MapPin, title: "주소", value: shop.addr },
+              { icon: Phone, title: "대표 번호", value: shop.tel },
+              { icon: UserRound, title: "공고 담당자", value: shop.contact },
+            ].map(({ icon: Icon, title, value }) => (
+              <li key={title}>
+                <button type="button" onClick={() => setEditing(true)} className="flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left">
+                  <Icon className="size-6 shrink-0 text-slate-700" aria-hidden />
+                  <span className="shrink-0 text-body-1 font-medium text-slate-900">{title}</span>
+                  <span className={cn("min-w-0 flex-1 truncate text-right text-body-2", value ? "text-slate-600" : "font-semibold text-baro-blue-600")}>{value || "입력하기"}</span>
+                  <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="rounded-card bg-white">
+          <h2 className="px-5 pt-5 pb-1 text-title-3 font-semibold text-slate-900">알림 설정</h2>
+          <ul className="pb-2">
+            {[
+              { k: "apply" as const, title: "새 지원자 알림", desc: "누가 지원하면 바로 알려 드려요" },
+              { k: "due" as const, title: "마감 알림", desc: "공고 마감 3일 전에 알려 드려요" },
+            ].map((r) => (
+              <li key={r.k}>
+                <button type="button" role="switch" aria-checked={alarm[r.k]} onClick={() => write(ALARM_KEY, JSON.stringify({ ...alarm, [r.k]: !alarm[r.k] }))} className="flex w-full items-center gap-4 px-5 py-3.5 text-left">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-body-1 font-medium text-slate-900">{r.title}</span>
+                    <span className="mt-0.5 block text-body-2 break-keep text-slate-600">{r.desc}</span>
+                  </span>
+                  <Switch on={alarm[r.k]} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="rounded-card bg-white">
           <ul className="py-2">
             <MoreRow href="/zz-home/final/my/help" icon={Headphones} title="고객센터" />
           </ul>
         </section>
       </div>
+      {editing && <ShopSheet onClose={() => setEditing(false)} />}
     </>
   );
 }
@@ -752,6 +821,161 @@ function MoreRow({ href, icon: Icon, title, value, strong = false }: { href: str
   );
 }
 
+/* ── 공고 올린 뒤(12/9): 잘 올라갔는지 알리고, 구직자에게 보이는 모습을 미리 보여 준다 ── */
+function Posted({ job: id, edited }: { job?: string; edited: boolean }) {
+  const jobs = useJobs();
+  const job = jobs.find((j) => j.id === id);
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-white zz-tight">
+      <div className="flex-1 px-5 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-6">
+        <div className="flex flex-col items-center text-center">
+          <FinalDuck stage={4} priority className="zz-grow size-36" />
+          <h1 className="mt-4 text-title-1 font-bold tracking-[-0.02em] break-keep text-slate-900">{edited ? "고친 내용을 저장했어요" : "공고를 올렸어요!"}</h1>
+          <p className="mt-2 text-body-1 break-keep text-slate-600">{edited ? "구직자에게도 바로 바뀐 내용으로 보여요." : "지원자가 생기면 알림으로 바로 알려 드려요."}</p>
+        </div>
+        {job && (
+          <section className="mt-8">
+            <p className="px-1 text-body-2 font-semibold text-slate-700">구직자에게 이렇게 보여요</p>
+            <div className="mt-2 rounded-card border border-slate-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,23,42,0.06)]">
+              <div className="flex items-start gap-3">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
+                  <CategoryIcon id={job.cat} className="size-8" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-body-3 font-medium text-slate-600">{catLabel(job.cat)}</span>
+                  <span className="mt-0.5 block text-body-1 font-semibold break-keep text-slate-900">{job.title}</span>
+                </span>
+              </div>
+              <p className="mt-3 text-title-3 font-bold text-slate-900">
+                {job.payType} {n(job.pay)}원
+              </p>
+              <ul className="mt-3 flex flex-wrap gap-1.5">
+                {[job.place.split(" ").slice(0, 2).join(" "), job.type, job.days, job.midlife ? "중장년 우대" : "", job.careerAny ? "경력 무관" : ""].filter(Boolean).map((t) => (
+                  <li key={t} className="rounded-full bg-baro-field px-3 py-1 text-body-3 font-medium text-slate-700">
+                    {t}
+                  </li>
+                ))}
+              </ul>
+              {job.deadline && <p className="mt-3 text-body-2 text-slate-600">{deadlineLabel(job.deadline)}까지 지원받아요</p>}
+            </div>
+          </section>
+        )}
+      </div>
+      <div className="sticky bottom-0 space-y-2 bg-white px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <Link href={`${BASE}?tab=jobs`} className="flex h-14 items-center justify-center rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+          공고 관리로 가기
+        </Link>
+        {!edited && (
+          <Link href={`${BASE}?tab=new`} className="flex h-13 items-center justify-center rounded-xl text-body-1 font-semibold text-slate-700">
+            공고 하나 더 올리기
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ── 사장님 알림(12/9): 구직자 알림 대신 새 지원 · 마감 앞둔 공고. 지원자 · 공고에서 바로 만든다 ── */
+function BossAlerts() {
+  const jobs = useJobs();
+  const applicants = useApplicants();
+  const alarm = useAlarm();
+  const [today] = useState(() => Date.now());
+  const items = [
+    ...(alarm.apply
+      ? applicants
+          .filter((a) => a.status === "new")
+          .map((a) => {
+            const job = jobs.find((j) => j.id === a.jobId);
+            return { id: a.id, kind: "apply" as const, title: `${a.name}님(${a.age}세)이 지원했어요`, sub: job?.title ?? "", when: profile(a).applied, href: `${BASE}?tab=applicants&job=${a.jobId}` };
+          })
+      : []),
+    ...(alarm.due
+      ? jobs
+          .filter((j) => j.open && j.deadline)
+          .map((j) => ({ j, left: Math.ceil((new Date(`${j.deadline}T23:59:59`).getTime() - today) / 86400000) }))
+          .filter(({ left }) => left >= 0 && left <= 3)
+          .map(({ j, left }) => ({ id: `due-${j.id}`, kind: "due" as const, title: left ? `공고 마감이 ${left}일 남았어요` : "오늘 공고가 마감돼요", sub: j.title, when: "마감 전 알림", href: `${BASE}?tab=jobs` }))
+      : []),
+  ];
+  return (
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field zz-tight">
+      <header className="sticky top-0 z-30 bg-baro-field pt-[env(safe-area-inset-top)]">
+        <BackButton fallback={BASE} />
+      </header>
+      <h1 className="px-5 pt-2 pb-4 text-title-1 font-bold tracking-[-0.02em] text-slate-900">알림</h1>
+      {items.length ? (
+        <ul className="space-y-2 px-5 pt-2 pb-8">
+          {items.map((it) => (
+            <li key={it.id}>
+              <Link href={it.href} className="flex items-start gap-3.5 rounded-card bg-white p-5">
+                <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-full", it.kind === "apply" ? "bg-blue-50 text-baro-blue" : "bg-amber-50 text-amber-600")}>
+                  {it.kind === "apply" ? <UserRound className="size-5" aria-hidden /> : <Clock className="size-5" aria-hidden />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-body-1 font-semibold break-keep text-slate-900">{it.title}</span>
+                  <span className="mt-0.5 block truncate text-body-2 text-slate-600">{it.sub}</span>
+                  <span className="mt-1 block text-body-3 text-slate-500">{it.when}</span>
+                </span>
+                <ChevronRight className="mt-3 size-5 shrink-0 text-slate-400" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty
+          title="새 알림이 없어요"
+          desc={alarm.apply || alarm.due ? "지원자가 생기거나 공고 마감이 다가오면 알려 드려요." : "알림을 모두 꺼 두셨어요. 더보기에서 다시 켤 수 있어요."}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ── 업체 정보(12/9): 공고 쓸 때 근무지 · 담당자를 미리 채워 준다 ── */
+function ShopSheet({ onClose }: { onClose: () => void }) {
+  const shop = useShop();
+  const [v, setV] = useState(shop);
+  return (
+    <SheetFrame label="업체 정보" onClose={onClose} className="max-h-[90dvh] overflow-y-auto px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      {(close) => (
+        <>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-title-3 font-semibold text-slate-900">업체 정보</h2>
+              <p className="mt-1 text-body-2 break-keep text-slate-600">공고를 쓸 때 근무지와 담당자를 미리 채워 드려요.</p>
+            </div>
+            <button type="button" aria-label="닫기" onClick={close} className="-mt-2 -mr-2 flex size-11 shrink-0 items-center justify-center text-slate-700">
+              <X className="size-6" aria-hidden />
+            </button>
+          </div>
+          <div className="mt-5 space-y-5">
+            <Field label="주소">
+              <input value={v.addr} onChange={(e) => setV({ ...v, addr: e.target.value })} placeholder="예: 수원시 영통구 매탄동 123" className={INPUT} />
+            </Field>
+            <Field label="대표 번호">
+              <input inputMode="tel" value={v.tel} onChange={(e) => setV({ ...v, tel: e.target.value })} placeholder="예: 031-000-0000" className={INPUT} />
+            </Field>
+            <Field label="공고 담당자" optional>
+              <input value={v.contact} onChange={(e) => setV({ ...v, contact: e.target.value })} placeholder="예: 이시안 실장 010-0000-0000" className={INPUT} />
+            </Field>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              write(SHOP_KEY, JSON.stringify({ addr: v.addr.trim(), tel: v.tel.trim(), contact: v.contact.trim() }));
+              close();
+            }}
+            className="mt-7 h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white"
+          >
+            저장하기
+          </button>
+        </>
+      )}
+    </SheetFrame>
+  );
+}
+
 /* ── 사업자 확인: 사이트와 같은 세 칸. 시안은 번호 10자리면 확인 ── */
 function BizCheck({ next }: { next?: string }) {
   const router = useRouter();
@@ -759,6 +983,7 @@ function BizCheck({ next }: { next?: string }) {
   const [no, setNo] = useState("");
   const [name, setName] = useState("");
   const [owner, setOwner] = useState("");
+  const [again, setAgain] = useState(false);
   const ok = no.replace(/\D/g, "").length === 10 && name.trim() && owner.trim();
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-white zz-tight">
@@ -769,10 +994,48 @@ function BizCheck({ next }: { next?: string }) {
         <h1 className="pt-2 text-title-1 font-bold tracking-[-0.02em] break-keep text-slate-900">사업자 확인</h1>
         <p className="mt-2 text-body-1 break-keep text-slate-600">사업자를 확인하면 바로 구인 공고를 올릴 수 있어요.</p>
         {biz ? (
-          <p className="mt-6 flex items-center gap-2 rounded-xl bg-baro-field px-4 py-3.5 text-body-1 font-semibold text-slate-900">
-            <Check className="size-5 text-baro-blue" aria-hidden />
-            {biz.name} · {biz.no} 확인 완료
-          </p>
+          // 12/9: 확인한 내용을 한눈에. 정보가 바뀌면 다시 확인할 수 있게
+          <>
+            <section className="mt-6 rounded-card border border-slate-200 p-5">
+              <p className="flex items-center gap-2 text-body-1 font-semibold text-emerald-700">
+                <span className="flex size-6 items-center justify-center rounded-full bg-emerald-600 text-white">
+                  <Check className="size-4" strokeWidth={3} aria-hidden />
+                </span>
+                확인 완료 · 정상 영업 중
+              </p>
+              <dl className="mt-4 space-y-3 text-body-1">
+                {[
+                  ["상호", biz.name],
+                  ["사업자등록번호", biz.no],
+                  ["대표자", biz.owner],
+                  ["확인한 날", biz.at ? new Date(biz.at).toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" }) : "오늘"],
+                ].map(([k, v]) => (
+                  <div key={k} className="flex gap-3">
+                    <dt className="w-28 shrink-0 text-slate-600">{k}</dt>
+                    <dd className="min-w-0 flex-1 font-semibold break-keep text-slate-900">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+            {again ? (
+              <div className="mt-4 rounded-xl bg-baro-field p-4">
+                <p className="text-body-1 font-semibold text-slate-900">사업자 정보를 다시 확인할까요?</p>
+                <p className="mt-1 text-body-2 break-keep text-slate-600">올린 공고는 그대로 남아요. 다시 확인하기 전까지 새 공고는 올릴 수 없어요.</p>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setAgain(false)} className="h-12 rounded-xl bg-white text-body-1 font-semibold text-slate-800">
+                    그만두기
+                  </button>
+                  <button type="button" onClick={() => write(BIZ_KEY, "null")} className="h-12 rounded-xl bg-slate-800 text-body-1 font-semibold text-white">
+                    다시 확인하기
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setAgain(true)} className="mt-3 flex h-12 w-full items-center justify-center text-body-2 font-medium text-slate-600 underline underline-offset-4">
+                정보가 바뀌었나요? 다시 확인하기
+              </button>
+            )}
+          </>
         ) : (
           <div className="mt-6 space-y-5">
             <Field label="사업자등록번호">
@@ -798,7 +1061,7 @@ function BizCheck({ next }: { next?: string }) {
             type="button"
             disabled={!ok}
             onClick={() => {
-              write(BIZ_KEY, JSON.stringify({ name: name.trim(), no, owner: owner.trim() }));
+              write(BIZ_KEY, JSON.stringify({ name: name.trim(), no, owner: owner.trim(), at: Date.now() }));
               router.replace(next ?? BASE);
             }}
             className="h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
@@ -869,7 +1132,9 @@ function NewJob({ cat: start, edit }: { cat?: string; edit?: string }) {
   const [f, setF] = useState(() => {
     const old = edit ? (JSON.parse(read(JOBS_KEY) ?? "[]") as BossJob[]).find((j) => j.id === edit) : undefined;
     if (old) return { ...old, pay: String(old.pay) };
-    return { title: "", cat: start ?? "", place: "", type: "시간제", payType: "시급", pay: "", days: "", hours: "", desc: "", deadline: "", contact: "", midlife: true, careerAny: false };
+    // 12/9: 더보기 업체 정보의 주소 · 담당자를 미리 채운다
+    const shop = JSON.parse(read(SHOP_KEY) ?? "null") as Shop | null;
+    return { title: "", cat: start ?? "", place: shop?.addr ?? "수원시 영통구 매탄동 123", type: "시간제", payType: "시급", pay: "", days: "", hours: "", desc: "", deadline: "", contact: shop?.contact ?? "", midlife: true, careerAny: false };
   });
   const [step, setStep] = useState(0);
   const [pickDate, setPickDate] = useState(false);
@@ -883,7 +1148,7 @@ function NewJob({ cat: start, edit }: { cat?: string; edit?: string }) {
   const submit = () => {
     if (editing) {
       saveJobs(jobs.map((j) => (j.id === edit ? { ...j, ...f, title: f.title.trim(), place: f.place.trim(), pay, contact: f.contact.trim() } : j)));
-      return router.replace(`${BASE}?tab=jobs`);
+      return router.replace(`${BASE}?tab=done&job=${edit}&edit=1`);
     }
     const id = `b${Date.now().toString(36)}`;
     const job: BossJob = { id, ...f, title: f.title.trim(), place: f.place.trim(), pay, contact: f.contact.trim(), open: true };
@@ -894,7 +1159,7 @@ function NewJob({ cat: start, edit }: { cat?: string; edit?: string }) {
       { id: `${id}-2`, jobId: id, name: "박○○", age: 58, town: "팔달구", career: "경력 없음", status: "new" },
       ...applicants,
     ]);
-    router.replace(`${BASE}?tab=jobs`);
+    router.replace(`${BASE}?tab=done&job=${id}`);
   };
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-white zz-tight">
