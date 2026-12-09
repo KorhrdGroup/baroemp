@@ -12,7 +12,8 @@ import { getJobRepository } from "@/lib/repositories";
 async function main() {
   console.log("▶ 채용공고 동기화 시작\n");
 
-  const summary = await syncJobsFromProvider({ triggeredBy: "manual-script" });
+  // 로컬 전량은 크론 300초 제한이 없다 — 끝난 공고 끄기를 시간 상한 없이 끝까지(남기면 다음 크론까지 게시 중으로 남는다).
+  const summary = await syncJobsFromProvider({ triggeredBy: "manual-script", deactivateDeadlineAt: Infinity });
 
   console.log(`  provider   : ${summary.provider} (mock=${summary.isMock})`);
   console.log(`  fetched    : ${summary.fetchedCount}`);

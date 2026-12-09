@@ -10,6 +10,8 @@ import {
   type PointUseStatus,
   type UsePlaceId,
 } from "@/lib/points/use-places";
+import { staleUseRequestAlerts, type StaleUseRequestAlert } from "@/lib/points/admin-use-alerts";
+import { syncConsultationForPointDecision, type PointConsultationSyncStore } from "@/lib/consultation/point-use-sync";
 
 /*
   교육포인트 쓰기(사용 신청) 1단계 (12/9 사용자 결정, DB 0115_point_use_requests).
@@ -282,12 +284,29 @@ export async function loadPointUseRequestsByIds(
   return map;
 }
 
-/** 관리자 목록: 처리 전 신청 전부(오래된 순 — 먼저 온 것부터 처리) + 최근 처리한 것. 못 읽으면 던진다(빈 목록이면 "없음"으로 잘못 보인다). */
-export async function listAdminPointUseRequests(): Promise<{ open: AdminPointUseRequestRow[]; recent: AdminPointUseRequestRow[] }> {
+/** 관리자 목록에 싣는 처리 전 신청 수(오래된 순). 더 있으면 openTotal 로 알린다. */
+export const ADMIN_OPEN_USE_REQUEST_LIMIT = 300;
+
+/**
+ * 관리자 목록: 처리 전 신청(오래된 순 — 먼저 온 것부터 처리, 최대 300건) + 최근 처리한 것. 못 읽으면 던진다(빈 목록이면 "없음"으로 잘못 보인다).
+ * openTotal: 처리 전 전체 건수(300건을 넘어도 맞게 DB 에서 센다).
+ */
+export async function listAdminPointUseRequests(): Promise<{
+  open: AdminPointUseRequestRow[];
+  recent: AdminPointUseRequestRow[];
+  openTotal: number;
+  /** 처리 안 된 지 7일 · 30일 넘은 건수(0건 기준은 빠짐). 처리 전 목록이 오래된 순이라 잘려도 오래된 건은 다 들어 있다 */
+  stale: StaleUseRequestAlert[];
+}> {
   const db = admin();
   const cols = "id, user_id, place, amount, status, created_at, decided_at, decided_by, consultation_request_id, office_sent_at, office_error, office_cancel_sent_at";
   const [openRes, recentRes] = await Promise.all([
-    db.from("point_use_requests").select(cols).eq("status", "requested").order("created_at", { ascending: true }).limit(300),
+    db
+      .from("point_use_requests")
+      .select(cols, { count: "exact" })
+      .eq("status", "requested")
+      .order("created_at", { ascending: true })
+      .limit(ADMIN_OPEN_USE_REQUEST_LIMIT),
     db.from("point_use_requests").select(cols).neq("status", "requested").order("decided_at", { ascending: false, nullsFirst: false }).limit(30),
   ]);
   if (openRes.error || recentRes.error) {
@@ -317,7 +336,13 @@ export async function listAdminPointUseRequests(): Promise<{ open: AdminPointUse
     };
   };
   const pick = (list: DbRow[]) => list.map(toAdmin).filter((r): r is AdminPointUseRequestRow => r !== null);
-  return { open: pick((openRes.data ?? []) as DbRow[]), recent: pick((recentRes.data ?? []) as DbRow[]) };
+  const open = pick((openRes.data ?? []) as DbRow[]);
+  return {
+    open,
+    recent: pick((recentRes.data ?? []) as DbRow[]),
+    openTotal: Math.max(openRes.count ?? 0, open.length),
+    stale: staleUseRequestAlerts(open.map((r) => r.createdAt), Date.now()),
+  };
 }
 
 /** 관리자 처리: 사용 처리 · 취소(되돌림). 던지지 않고 이유를 돌려준다. */
@@ -342,5 +367,38 @@ export async function decidePointUse(input: {
   // 취소면 오피스에도 알린다(보냈거나 보내려 한 신청만). 관리자 처리라 기다린 뒤 답한다 — 새로고침한 화면이 "알리는 중"을 실패로 보이지 않게.
   // 실패는 office_error 에 남고 관리자 화면에 "취소 알리기" 단추가 뜬다
   if (input.decision === "cancelled") await cancelAtOffice(input.requestId);
+  // 연결된 상담 줄(취업 컨설팅 목록의 "[바로취업_포인트]")도 사용 처리 → 상담 완료, 취소 → 취소로 맞춘다.
+  // 포인트 처리는 이미 끝났으므로 실패해도 성공으로 두고 로그만(관리자는 취업 컨설팅에서 직접 바꿀 수 있다 — 처리된 신청이라 막히지 않는다).
+  const synced = await syncConsultationForPointDecision(pointConsultationSyncStore(client, input.adminId), input.requestId, input.decision);
+  if (!synced.ok) console.error("[point-use] 상담 줄 상태 맞추기 실패", input.requestId, synced.error);
   return { ok: true, duplicate: Boolean(res.duplicate) };
+}
+
+/** 포인트 사용 신청 ↔ 상담 줄 읽기 · 쓰기(service_role). 상담 상태를 바꿀 때 처리자 · 시각도 함께 남긴다(updateConsultationRequestStatus 와 같게). */
+function pointConsultationSyncStore(
+  client: NonNullable<ReturnType<typeof createAdminSupabaseClient>>,
+  adminId: string,
+): PointConsultationSyncStore {
+  return {
+    linkedConsultationId: async (requestId) => {
+      const { data, error } = await client.from("point_use_requests").select("consultation_request_id").eq("id", requestId).maybeSingle();
+      return { id: (data as { consultation_request_id: string | null } | null)?.consultation_request_id ?? null, error: error?.message };
+    },
+    consultationsMentioning: async (requestId) => {
+      const { data, error } = await client
+        .from("consultation_requests")
+        .select("id, topic")
+        .ilike("topic", `%신청 번호 ${requestId}%`)
+        .limit(5);
+      return { rows: ((data ?? []) as { id: string; topic: string | null }[]).map((r) => ({ id: String(r.id), topic: r.topic })), error: error?.message };
+    },
+    updateStatus: async (consultationId, status) => {
+      const { data, error } = await client
+        .from("consultation_requests")
+        .update({ status, handled_by: adminId, handled_at: new Date().toISOString() })
+        .eq("id", consultationId)
+        .select("id");
+      return { updated: data?.length ?? 0, error: error?.message };
+    },
+  };
 }

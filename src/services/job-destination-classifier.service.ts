@@ -24,9 +24,14 @@ export function classifyJob(job: Job, destinations: EmploymentDestination[]): Em
   return best?.destination ?? null;
 }
 
+/** 분류 배치가 한 번에 읽는 공고 수(쪽 크기). PostgREST 한도 1000 안. */
+const CLASSIFY_PAGE_SIZE = 500;
+
 /**
- * 특정 occupation에 속한 jobCategory의 활성 공고를 전부 순회해 destination을 재분류하고
+ * 특정 occupation에 속한 jobCategory의 게시 중 공고를 순회해 destination을 재분류하고
  * jobs.employment_destination_id를 갱신한다 (관리자 수동 재분류/Job Sync 이후 배치용).
+ * 예전엔 마감 포함 직종 공고를 select * 로 한꺼번에 읽었다(요양보호사 4.5만 건). 이제 게시 중 공고만,
+ * 분류에 쓰는 열만, id 순으로 한 쪽씩 읽어 메모리에 직종 전체를 올리지 않는다.
  */
 export async function classifyJobsForOccupation(occupationId: string): Promise<{ scanned: number; classified: number }> {
   const [occupation, destinations] = await Promise.all([
@@ -36,15 +41,21 @@ export async function classifyJobsForOccupation(occupationId: string): Promise<{
   if (!occupation?.jobCategoryCode || destinations.length === 0) return { scanned: 0, classified: 0 };
 
   const jobRepo = getJobRepository();
-  const jobs = await jobRepo.findAll({ jobCategory: occupation.jobCategoryCode, activeOnly: false } as never);
-
+  let scanned = 0;
   let classified = 0;
-  for (const job of jobs) {
-    const destination = classifyJob(job, destinations);
-    if (destination && job.employmentDestinationId !== destination.id) {
-      await jobRepo.update(job.id, { employmentDestinationId: destination.id } as never);
-      classified += 1;
+  let afterId: string | undefined;
+  for (;;) {
+    const page = await jobRepo.findActivePageByCategory({ jobCategory: occupation.jobCategoryCode, afterId, limit: CLASSIFY_PAGE_SIZE });
+    for (const job of page) {
+      const destination = classifyJob(job, destinations);
+      if (destination && job.employmentDestinationId !== destination.id) {
+        await jobRepo.update(job.id, { employmentDestinationId: destination.id } as never);
+        classified += 1;
+      }
     }
+    scanned += page.length;
+    if (page.length < CLASSIFY_PAGE_SIZE) break;
+    afterId = page[page.length - 1].id;
   }
-  return { scanned: jobs.length, classified };
+  return { scanned, classified };
 }

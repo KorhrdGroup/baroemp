@@ -4,9 +4,10 @@ import { getJobInterestReport } from "./job-interest-report.service";
 import { getSalesLeads, labelIncomeBand, labelInsurance, PRIORITY_LABELS, type SalesLeadRow } from "./sales-leads.service";
 import { REGION_LABELS } from "@/lib/labels";
 import { formatPhone } from "@/lib/utils/phone";
-import type { SheetSpec } from "@/lib/export/workbook";
+import { truncationNotice, type SheetSpec } from "@/lib/export/workbook";
 import type { Region } from "@/types";
 import { kstDate } from "@/lib/utils/kst-time";
+import { fetchAllPagesWithInfo } from "@/lib/data/postgrest-paging";
 
 /**
  * 관리자 엑셀 내보내기의 도메인별 시트 정의.
@@ -93,16 +94,31 @@ interface AssessmentSessionRow {
   current_section: string | null;
 }
 
+/*
+ * 시트 행은 1000행씩 나눠 끝까지 읽는다(PostgREST 가 한 번에 1000행에서 자른다).
+ * 읽다가 오류가 나면 빈 · 덜 찬 파일을 내려주지 않고 던진다 → 내보내기 화면이 실패로 알려 준다(12-09 점검).
+ * 읽기 상한(postgrest-paging DEFAULT_MAX_ROWS)에 닿아 잘리면 그 도메인 시트마다 첫 줄에 "상한 N건에서 잘림"을 적는다(로그도 남는다).
+ */
+
+/** 잘렸으면 시트마다 같은 안내를 붙인다(요약 시트도 잘린 목록으로 셌다). */
+function withNotice(sheets: AnySheetSpec[], notice: string | undefined): AnySheetSpec[] {
+  return notice ? sheets.map((sheet) => ({ ...sheet, notice })) : sheets;
+}
+
 async function assessmentSheets(client: AdminClient, days: number): Promise<AnySheetSpec[]> {
-  const { data } = await client
-    .from("assessment_sessions")
-    .select("id, user_id, status, started_at, completed_at, total_questions, answered_count, current_section")
-    .gte("started_at", sinceIso(days))
-    .order("started_at", { ascending: false });
+  const since = sinceIso(days);
+  const read = await fetchAllPagesWithInfo<AssessmentSessionRow>("export.assessment_sessions", (from, to) =>
+    client
+      .from("assessment_sessions")
+      .select("id, user_id, status, started_at, completed_at, total_questions, answered_count, current_section")
+      .gte("started_at", since)
+      .order("started_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+  const rows = read.rows;
 
-  const rows = (data ?? []) as AssessmentSessionRow[];
-
-  return [
+  return withNotice([
     {
       name: "진단 세션",
       rows,
@@ -137,7 +153,7 @@ async function assessmentSheets(client: AdminClient, days: number): Promise<AnyS
       ),
       columns: COUNT_COLUMNS,
     },
-  ];
+  ], truncationNotice(read));
 }
 
 async function jobSheets(days: number): Promise<AnySheetSpec[]> {
@@ -196,15 +212,19 @@ function answerText(answers: Record<string, unknown> | null, key: string): strin
 }
 
 async function supportSheets(client: AdminClient, days: number): Promise<AnySheetSpec[]> {
-  const { data } = await client
-    .from("support_assessment_sessions")
-    .select("id, user_id, status, started_at, completed_at, answers")
-    .gte("started_at", sinceIso(days))
-    .order("started_at", { ascending: false });
+  const since = sinceIso(days);
+  const read = await fetchAllPagesWithInfo<SupportSessionRow>("export.support_assessment_sessions", (from, to) =>
+    client
+      .from("support_assessment_sessions")
+      .select("id, user_id, status, started_at, completed_at, answers")
+      .gte("started_at", since)
+      .order("started_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+  const rows = read.rows;
 
-  const rows = (data ?? []) as SupportSessionRow[];
-
-  return [
+  return withNotice([
     {
       name: "지원금 진단",
       rows,
@@ -236,7 +256,7 @@ async function supportSheets(client: AdminClient, days: number): Promise<AnyShee
       rows: countBy(rows, (r) => answerText(r.answers, "employmentStatus")),
       columns: COUNT_COLUMNS,
     },
-  ];
+  ], truncationNotice(read));
 }
 
 interface ResumeRow {
@@ -254,17 +274,21 @@ interface ResumeRow {
 }
 
 async function resumeSheets(client: AdminClient, days: number): Promise<AnySheetSpec[]> {
-  const { data } = await client
-    .from("resumes")
-    .select(
-      "id, user_id, document_type, status, review_status, completeness, template_id, desired_job_title, desired_region, created_at, updated_at",
-    )
-    .gte("created_at", sinceIso(days))
-    .order("created_at", { ascending: false });
+  const since = sinceIso(days);
+  const read = await fetchAllPagesWithInfo<ResumeRow>("export.resumes", (from, to) =>
+    client
+      .from("resumes")
+      .select(
+        "id, user_id, document_type, status, review_status, completeness, template_id, desired_job_title, desired_region, created_at, updated_at",
+      )
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+  const rows = read.rows;
 
-  const rows = (data ?? []) as ResumeRow[];
-
-  return [
+  return withNotice([
     {
       name: "이력서",
       rows,
@@ -292,7 +316,7 @@ async function resumeSheets(client: AdminClient, days: number): Promise<AnySheet
       rows: countBy(rows, (r) => r.template_id ?? ""),
       columns: COUNT_COLUMNS,
     },
-  ];
+  ], truncationNotice(read));
 }
 
 /**

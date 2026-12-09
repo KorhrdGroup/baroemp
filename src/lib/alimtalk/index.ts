@@ -1,4 +1,5 @@
 import "server-only";
+import { classifyAligoFetchError, classifyAligoResponse } from "./send-outcome";
 
 /**
  * 알림톡 발송 채널.
@@ -23,7 +24,12 @@ export interface AlimtalkSendResult {
   templateCode: string;
   ok: boolean;
   error?: string;
+  /** 시간 초과 · 연결 끊김처럼 알리고가 접수했는지 모르는 경우. 같은 공고를 다시 보내지 않게 "결과 모름"으로 남긴다 */
+  uncertain?: boolean;
 }
+
+/** 알리고(중계기) 응답을 기다리는 시간. 없으면 응답이 멎을 때 크론 300초를 다 써 버린다. */
+export const ALIGO_TIMEOUT_MS = 10_000;
 
 export interface AlimtalkProvider {
   sendJobAlert(message: JobAlertMessage): Promise<AlimtalkSendResult>;
@@ -91,8 +97,13 @@ export async function fetchAligoTemplate(code: string = JOB_ALERT_TEMPLATE_CODE)
   if (!apiKey || !userId || !senderKey) return { error: "알리고 키가 설정되지 않았습니다." };
   const { url, headers } = aligoEndpoint("/akv10/template/list/");
   const form = new URLSearchParams({ apikey: apiKey, userid: userId, senderkey: senderKey, tpl_code: code });
-  const res = await fetch(url, { method: "POST", body: form, headers });
-  const json = (await res.json()) as { code?: number; message?: string; list?: Record<string, unknown>[] };
+  let json: { code?: number; message?: string; list?: Record<string, unknown>[] };
+  try {
+    const res = await fetch(url, { method: "POST", body: form, headers, signal: AbortSignal.timeout(ALIGO_TIMEOUT_MS) });
+    json = (await res.json()) as typeof json;
+  } catch (error) {
+    return { error: isTimeout(error) ? "알리고 응답 없음(시간 초과)" : "알리고 연결 실패" };
+  }
   if (json.code !== 0 || !json.list?.length) return { error: json.message ?? `조회 실패 (code ${json.code})` };
   const t = json.list.find((x) => x.templtCode === code) ?? json.list[0];
   const buttons = (Array.isArray(t.buttons) ? t.buttons : []) as { name: string; linkType: string; linkMo?: string; linkPc?: string }[];
@@ -162,20 +173,24 @@ class AligoAlimtalkProvider implements AlimtalkProvider {
     const headers: Record<string, string> = {};
     if (relayUrl && process.env.ALIGO_RELAY_TOKEN) headers["x-relay-token"] = process.env.ALIGO_RELAY_TOKEN.trim();
 
+    // code 0 은 "알리고가 접수했다"는 뜻이다. 카카오 도착 · 문자 대체 여부는 알리고 결과 조회로만 안다.
+    // 보냄 · 확실한 실패 · 접수 여부 모름(uncertain → 같은 공고를 다시 보내지 않음)의 기준은 send-outcome.ts 에 있다.
+    const base = { channel: "aligo_alimtalk" as const, templateCode: JOB_ALERT_TEMPLATE_CODE };
+    let res: Response;
     try {
-      const res = await fetch(endpoint, { method: "POST", body: form, headers });
-      const json = (await res.json()) as { code?: number; message?: string };
-      if (json.code === 0) return { channel: "aligo_alimtalk", templateCode: JOB_ALERT_TEMPLATE_CODE, ok: true };
-      return { channel: "aligo_alimtalk", templateCode: JOB_ALERT_TEMPLATE_CODE, ok: false, error: json.message ?? `code ${json.code}` };
+      res = await fetch(endpoint, { method: "POST", body: form, headers, signal: AbortSignal.timeout(ALIGO_TIMEOUT_MS) });
     } catch (error) {
-      return {
-        channel: "aligo_alimtalk",
-        templateCode: JOB_ALERT_TEMPLATE_CODE,
-        ok: false,
-        error: error instanceof Error ? error.message : "unknown",
-      };
+      const c = classifyAligoFetchError(error);
+      return c.ok ? { ...base, ok: true } : { ...base, ok: false, uncertain: c.uncertain || undefined, error: c.error };
     }
+    const json = (await res.json().catch(() => null)) as { code?: number; message?: string } | null;
+    const c = classifyAligoResponse(res.status, json);
+    return c.ok ? { ...base, ok: true } : { ...base, ok: false, uncertain: c.uncertain || undefined, error: c.error };
   }
+}
+
+function isTimeout(error: unknown): boolean {
+  return error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
 }
 
 /** 알리고 키가 모두 설정돼 실제 발송이 가능한 상태인지. 어드민 화면 표시용. */

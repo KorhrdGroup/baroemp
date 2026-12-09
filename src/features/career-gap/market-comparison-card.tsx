@@ -6,6 +6,7 @@ import { ArrowRight, BarChart3, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ResumeMarketComparisonView } from "@/types";
+import { eligibleSamplePrefix } from "@/lib/career-gap/eligible-sample-text";
 import {
   trackCareerGapItemViewedAction,
   // 컨설팅 공개 시 복구: trackCareerGapRecommendationClickedAction,
@@ -89,7 +90,8 @@ export function MarketComparisonCard({ view, source }: MarketComparisonCardProps
             </p>
             {typeof item.projectedEligibleJobCount === "number" && (
               <p className="text-slate-600">
-                충족하면 내 조건과 맞는 공고{" "}
+                {/* 지원 가능 공고 수는 최근 공고 표본(최대 1,000건)에서 센 값 — 표본 수를 밝힌다(없으면 예전 문구). */}
+                충족하면 {eligibleSamplePrefix(view.eligibleSampleSize)}내 조건과 맞는 공고{" "}
                 <span className="inline-flex items-center gap-1 align-middle font-semibold text-brand-blue-700">
                   {item.currentEligibleJobCount}건
                   <ArrowRight aria-label="에서" className="size-3.5" strokeWidth={2.4} />

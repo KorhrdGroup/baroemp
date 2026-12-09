@@ -5,6 +5,7 @@ import type {
 } from "../support-assessment-repository";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { throwDataSourceError } from "@/lib/data/errors";
+import { fetchAllPages } from "@/lib/data/postgrest-paging";
 import { isUuid, unwrapList, unwrapMaybe } from "./query-helpers";
 
 function mapRow(row: Record<string, unknown>): SupportAssessmentSession {
@@ -51,11 +52,21 @@ export function createSupabaseSupportAssessmentRepository(): SupportAssessmentSe
       return row ? mapRow(row as Record<string, unknown>) : null;
     },
     async findAll(filter?: SupportAssessmentSessionFilter) {
-      let query = client.from("support_assessment_sessions").select("*").order("started_at", { ascending: false });
-      if (filter?.userId) query = query.eq("user_id", filter.userId);
-      if (filter?.anonymousId) query = query.eq("anonymous_id", filter.anonymousId);
-      if (filter?.status) query = query.eq("status", filter.status);
-      const result = await query;
+      const build = () => {
+        let query = client.from("support_assessment_sessions").select("*").order("started_at", { ascending: false });
+        if (filter?.userId) query = query.eq("user_id", filter.userId);
+        if (filter?.anonymousId) query = query.eq("anonymous_id", filter.anonymousId);
+        if (filter?.status) query = query.eq("status", filter.status);
+        return query;
+      };
+      if (filter?.allRows) {
+        // 나눠 읽는 동안 순서가 흔들리지 않게 id 로 한 번 더 정렬한다.
+        const rows = await fetchAllPages<Record<string, unknown>>("SupportAssessmentSessionRepository.findAll", (from, to) =>
+          build().order("id", { ascending: true }).range(from, to),
+        );
+        return rows.map(mapRow);
+      }
+      const result = await build();
       const rows = unwrapList("SupportAssessmentSessionRepository.findAll", result);
       return rows.map((row) => mapRow(row as Record<string, unknown>));
     },

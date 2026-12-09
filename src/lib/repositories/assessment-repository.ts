@@ -220,6 +220,11 @@ export interface AssessmentResultFilter {
   sessionId?: string;
   /** AI 맞춤 진단(내부 테스트) 결과도 포함할지. 기본은 빼서 마이 · 추천 · 리드 점수 · 통계에 섞이지 않게 한다. */
   includeAiTest?: boolean;
+  /**
+   * 1000행에서 자르지 않고 끝까지 읽는다(통계 · 대시보드 집계용). 기본은 예전처럼 한 번만 읽는다(화면용 · 한 회원 조회는 짧다).
+   * Mock 저장소는 원래 전부 돌려주므로 영향 없음.
+   */
+  allRows?: boolean;
 }
 
 export interface AssessmentResultRepository {

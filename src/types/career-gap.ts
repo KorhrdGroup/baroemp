@@ -128,6 +128,11 @@ export interface CareerGapResultView {
   isDataSufficient: boolean;
   isMockData: boolean;
   currentEligibleJobCount: number;
+  /**
+   * 지원 가능 공고 수(current · projected)를 센 표본 공고 수(최근 공고 최대 1,000건). 방금 분석한 결과에만 있다 —
+   * 저장된 결과를 다시 볼 때는 그때의 표본 수를 모르므로 비어 있다(화면은 예전 문구).
+   */
+  eligibleSampleSize?: number;
   wellPreparedItems: CareerGapItemView[];
   improvementItems: CareerGapItemView[];
   topPriorityItem?: CareerGapItemView;
@@ -147,6 +152,8 @@ export interface CareerGapSummary {
   readinessScore: number;
   topGapName?: string;
   currentEligibleJobCount: number;
+  /** 지원 가능 공고 수를 최근 공고 표본에서 셌으면 그 표본 상한(1,000). 옛 분석(직종 공고 전체 기준)은 비어 있다. */
+  eligibleSampleCap?: number;
   createdAt: ISODateString;
 }
 
@@ -181,5 +188,7 @@ export interface ResumeMarketComparisonView {
   analysisId?: string;
   occupationName?: string;
   marketSampleSize?: number;
+  /** 지원 가능 공고 수(N건 → M건)를 센 표본 공고 수. 없으면 카드는 표본 수 없이 예전 문구. */
+  eligibleSampleSize?: number;
   items: ResumeMarketComparisonItem[];
 }

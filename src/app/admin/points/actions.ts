@@ -47,6 +47,8 @@ export async function adjustPointsAction(input: {
   });
   if (result.ok) {
     revalidatePath("/admin/points");
+    // 연결된 상담 줄 상태도 바뀐다(decidePointUse → 상담 완료 · 취소)
+    revalidatePath("/admin/consultations");
     revalidatePath("/mypage/points");
     revalidatePath("/mypage");
   }

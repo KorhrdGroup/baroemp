@@ -2,6 +2,7 @@ import type { Lead, LeadScoreBreakdown } from "@/types";
 import type { LeadFilter, LeadInput, LeadRepository } from "../lead-repository";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { throwDataSourceError } from "@/lib/data/errors";
+import { fetchAllPages } from "@/lib/data/postgrest-paging";
 import { unwrapList, unwrapMaybe } from "./query-helpers";
 import { getLeadScoringRule } from "@/lib/leads/scoring-rules";
 
@@ -76,11 +77,18 @@ export function createSupabaseLeadRepository(): LeadRepository | null {
   return {
     async findAll(filter?: LeadFilter) {
       let query = client.from("leads").select("*").order("score", { ascending: false });
+      if (filter?.userId) query = query.eq("user_id", filter.userId);
       if (filter?.grade) query = query.eq("grade", filter.grade);
       if (filter?.status) query = query.eq("status", filter.status);
       const result = await query;
       const rows = unwrapList("LeadRepository.findAll", result);
       return enrichLeads(client, rows as Record<string, unknown>[]);
+    },
+    async listScores() {
+      const rows = await fetchAllPages<{ user_id: string; score: number | null }>("LeadRepository.listScores", (from, to) =>
+        client.from("leads").select("user_id, score").order("user_id", { ascending: true }).order("id", { ascending: true }).range(from, to),
+      );
+      return rows.map((r) => ({ userId: String(r.user_id), totalScore: Number(r.score ?? 0) }));
     },
     async findById(id: string) {
       const result = await client.from("leads").select("*").eq("id", id).maybeSingle();

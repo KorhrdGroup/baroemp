@@ -11,7 +11,8 @@ import { formatPhone } from "@/lib/utils/phone";
 import { kstDate, kstDateTime } from "@/lib/utils/kst-time";
 import { cn } from "@/lib/utils";
 import { ADMIN_POINT_USE_STATUS_LABELS, POINT_USE_REASONS, findUsePlace } from "@/lib/points/use-places";
-import { listAdminPointUseRequests, type AdminPointUseRequestRow } from "@/services/point-use.service";
+import { ADMIN_OPEN_USE_REQUEST_LIMIT, listAdminPointUseRequests, type AdminPointUseRequestRow } from "@/services/point-use.service";
+import { staleUseRequestSentence, type StaleUseRequestAlert } from "@/lib/points/admin-use-alerts";
 import {
   getAdminPointMember,
   getAdminPointTotals,
@@ -27,7 +28,9 @@ import {
  * - 왼쪽: 회원별 잔액 목록. 검색(이름 · 전화번호)하면 포인트가 없는 회원도 찾아 지급할 수 있다.
  * - 오른쪽: 고른 회원(?user=)의 잔액 · 직접 지급/차감 · 쌓인 내역 · 쓴 내역.
  * - 사용 신청(12/9, DB 0115): 앱 "교육포인트 쓰기"로 들어온 신청. 상담 뒤 사용 처리 · 취소(되돌림). 처리 전은 먼저 온 순.
- * 주소: /admin/points?q=검색어&page=2&user=회원id
+ * - 오래 묵은 사용 신청 경고(12/9 점검): 처리 전 신청은 포인트를 잠그므로 7일 · 30일 넘은 건수를 위에 띄운다.
+ * - 취업 컨설팅 목록의 포인트 줄에서 ?req=사용신청id 로 들어오면 그 줄을 짚어 준다.
+ * 주소: /admin/points?q=검색어&page=2&user=회원id&req=사용신청id
  */
 
 const PAGE_SIZE = 30;
@@ -37,11 +40,14 @@ interface PointsSearchParams {
   q?: string;
   page?: string;
   user?: string;
+  /** 짚어 줄 사용 신청 id(취업 컨설팅 목록에서 넘어옴) */
+  req?: string;
 }
 
 function buildHref(sp: PointsSearchParams, patch: Partial<PointsSearchParams>): string {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries({ ...sp, ...patch })) {
+  // 짚은 사용 신청(?req=)은 다른 곳으로 옮겨 가면 뗀다
+  for (const [key, value] of Object.entries({ ...sp, req: undefined, ...patch })) {
     if (value) params.set(key, value);
   }
   const qs = params.toString();
@@ -55,13 +61,14 @@ export default async function AdminPointsPage({ searchParams }: { searchParams: 
     q: typeof raw.q === "string" ? raw.q.trim().slice(0, 50) || undefined : undefined,
     page: typeof raw.page === "string" ? raw.page : undefined,
     user: typeof raw.user === "string" && UUID.test(raw.user) ? raw.user : undefined,
+    req: typeof raw.req === "string" && UUID.test(raw.req) ? raw.req.toLowerCase() : undefined,
   };
   const page = Math.max(1, Number(sp.page ?? "1") || 1);
 
   let totals: AdminPointTotals | null = null;
   let list: { items: AdminPointMember[]; total: number } = { items: [], total: 0 };
   let detail: Awaited<ReturnType<typeof getAdminPointMember>> = null;
-  let useRequests: { open: AdminPointUseRequestRow[]; recent: AdminPointUseRequestRow[] } | null = null;
+  let useRequests: UseRequestData | null = null;
   let useError: string | null = null;
   let loadError: string | null = null;
   try {
@@ -142,19 +149,27 @@ export default async function AdminPointsPage({ searchParams }: { searchParams: 
   );
 }
 
+type UseRequestData = { open: AdminPointUseRequestRow[]; recent: AdminPointUseRequestRow[]; openTotal: number; stale: StaleUseRequestAlert[] };
+
 function UseRequests({
   sp,
   data,
   error,
 }: {
   sp: PointsSearchParams;
-  data: { open: AdminPointUseRequestRow[]; recent: AdminPointUseRequestRow[] } | null;
+  data: UseRequestData | null;
   error: string | null;
 }) {
   const row = (r: AdminPointUseRequestRow, open: boolean) => {
     const place = findUsePlace(r.place);
+    const targeted = sp.req === r.id.toLowerCase();
     return (
-      <TableRow key={r.id} className="text-label-1 align-top">
+      <TableRow
+        key={r.id}
+        id={`use-${r.id}`}
+        aria-current={targeted ? "true" : undefined}
+        className={cn("text-label-1 align-top", targeted && "bg-amber-50/70 ring-2 ring-inset ring-amber-300")}
+      >
         <TableCell className="font-semibold whitespace-nowrap">
           <Link href={buildHref(sp, { user: r.userId })} scroll={false} className="text-brand-blue-600 hover:underline">
             {r.memberName}
@@ -203,17 +218,33 @@ function UseRequests({
       </TableRow>
     </TableHeader>
   );
+  const truncated = data ? data.openTotal > data.open.length : false;
+  // 처리 전 목록은 오래된 순으로 싣기 때문에, 잘려도 오래된 신청은 모두 들어 있다(잘렸으면 "넘게"로 적는다).
+  const staleSentence = data ? staleUseRequestSentence(data.stale) : null;
+  const targetedFound = sp.req && data ? [...data.open, ...data.recent].some((r) => r.id.toLowerCase() === sp.req) : true;
+  const targetedInRecent = sp.req && data ? data.recent.some((r) => r.id.toLowerCase() === sp.req) : false;
   return (
-    <section className="space-y-2" aria-labelledby="point-use-requests">
+    <section className="space-y-2 scroll-mt-4" id="point-use-requests" aria-labelledby="point-use-requests-title">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id="point-use-requests" className="text-body-1 font-bold text-slate-900">
-          사용 신청{data ? ` · 처리 전 ${data.open.length.toLocaleString("ko-KR")}건` : ""}
+        <h2 id="point-use-requests-title" className="text-body-1 font-bold text-slate-900">
+          사용 신청{data ? ` · 처리 전 ${data.openTotal.toLocaleString("ko-KR")}건` : ""}
         </h2>
         <p className="text-label-2 text-slate-500">
           앱 &quot;{POINT_NAME} 쓰기&quot;로 들어온 신청입니다. 신청한 만큼 포인트가 잠겨 있고, 같은 내용이 취업 컨설팅 목록에도 &quot;바로취업_포인트&quot;로 올라갑니다.
           상담 뒤 사용 처리하거나, 취소해 포인트를 되돌려 주세요.
         </p>
       </div>
+      {staleSentence && (
+        <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-body-3 font-semibold text-amber-800 ring-1 ring-amber-200">
+          {staleSentence}
+          {truncated ? " 넘게" : ""} — 처리 전 신청은 회원 포인트를 잠가 둡니다. 상담 결과에 따라 사용 처리하거나 취소해 되돌려 주세요.
+        </p>
+      )}
+      {sp.req && !targetedFound && !error && (
+        <p className="rounded-xl bg-slate-50 px-4 py-3 text-label-1 text-slate-600 ring-1 ring-slate-200">
+          취업 컨설팅에서 짚은 사용 신청이 아래 목록(처리 전 · 최근 처리 30건)에 없습니다. 이미 오래전에 처리된 신청일 수 있습니다.
+        </p>
+      )}
       {error ? (
         <p className="rounded-xl bg-rose-50 px-4 py-3 text-body-3 text-rose-700">{error}</p>
       ) : data ? (
@@ -232,12 +263,19 @@ function UseRequests({
                   ) : (
                     data.open.map((r) => row(r, true))
                   )}
+                  {truncated && (
+                    <TableRow>
+                      <TableCell colSpan={6} className="py-3 text-center text-label-2 text-slate-500">
+                        오래된 순으로 {ADMIN_OPEN_USE_REQUEST_LIMIT.toLocaleString("ko-KR")}건만 보입니다. 처리하면 다음 신청이 올라옵니다.
+                      </TableCell>
+                    </TableRow>
+                  )}
                 </TableBody>
               </Table>
             </div>
           </div>
           {data.recent.length > 0 && (
-            <details className="rounded-xl bg-white ring-1 ring-slate-200">
+            <details className="rounded-xl bg-white ring-1 ring-slate-200" open={targetedInRecent || undefined}>
               <summary className="cursor-pointer px-4 py-3 text-label-1 font-semibold text-slate-700">
                 최근 처리한 신청 {data.recent.length.toLocaleString("ko-KR")}건
               </summary>
@@ -265,7 +303,8 @@ function TotalsCards({ totals }: { totals: AdminPointTotals }) {
     {
       label: "쓰인 총액",
       value: formatPoints(totals.used + totals.adminDeducted),
-      sub: `할인 사용 ${formatPoints(totals.used)} · 관리자 차감 ${formatPoints(totals.adminDeducted)}`,
+      // totals.used 는 장부 기준이라 "사용 처리" 된 것과 처리 전 신청으로 잠긴 것을 함께 센다(DB 0115 admin_point_totals, 취소분은 빠짐)
+      sub: `사용 · 신청 잠금 ${formatPoints(totals.used)} · 관리자 차감 ${formatPoints(totals.adminDeducted)}`,
     },
     { label: "기한 지나 사라짐", value: formatPoints(totals.expired), sub: "쓰지 않고 소멸된 양" },
     {

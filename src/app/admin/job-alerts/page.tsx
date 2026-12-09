@@ -8,29 +8,41 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AdminPageShell } from "@/features/admin/admin-page-shell";
-import { countJobAlertSubscribers, listRecentJobAlertLogs } from "@/services/job-alert.service";
+import { countJobAlertSubscribers, countTodayJobAlertLogs, listRecentJobAlertLogs } from "@/services/job-alert.service";
 import { isAlimtalkConfigured } from "@/lib/alimtalk";
 import { JobAlertTestForm } from "@/features/admin/job-alert-test-form";
 import { formatPhone } from "@/lib/utils/phone";
 import { cn } from "@/lib/utils";
 import { assertAdminPage } from "@/lib/auth/admin-page-guard";
-import { kstDate, kstDateTime, kstToday } from "@/lib/utils/kst-time";
+import { kstDateTime } from "@/lib/utils/kst-time";
 
 const STATUS_CLASS: Record<string, string> = {
   sent: "bg-emerald-50 text-emerald-700",
   failed: "bg-rose-50 text-rose-600",
   skipped: "bg-slate-100 text-slate-500",
+  sending: "bg-amber-50 text-amber-700",
+  unknown: "bg-amber-50 text-amber-700",
 };
-const STATUS_LABEL: Record<string, string> = { sent: "발송", failed: "실패", skipped: "건너뜀" };
-const CHANNEL_LABEL: Record<string, string> = { console: "기록만(알리고 미연결)", aligo_alimtalk: "알림톡", "-": "-" };
+// sent 는 "알리고가 접수함"까지다. 카카오 도착 · 문자 대체 여부는 알리고 결과 조회 전엔 모른다(그래서 "발송"이라 적지 않는다).
+// sending: 보내기 전 남긴 줄이 그대로(발송 중 끊김) · unknown: 알리고 응답 없음 — 둘 다 같은 공고를 다시 보내지 않는다.
+const STATUS_LABEL: Record<string, string> = {
+  sent: "접수",
+  failed: "실패",
+  skipped: "건너뜀",
+  sending: "결과 모름(끊김)",
+  unknown: "결과 모름",
+};
+const CHANNEL_LABEL: Record<string, string> = {
+  console: "기록만(알리고 미연결)",
+  aligo_alimtalk: "알리고 접수(알림톡 · 실패 시 문자)",
+  "-": "-",
+};
 
 export default async function AdminJobAlertsPage() {
   await assertAdminPage();
-  const [subscribers, logs] = await Promise.all([countJobAlertSubscribers(), listRecentJobAlertLogs()]);
-  // "오늘"은 한국 날짜 기준(UTC로 자르면 오전 9시 전 발송이 어제로 빠진다).
-  const today = kstToday();
-  const todayLogs = logs.filter((l) => kstDate(l.createdAt) === today);
-  const todaySent = todayLogs.filter((l) => l.status === "sent").length;
+  // "오늘" 숫자는 아래 표(최근 200줄)가 아니라 DB 에서 한국 날짜 0시부터 센다 — 하루 200명이 넘어도 맞게.
+  const [subscribers, logs, today] = await Promise.all([countJobAlertSubscribers(), listRecentJobAlertLogs(), countTodayJobAlertLogs()]);
+  const fmt = (n: number | undefined) => (n === undefined ? "-" : `${n.toLocaleString("ko-KR")}건`);
 
   return (
     <AdminPageShell
@@ -40,13 +52,18 @@ export default async function AdminJobAlertsPage() {
     >
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         {[
-          { label: "알림 동의 회원", value: `${subscribers}명` },
-          { label: "오늘 발송", value: `${todaySent}건` },
-          { label: "오늘 건너뜀/실패", value: `${todayLogs.length - todaySent}건` },
+          { label: "알림 동의 회원", value: `${subscribers.toLocaleString("ko-KR")}명`, sub: undefined as string | undefined },
+          { label: "오늘 알리고 접수", value: fmt(today?.accepted), sub: "도착 · 문자 대체 여부는 알리고에서 확인" },
+          {
+            label: "오늘 실패 / 건너뜀",
+            value: today ? `${fmt(today.failed)} / ${fmt(today.skipped)}` : "-",
+            sub: today && today.unknown > 0 ? `결과 모름 ${today.unknown.toLocaleString("ko-KR")}건(다시 보내지 않음)` : undefined,
+          },
         ].map((k) => (
           <div key={k.label} className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
             <p className="text-label-2 text-slate-500">{k.label}</p>
             <p className="mt-1 text-title-3 font-bold text-slate-900">{k.value}</p>
+            {k.sub && <p className="mt-0.5 text-label-2 text-slate-400">{k.sub}</p>}
           </div>
         ))}
       </div>

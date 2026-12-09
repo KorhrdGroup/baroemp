@@ -2,6 +2,7 @@ import type { UserJobInterest } from "@/types";
 import type { JobInterestFilter, JobInterestRepository } from "../job-interest-repository";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { throwDataSourceError } from "@/lib/data/errors";
+import { fetchAllPages } from "@/lib/data/postgrest-paging";
 import { unwrapList, unwrapMaybe } from "./query-helpers";
 
 function mapRow(row: Record<string, unknown>): UserJobInterest {
@@ -29,10 +30,20 @@ export function createSupabaseJobInterestRepository(): JobInterestRepository | n
 
   return {
     async findAll(filter?: JobInterestFilter) {
-      let query = client.from("user_job_interests").select("*").order("interest_score", { ascending: false });
-      if (filter?.userId) query = query.eq("user_id", filter.userId);
-      if (filter?.anonymousId) query = query.eq("anonymous_id", filter.anonymousId);
-      const result = await query;
+      const build = () => {
+        let query = client.from("user_job_interests").select("*").order("interest_score", { ascending: false });
+        if (filter?.userId) query = query.eq("user_id", filter.userId);
+        if (filter?.anonymousId) query = query.eq("anonymous_id", filter.anonymousId);
+        return query;
+      };
+      if (filter?.allRows) {
+        // 나눠 읽는 동안 순서가 흔들리지 않게 id 로 한 번 더 정렬한다.
+        const rows = await fetchAllPages<Record<string, unknown>>("JobInterestRepository.findAll", (from, to) =>
+          build().order("id", { ascending: true }).range(from, to),
+        );
+        return rows.map(mapRow);
+      }
+      const result = await build();
       const rows = unwrapList("JobInterestRepository.findAll", result);
       return rows.map((row) => mapRow(row as Record<string, unknown>));
     },
