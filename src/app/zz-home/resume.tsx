@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Ellipsis, Eye, FileCheck2, FileText, HandHeart, Sparkles, Star, Trash2, X } from "lucide-react";
+import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Ellipsis, Eye, FileCheck2, FileText, HandHeart, Sparkles, Star, ThumbsUp, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CoverLetterSection, ExperienceBank, NewRow } from "./cover-letter";
 import { BackButton } from "./detail";
@@ -23,7 +23,7 @@ const RESUMES = [
 
 export function ResumeHome() {
   const [pick, setPick] = useState(false);
-  const [result, setResult] = useState<{ agent: string; title: string } | null>(null);
+  const [result, setResult] = useState<{ agent: string; id: string; title: string } | null>(null);
   const [preview, setPreview] = useState(false);
   // 대표 이력서(웹사이트 "대표로 지정"과 같다, 12/9). 대표는 하나뿐이고 맨 앞에 온다. 시안이라 이 화면 안에서만 바뀐다
   const [mainId, setMainId] = useState("r1");
@@ -119,11 +119,11 @@ export function ResumeHome() {
           canChange={resumes.length > 1}
           onChange={() => setPickResume(true)}
           onClose={() => setPick(false)}
-          onPick={(agent, title) => setResult({ agent, title })}
+          onPick={(agent, id) => setResult({ agent, id, title: resumes.find((r) => r.id === id)?.title ?? "" })}
         />
       )}
       {pickResume && <ResumePickSheet resumes={resumes} value={(resumes.find((r) => r.id === checkId) ?? resumes[0])?.id} onClose={() => setPickResume(false)} onPick={setCheckId} />}
-      {result && <ReviewSheet agent={result.agent} resume={result.title} onClose={() => setResult(null)} />}
+      {result && <ReviewSheet agent={result.agent} resumeId={result.id} resume={result.title} onClose={() => setResult(null)} />}
       {preview && <PreviewSheet onClose={() => setPreview(false)} />}
       {menuFor && (
         <ResumeMenu
@@ -243,7 +243,7 @@ const AGENTS = [
 type ResumeItem = (typeof RESUMES)[number];
 
 /** 점검 창(12/9): 이력서가 둘 이상이면 맨 위에서 점검할 이력서를 고른다(대표가 먼저 골라져 있다). 그 아래 기준 */
-function AgentSheet({ resume: cur, canChange, onChange, onClose, onPick }: { resume?: ResumeItem; canChange: boolean; onChange: () => void; onClose: () => void; onPick: (agent: string, title: string) => void }) {
+function AgentSheet({ resume: cur, canChange, onChange, onClose, onPick }: { resume?: ResumeItem; canChange: boolean; onChange: () => void; onClose: () => void; onPick: (agent: string, resumeId: string) => void }) {
   const [id, setId] = useState("senior");
   const agent = AGENTS.find((a) => a.id === id);
   return (
@@ -282,7 +282,7 @@ function AgentSheet({ resume: cur, canChange, onChange, onClose, onPick }: { res
             <button
               type="button"
               onClick={() => {
-                onPick(id, cur?.title ?? "");
+                onPick(id, cur?.id ?? "r1");
                 close();
               }}
               className="h-14 rounded-xl bg-baro-blue text-body-1 font-semibold text-white"
@@ -302,20 +302,31 @@ const FIXES = [
   { id: "intro", title: "한 줄 소개 쓰기", must: true, gain: 8, now: "", ai: "사무 · 고객응대 경력 20년, 요양보호사 1급을 따고 돌봄 일을 시작하는 지원자예요." },
   { id: "license", title: "자격증 취득 연월 채우기", must: false, gain: 4, now: "요양보호사 1급", ai: "" },
 ];
-const GOOD = ["희망 직무와 근무 지역이 분명해요", "연락처가 빠짐없이 적혀 있어요"];
-const BASE_SCORE = 72;
+/** 이력서마다 결과 예시(12/9). 사무보조는 완성본이라 점수가 높고 필수가 없다 */
+const REVIEWS: Record<string, { base: number; fixes: typeof FIXES; good: string[] }> = {
+  r1: { base: 72, fixes: FIXES, good: ["희망 직무와 근무 지역이 분명해요", "연락처가 빠짐없이 적혀 있어요"] },
+  r2: {
+    base: 86,
+    fixes: [
+      { id: "result", title: "경력에 성과 숫자 넣기", must: false, gain: 6, now: "거래처 정산 업무 담당", ai: "매달 거래처 40곳의 정산을 맡아, 마감 날짜를 한 번도 넘기지 않았어요." },
+      { id: "tools", title: "쓸 줄 아는 프로그램 적기", must: false, gain: 4, now: "컴퓨터 활용 가능", ai: "엑셀(합계 · 정렬 · 표 만들기), 한글 문서 작성, 더존 회계 프로그램을 써요." },
+    ],
+    good: ["경력이 빠짐없이 차례대로 적혀 있어요", "희망 직무가 분명해요", "연락처가 빠짐없이 적혀 있어요"],
+  },
+};
 
-function ReviewSheet({ agent, resume, onClose }: { agent: string; resume: string; onClose: () => void }) {
+function ReviewSheet({ agent, resumeId, resume, onClose }: { agent: string; resumeId: string; resume: string; onClose: () => void }) {
+  const { base, fixes, good } = REVIEWS[resumeId] ?? REVIEWS.r1;
   const [fixed, setFixed] = useState<string[]>([]);
-  const [open, setOpen] = useState<string | null>(FIXES[0].id);
-  const [good, setGood] = useState(false);
-  const score = BASE_SCORE + FIXES.filter((f) => fixed.includes(f.id)).reduce((s, f) => s + f.gain, 0);
-  const projected = BASE_SCORE + FIXES.reduce((s, f) => s + f.gain, 0);
+  const [open, setOpen] = useState<string | null>(fixes[0]?.id ?? null);
+  const score = base + fixes.filter((f) => fixed.includes(f.id)).reduce((s, f) => s + f.gain, 0);
+  const projected = base + fixes.reduce((s, f) => s + f.gain, 0);
   const name = AGENTS.find((a) => a.id === agent)?.name;
-  const mustLeft = FIXES.filter((f) => f.must && !fixed.includes(f.id)).length;
+  const left = fixes.filter((f) => !fixed.includes(f.id));
+  const mustLeft = left.filter((f) => f.must).length;
   const fix = (id: string) => {
     setFixed((x) => [...x, id]);
-    setOpen(FIXES.find((f) => f.id !== id && !fixed.includes(f.id))?.id ?? null);
+    setOpen(fixes.find((f) => f.id !== id && !fixed.includes(f.id))?.id ?? null);
   };
   return (
     <SheetFrame page label="AI 점검 결과" onClose={onClose}>
@@ -328,30 +339,58 @@ function ReviewSheet({ agent, resume, onClose }: { agent: string; resume: string
             </button>
           </div>
           <div className="mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pb-6">
-            <p className="text-body-3 text-slate-600">{name} 기준 · {resume || "요양보호사 지원용 이력서"}</p>
+            {/* 점수(12/9): 지금 점수는 진한 파랑, 다 고치면 오를 만큼은 연한 파랑으로 막대에 같이. 안내는 한 줄 */}
+            <p className="text-body-3 text-slate-600">
+              {name} 기준 · {resume || "요양보호사 지원용 이력서"}
+            </p>
             <p className="mt-2 flex items-baseline gap-1">
-              <span className="text-[44px] leading-none font-bold tracking-[-0.03em] text-slate-900 tabular-nums">{score}</span>
+              <span className="text-[44px] leading-none font-bold tracking-[-0.03em] text-baro-blue tabular-nums">{score}</span>
               <span className="text-title-3 font-semibold text-slate-600">/ 100점</span>
             </p>
-            <p className="mt-3 text-body-2 break-keep text-slate-700">
-              {FIXES.length + GOOD.length}개 중 {fixed.length + GOOD.length}개 완료 · 다 고치면 약 <b className="font-semibold text-slate-900">{projected}점</b>
+            <div className="relative mt-4 h-2.5 overflow-hidden rounded-full bg-slate-100">
+              <span className="absolute inset-y-0 left-0 rounded-full bg-blue-200" style={{ width: `${projected}%` }} />
+              <span className="absolute inset-y-0 left-0 rounded-full bg-baro-blue transition-[width] duration-500" style={{ width: `${score}%` }} />
+            </div>
+            <p className="mt-2.5 text-body-2 break-keep text-slate-700">
+              {left.length ? (
+                <>
+                  다 고치면 <b className="font-semibold text-baro-blue">{projected}점</b>까지 올라요
+                </>
+              ) : (
+                "고칠 곳을 모두 고쳤어요"
+              )}
             </p>
-            <p className="mt-1 text-body-2 break-keep text-slate-700">{mustLeft ? `필수 ${mustLeft}개부터 채우면 점수가 가장 크게 올라요.` : "필수 항목을 모두 채웠어요. 권장 항목까지 채우면 더 좋아져요."}</p>
+
+            {/* 잘한 점을 먼저, 펼쳐서(12/9). 고칠 곳보다 위에 두어 기운을 북돋는다 */}
+            <section className="mt-6 rounded-xl bg-emerald-50 px-4 py-3.5">
+              <h3 className="flex items-center gap-1.5 text-body-1 font-semibold text-slate-900">
+                <ThumbsUp className="size-5 shrink-0 text-emerald-600" aria-hidden />
+                잘하신 부분
+              </h3>
+              <ul className="mt-2 space-y-1.5">
+                {good.map((g) => (
+                  <li key={g} className="flex items-start gap-2 text-body-2 break-keep text-slate-800">
+                    <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" strokeWidth={2.8} aria-hidden />
+                    {g}
+                  </li>
+                ))}
+              </ul>
+            </section>
 
             <h3 className="mt-7 flex items-baseline justify-between text-body-1 font-semibold text-slate-900">
-              누르면 바로 고칠 수 있어요
-              <span className="text-body-3 font-medium text-slate-600">점수 영향 순</span>
+              고칠 곳 {left.length}개
+              <span className="text-body-3 font-medium text-slate-600">{mustLeft ? "필수부터 고치면 가장 크게 올라요" : "점수 영향 순"}</span>
             </h3>
             <ul className="mt-3 space-y-2">
-              {FIXES.map((f) => {
+              {fixes.map((f) => {
                 const done = fixed.includes(f.id);
                 const isOpen = open === f.id && !done;
                 return (
                   <li key={f.id} className={cn("rounded-xl border", isOpen ? "border-slate-800" : "border-slate-200")}>
                     <button type="button" aria-expanded={isOpen} disabled={done} onClick={() => setOpen(isOpen ? null : f.id)} className="flex min-h-15 w-full items-center gap-2 px-4 text-left">
                       <span className={cn("flex-1 text-body-1", done ? "font-medium text-slate-500" : "font-semibold text-slate-900")}>{f.title}</span>
-                      {f.must && !done && <span className="rounded-md bg-baro-field px-1.5 py-0.5 text-body-3 font-semibold text-slate-700">필수</span>}
-                      <span className={cn("w-12 text-right text-body-2 font-semibold", done ? "text-slate-500" : "text-atomic-blue-600")}>{done ? "완료" : `+${f.gain}`}</span>
+                      {f.must && !done && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-body-3 font-semibold text-rose-600">필수</span>}
+                      <span className={cn("w-12 text-right text-body-2 font-semibold", done ? "text-slate-500" : "text-baro-blue")}>{done ? "완료" : `+${f.gain}`}</span>
                       {!done && <ChevronDown className={cn("size-5 text-slate-500 transition-transform", isOpen && "rotate-180")} aria-hidden />}
                     </button>
                     {isOpen && (
@@ -393,21 +432,6 @@ function ReviewSheet({ agent, resume, onClose }: { agent: string; resume: string
                 );
               })}
             </ul>
-
-            <button type="button" aria-expanded={good} onClick={() => setGood((x) => !x)} className="mt-6 flex h-12 w-full items-center justify-between text-body-1 font-semibold text-slate-900">
-              잘하신 부분 {GOOD.length}가지
-              <ChevronDown className={cn("size-5 text-slate-500 transition-transform", good && "rotate-180")} aria-hidden />
-            </button>
-            {good && (
-              <ul className="space-y-2">
-                {GOOD.map((g) => (
-                  <li key={g} className="flex items-center gap-2 text-body-2 text-slate-800">
-                    <Check className="size-5 text-baro-blue-600" aria-hidden />
-                    {g}
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
           <div className="mx-auto w-full max-w-xl shrink-0 px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <button type="button" onClick={close} className="h-14 w-full rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
