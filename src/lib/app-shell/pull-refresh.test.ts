@@ -51,6 +51,13 @@ test("입력 화면에서는 당겨서 새로고침을 하지 않는다", () => 
     "/employer/jobs/new",
     "/employer/jobs/9/edit",
     "/onboarding/profile",
+    "/mypage/account",
+    "/mypage/profile",
+    "/jobs/123/report",
+    "/signup",
+    "/find-id",
+    "/find-password",
+    "/login",
   ]) {
     assert.equal(pullAllowedPath(p), false, p);
   }

@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Ellipsis, Eye, FileCheck2, FileText, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ExperienceBankItem } from "@/types";
+import type { ExperienceBankItem, ResumeDetail } from "@/types";
 import { agentShort, kstDotDate, mainFirst, resumeDoneText } from "@/lib/app-shell/resume-view";
 import { changeResumeTemplateAction, deleteResumeAction, getMyResumeDetailAction, reviewResumeAiAction, setPrimaryResumeAction } from "@/features/resume/resume-actions";
 import { AppArt } from "./app-art";
 import { AppSheet } from "./app-sheet";
 import { CoverLetterSection, ExperienceBank, NewRow, type AppCoverLetterRow } from "./app-resume-docs";
-import { APP_PDF_NOTE, AppResumePreviewSheet } from "./app-resume-preview";
+import { AppResumePrintCopy, AppResumePreviewSheet } from "./app-resume-preview";
+import { APP_PDF_WORKING, saveAppPdf } from "./app-pdf";
 import { AgentSheet, ResumePickSheet, ReviewSheet, type AppAgent, type AppResumeItem, type ReviewOpen } from "./app-resume-review";
 
 /*
@@ -60,6 +61,8 @@ export function AppResumeScreen({
   const [result, setResult] = useState<ReviewOpen | null>(null);
   const [preview, setPreview] = useState<AppResumeItem | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  // 앱 인쇄창(새 앱 빌드)으로 찍을 인쇄 전용 사본
+  const [printCopy, setPrintCopy] = useState<ResumeDetail | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const menuFor = list.find((r) => r.id === menu);
 
@@ -87,8 +90,9 @@ export function AppResumeScreen({
   };
 
   return (
-    // ah-tight: 큰 글씨일 때 카드 안 · 사이 · 양옆 여백을 줄인다(globals.css, 확정안 탭 화면 zz-tight 와 같은 규칙)
-    <div className="ah-tight mx-auto min-h-dvh max-w-xl bg-baro-field">
+    <>
+    {/* ah-tight: 큰 글씨일 때 카드 안 · 사이 · 양옆 여백을 줄인다(globals.css, 확정안 탭 화면 zz-tight 와 같은 규칙) */}
+    <div className="ah-tight mx-auto min-h-dvh max-w-xl bg-baro-field print:hidden">
       {/* 머리: 위로 밀어도 남는다. 앱 위쪽 줄이 비워 둔 상태바 자리를 같은 회색으로 덮는다(앱 마이와 같은 방식) */}
       <header className="sticky top-0 z-30 -mt-[env(safe-area-inset-top)] bg-baro-field pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center pr-2 pl-5">
@@ -206,8 +210,15 @@ export function AppResumeScreen({
           resumeId={preview.id}
           title={preview.title}
           onClose={() => setPreview(null)}
-          // 앱 웹뷰는 인쇄창을 열지 못한다 — 안내만(APP_PDF_NOTE)
-          onPrint={() => setInfo(APP_PDF_NOTE)}
+          // 앱 웹뷰는 window.print 를 받지 않는다 — 새 앱 빌드는 앱 인쇄창, 옛 빌드는 휴대폰 브라우저(app-pdf.ts)
+          onPrint={(detail) => {
+            setNotice(null);
+            setInfo(APP_PDF_WORKING);
+            void saveAppPdf({ kind: "resume", id: detail.resume.id, name: detail.resume.title || "이력서", showCopy: () => setPrintCopy(detail) }).then((m) => {
+              if (m?.bad) setNotice(m.text);
+              else setInfo(m?.text ?? null);
+            });
+          }}
         />
       )}
       {menuFor && (
@@ -224,6 +235,9 @@ export function AppResumeScreen({
         />
       )}
     </div>
+      {/* 인쇄 전용 사본은 화면 상자 밖에 — 상자를 print:hidden 으로 빼야 긴 화면 길이만큼 빈 장이 붙지 않는다(자소서 고치기와 같은 구조, 12/9 리뷰) */}
+      <AppResumePrintCopy detail={printCopy} />
+    </>
   );
 }
 

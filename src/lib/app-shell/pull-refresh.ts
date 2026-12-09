@@ -40,10 +40,11 @@ export function pullReleased(distance: number): boolean {
 /**
  * 당겨서 새로고침을 하지 않는 화면: 쓰던 내용이 있는 입력 화면.
  * 새로고침 요청이 실패하면(네트워크 끊김 · 새 배포 직후) Next 가 화면을 통째로 다시 열어, 저장 안 한 글 · 고른 답이 사라진다(12/9 Opus 리뷰).
- * 이력서 · 자소서 작성/편집, 직업 진단 문항(결과 화면은 된다), 상담 신청, 포인트 쓰기, 입사 지원, 사장님 공고 작성/편집 · 사업자 등록, 첫 프로필.
+ * 이력서 · 자소서 작성/편집, 직업 진단 문항(결과 화면은 된다), 상담 신청, 포인트 쓰기, 입사 지원, 사장님 공고 작성/편집 · 사업자 등록, 첫 프로필,
+ * 내 정보 · 계정 고치기, 공고 신고, 가입 · 아이디/비밀번호 찾기(휴대폰 확인) · 로그인.
  */
 const NO_PULL_PATHS =
-  /^\/(?:resume\/(?:new|[^/]+\/edit)|cover-letter\/(?:new|[^/]+\/edit)|assessment(?:\/ai|\/(?!result\/)[^/]+)?|consulting|mypage\/points\/use|jobs\/[^/]+\/apply|employer\/(?:register|jobs\/(?:new|[^/]+\/edit))|onboarding(?:\/.*)?)\/?$/;
+  /^\/(?:resume\/(?:new|[^/]+\/edit)|cover-letter\/(?:new|[^/]+\/edit)|assessment(?:\/ai|\/(?!result\/)[^/]+)?|consulting|mypage\/points\/use|jobs\/[^/]+\/apply|employer\/(?:register|jobs\/(?:new|[^/]+\/edit))|onboarding(?:\/.*)?|mypage\/(?:account|profile)|jobs\/[^/]+\/report|signup(?:\/.*)?|find-id|find-password|login)\/?$/;
 
 export function pullAllowedPath(pathname: string): boolean {
   return !NO_PULL_PATHS.test(pathname);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { PULL_TRIGGER, pullAllowedPath, pullDistance, pullIntent, pullReleased } from "@/lib/app-shell/pull-refresh";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
    - 글을 쓰는 중(입력 칸에 커서) · 손가락 아래에 스스로 굴러가는 칸이 내려가 있을 때 · data-no-pull 안
    - 옆으로 민 때(아이폰 밀어서 뒤로 가기 · 가로 목록)
    - 쓰던 내용이 있는 입력 화면(pullAllowedPath) — 새로고침이 실패하면 Next 가 화면을 통째로 다시 열어 글이 사라진다
-   - 인터넷이 끊겼을 때(같은 이유)
+   - 인터넷이 끊겼을 때 · 어느 화면이든 칸에 쓰다 만 글이 있을 때(같은 이유)
   머리 줄 겹침: 화면 머리 줄(AppScreenHeader)은 상태바 높이만큼 위로 끌어올려져(-mt) 틈의 아래쪽을 덮는다.
     당기기를 시작할 때 덮는 높이(cover)를 재서, 틈을 그만큼 더 벌리고 빙글이도 그만큼 위에 둔다.
   아이폰 맨 위 튕김 · 안드로이드 늘어남: 앱에서는 <html> overscroll-behavior-y 를 꺼서 틈과 화면이 함께 끌려 두 배로 내려가지 않게 한다.
@@ -43,6 +43,9 @@ function insideScrolledBox(target: EventTarget | null): boolean {
   return false;
 }
 
+/** 이 화면에서 글자를 친 입력 칸(화면을 옮기면 비운다) */
+const typed = new Set<HTMLInputElement | HTMLTextAreaElement>();
+
 function canStart(target: EventTarget | null): boolean {
   if (window.scrollY > 0) return false;
   if (!pullAllowedPath(location.pathname) || navigator.onLine === false) return false;
@@ -52,11 +55,42 @@ function canStart(target: EventTarget | null): boolean {
   const active = document.activeElement;
   if (active instanceof HTMLElement && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) return false;
   if (target instanceof Element && target.closest("[data-no-pull]")) return false;
+  // 어느 화면이든 이 화면에서 쓴 칸에 글이 남아 있으면 당기지 않는다 — 실패 때 화면이 통째로 다시 열려 사라지지 않게(포인트 인증번호 등).
+  // (React 가 쥐는 칸은 defaultValue 도 따라 바뀌어 "처음 값과 비교"로는 못 잡는다 — 그래서 실제로 친 칸을 기억해 둔다, 12/9 리뷰)
+  for (const el of typed) {
+    if (!el.isConnected) typed.delete(el);
+    else if (el.value.trim() !== "") return false;
+  }
   return !insideScrolledBox(target);
 }
 
 export function AppPullRefresh() {
   const router = useRouter();
+  const pathname = usePathname();
+
+  // 글자를 친 칸을 기억한다(체크 · 고르기 칸은 빼고 글 칸만). 화면을 옮기면 비운다
+  useEffect(() => {
+    typed.clear();
+  }, [pathname]);
+  useEffect(() => {
+    const onInput = (e: Event) => {
+      const t = e.target;
+      if (t instanceof HTMLTextAreaElement) typed.add(t);
+      else if (t instanceof HTMLInputElement && /^(text|tel|email|number|url|password|)$/.test(t.type)) typed.add(t); // 검색칸(type=search)은 기억하지 않는다
+    };
+    // 보낸 칸(검색 · 제출)은 내용이 주소나 서버에 이미 갔으니 잊는다 — 검색 뒤에도 당겨서 새로고침이 되게
+    const onSubmit = (e: Event) => {
+      const f = e.target;
+      if (!(f instanceof HTMLFormElement)) return;
+      for (const el of typed) if (f.contains(el)) typed.delete(el);
+    };
+    document.addEventListener("input", onInput, true);
+    document.addEventListener("submit", onSubmit, true);
+    return () => {
+      document.removeEventListener("input", onInput, true);
+      document.removeEventListener("submit", onSubmit, true);
+    };
+  }, []);
   const [pending, startTransition] = useTransition();
   const [pull, setPull] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -67,6 +101,14 @@ export function AppPullRefresh() {
   // 틈 아래쪽을 덮는 머리 줄 높이(px)와 틈 바탕색(아래 내용 바탕과 같게) — 당기기를 시작할 때 잰다
   const [cover, setCover] = useState(0);
   const [tone, setTone] = useState<string | undefined>(undefined);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const on = () => setReduceMotion(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
 
   // 앱에서는 맨 위 튕김 · 늘어남을 끈다(틈과 함께 두 배로 끌려 내려가지 않게)
   useEffect(() => {
@@ -90,22 +132,38 @@ export function AppPullRefresh() {
       setDragging(false);
       setPull(0);
     };
-    /** 틈 바로 아래 내용이 틈을 얼마나 덮는지 · 그 바탕색 */
+    /**
+     * 틈 바로 아래 내용이 틈을 얼마나 덮는지 · 그 바탕색.
+     * 덮는 것 = 위로 끌어올려진 고정 머리 줄(sticky, -mt) 만 센다 — 숨은 장식(display:none · 크기 0) 위치가 섞여 틈이 지나치게 벌어지지 않게(12/9 리뷰).
+     * 바탕색 = 틈 바로 밑(가운데)에 실제로 보이는 요소에서 위로 올라가며 처음 나오는 바탕색 — 흰 머리 줄 화면에서 회색 띠가 보이지 않게.
+     */
     const measure = () => {
       const gap = gapRef.current;
       const main = document.querySelector("main");
       if (!gap || !main) return;
       const bottom = gap.getBoundingClientRect().bottom;
-      let top = main.getBoundingClientRect().top;
-      let el: Element | null = main;
-      let bg = "";
-      for (let i = 0; i < 4 && el; i++) {
-        top = Math.min(top, el.getBoundingClientRect().top);
-        const c = getComputedStyle(el).backgroundColor;
-        if (!bg && c && c !== "transparent" && c !== "rgba(0, 0, 0, 0)") bg = c;
-        el = el.firstElementChild;
+      let over = 0;
+      // 머리 줄은 화면 앞쪽에 있다 — 앞 300개만 본다(긴 목록 전체를 돌지 않게). 고정 단추 등 다른 자리 요소가 섞여도 건너뛴다
+      const els = main.querySelectorAll("*");
+      for (let i = 0; i < Math.min(els.length, 300); i++) {
+        const el = els[i];
+        if (!(el instanceof HTMLElement)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.top >= bottom || r.height <= 0 || r.width <= 0) continue;
+        if (getComputedStyle(el).position !== "sticky") continue;
+        over = Math.max(over, bottom - r.top);
       }
-      setCover(Math.max(0, Math.round(bottom - top)));
+      setCover(Math.max(0, Math.round(over)));
+      let bg = "";
+      let el: Element | null = document.elementFromPoint(window.innerWidth / 2, Math.min(window.innerHeight - 1, bottom + 1));
+      while (el && el !== document.documentElement) {
+        const c = getComputedStyle(el).backgroundColor;
+        if (c && c !== "transparent" && c !== "rgba(0, 0, 0, 0)") {
+          bg = c;
+          break;
+        }
+        el = el.parentElement;
+      }
       setTone(bg || undefined);
     };
     const onStart = (e: TouchEvent) => {
@@ -201,7 +259,7 @@ export function AppPullRefresh() {
       <div
         ref={gapRef}
         aria-hidden
-        className={cn("relative overflow-hidden", !tone && "bg-baro-field", !dragging && "transition-[height] duration-300 ease-out")}
+        className={cn("relative overflow-hidden", !tone && "bg-baro-field", !dragging && "transition-[height] duration-300 ease-out motion-reduce:transition-none")}
         style={{ height, backgroundColor: tone }}
       >
         <span
@@ -216,7 +274,7 @@ export function AppPullRefresh() {
                   bottom: cover + 16,
                   opacity: Math.min(1, pull / PULL_TRIGGER),
                   transform: `rotate(${pull * 4}deg) scale(${ready ? 1 : 0.85})`,
-                  transition: "transform 120ms ease-out",
+                  transition: reduceMotion ? undefined : "transform 120ms ease-out",
                 }
           }
         />
