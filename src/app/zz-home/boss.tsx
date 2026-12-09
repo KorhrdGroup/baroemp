@@ -734,7 +734,7 @@ function NewJob({ cat: start, edit }: { cat?: string; edit?: string }) {
           <span className="block h-full rounded-full bg-baro-blue transition-[width] duration-300" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
         </div>
       </header>
-      <div key={step} className="zz-swap flex-1 space-y-7 px-5 pt-6 pb-8">
+      <div key={step} className="zz-swap flex-1 space-y-7 px-5 pt-6 pb-10">
         <div>
           <p className="text-body-2 font-semibold text-baro-blue">{editing ? "공고 고치기" : `${biz.name} 이름으로 올라가요`}</p>
           <h1 className="mt-1 text-title-1 font-bold tracking-[-0.02em] break-keep text-slate-900">{STEPS[step]}</h1>
@@ -800,11 +800,13 @@ function NewJob({ cat: start, edit }: { cat?: string; edit?: string }) {
                       }}
                       className={chip(on)}
                     >
+                      {on && <Check className="size-4" strokeWidth={2.8} aria-hidden />}
                       {d.label}
                     </button>
                   );
                 })}
                 <button type="button" aria-pressed={pickDate} onClick={() => setPickDate(true)} className={chip(pickDate)}>
+                  {pickDate && <Check className="size-4" strokeWidth={2.8} aria-hidden />}
                   날짜 고르기
                 </button>
               </div>
@@ -830,7 +832,7 @@ function NewJob({ cat: start, edit }: { cat?: string; edit?: string }) {
           </>
         )}
       </div>
-      <div className="sticky bottom-0 grid grid-cols-[auto_1fr] gap-2 bg-white px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 grid grid-cols-[auto_1fr] gap-2 border-t border-slate-100 bg-white px-5 pt-3 shadow-[0_-8px_16px_-8px_rgba(15,23,42,0.08)] pb-[calc(1rem+env(safe-area-inset-bottom))]">
         <button
           type="button"
           onClick={() => (step ? setStep(step - 1) : router.back())}
