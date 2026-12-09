@@ -40,11 +40,12 @@ const MAX_Q = 6;
 
 type Exp = { id: string; title: string; situation: string; task: string; action: string; result: string; edited: string };
 const EXP_FIELDS = [
-  { key: "title", q: "이 경험을 뭐라고 부르면 좋을까요?", ex: "예: 치매 어르신과 신뢰 쌓기" },
-  { key: "situation", q: "어떤 상황이었나요?", ex: "예: 요양원에서 낯을 많이 가리시는 어르신을 맡게 됐어요" },
-  { key: "task", q: "어떤 역할을 맡았나요?", ex: "예: 어르신이 식사와 활동에 잘 참여하시도록 돕는 일" },
-  { key: "action", q: "무엇을 했나요?", ex: "예: 매일 같은 시간에 말을 걸고, 좋아하시는 노래를 함께 불렀어요" },
-  { key: "result", q: "결과는 어땠나요?", ex: "예: 한 달 뒤 먼저 웃으며 인사해 주셨어요" },
+  // picks: 누르면 칸에 들어가는 예시(12/9). 무엇을 써야 할지 막막할 때 고쳐 쓰는 출발점
+  { key: "title", q: "이 경험을 뭐라고 부르면 좋을까요?", ex: "예: 치매 어르신과 신뢰 쌓기", picks: ["어르신과 신뢰 쌓기", "고객 불만 줄이기", "새 동료 가르치기", "바쁜 날 일 나눠 맡기"] },
+  { key: "situation", q: "어떤 상황이었나요?", ex: "예: 요양원에서 낯을 많이 가리시는 어르신을 맡게 됐어요", picks: ["낯을 많이 가리시는 어르신을 맡게 됐어요", "같은 불만이 자꾸 되풀이됐어요", "갑자기 일손이 모자랐어요"] },
+  { key: "task", q: "어떤 역할을 맡았나요?", ex: "예: 어르신이 식사와 활동에 잘 참여하시도록 돕는 일", picks: ["어르신의 식사와 활동을 돕는 일을 맡았어요", "민원 응대를 맡았어요", "새로 온 동료를 가르치는 일을 맡았어요"] },
+  { key: "action", q: "무엇을 했나요?", ex: "예: 매일 같은 시간에 말을 걸고, 좋아하시는 노래를 함께 불렀어요", picks: ["매일 같은 시간에 먼저 말을 걸었어요", "자주 생기는 일을 정리해 순서를 만들었어요", "동료와 일을 나눠 맡았어요"] },
+  { key: "result", q: "결과는 어땠나요?", ex: "예: 한 달 뒤 먼저 웃으며 인사해 주셨어요", picks: ["먼저 웃으며 인사해 주셨어요", "같은 민원이 눈에 띄게 줄었어요", "마감 날짜를 지켰어요"] },
 ] as const;
 const SAMPLE_EXP: Exp[] = [
   { id: "e1", title: "치매 어르신과 신뢰 쌓기", situation: "요양원에서 낯을 많이 가리시는 어르신을 맡게 됐어요.", task: "어르신이 식사와 활동에 잘 참여하시도록 돕는 일을 맡았어요.", action: "매일 같은 시간에 말을 걸고, 좋아하시는 노래를 함께 불렀어요.", result: "한 달 뒤 먼저 웃으며 인사해 주셨어요.", edited: "12.03" },
@@ -142,6 +143,7 @@ export function ExperienceBank() {
   const [exps, setExps] = useStored(EXP_KEY, SAMPLE_EXP);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<Exp | null>(null);
+  const [editing, setEditing] = useState<Exp | null>(null);
   const filled = (e: Exp) => [e.situation, e.task, e.action, e.result].filter(Boolean).length;
   return (
     <section>
@@ -176,36 +178,37 @@ export function ExperienceBank() {
         ))}
       </ul>
       {adding && <ExperienceSheet onClose={() => setAdding(false)} onSave={(e) => setExps([e, ...exps])} />}
-      {open && <ExperienceView exp={open} onClose={() => setOpen(null)} />}
+      {editing && <ExperienceSheet initial={editing} onClose={() => setEditing(null)} onSave={(e) => setExps(exps.map((x) => (x.id === e.id ? e : x)))} />}
+      {open && <ExperienceView exp={open} onClose={() => setOpen(null)} onEdit={() => setEditing(open)} onDelete={() => setExps(exps.filter((x) => x.id !== open.id))} />}
     </section>
   );
 }
 
 /** 경험 더하기: 한 화면에 질문 하나(웹사이트 experience-form-dialog 다섯 칸). 제목만 있어도 저장. */
-function ExperienceSheet({ onClose, onSave }: { onClose: () => void; onSave: (e: Exp) => void }) {
+function ExperienceSheet({ initial, onClose, onSave }: { initial?: Exp; onClose: () => void; onSave: (e: Exp) => void }) {
   const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [draft, setDraft] = useState<Record<string, string>>(initial ? { ...initial } : {});
   const f = EXP_FIELDS[step];
   const last = step === EXP_FIELDS.length - 1;
   return (
-    <SheetFrame page label="내 경험 더하기" onClose={onClose}>
+    <SheetFrame page label={initial ? "내 경험 고치기" : "내 경험 더하기"} onClose={onClose}>
       {(close) => {
         const finish = () => {
-          onSave({ id: `e${Date.now()}`, title: draft.title ?? "", situation: draft.situation ?? "", task: draft.task ?? "", action: draft.action ?? "", result: draft.result ?? "", edited: today() });
+          onSave({ id: initial?.id ?? `e${Date.now()}`, title: draft.title ?? "", situation: draft.situation ?? "", task: draft.task ?? "", action: draft.action ?? "", result: draft.result ?? "", edited: today() });
           close();
         };
         return (
           <>
             <div className="mx-auto w-full max-w-xl shrink-0 pt-[env(safe-area-inset-top)]">
               <div className="flex h-14 items-center justify-between pr-2 pl-5">
-                <h2 className="text-body-1 font-semibold text-slate-900">내 경험 더하기</h2>
+                <h2 className="text-body-1 font-semibold text-slate-900">{initial ? "내 경험 고치기" : "내 경험 더하기"}</h2>
                 <button type="button" aria-label="닫기" onClick={close} className="flex size-12 items-center justify-center text-slate-800">
                   <X className="size-6" aria-hidden />
                 </button>
               </div>
               <div className="flex items-center gap-3 px-5">
                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
-                  <span className="zz-bar block h-full rounded-full bg-slate-800" style={{ width: `${((step + 1) / EXP_FIELDS.length) * 100}%` }} />
+                  <span className="block h-full rounded-full bg-baro-blue transition-[width] duration-300" style={{ width: `${((step + 1) / EXP_FIELDS.length) * 100}%` }} />
                 </span>
                 <span className="text-body-3 font-medium text-slate-600">
                   {step + 1} / {EXP_FIELDS.length}
@@ -223,7 +226,25 @@ function ExperienceSheet({ onClose, onSave }: { onClose: () => void; onSave: (e:
                 className="mt-5 w-full rounded-xl border border-slate-300 px-4 py-3 text-body-1 text-slate-900 placeholder:text-slate-400"
               />
               <p className="mt-2 text-body-2 text-slate-600">{step ? "떠오르지 않으면 비워 두고 넘어가도 괜찮아요." : "제목만 써도 저장돼요. 나머지는 나중에 채워도 괜찮아요."}</p>
+              <p className="mt-6 text-body-2 font-semibold text-slate-700">이렇게 써 볼 수도 있어요</p>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {f.picks.map((p) => (
+                  <li key={p}>
+                    <button type="button" onClick={() => setDraft({ ...draft, [f.key]: p })} className="rounded-full border border-slate-300 px-3.5 py-2 text-left text-body-2 font-medium break-keep text-slate-800">
+                      {p}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
+            {/* 둘째 칸부터는 남은 칸을 건너뛰고 바로 저장할 수 있다(12/9) */}
+            {step > 0 && !last && (
+              <div className="mx-auto w-full max-w-xl shrink-0 px-5">
+                <button type="button" onClick={finish} className="h-11 w-full text-body-2 font-semibold text-slate-600 underline underline-offset-4">
+                  여기까지 저장하고 나머지는 나중에
+                </button>
+              </div>
+            )}
             <div className="mx-auto grid w-full max-w-xl shrink-0 grid-cols-[auto_1fr] gap-2 px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
               <button type="button" disabled={!step} onClick={() => setStep(step - 1)} className="h-14 rounded-xl border border-slate-300 px-6 text-body-1 font-medium text-slate-800 disabled:invisible">
                 이전
@@ -234,7 +255,7 @@ function ExperienceSheet({ onClose, onSave }: { onClose: () => void; onSave: (e:
                 onClick={() => (last ? finish() : setStep(step + 1))}
                 className="h-14 rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
               >
-                {last ? "경험 저장하기" : "다음"}
+                {last ? (initial ? "고친 내용 저장하기" : "경험 저장하기") : "다음"}
               </button>
             </div>
           </>
@@ -244,10 +265,11 @@ function ExperienceSheet({ onClose, onSave }: { onClose: () => void; onSave: (e:
   );
 }
 
-function ExperienceView({ exp, onClose }: { exp: Exp; onClose: () => void }) {
+function ExperienceView({ exp, onClose, onEdit, onDelete }: { exp: Exp; onClose: () => void; onEdit: () => void; onDelete: () => void }) {
+  const [asking, setAsking] = useState(false);
   return (
     <SheetFrame label={exp.title} onClose={onClose} className="max-h-[85dvh] overflow-y-auto px-5 pt-7 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-      {() => (
+      {(close) => (
         <>
           <p className="text-body-3 font-medium text-slate-600">내 경험</p>
           <h2 className="mt-1 text-title-3 font-semibold text-slate-900">{exp.title}</h2>
@@ -261,6 +283,47 @@ function ExperienceView({ exp, onClose }: { exp: Exp; onClose: () => void }) {
               </li>
             ))}
           </ol>
+          {/* 할 수 있는 일(12/9): 이 경험으로 자기소개서 쓰기 · 고치기 · 지우기(한 번 더 묻는다) */}
+          <Link href="/zz-home/final/cover-letter/new" className="mt-7 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+            <PenLine className="size-5" aria-hidden />
+            이 경험으로 자기소개서 쓰기
+          </Link>
+          {asking ? (
+            <div className="mt-2 rounded-xl bg-rose-50 px-4 py-3">
+              <p className="text-body-2 font-semibold text-slate-900">이 경험을 지울까요? 지우면 되돌릴 수 없어요.</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setAsking(false)} className="h-12 rounded-xl border border-slate-300 bg-white text-body-1 font-medium text-slate-800">
+                  그만두기
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDelete();
+                    close();
+                  }}
+                  className="h-12 rounded-xl bg-rose-600 text-body-1 font-semibold text-white"
+                >
+                  지우기
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onEdit();
+                  close();
+                }}
+                className="h-12 rounded-xl border border-slate-300 text-body-1 font-medium text-slate-800"
+              >
+                고치기
+              </button>
+              <button type="button" onClick={() => setAsking(true)} className="h-12 rounded-xl border border-slate-300 text-body-1 font-medium text-rose-600">
+                지우기
+              </button>
+            </div>
+          )}
         </>
       )}
     </SheetFrame>
