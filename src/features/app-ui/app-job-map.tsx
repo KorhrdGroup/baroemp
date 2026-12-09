@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronDown, Hourglass, Landmark, List as ListIcon, LocateFixed, type LucideIcon, Map as MapIcon, Minus, Plus, Search, Sun, Sunrise, Sunset, X } from "lucide-react";
@@ -190,7 +190,8 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
   /* ---------- 데이터 ---------- */
   const [view, setView] = useState<View | null>(null);
   const [groups, setGroups] = useState<{ groups: JobMapGroup[]; cell: { size: number; within: LatLngBox | null } } | null>(null);
-  const [screenRows, setScreenRows] = useState<{ jobs: AppMapJob[]; total: number } | null>(null);
+  // at = 받을 때의 지도 자리(핀은 그 자리 기준으로 묶는다 — 확대 뒤 옛 공고로 한 번, 새 공고로 또 한 번 다시 묶여 두 번 튀지 않게)
+  const [screenRows, setScreenRows] = useState<{ jobs: AppMapJob[]; total: number; at: View } | null>(null);
   /** end = 더 받을 쪽이 없다(빈 쪽이 왔다) */
   const [list, setList] = useState<{ jobs: AppMapJob[]; total: number; key: string; end: boolean } | null>(null);
   const [moreBusy, setMoreBusy] = useState(false);
@@ -320,7 +321,7 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
           // 화면 거르기: 보이는 네모 안 공고를 보이는 곳 가운데에서 가까운 순으로 받아 화면에서 거르고 묶는다
           const res = await fetchMapJobs({ f: fRef.current, box: view.box, center: boxCenter(visible), limit: SCREEN_LIMIT }, ac.signal);
           if (ac.signal.aborted) return;
-          setScreenRows(res);
+          setScreenRows({ ...res, at: view });
           setGroups(null);
         } else {
           const params = new URLSearchParams();
@@ -366,7 +367,10 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
         if (!ac.signal.aborted) setList({ ...res, key: listKey, end: res.jobs.length === 0 });
       })
       .catch(() => {
-        if (!ac.signal.aborted) setFetchError("공고를 불러오지 못했어요. 잠시 뒤 지도를 다시 움직여 보세요.");
+        if (ac.signal.aborted) return;
+        // 옛 자리의 수 · 공고를 계속 보이지 않게 비운다(제목은 "찾는 중"으로 돌아간다)
+        setList(null);
+        setFetchError("공고를 불러오지 못했어요. 잠시 뒤 지도를 다시 움직여 보세요.");
       });
     return () => ac.abort();
     // listKey 가 네모 · 조건을 다 담는다
@@ -399,10 +403,9 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
   /* ---------- 화면 거르기 · 묶기 ---------- */
   const passed = useMemo(() => (screenRows ? screenRows.jobs.filter((j) => passesScreenFilter(j, f)) : []), [screenRows, f]);
   const pins = useMemo<Pin[]>(() => {
-    if (!view) return [];
     if (screenMode) {
       if (!screenRows) return [];
-      const { box, w, h, level } = view;
+      const { box, w, h, level } = screenRows.at;
       const pts = passed.map((j) => ({ item: j, x: ((j.lng - box.west) / (box.east - box.west)) * w, y: ((box.north - j.lat) / (box.north - box.south)) * h }));
       return groupOnScreen(pts, CELL.w, level <= NAME_LEVEL ? CELL.named : CELL.h).map(({ items }) => ({
         key: items.length === 1 ? items[0].id : `s:${items[0].id}:${items.length}`,
@@ -427,32 +430,43 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
         cell: groups.cell,
       };
     });
-  }, [view, screenMode, screenRows, passed, groups]);
+  }, [screenMode, screenRows, passed, groups]);
 
   /* ---------- 핀을 지도에 단다(카카오 겹그림 안은 React 포털로 그린다) ---------- */
   const [overlays, setOverlays] = useState<Overlay[]>([]);
   const overlaysRef = useRef<Overlay[]>([]);
-  useEffect(() => {
+  // 확대 · 축소 때 깜빡이지 않게(12/9 앱 확인):
+  //  - 같은 key 의 핀은 지우지 않고 그대로 두고(자리만 옮김), 없어진 핀만 떼고 새 핀만 붙인다
+  //  - 그리기 전(layout effect)에 붙여, 새 핀 안의 React 그림이 같은 화면에 함께 나온다(빈 칸이 한 번 보이지 않게)
+  useLayoutEffect(() => {
     const map = mapRef.current;
     if (!maps || !map) return;
-    overlaysRef.current.forEach((o) => o.ov.setMap(null));
+    const old = new Map(overlaysRef.current.map((o) => [o.key, o]));
     const next = pins.map((pin) => {
+      const prev = old.get(pin.key);
+      if (prev) {
+        old.delete(pin.key);
+        if (prev.pin.lat !== pin.lat || prev.pin.lng !== pin.lng) prev.ov.setPosition(new maps.LatLng(pin.lat, pin.lng));
+        return { ...prev, pin };
+      }
       const el = document.createElement("div");
       const ov = new maps.CustomOverlay({ position: new maps.LatLng(pin.lat, pin.lng), content: el, zIndex: pin.count > 1 ? 1 : 2, clickable: true });
       ov.setMap(map);
       return { key: pin.key, el, ov, pin };
     });
+    old.forEach((o) => o.ov.setMap(null));
     overlaysRef.current = next;
     setOverlays(next);
   }, [maps, pins]);
   useEffect(
     () => () => {
       overlaysRef.current.forEach((o) => o.ov.setMap(null));
+      overlaysRef.current = [];
     },
     [],
   );
-  // 고른 핀은 맨 위로
-  useEffect(() => {
+  // 고른 핀은 맨 위로(그리기 전에 — 새로 붙은 고른 핀이 한 화면 동안 깔리지 않게)
+  useLayoutEffect(() => {
     for (const o of overlays) o.ov.setZIndex(o.key === sel?.key ? 3 : o.pin.count > 1 ? 1 : 2);
   }, [overlays, sel?.key]);
 
@@ -673,7 +687,11 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
   /* ---------- 판에 보일 것 ---------- */
   const inArea = useMemo(() => (screenMode && visible ? passed.filter((j) => inBox(visible, j.lat, j.lng)) : []), [screenMode, visible, passed]);
   const areaTotal = screenMode ? (screenRows ? inArea.length : null) : list && list.key === listKey ? list.total : null;
-  const areaJobs = screenMode ? inArea.slice(0, limit) : (list?.jobs ?? []);
+  // 지도를 옮겨 새 수를 받는 동안에는 직전 수 · 공고를 그대로 둔다(제목이 "찾는 중"으로 깜빡이지 않게).
+  // 같은 조건에서 받은 것일 때만 — 조건을 바꾸면 옛 조건의 수를 보이지 않고 "찾는 중"
+  const sameCond = Boolean(list && list.key.slice(0, list.key.lastIndexOf("|")) === serverKey);
+  const shownTotal = areaTotal ?? (!screenMode && list && sameCond ? list.total : null);
+  const areaJobs = screenMode ? inArea.slice(0, limit) : list && sameCond ? list.jobs : [];
   const hasMore = screenMode ? inArea.length > limit : Boolean(list && list.key === listKey && !list.end && list.jobs.length < list.total);
   const picks = sel ? (sel.jobs ?? []) : [];
   const shown = sel ? picks : areaJobs;
@@ -683,9 +701,9 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
   // 고른 핀: 받는 중이면 서버가 센 수, 받았으면 받은 줄 수
   const title = sel
     ? `고른 자리 공고 ${sel.jobs === null ? `${n(sel.count)}건` : countText(sel.jobs.length, sel.more)}`
-    : areaTotal === null
+    : shownTotal === null
       ? "공고를 찾는 중이에요"
-      : `이 근처 공고 ${countText(areaTotal, capped)}`;
+      : `이 근처 공고 ${countText(shownTotal, capped)}`;
   // 화면 읽기 프로그램에는 숫자가 정해졌을 때만 알린다("찾는 중"을 거듭 읽지 않게)
   const settled = sel ? sel.jobs !== null : areaTotal !== null;
   const town = appRegionLabel(f.list);
@@ -890,12 +908,12 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
                 </li>
               ))}
             </ul>
-          ) : areaTotal === 0 && capped && !sel ? (
+          ) : shownTotal === 0 && capped && !sel ? (
             // 받은 공고(상한) 안에 맞는 것이 없을 뿐, 더 먼 곳에는 있을 수 있다
             <p className="px-5 py-8 text-center text-body-2 font-medium break-keep text-slate-600">가까운 곳에는 맞는 공고가 없어요. 지도를 크게 해 보세요.</p>
-          ) : areaTotal === 0 && anyFilter && !sel ? (
+          ) : shownTotal === 0 && anyFilter && !sel ? (
             <AppJobsEmpty text="조건에 맞는 공고가 없어요" onReset={reset} />
-          ) : areaTotal === 0 || (sel && picks.length === 0) ? (
+          ) : shownTotal === 0 || (sel && picks.length === 0) ? (
             <p className="px-5 py-8 text-center text-body-2 font-medium break-keep text-slate-600">이 자리에는 공고가 없어요. 지도를 옮기거나 작게 해 보세요.</p>
           ) : null}
           {!sel && hasMore && (
