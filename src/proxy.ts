@@ -10,7 +10,8 @@ import { getSupabaseAnonKey, getSupabaseUrl, hasPublicSupabaseConfig } from "@/l
  * 이 파일은 "낙관적(optimistic) 검사"만 수행한다:
  * - Supabase 세션 쿠키를 갱신하고 로그인 여부를 본다 (auth.getClaims(), 현지 JWT 검증).
  * - 로그인 필요 Route(/assessment, /jobs, /benefits, /mypage)에 비로그인 접근 시 /login?next=로 리다이렉트.
- *   단 앱(UA 에 BaroJobApp)은 지원금 상세(/benefits/{id})를 손님에게 연다 — isProtectedPath 의 app 예외, 공개 여부는 페이지가 거른다.
+ *   단 앱(UA 에 BaroJobApp)은 지원금 상세(/benefits/{id}) · 공고 상세(/jobs/{id})를 손님에게 연다 — isProtectedPath 의 app 예외,
+ *   공개 여부(비공개 제도 · 숨긴 공고)는 페이지가 거른다.
  * - 관리자 Route(/admin/**)는 "로그인 여부"까지만 여기서 걸러내고, 실제 role 검사는
  *   각 페이지의 Server Component(requireAdmin())에서 DB를 조회해 수행한다
  *   (Next.js 공식 가이드: Proxy에서 DB 조회를 하지 않는다).

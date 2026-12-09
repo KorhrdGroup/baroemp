@@ -1,0 +1,353 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { CalendarDays, Clock, Coins, ExternalLink, MapPin, Phone, Star } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
+import { openExternalUrl } from "@/lib/app-shell/open-external";
+import {
+  appJobFinishWhere,
+  appJobGoSourceText,
+  type AppDirectApply,
+  type AppJobDetailData,
+} from "@/lib/app-shell/job-detail-view";
+import { formatTelUrl } from "@/lib/utils/phone";
+import { trackJobApplyClickAction } from "@/features/jobs/job-actions";
+import { clearJobApplicationAction, reportJobApplicationAction } from "@/features/jobs/job-application-actions";
+import { JobViewTracker } from "@/features/jobs/job-view-tracker";
+import { CancelApplyButton } from "@/features/employer/cancel-apply-button";
+import { announcePoints } from "@/features/points/points-toast";
+import { AppScreenHeader } from "./app-screen-header";
+import { askLogin } from "./app-login-ask";
+import { useSavedJobs } from "./app-home-parts";
+
+/*
+  앱 공고 상세(확정안 detail-views.tsx DetailB v="final" + detail.tsx ApplyBar, 12/9 6차). 웹 상세(features/jobs/job-detail-view.tsx)는 그대로.
+  회색 바탕에 흰 카드 넷: 공고 머리(회사 · 지역 / 제목 / 꼬리표 · 마감) → 근무 조건(그림 줄) → 모집 요강 → 상세 설명.
+  아래 줄: 찜하기(별) + 지원하러 가기.
+  - 지원하러 가기(외부 공고): 확정안처럼 그 자리에서 지원 기록을 남기고(마이 "지원" · 교육포인트 알림) 단추를 "고용24에서 지원하기"로 바꾼다.
+    바로 새 창으로 넘기면 포인트 알림을 못 본다(확정안 설명). 이미 지원 기록이 있으면 처음부터 바뀐 단추.
+  - 사장님 직접 공고: 웹 상세와 같은 갈래(내 공고 관리 · 숨김 · 지원 완료 · 마감 · 바로 지원하기).
+  - 손님: 공고는 보고(앱 확정안), 찜 · 지원에서 로그인 시트. 로그인 뒤 이 상세로 돌아온다.
+  확정안의 작은 지도(WorkMap)는 공고에 좌표가 없고 지도는 웹디자이너가 고치는 중이라 넣지 않았다(12/9).
+*/
+export function AppJobDetail({
+  job,
+  viewerId,
+  isBookmarked,
+  applied: initialApplied,
+  directApply,
+}: {
+  job: AppJobDetailData;
+  viewerId: string | null;
+  isBookmarked: boolean;
+  /** 이 공고에 지원 기록(job_applications)이 있는지 */
+  applied: boolean;
+  directApply: AppDirectApply | null;
+}) {
+  const facts = [
+    { icon: Coins, label: "급여", value: job.pay },
+    { icon: CalendarDays, label: "근무 요일", value: job.days },
+    { icon: Clock, label: "근무 시간", value: job.hours },
+    { icon: MapPin, label: "일하는 곳", value: job.place },
+  ].filter((f) => f.value);
+  const terms = [
+    { label: "고용 형태", value: job.workType },
+    { label: "경력", value: job.career },
+    { label: "학력", value: job.education },
+    // 웹 상세 "우대·필요 자격"(확정안에는 없지만 요양보호사처럼 자격이 핵심인 공고가 많아 남긴다, 12/9 리뷰)
+    { label: "우대·필요 자격", value: job.qualifications },
+    { label: "마감일", value: job.deadlineText },
+    { label: "공고 출처", value: job.sourceLabel },
+  ].filter((t) => t.value);
+  const card = "rounded-card bg-white p-6";
+  const isPhone = Boolean(job.sourceUrl?.startsWith("tel:"));
+  const tel = isPhone ? formatTelUrl(job.sourceUrl ?? "") : "";
+
+  return (
+    // ah-detail: 앱 포인트 알림을 아래 단추 줄 위로 올리는 표시(globals.css)
+    <div className="ah-detail mx-auto min-h-dvh max-w-xl bg-baro-field">
+      <JobViewTracker jobId={job.id} />
+      <AppScreenHeader fallback="/jobs" />
+      {job.hiddenLabel && (
+        <p className="mx-5 mb-2 rounded-xl bg-amber-50 px-4 py-3 text-body-3 font-medium break-keep text-amber-800">
+          숨김 상태인 공고예요 (사유: {job.hiddenLabel})
+        </p>
+      )}
+      <div className="space-y-4 px-5 pt-2 pb-8">
+        <section className={card}>
+          <p className="text-body-2 break-keep text-slate-600">
+            {job.company}
+            {job.location && (
+              <>
+                {" · "}
+                <span className="font-medium text-slate-800">{job.location}</span>
+              </>
+            )}
+          </p>
+          <h1 className="mt-1.5 text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">{job.title}</h1>
+          {/* 마감(D-4 · 상시채용)도 꼬리표로 첫 화면에. 7일 안이면 목록 카드처럼 빨갛게(확정안 12/3) */}
+          <p className="mt-3 flex flex-wrap gap-1.5">
+            {job.tags.map((t) => (
+              <span key={t} className="rounded-md bg-baro-field px-2 py-1 text-body-3 font-medium text-slate-700">
+                {t}
+              </span>
+            ))}
+            <span className={cn("rounded-md bg-baro-field px-2 py-1 text-body-3", job.urgent ? "font-semibold text-baro-danger" : "font-medium text-slate-700")}>
+              {job.deadline}
+            </span>
+          </p>
+        </section>
+
+        {facts.length > 0 && (
+          <section className={card}>
+            <h2 className="text-title-3 font-semibold text-slate-900">근무 조건</h2>
+            <ul className="mt-4 space-y-4">
+              {facts.map(({ icon: Icon, label, value }) => (
+                <li key={label} className="flex gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field">
+                    <Icon className="size-5 text-slate-600" aria-hidden />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-body-3 text-slate-600">{label}</span>
+                    <span className="block text-body-1 font-medium break-keep text-slate-900">{value}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section className={card}>
+          <h2 className="text-title-3 font-semibold text-slate-900">모집 요강</h2>
+          <dl className="mt-2 divide-y divide-border">
+            {terms.map((t) => (
+              <div key={t.label} className="flex gap-4 py-3.5">
+                <dt className="w-24 shrink-0 text-body-2 break-keep text-slate-600">{t.label}</dt>
+                <dd className="min-w-0 text-body-2 font-medium break-keep text-slate-900">{t.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        {(job.description || job.qualificationRequirements || job.requirements) && (
+          <section className={card}>
+            <h2 className="text-title-3 font-semibold text-slate-900">상세 설명</h2>
+            <div className="mt-3">
+              {job.description && <p className="text-body-2 break-keep whitespace-pre-line text-slate-800">{job.description}</p>}
+              {/* 사장님 공고의 우대 사항(웹 상세는 따로 구역). 확정안에는 없어 상세 설명 아래에 붙인다 */}
+              {job.requirements && (
+                <p className="mt-4 text-body-2 break-keep whitespace-pre-line text-slate-800">
+                  <span className="font-semibold">우대 사항</span>
+                  {"\n"}
+                  {job.requirements}
+                </p>
+              )}
+              {job.qualificationRequirements && (
+                <p className="mt-4 text-body-3 break-keep whitespace-pre-line text-slate-600">필요 자격: {job.qualificationRequirements}</p>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* 출처 안내(웹 상세와 같은 내용). 사장님 공고는 거짓 공고 신고 */}
+        {directApply ? (
+          <div className="space-y-2 pt-2 text-center text-body-3 break-keep text-slate-600">
+            <p>
+              사장님이 바로취업에 직접 올린 공고예요. {job.company}
+              {job.contactName ? ` · 담당 ${job.contactName}` : ""}
+            </p>
+            {!directApply.isOwner && (
+              <Link href={`/jobs/${job.id}/report`} className="inline-flex min-h-11 items-center font-semibold text-slate-500 underline">
+                거짓 공고 신고
+              </Link>
+            )}
+          </div>
+        ) : (
+          job.sourceUrl && (
+            <p className="pt-2 text-center text-body-3 break-keep text-slate-600">
+              이 공고는 {job.sourceLabel || "외부"}에서 제공한 정보예요.{" "}
+              {isPhone ? `지원은 시설${tel ? `(${tel})` : ""}에 전화로 문의해 주세요.` : "지원은 원본 공고에서 마무리해요."}
+            </p>
+          )
+        )}
+      </div>
+
+      <ApplyBar job={job} viewerId={viewerId} isBookmarked={isBookmarked} initialApplied={initialApplied} directApply={directApply} />
+    </div>
+  );
+}
+
+/** 아래 고정 줄(확정안 ApplyBar v="b", 찜은 별): 찜하기 + 지원 단추. 지원 기록을 남기면 위에 안내 한 줄 */
+function ApplyBar({
+  job,
+  viewerId,
+  isBookmarked,
+  initialApplied,
+  directApply,
+}: {
+  job: AppJobDetailData;
+  viewerId: string | null;
+  isBookmarked: boolean;
+  initialApplied: boolean;
+  directApply: AppDirectApply | null;
+}) {
+  const router = useRouter();
+  const saves = useSavedJobs(viewerId, isBookmarked ? [job.id] : []);
+  const saved = saves.saved.has(job.id);
+  const [applied, setApplied] = useState(initialApplied);
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const isPhone = Boolean(job.sourceUrl?.startsWith("tel:"));
+
+  /** 손님: 로그인 시트. 시트를 띄울 수 없으면(서버가 본 로그인 상태와 잠깐 엇갈린 때) 로그인 화면으로(찜 useSavedJobs 와 같다) */
+  const login = (next?: string) => {
+    if (!askLogin("apply", next)) router.push(`/login?next=${encodeURIComponent(next ?? location.pathname + location.search)}`);
+  };
+
+  /**
+   * 지원하러 가기: 회원은 지원 기록(포인트) → 단추가 "고용24에서 지원하기"로.
+   * "지원 클릭" 통계(trackJobApplyClickAction)는 실제로 원본으로 넘어갈 때(goSource) 한 번만 남긴다(웹과 같은 뜻, 12/9 리뷰)
+   */
+  const record = () => {
+    if (!viewerId) return login();
+    if (pending) return;
+    setError(null);
+    startTransition(async () => {
+      try {
+        const { pointsGranted } = await reportJobApplicationAction({ jobId: job.id, status: "applied" });
+        setApplied(true);
+        if (pointsGranted) announcePoints(pointsGranted, "지원 기록");
+      } catch {
+        setError("지원 기록을 남기지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+      }
+    });
+  };
+
+  /** 잘못 눌렀을 때 지원 기록 지우기(웹 상세의 "표시 취소"와 같다 — 앱 마이 지원 탭은 단계만 바꾼다) */
+  const clear = () => {
+    if (pending) return;
+    setError(null);
+    startTransition(async () => {
+      try {
+        await clearJobApplicationAction({ jobId: job.id });
+        setApplied(false);
+      } catch {
+        setError("기록을 지우지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+      }
+    });
+  };
+
+  /** 원본 공고로(이동은 누른 그 순간에 — 기다린 뒤 열면 아이폰 앱이 새 창을 막는다, job-apply-button 과 같은 이유) */
+  const goSource = () => {
+    if (!job.sourceUrl) return;
+    void trackJobApplyClickAction({ jobId: job.id, anonymousId: getOrCreateAnonymousId() }).catch(() => {});
+    if (isPhone) window.location.href = job.sourceUrl;
+    else openExternalUrl(job.sourceUrl);
+  };
+
+  const main = "flex h-14 flex-1 items-center justify-center gap-1.5 rounded-xl text-body-1 font-semibold";
+  let action: React.ReactNode;
+  let note: React.ReactNode = null;
+  if (directApply) {
+    if (directApply.isOwner) {
+      action = (
+        <Link href="/employer" className={cn(main, "bg-baro-blue text-white")}>
+          내 공고 관리하기
+        </Link>
+      );
+    } else if (directApply.hidden) {
+      action = <span className={cn(main, "bg-slate-100 text-slate-500")}>숨겨진 공고예요</span>;
+    } else if (directApply.myStatus && directApply.myStatus !== "cancelled") {
+      action = (
+        <span className="flex flex-1 flex-col">
+          <Link href="/mypage/jobs?tab=applied" className={cn(main, "bg-slate-100 text-slate-800")}>
+            지원 완료 · 현황 보기
+          </Link>
+          <CancelApplyButton jobId={job.id} />
+        </span>
+      );
+    } else if (!directApply.canApply) {
+      action = <span className={cn(main, "bg-slate-100 text-slate-500")}>마감된 공고예요</span>;
+    } else {
+      action = viewerId ? (
+        <Link href={`/jobs/${job.id}/apply`} className={cn(main, "bg-baro-blue text-white")}>
+          바로 지원하기
+        </Link>
+      ) : (
+        <button type="button" onClick={() => login(`/jobs/${job.id}/apply`)} className={cn(main, "bg-baro-blue text-white")}>
+          바로 지원하기
+        </button>
+      );
+    }
+  } else if (applied) {
+    note = (
+      <p role="status" className="ah-detail-note mx-auto max-w-xl px-5 pt-3 text-body-2 break-keep text-slate-700">
+        지원 기록을 남겼어요.{" "}
+        {job.sourceUrl ? `실제 지원은 ${appJobFinishWhere(job.externalSource, job.sourceUrl)} 마무리해 주세요. ` : ""}
+        <button type="button" onClick={clear} disabled={pending} className="inline-flex min-h-11 items-center font-medium text-slate-500 underline underline-offset-2">
+          기록 지우기
+        </button>
+      </p>
+    );
+    action = job.sourceUrl ? (
+      <button type="button" onClick={goSource} className={cn(main, "border border-slate-800 bg-white text-slate-900")}>
+        {appJobGoSourceText(job.externalSource, job.sourceUrl)}
+        {isPhone ? <Phone className="size-5" aria-hidden /> : <ExternalLink className="size-5" aria-hidden />}
+      </button>
+    ) : (
+      <span className={cn(main, "bg-slate-100 text-slate-700")}>지원 기록 완료</span>
+    );
+  } else if (job.closed) {
+    // 마감이 지난 외부 공고는 사장님 공고처럼 막는다(포인트도 마감 전 공고에만 준다)
+    action = <span className={cn(main, "bg-slate-100 text-slate-500")}>마감된 공고예요</span>;
+  } else if (!job.sourceUrl) {
+    // 원문 주소 · 전화가 없는 공고(드묾): 지원할 길이 없어 기록 · 포인트를 남기지 않는다(12/9 리뷰)
+    action = <span className={cn(main, "bg-slate-100 px-3 text-center text-body-2 text-slate-600")}>지원 방법은 상세 설명을 봐 주세요</span>;
+  } else {
+    action = (
+      <button type="button" onClick={record} disabled={pending} aria-busy={pending} className={cn(main, "bg-baro-blue text-white disabled:opacity-70")}>
+        지원하러 가기
+      </button>
+    );
+  }
+
+  return (
+    <>
+      {/* 아래 고정 줄이 본문 끝을 가리지 않게. 지원 기록 안내 줄 · 오류 줄이 붙으면 그만큼 더(12/9 리뷰) */}
+      <div aria-hidden className={cn(
+          note && error
+            ? "h-[calc(13rem+env(safe-area-inset-bottom))]"
+            : note || error
+              ? "h-[calc(9.5rem+env(safe-area-inset-bottom))]"
+              : "h-[calc(5.5rem+env(safe-area-inset-bottom))]",
+        )} />
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white pb-[env(safe-area-inset-bottom)]">
+        {note}
+        {error && (
+          <p role="alert" className="mx-auto max-w-xl px-5 pt-3 text-body-2 break-keep text-baro-danger">
+            {error}
+          </p>
+        )}
+        <div className="mx-auto flex max-w-xl items-start gap-2 px-5 py-3">
+          {/* 찜(확정안 12/7: 별). 손님이면 로그인 시트(useSavedJobs) */}
+          <button
+            type="button"
+            aria-pressed={saved}
+            onClick={() => saves.toggle(job.id)}
+            className={cn(
+              "flex h-14 shrink-0 items-center gap-1.5 rounded-xl border px-4 text-body-1 font-medium text-slate-800",
+              saved ? "border-slate-800" : "border-slate-300",
+            )}
+          >
+            <Star className={cn("size-5", saved && "fill-baro-blue text-baro-blue", saved && saves.popped === job.id && "ah-pop")} aria-hidden />
+            {saved ? "찜 완료" : "찜하기"}
+          </button>
+          {action}
+        </div>
+      </div>
+    </>
+  );
+}
