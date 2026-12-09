@@ -253,7 +253,7 @@ function BossHome() {
           </Link>
         }
       />
-      <div className="space-y-5 px-5 pt-1 pb-8">
+      <div className="space-y-5 px-5 pt-1 pb-8 [html[data-zz-big]_&]:space-y-3">
         {biz ? (
           <div className="flex items-center gap-4 rounded-card bg-white p-6">
             <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
@@ -261,7 +261,7 @@ function BossHome() {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-body-1 font-semibold break-keep text-slate-900">{biz.name}</span>
-              <span className="mt-0.5 block text-body-2 text-slate-600">사업자 확인 완료 · {biz.no}</span>
+              <span className="mt-0.5 block text-body-2 text-slate-600">사업자 확인 완료 · <span className="whitespace-nowrap">{biz.no}</span></span>
             </span>
           </div>
         ) : (
@@ -280,7 +280,7 @@ function BossHome() {
         <section className="rounded-card bg-white p-6">
           <h2 className="text-title-3 font-bold break-keep text-slate-900">어떤 직원을 구하세요?</h2>
           <p className="mt-1 text-body-2 break-keep text-slate-600">직종을 누르면 바로 공고를 쓸 수 있어요.</p>
-          <ul className="mt-6 grid grid-cols-4 gap-x-2 gap-y-5">
+          <ul className="mt-6 grid grid-cols-4 gap-x-2 gap-y-5 [html[data-zz-big]_&]:mt-5 [html[data-zz-big]_&]:gap-y-4">
             {CATS.map((c) => (
               <li key={c.id}>
                 <Link href={post(c.id)} className="flex flex-col items-center gap-2">
@@ -292,7 +292,7 @@ function BossHome() {
               </li>
             ))}
           </ul>
-          <Link href={post()} className="mt-7 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+          <Link href={post()} className="mt-7 flex h-14 items-center justify-center gap-1.5 rounded-xl [html[data-zz-big]_&]:mt-5 bg-baro-blue text-body-1 font-semibold text-white">
             <Plus className="size-5" aria-hidden />
             공고 올리기
           </Link>
@@ -493,9 +493,9 @@ function ApplicantsTab({ job }: { job?: string }) {
         </div>
       )}
       {shown.length ? (
-        <div className="space-y-5 px-5 pb-8">
+        <div className="space-y-5 px-5 pb-8 [html[data-zz-big]_&]:space-y-3">
           {shown.map((j) => (
-            <section key={j.id} className="rounded-card bg-white px-6 pt-6 pb-2">
+            <section key={j.id} className="rounded-card bg-white px-6 pt-6 pb-2 [html[data-zz-big]_&]:px-5 [html[data-zz-big]_&]:pt-5">
               <h2 className="text-title-3 font-bold break-keep text-slate-900">{j.title}</h2>
               <ul className="mt-2 divide-y divide-slate-100">
                 {applicants
@@ -504,7 +504,7 @@ function ApplicantsTab({ job }: { job?: string }) {
                     const open = opened === a.id;
                     const cv = profile(a);
                     return (
-                      <li key={a.id} className="py-5">
+                      <li key={a.id} className="py-5 [html[data-zz-big]_&]:py-4">
                         <button
                           type="button"
                           aria-expanded={open}
@@ -566,7 +566,7 @@ function ApplicantsTab({ job }: { job?: string }) {
                                 복사
                               </button>
                             </div>
-                            <p className="mt-6 text-body-2 font-semibold text-slate-700">지원 결과</p>
+                            <p className="mt-6 text-body-2 font-semibold text-slate-700 [html[data-zz-big]_&]:mt-5">지원 결과</p>
                             <p className="mt-0.5 text-body-3 break-keep text-slate-500">연락한 뒤 눌러 주세요. 지원자 마이페이지에 그대로 보여요.</p>
                             <div className="mt-2 grid grid-cols-3 gap-2">
                               {(["contacted", "hired", "rejected"] as const).map((s) => {
@@ -637,7 +637,7 @@ function ApplicantsTab({ job }: { job?: string }) {
 function ResumeSheet({ a, job, onClose }: { a: Applicant; job: BossJob; onClose: () => void }) {
   const cv = profile(a);
   const block = (name: string, children: React.ReactNode) => (
-    <section className="mt-10">
+    <section className="mt-10 [html[data-zz-big]_&]:mt-7">
       <h3 className="border-b border-slate-300 pb-2 text-body-1 font-bold text-slate-900">{name}</h3>
       <div className="mt-4 space-y-5">{children}</div>
     </section>
@@ -656,9 +656,9 @@ function ResumeSheet({ a, job, onClose }: { a: Applicant; job: BossJob; onClose:
             <p className="mb-3 px-1 text-body-2 break-keep text-slate-600">
               <b className="font-semibold text-slate-800">{job.title}</b> 공고에 {cv.applied} 지원했어요.
             </p>
-            <article className="rounded-lg bg-white px-5 py-8 shadow-[0_2px_12px_rgba(15,23,42,0.08)]">
+            <article className="rounded-lg bg-white px-5 py-8 shadow-[0_2px_12px_rgba(15,23,42,0.08)] [html[data-zz-big]_&]:py-6">
               <p className="text-center text-title-3 font-bold tracking-[0.3em] text-slate-900">이력서</p>
-              <div className="mt-7 flex gap-3.5">
+              <div className="mt-7 flex gap-3.5 [html[data-zz-big]_&]:mt-5">
                 <span className="flex h-22 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 text-slate-400">
                   <UserRound className="size-8" aria-hidden />
                   <span className="text-caption-1">사진</span>
@@ -686,8 +686,8 @@ function ResumeSheet({ a, job, onClose }: { a: Applicant; job: BossJob; onClose:
                 "경력",
                 cv.careers.map((c) => (
                   <div key={c.company}>
-                    <p className="flex items-baseline justify-between gap-2">
-                      <span className="text-body-1 font-semibold text-slate-900">{c.company}</span>
+                    <p className="flex flex-wrap items-baseline justify-between gap-x-2">
+                      <span className="text-body-1 font-semibold whitespace-nowrap text-slate-900">{c.company}</span>
                       <span className="shrink-0 text-body-3 text-slate-600">{c.period}</span>
                     </p>
                     <p className="text-body-2 text-slate-700">{c.role}</p>
@@ -850,7 +850,7 @@ function Posted({ job: id, edited }: { job?: string; edited: boolean }) {
           <p className="mt-2 text-body-1 break-keep text-slate-600">{edited ? "구직자에게도 바로 바뀐 내용으로 보여요." : "지원자가 생기면 알림으로 바로 알려 드려요."}</p>
         </div>
         {job && (
-          <section className="mt-8">
+          <section className="mt-8 [html[data-zz-big]_&]:mt-6">
             <p className="px-1 text-body-2 font-semibold text-slate-700">구직자에게 이렇게 보여요</p>
             <div className="mt-2 rounded-card border border-slate-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,23,42,0.06)]">
               <div className="flex items-start gap-3">
@@ -1197,7 +1197,7 @@ function NewJob({ cat: start, edit }: { cat?: string; edit?: string }) {
           <span className="block h-full rounded-full bg-baro-blue transition-[width] duration-300" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
         </div>
       </header>
-      <div key={step} className="zz-swap flex-1 space-y-7 px-5 pt-6 pb-10">
+      <div key={step} className="zz-swap flex-1 space-y-7 px-5 pt-6 pb-10 [html[data-zz-big]_&]:space-y-6 [html[data-zz-big]_&]:pt-5">
         <div>
           <p className="text-body-2 font-semibold text-baro-blue">{editing ? "공고 고치기" : `${biz.name} 이름으로 올라가요`}</p>
           <h1 className="mt-1 text-title-1 font-bold tracking-[-0.02em] break-keep text-slate-900">{STEPS[step]}</h1>
