@@ -191,10 +191,10 @@ function Head({ title, right }: { title: string; right?: React.ReactNode }) {
   );
 }
 
-function Empty({ title, desc, action }: { title: string; desc: string; action?: React.ReactNode }) {
+function Empty({ title, desc, action, icon: Icon = Briefcase }: { title: string; desc: string; action?: React.ReactNode; icon?: typeof Bell }) {
   return (
     <div className="flex flex-col items-center px-6 py-16 text-center">
-      <Briefcase className="size-12 text-slate-300" strokeWidth={1.6} aria-hidden />
+      <Icon className="size-12 text-slate-300" strokeWidth={1.6} aria-hidden />
       <p className="mt-4 text-body-1 font-semibold text-slate-700">{title}</p>
       <p className="mt-1 text-body-2 break-keep text-slate-500">{desc}</p>
       {action}
@@ -769,7 +769,7 @@ function MoreTab() {
                 <button type="button" onClick={() => setEditing(true)} className="flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left">
                   <Icon className="size-6 shrink-0 text-slate-700" aria-hidden />
                   <span className="shrink-0 text-body-1 font-medium text-slate-900">{title}</span>
-                  <span className={cn("min-w-0 flex-1 truncate text-right text-body-2", value ? "text-slate-600" : "font-semibold text-baro-blue-600")}>{value || "입력하기"}</span>
+                  <span className={cn("min-w-0 flex-1 text-right text-body-2 break-keep", value ? "text-slate-600" : "font-semibold text-baro-blue-600")}>{value || "입력하기"}</span>
                   <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
                 </button>
               </li>
@@ -861,7 +861,7 @@ function Posted({ job: id, edited }: { job?: string; edited: boolean }) {
           </section>
         )}
       </div>
-      <div className="sticky bottom-0 space-y-2 bg-white px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 space-y-1 border-t border-slate-100 bg-white px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,23,42,0.05)]">
         <Link href={`${BASE}?tab=jobs`} className="flex h-14 items-center justify-center rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
           공고 관리로 가기
         </Link>
@@ -893,7 +893,8 @@ function BossAlerts() {
     ...(alarm.due
       ? jobs
           .filter((j) => j.open && j.deadline)
-          .map((j) => ({ j, left: Math.ceil((new Date(`${j.deadline}T23:59:59`).getTime() - today) / 86400000) }))
+          // 날짜끼리 뺀다(시각을 섞으면 이틀 남았는데 "3일"로 나왔다)
+          .map((j) => ({ j, left: Math.round((new Date(`${j.deadline}T00:00:00`).getTime() - new Date(today).setHours(0, 0, 0, 0)) / 86400000) }))
           .filter(({ left }) => left >= 0 && left <= 3)
           .map(({ j, left }) => ({ id: `due-${j.id}`, kind: "due" as const, title: left ? `공고 마감이 ${left}일 남았어요` : "오늘 공고가 마감돼요", sub: j.title, when: "마감 전 알림", href: `${BASE}?tab=jobs` }))
       : []),
@@ -924,6 +925,7 @@ function BossAlerts() {
         </ul>
       ) : (
         <Empty
+          icon={Bell}
           title="새 알림이 없어요"
           desc={alarm.apply || alarm.due ? "지원자가 생기거나 공고 마감이 다가오면 알려 드려요." : "알림을 모두 꺼 두셨어요. 더보기에서 다시 켤 수 있어요."}
         />
