@@ -68,6 +68,18 @@ const PICKED: Record<"contacted" | "hired" | "rejected", string> = {
 };
 /** 시안: 지원자 짧은 이력서(가짜). 지원자 번호 끝자리로 둘 중 하나 */
 function profile(a: Applicant) {
+  // 12/9: 구직자 화면에서 "바로 지원하기"로 보낸 김영희(시안 회원)
+  if (a.id.endsWith("-me"))
+    return {
+      intro: "사무 일을 오래 했고, 요양보호사 자격을 따서 어르신 돌봄을 하고 싶어요.",
+      license: "요양보호사 1급",
+      when: "평일 · 바로 출근 가능",
+      applied: "방금",
+      tel: "010-○○○○-0000",
+      careers: [{ company: "○○물산", period: "2012.03 ~ 2024.02", role: "사무 · 행정", work: "거래처 응대, 서류 · 엑셀 정리" }],
+      licenses: [{ name: "요양보호사 1급", org: "보건복지부 · 2025" }],
+      skills: ["손님 응대", "서류 정리", "어르신 돌봄"],
+    };
   const first = a.id.endsWith("-1");
   return first
     ? {
@@ -394,6 +406,10 @@ function JobsTab() {
                 <Link href={`${BASE}?tab=applicants&job=${j.id}`} className="mt-5 flex h-13 items-center justify-between rounded-xl bg-baro-field px-4 text-body-1 font-semibold text-slate-900">
                   지원자 {mine.length}명 보기
                   <ChevronRight className="size-5 text-slate-400" aria-hidden />
+                </Link>
+                <Link href={`/zz-home/final/jobs/direct-${j.id}`} className="mt-1 flex h-11 items-center justify-center gap-1 text-body-2 font-medium text-slate-600">
+                  구직자에게 보이는 화면
+                  <ChevronRight className="size-4 text-slate-400" aria-hidden />
                 </Link>
                 {asking === j.id ? (
                   <div className="mt-2 rounded-xl bg-rose-50 px-4 py-3">
@@ -858,6 +874,11 @@ function Posted({ job: id, edited }: { job?: string; edited: boolean }) {
               </ul>
               {job.deadline && <p className="mt-3 text-body-2 text-slate-600">{deadlineLabel(job.deadline)}까지 지원받아요</p>}
             </div>
+            {/* 12/9: 구직자 상세(바로 지원하기)를 그대로 열어 본다 */}
+            <Link href={`/zz-home/final/jobs/direct-${job.id}`} className="mt-3 flex h-12 items-center justify-center gap-1 text-body-2 font-semibold text-baro-blue">
+              구직자 화면으로 열어 보기
+              <ChevronRight className="size-4" aria-hidden />
+            </Link>
           </section>
         )}
       </div>
@@ -939,7 +960,7 @@ function ShopSheet({ onClose }: { onClose: () => void }) {
   const shop = useShop();
   const [v, setV] = useState(shop);
   return (
-    <SheetFrame label="업체 정보" onClose={onClose} className="max-h-[90dvh] overflow-y-auto px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+    <SheetFrame label="업체 정보" onClose={onClose} closeButton={false} className="max-h-[90dvh] overflow-y-auto px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       {(close) => (
         <>
           <div className="flex items-start justify-between gap-3">

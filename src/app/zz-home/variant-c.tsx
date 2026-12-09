@@ -236,7 +236,7 @@ const WEEK = ["월", "화", "수", "목", "금", "토", "일"];
 function StampSheet({ checked, onClose }: { checked: boolean; onClose: () => void }) {
   const days = STREAK + (checked ? 1 : 0);
   return (
-    <SheetFrame label="출석 도장" onClose={onClose} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+    <SheetFrame label="출석 도장" onClose={onClose} closeButton={false} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       {(close) => (
       <>
         <div className="flex items-start justify-between">

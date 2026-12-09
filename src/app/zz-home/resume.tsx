@@ -16,7 +16,7 @@ import { TabBar } from "./parts";
   - AI 점검: 기준 고르기(웹사이트 resume-agents 넷) → 점검 결과(review-rail: 점수 · 점수 영향 순 고칠 곳 · AI 고친 문장 · 적용하기)
   - 미리보기 · 고치기(웹사이트 편집 화면의 항목 카드). 시안이라 저장은 하지 않는다. 이름 · 연락처 · 경력은 모두 예시
 */
-const RESUMES = [
+export const RESUMES = [
   { id: "r1", title: "요양보호사 지원용 이력서", job: "요양보호사", edited: "12.05", status: "작성중", main: true, done: 83 },
   { id: "r2", title: "사무보조 이력서", job: "사무 · 경리", edited: "11.20", status: "완성", main: false, done: 100 },
 ];
@@ -391,10 +391,10 @@ function ReviewSheet({ agent, resumeId, resume, onClose }: { agent: string; resu
                       <span className={cn("flex-1 text-body-1", done ? "font-medium text-slate-500" : "font-semibold text-slate-900")}>{f.title}</span>
                       {f.must && !done && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-body-3 font-semibold text-rose-600">필수</span>}
                       <span className={cn("w-12 text-right text-body-2 font-semibold", done ? "text-slate-500" : "text-baro-blue")}>{done ? "완료" : `+${f.gain}`}</span>
-                      {!done && <ChevronDown className={cn("size-5 text-slate-500 transition-transform", isOpen && "rotate-180")} aria-hidden />}
+                      {!done && <ChevronDown className={cn("size-5 text-slate-500 transition-transform duration-300", isOpen && "rotate-180")} aria-hidden />}
                     </button>
-                    {isOpen && (
-                      <div className="px-4 pb-4">
+                    <div className={cn("grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none", isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")} inert={!isOpen}>
+                      <div className="min-h-0 overflow-hidden"><div className="px-4 pb-4">
                         {f.now && (
                           <p className="rounded-lg bg-baro-field px-3 py-2.5 text-body-2 text-slate-600">
                             <span className="block text-body-3 font-medium text-slate-500">지금</span>
@@ -426,8 +426,8 @@ function ReviewSheet({ agent, resumeId, resume, onClose }: { agent: string; resu
                             </Link>
                           )}
                         </div>
-                      </div>
-                    )}
+                      </div></div>
+                    </div>
                   </li>
                 );
               })}

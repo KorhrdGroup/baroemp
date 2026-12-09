@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,12 +14,15 @@ export function SheetFrame({
   label,
   onClose,
   page = false,
+  closeButton = !page,
   className,
   children,
 }: {
   label: string;
   onClose: () => void;
   page?: boolean;
+  /** 오른쪽 위 X(12/9: 바텀시트마다 닫는 길이 있게). 안에 X 를 따로 둔 시트는 false */
+  closeButton?: boolean;
   className?: string;
   children: (close: () => void) => ReactNode;
 }) {
@@ -39,6 +43,12 @@ export function SheetFrame({
         onClick={(e) => e.stopPropagation()}
         className={cn("zz-sheet w-full", page ? "flex h-full flex-col bg-white" : "mx-auto max-w-xl rounded-t-[20px] bg-white", className)}
       >
+        {/* 오른쪽 위에 띄워 두어 제목 글이 X 를 비켜 흐른다 */}
+        {closeButton && (
+          <button type="button" onClick={close} aria-label="닫기" className="float-right -mt-2 -mr-2 ml-2 flex size-11 items-center justify-center text-slate-600">
+            <X className="size-6" aria-hidden />
+          </button>
+        )}
         {children(close)}
       </div>
     </div>

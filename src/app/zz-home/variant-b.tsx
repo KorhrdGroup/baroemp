@@ -301,7 +301,7 @@ function FinalUse({ points }: { points: number }) {
 export function UseSheet({ points, onClose, final = false }: { points: number; onClose: () => void; final?: boolean }) {
   const left = Math.max(0, COUPON.cost - points);
   return (
-    <SheetFrame label="교육포인트 쓰는 곳" onClose={onClose} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+    <SheetFrame label="교육포인트 쓰는 곳" onClose={onClose} closeButton={false} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       {(close) => (
       <>
         <div className="flex items-start justify-between gap-3">

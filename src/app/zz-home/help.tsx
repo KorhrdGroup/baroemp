@@ -1,13 +1,14 @@
 import Link from "next/link";
-import { ChevronDown, Mail, Phone } from "lucide-react";
+import { Mail, Phone } from "lucide-react";
 import { BackButton } from "./detail";
 import { Art, type ArtName } from "./duck";
+import { Fold } from "./fold";
 
 /*
   확정안 고객센터(12/8). 웹사이트 /support 고객센터를 앱 모양으로: 연락처(전화 · 메일 · 운영 시간) → 자주 묻는 질문.
   마이 › 내 계정 › 고객센터에서 온다. 연락처는 웹사이트와 같다(site-config customerCenter). 질문 답은 이 시안의 화면대로
   고쳤다 - 앱 로그인(카카오 · 네이버), 휴대폰 알림, 출석 · 구직활동 포인트, 교육포인트 사용 신청(12/8 할인권 대신 상담 연락), 무료 상담(12/7 사용자 결정).
-  질문은 <details> 로 펼치고 globals.css .smooth-details 로 부드럽게 여닫는다(웹사이트 고객센터와 같게).
+  질문은 fold.tsx 의 Fold 로 부드럽게 여닫는다(12/9: <details> + CSS 는 브라우저에 따라 툭 열려서 바꿈).
   고워크식(12/8 요청): 회색 바탕에 흰 카드를 쌓는다. 맨 위 카드는 홈 카드처럼 위 작은 파란 글씨 · 굵은 두 줄 · 오른쪽 3D 그림 ·
   꽉 찬 단추(전화). 묶음마다 머리에 3D 그림. 동그란 그림 바로가기 카드는 과하다고 해 뺐다(12/8). 파랑은 작은 글씨 · 전화 단추 · 답 속 링크에만(파랑 + 노란 P 동전 원칙), 질문 줄은 무채색.
 */
@@ -166,13 +167,9 @@ export function HelpScreen() {
             <ul className="divide-y divide-slate-100 pb-1">
               {group.items.map((item) => (
                 <li key={item.q}>
-                  <details className="group smooth-details">
-                    <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
-                      <span className="min-w-0 flex-1 text-body-1 font-semibold break-keep text-slate-900">{item.q}</span>
-                      <ChevronDown aria-hidden className="size-5 shrink-0 text-slate-400 transition-transform duration-300 group-open:rotate-180" />
-                    </summary>
+                  <Fold q={item.q}>
                     <div className="mx-5 mb-4 rounded-xl bg-baro-field px-4 py-3.5 text-body-2 leading-[1.55] break-keep text-slate-700">{item.a}</div>
-                  </details>
+                  </Fold>
                 </li>
               ))}
             </ul>

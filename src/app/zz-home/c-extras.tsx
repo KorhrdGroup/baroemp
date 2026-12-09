@@ -17,7 +17,7 @@ import { read, subscribe, write } from "./toast";
 
 function Panel({ title, sub, onClose, children }: { title: string; sub: string; onClose: () => void; children: (close: () => void) => ReactNode }) {
   return (
-    <SheetFrame label={title} onClose={onClose} className="max-h-[90dvh] overflow-y-auto overscroll-contain px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+    <SheetFrame label={title} onClose={onClose} closeButton={false} className="max-h-[90dvh] overflow-y-auto overscroll-contain px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       {(close) => (
       <>
         <div className="flex items-start justify-between gap-3">
