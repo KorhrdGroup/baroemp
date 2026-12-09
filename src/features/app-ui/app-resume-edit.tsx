@@ -12,7 +12,8 @@ import { calculateResumeCompleteness, isSectionFilled, resumeSectionLabel } from
 import { appEditSections, dropEmptyNewRows, toMonth, toSaveInput } from "@/lib/app-shell/resume-view";
 import { generateCareerSummaryAiAction, rewriteResumeSectionAiAction, saveResumeAction, uploadResumePhotoAction } from "@/features/resume/resume-actions";
 import { shrinkPhoto } from "@/lib/resume/shrink-photo";
-import { APP_PDF_NOTE, AppResumePreviewSheet } from "./app-resume-preview";
+import { AppResumePrintCopy, AppResumePreviewSheet } from "./app-resume-preview";
+import { APP_PDF_WORKING, saveAppPdf } from "./app-pdf";
 
 /*
   앱 이력서 고치기(확정안 resume.tsx ResumeEdit, 12/9 3e76011). (site)/resume/[id]/edit/page.tsx 가 앱 요청일 때만 그린다. 웹 편집기는 그대로.
@@ -48,6 +49,8 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
   const [aiTarget, setAiTarget] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
   const [preview, setPreview] = useState(false);
+  // 앱 인쇄창(새 앱 빌드)으로 찍을 인쇄 전용 사본. 지금 적은 값(웹 편집기 인쇄와 같다)
+  const [printCopy, setPrintCopy] = useState<ResumeDetail | null>(null);
   const [skillText, setSkillText] = useState("");
 
   const r = detail.resume;
@@ -498,8 +501,9 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
   };
 
   return (
-    // ah-tight: 큰 글씨일 때 양옆 여백을 줄인다(globals.css, 확정안 사장님 공고 올리기 같은 입력 화면 zz-tight 와 같은 규칙)
-    <div className="ah-tight mx-auto min-h-dvh max-w-xl bg-baro-field">
+    <>
+    {/* ah-tight: 큰 글씨일 때 양옆 여백을 줄인다(globals.css, 확정안 사장님 공고 올리기 같은 입력 화면 zz-tight 와 같은 규칙) */}
+    <div className="ah-tight mx-auto min-h-dvh max-w-xl bg-baro-field print:hidden">
       {/* 머리: 위로 밀어도 남는다. 앱 위쪽 줄이 비워 둔 상태바 자리를 흰색으로 덮는다(SELF_HEADED) */}
       <header className="sticky top-0 z-30 -mt-[env(safe-area-inset-top)] bg-white pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center justify-between pr-5">
@@ -598,9 +602,16 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
           detail={detail}
           onClose={() => setPreview(false)}
           onEdit={(section) => section && setTimeout(() => go(section), 300)}
-          onPrint={() => setMessage({ text: APP_PDF_NOTE })}
+          // 앱 웹뷰는 window.print 를 받지 않는다 — 새 앱 빌드는 앱 인쇄창(지금 값), 옛 빌드는 휴대폰 브라우저(저장된 값, app-pdf.ts)
+          onPrint={(d) => {
+            setMessage({ text: APP_PDF_WORKING });
+            void saveAppPdf({ kind: "resume", id: r.id, name: r.title || "이력서", dirty, showCopy: () => setPrintCopy(d) }).then((m) => setMessage(m));
+          }}
         />
       )}
     </div>
+      {/* 인쇄 전용 사본은 화면 상자 밖에 — 상자를 print:hidden 으로 빼야 긴 화면 길이만큼 빈 장이 붙지 않는다(자소서 고치기와 같은 구조, 12/9 리뷰) */}
+      <AppResumePrintCopy detail={printCopy} />
+    </>
   );
 }

@@ -3,6 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { captureAcquisitionTouch } from "@/lib/acquisition/acquisition-cookies";
 import { buildLoginRedirectUrl, isAdminPath, isAuthPath, isProtectedPath, loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { getSupabaseAnonKey, getSupabaseUrl, hasPublicSupabaseConfig } from "@/lib/supabase/env";
+import { PRINT_LINK_HOST } from "@/lib/print-link/print-origin";
+import { SITE_ORIGIN } from "@/lib/site-config";
 
 /**
  * Next.js 16 Proxy (구 middleware).
@@ -25,6 +27,9 @@ export async function proxy(request: NextRequest) {
 
   const legacy = legacySupportRedirect(request);
   if (legacy) return legacy;
+
+  const printHost = printHostRedirect(request);
+  if (printHost) return printHost;
 
   if (!hasPublicSupabaseConfig()) {
     // Supabase 환경변수가 없는 개발 초기 상태 - Auth 검사를 건너뛴다 (Mock Mode 호환).
@@ -97,6 +102,19 @@ function legacySupportRedirect(request: NextRequest) {
   const url = request.nextUrl.clone();
   url.pathname = `/benefits${pathname.slice("/support".length)}`;
   return NextResponse.redirect(url, 308);
+}
+
+/**
+ * 앱 "PDF로 저장"의 인쇄 주소 전용 도메인(pdf.job24.co.kr, lib/print-link/print-origin.ts)에서는 인쇄 화면(/print/…)만 연다.
+ * 나머지 주소는 같은 경로의 www 로 넘긴다 — 사이트 전체 사본이 그 도메인으로 검색에 잡히지 않게.
+ * /print/… 은 로그인 검사가 없다(보호 경로가 아니다). 주소 속 토큰이 회원 · 문서 · 만료를 증명한다(src/app/print/[token]).
+ */
+function printHostRedirect(request: NextRequest) {
+  // 개발 서버의 nextUrl 은 Host 머리글을 따르지 않아(localhost) 머리글로 본다. Vercel 은 Host 에 접속 도메인을 그대로 준다
+  const host = (request.headers.get("host") ?? request.nextUrl.host).toLowerCase();
+  if (host !== PRINT_LINK_HOST) return null;
+  if (request.nextUrl.pathname.startsWith("/print/")) return null;
+  return NextResponse.redirect(new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, SITE_ORIGIN), 308);
 }
 
 export const config = {

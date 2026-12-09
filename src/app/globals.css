@@ -377,6 +377,10 @@
  * .print-document 만 출력한다. 문서가 둘 이상이라 id 가 아니라 클래스로 잡는다.
  */
 @media print {
+  /* 앱 큰 글씨(<html> zoom 1.2, text-scale.ts)가 인쇄에 섞이면 A4(210mm) 문서가 1.2배로 넘친다(12/9 리뷰) */
+  html {
+    zoom: 1 !important;
+  }
   body * {
     visibility: hidden;
   }

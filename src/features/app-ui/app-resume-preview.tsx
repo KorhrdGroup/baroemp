@@ -9,15 +9,15 @@ import { labelRegion } from "@/lib/labels";
 import { formatPhone } from "@/lib/utils/phone";
 import { resolveShownSections } from "@/lib/resume/shown-sections";
 import { koreanAge, periodText } from "@/lib/app-shell/resume-view";
-import { getMyResumeDetailAction, trackResumeExportedAction } from "@/features/resume/resume-actions";
+import { getMyResumeDetailAction } from "@/features/resume/resume-actions";
 import { ResumePreview } from "@/features/resume/resume-preview";
 import { AppSheet } from "./app-sheet";
 
 /*
   앱 이력서 미리보기(확정안 resume.tsx PreviewSheet, 12/9 fbd7a38). 화면 전체 판에 종이 한 장(흰 카드 · 그림자 · 사진 칸 · 굵은 구역 제목, 넓은 간격).
   - 내용은 그 이력서 그대로(구역 순서는 웹 미리보기 · 인쇄와 같은 resolveShownSections). 빈 구역은 점선 상자 "… 비어 있어요 · 채우기"
-  - 아래: 고치기 · PDF로 저장. PDF 는 운영과 같은 방법(인쇄 전용 사본 ResumePreview + window.print, 인쇄창에서 PDF로 저장)
-    — 앱 웹뷰(아이폰 WKWebView · 안드로이드 WebView)는 window.print 를 받지 않을 수 있다(확인 못 함).
+  - 아래: 고치기 · PDF로 저장. 앱 웹뷰는 window.print 를 받지 않아, 부른 쪽이 saveAppPdf(app-pdf.ts)로 연다 —
+    새 앱 빌드는 앱 인쇄창(인쇄 전용 사본 AppResumePrintCopy), 옛 빌드는 휴대폰 브라우저의 인쇄 화면(/print/{토큰}).
   목록에서 열면 이 판이 이력서를 읽어 온다(getMyResumeDetailAction, 본인 것만). 고치기 화면에서 열면 지금 적은 값을 받는다.
 */
 
@@ -29,19 +29,6 @@ export function AppResumePrintCopy({ detail }: { detail: ResumeDetail | null }) 
       <ResumePreview detail={detail} />
     </div>
   );
-}
-
-/**
- * 앱 웹뷰(iOS WKWebView · 안드로이드 WebView)는 window.print 를 받지 않아 눌러도 아무 일이 없다(앱 껍데기에 인쇄 연결 없음, 12/9 리뷰).
- * 앱의 "PDF로 저장"은 이 안내를 띄운다. 앱 껍데기에 인쇄 · 공유 연결을 만들면 printResume 으로 바꾼다
- */
-export const APP_PDF_NOTE = "앱에서는 아직 PDF로 저장할 수 없어요. 컴퓨터에서 바로취업 웹(job24.co.kr)에 로그인하면 PDF로 저장할 수 있어요.";
-
-/** 인쇄창 열기(운영 편집기 handlePrint 와 같다). 판이 닫히는 움직임이 끝난 뒤 부른다 — 앱 웹뷰에서는 동작하지 않아 지금은 쓰지 않는다 */
-export function printResume(resumeId: string) {
-  void trackResumeExportedAction(resumeId, "pdf").catch(() => {});
-  window.print();
-  document.body.style.pointerEvents = "";
 }
 
 const BLOCK_NAMES: Record<string, string> = {
@@ -84,7 +71,7 @@ export function AppResumePreviewSheet({
   onClose: () => void;
   /** 고치기 화면에서 열었을 때: 고치기 · 채우기는 판만 닫는다 */
   onEdit?: (section?: string) => void;
-  /** PDF로 저장: 부른 쪽이 인쇄 사본을 깔고 판이 닫힌 뒤 인쇄창을 연다 */
+  /** PDF로 저장: 부른 쪽이 saveAppPdf 로 연다(앱 인쇄창이면 인쇄 사본을 깔고 판이 닫힌 뒤) */
   onPrint: (detail: ResumeDetail) => void;
 }) {
   const [loaded, setLoaded] = useState<ResumeDetail | null>(null);

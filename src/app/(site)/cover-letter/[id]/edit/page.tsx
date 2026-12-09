@@ -40,7 +40,7 @@ export default async function CoverLetterEditPage({
 
   // 앱(웹뷰)은 확정안 자기소개서 고치기(features/app-ui/app-cover-letter-edit.tsx). 웹 · 모바일웹은 아래 편집기 그대로
   if (await isAppRequest()) {
-    return <AppCoverLetterEdit initialDetail={detail} experienceBank={experienceBank} />;
+    return <AppCoverLetterEdit initialDetail={detail} experienceBank={experienceBank} applicantName={applicantName} />;
   }
 
   return (

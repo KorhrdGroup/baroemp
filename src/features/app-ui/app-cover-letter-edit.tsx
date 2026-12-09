@@ -9,7 +9,8 @@ import { questionHeading } from "@/lib/cover-letter/questions";
 import { canMakeDraft, charCountText, coverSavePayload, experiencePool, reviewLines, writtenCount } from "@/lib/app-shell/cover-letter-view";
 import { generateCoverLetterDraftAiAction, reviewCoverLetterSectionAiAction, saveCoverLetterAction } from "@/features/cover-letter/cover-letter-actions";
 import { AppSheet } from "./app-sheet";
-import { APP_PDF_NOTE } from "./app-resume-preview";
+import { CoverLetterPreview } from "@/features/cover-letter/cover-letter-preview";
+import { APP_PDF_WORKING, saveAppPdf } from "./app-pdf";
 
 /*
   앱 자기소개서 고치기(확정안 cover-letter.tsx CoverLetterEdit, 12/9 59a672e). (site)/cover-letter/[id]/edit/page.tsx 가 앱 요청일 때만 그린다. 웹 편집기는 그대로.
@@ -22,7 +23,8 @@ import { APP_PDF_NOTE } from "./app-resume-preview";
   저장 · AI 초안 · AI 다듬기는 웹 편집기와 같은 액션(saveCoverLetterAction · generateCoverLetterDraftAiAction · reviewCoverLetterSectionAiAction, 본인 것만).
   AI 는 웹처럼 먼저 저장한 뒤 부른다. 재료 경험은 작성 시작 때 고른 것(없으면 경험뱅크 전체), 다 빼면 초안 단추가 눌리지 않는다.
   확정안에 없는 웹 기능(문항 바꾸기 · 더하기 · 지우기 · 순서 바꾸기, 다듬기 뒤 비슷한 지원자 비교, 경험뱅크 관리 링크)은 앱에서 뺐다 — 웹 편집에서 한다.
-  PDF: 앱 웹뷰는 window.print 를 받지 않아 "PDF로 저장"은 웹에서 하라는 안내(APP_PDF_NOTE)를 띄운다(앱 이력서와 같다).
+  PDF: 앱 웹뷰는 window.print 를 받지 않아 saveAppPdf(app-pdf.ts)로 연다(앱 이력서와 같다) — 새 앱 빌드는 앱 인쇄창
+  (웹 편집기와 같은 인쇄 전용 사본 CoverLetterPreview, 지금 적은 값), 옛 빌드는 휴대폰 브라우저의 인쇄 화면(저장된 값).
 */
 
 /** k: AI 를 부른 문항 번호. 기다리는 동안 다른 문항으로 옮겨도 결과는 그 문항에만 보이고 그 문항에만 넣는다 */
@@ -33,10 +35,13 @@ const sortSections = (s: CoverLetterSection[]) => [...s].sort((a, b) => a.orderI
 export function AppCoverLetterEdit({
   initialDetail,
   experienceBank,
+  applicantName,
 }: {
   initialDetail: CoverLetterDetail;
   /** 회원의 경험뱅크 전체(작성 시작 때 고른 것만 재료로 올린다) */
   experienceBank: ExperienceBankItem[];
+  /** PDF 에 찍는 지원자 이름(웹 편집기와 같은 값: 연결된 이력서 이름 → 회원 이름) */
+  applicantName?: string;
 }) {
   const router = useRouter();
   const [detail, setDetail] = useState(initialDetail);
@@ -49,6 +54,8 @@ export function AppCoverLetterEdit({
   const [useExp, setUseExp] = useState<Record<number, string[]>>({});
   const [preview, setPreview] = useState(false);
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
+  // 앱 인쇄창(새 앱 빌드)으로 찍을 인쇄 전용 사본(웹 편집기 currentPreviewDetail 과 같이 지금 적은 제목 · 문항)
+  const [printCopy, setPrintCopy] = useState<CoverLetterDetail | null>(null);
   const [saving, startSave] = useTransition();
   const [, startAi] = useTransition();
 
@@ -391,9 +398,11 @@ export function AppCoverLetterEdit({
                   <button
                     type="button"
                     onClick={() => {
-                      // 앱 웹뷰는 window.print 를 받지 않는다(앱 이력서와 같은 안내, APP_PDF_NOTE)
+                      // 앱 웹뷰는 window.print 를 받지 않는다 — 새 앱 빌드는 앱 인쇄창, 옛 빌드는 휴대폰 브라우저(app-pdf.ts)
                       close();
-                      setMessage({ text: APP_PDF_NOTE });
+                      const copy: CoverLetterDetail = { ...detail, coverLetter: { ...detail.coverLetter, title }, sections };
+                      setMessage({ text: APP_PDF_WORKING });
+                      void saveAppPdf({ kind: "cover-letter", id, name: title.trim() || "자기소개서", dirty, showCopy: () => setPrintCopy(copy) }).then((m) => setMessage(m));
                     }}
                     className="flex h-13 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 text-body-1 font-medium text-slate-800"
                   >
@@ -406,6 +415,12 @@ export function AppCoverLetterEdit({
           </AppSheet>
         )}
       </div>
+      {/* 인쇄 전용 사본(화면에는 안 보이고 인쇄 때만). 판 밖, 화면 흐름 안에 둔다(앱 이력서 AppResumePrintCopy 와 같다) */}
+      {printCopy && (
+        <div className="hidden print:block">
+          <CoverLetterPreview detail={printCopy} applicantName={applicantName} />
+        </div>
+      )}
     </>
   );
 }
