@@ -33,9 +33,9 @@ export function ResumeHome() {
         </div>
       </header>
 
-      <div className="space-y-4 px-5 pb-6">
+      <div className="space-y-10 px-5 pt-2 pb-10">
         {/* 고워크 홈 카드처럼(12/7): 위 작은 파란 글씨(무엇) · 아래 굵은 두 줄(할 일) · 오른쪽 3D 그림 · 아래 큰 단추 */}
-        <section className="rounded-card bg-white p-5">
+        <section className="rounded-card bg-white p-6">
           <div className="flex items-center gap-3">
             <span className="min-w-0 flex-1">
               <span className="block text-body-3 font-semibold text-baro-blue-600">지원하기 전에 한 번</span>
@@ -48,18 +48,18 @@ export function ResumeHome() {
             </span>
             <Art name="resume" priority className="size-20 shrink-0" />
           </div>
-          <button type="button" onClick={() => setPick(true)} className="mt-4 h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+          <button type="button" onClick={() => setPick(true)} className="mt-6 h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
             AI 이력서 점검 받기
           </button>
         </section>
 
         <section>
-          <h3 className="px-1 pb-2 text-body-1 font-semibold text-slate-900">
+          <h3 className="px-1 pb-4 text-title-3 font-bold tracking-[-0.01em] text-slate-900">
             내 이력서 <span className="font-medium text-slate-600">{RESUMES.length}</span>
           </h3>
-          <ul className="space-y-3">
+          <ul className="space-y-4">
             {RESUMES.map((r) => (
-              <li key={r.id} className="rounded-card bg-white p-5">
+              <li key={r.id} className="rounded-card bg-white p-6">
                 {/* 진단 결과처럼 색(12/9): 왼쪽 색 그림 · 상태 딱지(쓰는 중 파랑, 완성 초록) · 같은 색 막대 */}
                 <div className="flex items-start gap-3">
                   <span className={cn("flex size-12 shrink-0 items-center justify-center rounded-2xl", r.done < 100 ? "bg-blue-50 text-baro-blue" : "bg-emerald-50 text-emerald-600")}>
@@ -76,13 +76,13 @@ export function ResumeHome() {
                     </span>
                   </span>
                 </div>
-                <div className="mt-4 flex items-center gap-3">
+                <div className="mt-5 flex items-center gap-3">
                   <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
                     <span className={cn("block h-full rounded-full", r.done < 100 ? "bg-baro-blue" : "bg-emerald-500")} style={{ width: `${r.done}%` }} />
                   </span>
                   <span className={cn("text-body-2 font-bold", r.done < 100 ? "text-baro-blue" : "text-emerald-700")}>{r.done}%</span>
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-2">
+                <div className="mt-5 grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => setPreview(true)} className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-slate-100 text-body-1 font-medium text-slate-800">
                     <Eye className="size-5" aria-hidden />
                     미리보기

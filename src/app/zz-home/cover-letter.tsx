@@ -89,7 +89,7 @@ const today = () => new Date().toLocaleDateString("ko-KR", { month: "2-digit", d
 /** 새로 만들기 줄(고워크 카드처럼 위 작은 파란 글씨 · 아래 굵은 글씨, 12/7). 자기소개서도 같이 쓴다 */
 export function NewRow({ href, top, title }: { href: string; top: string; title: string }) {
   return (
-    <Link href={href} className="flex items-center gap-3 rounded-card bg-white px-5 py-4">
+    <Link href={href} className="flex items-center gap-3.5 rounded-card bg-white px-6 py-5">
       <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-baro-blue">
         <Plus className="size-6" aria-hidden />
       </span>
@@ -108,11 +108,11 @@ export function CoverLetterSection() {
   const filled = letter.qs.filter((q) => letter.answers[q]?.trim()).length;
   return (
     <section>
-      <h3 className="px-1 pb-2 text-body-1 font-semibold text-slate-900">
+      <h3 className="px-1 pb-4 text-title-3 font-bold tracking-[-0.01em] text-slate-900">
         내 자기소개서 <span className="font-medium text-slate-600">1</span>
       </h3>
-      <ul className="space-y-3">
-        <li className="rounded-card bg-white p-5">
+      <ul className="space-y-4">
+        <li className="rounded-card bg-white p-6">
           {/* 이력서 카드와 같은 모양(12/9). 자기소개서는 보라 그림, 문항 채운 만큼 막대 */}
           <div className="flex items-start gap-3">
             <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-violet-600">
@@ -126,7 +126,7 @@ export function CoverLetterSection() {
               <span className="mt-0.5 block text-body-2 text-slate-600">{letter.edited ?? "12.06"} 고침</span>
             </span>
           </div>
-          <div className="mt-4 flex items-center gap-3">
+          <div className="mt-5 flex items-center gap-3">
             <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
               <span className={cn("block h-full rounded-full", filled < letter.qs.length ? "bg-baro-blue" : "bg-emerald-500")} style={{ width: `${(filled / Math.max(letter.qs.length, 1)) * 100}%` }} />
             </span>
@@ -134,7 +134,7 @@ export function CoverLetterSection() {
               {filled}/{letter.qs.length}문항
             </span>
           </div>
-          <Link href="/zz-home/final/cover-letter/edit" className={cn("mt-4 flex h-12 items-center justify-center rounded-xl text-body-1 font-semibold", filled < letter.qs.length ? "bg-baro-blue text-white" : "border border-slate-300 text-slate-900")}>
+          <Link href="/zz-home/final/cover-letter/edit" className={cn("mt-5 flex h-12 items-center justify-center rounded-xl text-body-1 font-semibold", filled < letter.qs.length ? "bg-baro-blue text-white" : "border border-slate-300 text-slate-900")}>
             이어서 쓰기
           </Link>
         </li>
@@ -153,8 +153,8 @@ export function ExperienceBank() {
   const filled = (e: Exp) => [e.situation, e.task, e.action, e.result].filter(Boolean).length;
   return (
     <section>
-      <div className="flex items-center justify-between px-1 pb-1">
-        <h3 className="text-body-1 font-semibold text-slate-900">
+      <div className="flex items-center justify-between px-1 pb-1.5">
+        <h3 className="text-title-3 font-bold tracking-[-0.01em] text-slate-900">
           내 경험뱅크 <span className="font-medium text-slate-600">{exps.length}</span>
         </h3>
         <button type="button" onClick={() => setAdding(true)} className="-mr-1 flex h-10 items-center gap-0.5 px-1 text-body-2 font-medium text-slate-700">
@@ -162,11 +162,11 @@ export function ExperienceBank() {
           경험 더하기
         </button>
       </div>
-      <p className="px-1 pb-3 text-body-2 break-keep text-slate-600">여기 적어 둔 경험은 자기소개서 문항을 쓸 때 그대로 불러와 쓸 수 있어요.</p>
+      <p className="px-1 pb-4 text-body-2 break-keep text-slate-600">여기 적어 둔 경험은 자기소개서 문항을 쓸 때 그대로 불러와 쓸 수 있어요.</p>
       <ul className="divide-y divide-slate-100 rounded-card bg-white">
         {exps.map((e) => (
           <li key={e.id}>
-            <button type="button" onClick={() => setOpen(e)} className="flex min-h-16 w-full items-center gap-3 px-5 py-3.5 text-left">
+            <button type="button" onClick={() => setOpen(e)} className="flex min-h-18 w-full items-center gap-3.5 px-6 py-4.5 text-left">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-500">
                 <Lightbulb className="size-5" strokeWidth={2.2} aria-hidden />
               </span>
