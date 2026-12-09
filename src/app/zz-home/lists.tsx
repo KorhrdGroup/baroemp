@@ -916,7 +916,7 @@ export function ListC(props: ListProps) {
             <ul className="border-t border-border px-5">
               {shown.map((job, i) => (
                 <li key={job.id} className={cn(i > 0 && "border-t border-border")}>
-                  <FeedItem job={job} v={v} thumb />
+                  <FeedItem job={job} v={v} />
                 </li>
               ))}
             </ul>
