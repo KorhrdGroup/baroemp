@@ -1,14 +1,15 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, Briefcase, Check, ChevronRight, ClipboardList, Ellipsis, Headphones, Home, Phone, Plus, ShieldCheck, Smartphone, UserRound, Users } from "lucide-react";
+import { Bell, Briefcase, Check, ChevronRight, ClipboardList, Ellipsis, FileText, Headphones, Copy, Home, Phone, Plus, ShieldCheck, Smartphone, UserRound, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CATEGORIES } from "./categories";
 import { BackButton } from "./detail";
 import { CategoryIcon, scrollToTop } from "./parts";
 import { Art } from "./duck";
+import { SheetFrame } from "./motion";
 import { Switch, useAccount } from "./my";
 import { read, subscribe, write } from "./toast";
 
@@ -62,8 +63,32 @@ const PICKED: Record<"contacted" | "hired" | "rejected", string> = {
 function profile(a: Applicant) {
   const first = a.id.endsWith("-1");
   return first
-    ? { intro: "어르신 돌봄 3년, 성실하게 오래 일하고 싶어요.", license: "요양보호사 1급", when: "평일 오전 · 바로 출근 가능", applied: "오늘 오전 10:12", tel: "0507-1234-5678" }
-    : { intro: "처음이지만 배우면서 열심히 하겠습니다.", license: "없음 · 교육 받을 생각 있어요", when: "평일 종일", applied: "어제 오후 4:30", tel: "0507-8765-4321" };
+    ? {
+        intro: "어르신 돌봄 3년, 성실하게 오래 일하고 싶어요.",
+        license: "요양보호사 1급",
+        when: "평일 오전 · 바로 출근 가능",
+        applied: "오늘 오전 10:12",
+        tel: "010-○○○○-1234",
+        careers: [
+          { company: "○○주간보호센터", period: "2022.03 ~ 2025.02", role: "요양보호사", work: "어르신 식사 · 산책 · 목욕 도움, 하루 기록 작성" },
+          { company: "△△마트", period: "2012.05 ~ 2021.12", role: "계산 · 고객응대", work: "계산대 근무, 고객 문의 응대" },
+        ],
+        licenses: [
+          { name: "요양보호사 1급", org: "보건복지부 · 2021" },
+          { name: "2종 보통 운전면허", org: "경찰청" },
+        ],
+        skills: ["어르신 돌봄", "말벗", "고객응대"],
+      }
+    : {
+        intro: "처음이지만 배우면서 열심히 하겠습니다.",
+        license: "없음 · 교육 받을 생각 있어요",
+        when: "평일 종일",
+        applied: "어제 오후 4:30",
+        tel: "010-○○○○-5678",
+        careers: [{ company: "가정주부", period: "1995 ~ 지금", role: "집안일 · 가족 돌봄", work: "시부모님을 8년 동안 모셨어요" }],
+        licenses: [] as { name: string; org: string }[],
+        skills: ["요리", "청소", "부모님 돌봄"],
+      };
 }
 const deadlineLabel = (v: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
@@ -405,6 +430,16 @@ function ApplicantsTab({ job }: { job?: string }) {
   const jobs = useJobs();
   const applicants = useApplicants();
   const [opened, setOpened] = useState<string | null>(null);
+  // 번호 복사 알림(12/9): 단추 글자를 바꾸는 대신 아래 탭 위에 토스트로. 포인트 적립 토스트와 같은 모양 · 자리
+  const [copied, setCopied] = useState(0);
+  // 합격 · 불합격은 지원자 마이페이지에 바로 보여서 한 번 더 묻는다(12/9). 연락함은 바로
+  const [asking, setAsking] = useState<{ id: string; s: "hired" | "rejected" } | null>(null);
+  const [reading, setReading] = useState<{ a: Applicant; job: BossJob } | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(0), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
   const shown = jobs.filter((j) => (!job || j.id === job) && applicants.some((a) => a.jobId === j.id));
   const setStatus = (id: string, status: Status) => saveApplicants(applicants.map((a) => (a.id === id ? { ...a, status } : a)));
   return (
@@ -468,16 +503,31 @@ function ApplicantsTab({ job }: { job?: string }) {
                                 </div>
                               ))}
                             </dl>
-                            <a
-                              href={`tel:${cv.tel.replace(/\D/g, "")}`}
-                              onClick={() => a.status === "viewed" && setStatus(a.id, "contacted")}
-                              className="mt-5 flex h-13 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white"
-                            >
-                              <Phone className="size-5" aria-hidden />
-                              전화하기
-                            </a>
-                            <p className="mt-1.5 text-center text-body-3 text-slate-500">안심번호 {cv.tel}로 연결돼요</p>
-                            <p className="mt-5 text-body-2 font-semibold text-slate-700">결과 표시하기</p>
+                            <button type="button" onClick={() => setReading({ a, job: j })} className="mt-4 flex h-12 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white text-body-1 font-semibold text-slate-800">
+                              <FileText className="size-5" aria-hidden />
+                              이력서 보기
+                            </button>
+                            {/* 12/9: 사이트 사장님 보드처럼 지원자 번호를 보여 주고, 연락은 사장님 휴대폰으로. 앱에선 번호 복사만 */}
+                            <div className="mt-5 flex items-center justify-between gap-2 rounded-xl bg-white py-2 pr-2 pl-3.5">
+                              <p className="flex min-w-0 items-center gap-1.5 text-body-2 font-semibold whitespace-nowrap text-slate-900">
+                                <Phone className="size-4 shrink-0 text-slate-500" aria-hidden />
+                                {cv.tel}
+                              </p>
+                              <button
+                                type="button"
+                                aria-label="번호 복사"
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(cv.tel).catch(() => {});
+                                  setCopied((n) => n + 1);
+                                }}
+                                className="flex h-10 shrink-0 items-center gap-1 rounded-lg bg-baro-field px-3 text-body-3 font-semibold text-slate-800"
+                              >
+                                <Copy className="size-4" aria-hidden />
+                                복사
+                              </button>
+                            </div>
+                            <p className="mt-6 text-body-2 font-semibold text-slate-700">지원 결과</p>
+                            <p className="mt-0.5 text-body-3 break-keep text-slate-500">연락한 뒤 눌러 주세요. 지원자 마이페이지에 그대로 보여요.</p>
                             <div className="mt-2 grid grid-cols-3 gap-2">
                               {(["contacted", "hired", "rejected"] as const).map((s) => {
                                 const on = a.status === s;
@@ -486,7 +536,7 @@ function ApplicantsTab({ job }: { job?: string }) {
                                     key={s}
                                     type="button"
                                     aria-pressed={on}
-                                    onClick={() => setStatus(a.id, s)}
+                                    onClick={() => (on ? undefined : s === "contacted" ? setStatus(a.id, s) : setAsking({ id: a.id, s }))}
                                     className={cn("flex h-11 items-center justify-center gap-1 rounded-xl border text-body-2 font-semibold", on ? PICKED[s] : "border-slate-300 bg-white text-slate-800")}
                                   >
                                     {on && <Check className="size-4" strokeWidth={2.8} aria-hidden />}
@@ -495,6 +545,29 @@ function ApplicantsTab({ job }: { job?: string }) {
                                 );
                               })}
                             </div>
+                            {asking?.id === a.id && (
+                              <div className="mt-3 rounded-xl bg-white p-4">
+                                <p className="text-body-1 font-semibold break-keep text-slate-900">
+                                  {a.name}님을 {STATUS[asking.s].label}으로 표시할까요?
+                                </p>
+                                <p className="mt-1 text-body-2 break-keep text-slate-600">지원자 마이페이지에 바로 보여요.</p>
+                                <div className="mt-4 grid grid-cols-2 gap-2">
+                                  <button type="button" onClick={() => setAsking(null)} className="h-12 rounded-xl border border-slate-300 bg-white text-body-1 font-medium text-slate-800">
+                                    그만두기
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setStatus(a.id, asking.s);
+                                      setAsking(null);
+                                    }}
+                                    className={cn("h-12 rounded-xl text-body-1 font-semibold text-white", asking.s === "hired" ? "bg-emerald-600" : "bg-slate-800")}
+                                  >
+                                    {STATUS[asking.s].label}으로 표시
+                                  </button>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         )}
                       </li>
@@ -507,7 +580,109 @@ function ApplicantsTab({ job }: { job?: string }) {
       ) : (
         <Empty title="아직 지원자가 없어요" desc="공고를 올리면 지원자가 여기 모여요." />
       )}
+      {reading && <ResumeSheet a={reading.a} job={reading.job} onClose={() => setReading(null)} />}
+      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-5">
+        {copied > 0 && (
+          <p key={copied} className="zz-toast flex w-full max-w-md items-center gap-2.5 rounded-2xl bg-slate-900/95 px-4 py-3.5 text-body-1 font-semibold text-white shadow-lg">
+            <Check className="size-5 shrink-0 text-blue-300" strokeWidth={2.8} aria-hidden />
+            번호를 복사했어요
+          </p>
+        )}
+      </div>
     </>
+  );
+}
+
+/** 지원자 이력서(12/9). 구직자 쪽 이력서 미리보기와 같은 종이 모양. 시안이라 가짜 내용 */
+function ResumeSheet({ a, job, onClose }: { a: Applicant; job: BossJob; onClose: () => void }) {
+  const cv = profile(a);
+  const block = (name: string, children: React.ReactNode) => (
+    <section className="mt-10">
+      <h3 className="border-b border-slate-300 pb-2 text-body-1 font-bold text-slate-900">{name}</h3>
+      <div className="mt-4 space-y-5">{children}</div>
+    </section>
+  );
+  return (
+    <SheetFrame page label={`${a.name} 이력서`} onClose={onClose}>
+      {(close) => (
+        <>
+          <div className="mx-auto flex h-[calc(3.5rem+env(safe-area-inset-top))] w-full max-w-xl shrink-0 items-center justify-between pt-[env(safe-area-inset-top)] pr-2 pl-5">
+            <h2 className="min-w-0 truncate text-body-1 font-semibold text-slate-900">{a.name} 이력서</h2>
+            <button type="button" aria-label="닫기" onClick={close} className="flex size-12 shrink-0 items-center justify-center text-slate-800">
+              <X className="size-6" aria-hidden />
+            </button>
+          </div>
+          <div className="mx-auto w-full max-w-xl flex-1 overflow-y-auto bg-baro-field px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+            <p className="mb-3 px-1 text-body-2 break-keep text-slate-600">
+              <b className="font-semibold text-slate-800">{job.title}</b> 공고에 {cv.applied} 지원했어요.
+            </p>
+            <article className="rounded-lg bg-white px-6 py-8 shadow-[0_2px_12px_rgba(15,23,42,0.08)]">
+              <p className="text-center text-title-3 font-bold tracking-[0.3em] text-slate-900">이력서</p>
+              <div className="mt-7 flex gap-4">
+                <span className="flex h-24 w-[4.5rem] shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 text-slate-400">
+                  <UserRound className="size-8" aria-hidden />
+                  <span className="text-caption-1">사진</span>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-title-3 font-bold text-slate-900">{a.name}</p>
+                  <p className="mt-0.5 text-body-3 text-slate-700">
+                    만 {a.age}세
+                    <span className="block">
+                      희망 <b className="font-semibold text-slate-900">{catLabel(job.cat)}</b>
+                    </span>
+                  </p>
+                  <dl className="mt-2 grid grid-cols-[3.5rem_1fr] gap-y-1 text-body-3">
+                    <dt className="text-slate-500">휴대폰</dt>
+                    <dd className="text-slate-900">{cv.tel}</dd>
+                    <dt className="text-slate-500">사는 곳</dt>
+                    <dd className="text-slate-900">수원시 {a.town}</dd>
+                    <dt className="text-slate-500">가능</dt>
+                    <dd className="break-keep text-slate-900">{cv.when}</dd>
+                  </dl>
+                </div>
+              </div>
+              {block("한 줄 소개", <p className="text-body-2 break-keep text-slate-900">{cv.intro}</p>)}
+              {block(
+                "경력",
+                cv.careers.map((c) => (
+                  <div key={c.company}>
+                    <p className="flex items-baseline justify-between gap-2">
+                      <span className="text-body-1 font-semibold text-slate-900">{c.company}</span>
+                      <span className="shrink-0 text-body-3 text-slate-600">{c.period}</span>
+                    </p>
+                    <p className="text-body-2 text-slate-700">{c.role}</p>
+                    <p className="mt-1 text-body-2 break-keep text-slate-800">{c.work}</p>
+                  </div>
+                )),
+              )}
+              {block(
+                "보유 자격",
+                cv.licenses.length ? (
+                  cv.licenses.map((l) => (
+                    <p key={l.name} className="flex justify-between gap-2 text-body-2">
+                      <span className="font-medium text-slate-900">{l.name}</span>
+                      <span className="text-slate-600">{l.org}</span>
+                    </p>
+                  ))
+                ) : (
+                  <p className="text-body-2 text-slate-600">아직 없어요</p>
+                ),
+              )}
+              {block(
+                "잘하는 것",
+                <p className="flex flex-wrap gap-1.5">
+                  {cv.skills.map((k) => (
+                    <span key={k} className="rounded-full bg-slate-100 px-3 py-1 text-body-3 font-medium text-slate-800">
+                      {k}
+                    </span>
+                  ))}
+                </p>,
+              )}
+            </article>
+          </div>
+        </>
+      )}
+    </SheetFrame>
   );
 }
 
