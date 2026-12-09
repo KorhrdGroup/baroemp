@@ -3,7 +3,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, Briefcase, Check, ChevronRight, ClipboardList, Ellipsis, Headphones, Home, Plus, ShieldCheck, Smartphone, UserRound, Users } from "lucide-react";
+import { Bell, Briefcase, Check, ChevronRight, ClipboardList, Ellipsis, Headphones, Home, Phone, Plus, ShieldCheck, Smartphone, UserRound, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CATEGORIES } from "./categories";
 import { BackButton } from "./detail";
@@ -45,13 +45,31 @@ const useApplicants = () => useJson<Applicant[]>(APPL_KEY, "[]");
 const saveJobs = (jobs: BossJob[]) => write(JOBS_KEY, JSON.stringify(jobs));
 const saveApplicants = (list: Applicant[]) => write(APPL_KEY, JSON.stringify(list));
 
+// 12/9: 새 지원은 연한 파랑(꽉 찬 파랑은 너무 진해서), 합격은 초록, 연락함은 주황
 const STATUS: Record<Status, { label: string; tone: string }> = {
-  new: { label: "새 지원", tone: "bg-baro-blue text-white" },
-  viewed: { label: "열람", tone: "bg-baro-field text-slate-700" },
-  contacted: { label: "연락함", tone: "bg-baro-field text-slate-700" },
-  hired: { label: "합격", tone: "bg-slate-800 text-white" },
-  rejected: { label: "불합격", tone: "bg-baro-field text-slate-500" },
+  new: { label: "새 지원", tone: "bg-blue-50 text-baro-blue" },
+  viewed: { label: "열람", tone: "bg-slate-100 text-slate-600" },
+  contacted: { label: "연락함", tone: "bg-amber-50 text-amber-700" },
+  hired: { label: "합격", tone: "bg-emerald-50 text-emerald-700" },
+  rejected: { label: "불합격", tone: "bg-slate-100 text-slate-500" },
 };
+const PICKED: Record<"contacted" | "hired" | "rejected", string> = {
+  contacted: "border-amber-400 bg-amber-50 text-amber-700",
+  hired: "border-emerald-500 bg-emerald-50 text-emerald-700",
+  rejected: "border-slate-400 bg-slate-100 text-slate-700",
+};
+/** 시안: 지원자 짧은 이력서(가짜). 지원자 번호 끝자리로 둘 중 하나 */
+function profile(a: Applicant) {
+  const first = a.id.endsWith("-1");
+  return first
+    ? { intro: "어르신 돌봄 3년, 성실하게 오래 일하고 싶어요.", license: "요양보호사 1급", when: "평일 오전 · 바로 출근 가능", applied: "오늘 오전 10:12", tel: "0507-1234-5678" }
+    : { intro: "처음이지만 배우면서 열심히 하겠습니다.", license: "없음 · 교육 받을 생각 있어요", when: "평일 종일", applied: "어제 오후 4:30", tel: "0507-8765-4321" };
+}
+const deadlineLabel = (v: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  return m ? `${Number(m[2])}월 ${Number(m[3])}일` : v;
+};
+const chip = (on: boolean) => cn("flex h-11 items-center gap-1.5 rounded-full border px-4 text-body-2 font-semibold", on ? "border-baro-blue bg-blue-50 text-baro-blue" : "border-slate-300 bg-white text-slate-700");
 
 /** 구직자 ↔ 사장님 모드 바꾸기 띠(고워크처럼 진한 바탕에 스위치). 누르면 바로 다른 모드 첫 화면으로 */
 export function ModeBand({ to }: { to: "boss" | "seeker" }) {
@@ -152,8 +170,8 @@ function Empty({ title, desc, action }: { title: string; desc: string; action?: 
   );
 }
 
-export function BossApp({ tab, cat, job }: { tab: string; cat?: string; job?: string }) {
-  if (tab === "new") return <NewJob cat={cat} />;
+export function BossApp({ tab, cat, job, edit }: { tab: string; cat?: string; job?: string; edit?: string }) {
+  if (tab === "new") return <NewJob cat={cat} edit={edit} />;
   if (tab === "biz") return <BizCheck />;
   const current = TABS.some((t) => t.id === tab) ? tab : "home";
   return (
@@ -167,7 +185,8 @@ export function BossApp({ tab, cat, job }: { tab: string; cat?: string; job?: st
   );
 }
 
-/* ── 홈: 사업자 확인 → 직종 그림 고르고 공고 올리기 → 내 공고 요약 ── */
+/* ── 홈: 사업자 확인 → 직종 그림 고르고 공고 올리기 → 내 공고 요약 ──
+   12/9: 문구를 그림 위로 올려 "무엇을 누르는지" 먼저 알리고, 간격을 넓혔다 */
 function BossHome() {
   const biz = useBiz();
   const jobs = useJobs();
@@ -186,9 +205,9 @@ function BossHome() {
           </Link>
         }
       />
-      <div className="space-y-4 px-5 pb-6">
+      <div className="space-y-5 px-5 pt-1 pb-8">
         {biz ? (
-          <div className="flex items-center gap-4 rounded-card bg-white p-5">
+          <div className="flex items-center gap-4 rounded-card bg-white p-6">
             <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
               <ShieldCheck className="size-6" aria-hidden />
             </span>
@@ -198,20 +217,22 @@ function BossHome() {
             </span>
           </div>
         ) : (
-          <Link href={`${BASE}?tab=biz`} className="flex items-center gap-4 rounded-card bg-white p-5">
+          <Link href={`${BASE}?tab=biz`} className="flex items-center gap-4 rounded-card bg-white p-6">
             <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
               <ShieldCheck className="size-6" aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-title-3 font-semibold text-slate-900">사업자 확인하기</span>
-              <span className="mt-0.5 block text-body-2 break-keep text-slate-600">{"공고를 올리려면 사업자\u00a0확인이\u00a0필요해요"}</span>
+              <span className="mt-0.5 block text-body-2 break-keep text-slate-600">{"공고를 올리려면 사업자 확인이 필요해요"}</span>
             </span>
             <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
           </Link>
         )}
 
-        <section className="rounded-card bg-white p-5">
-          <ul className="grid grid-cols-4 gap-x-2 gap-y-4">
+        <section className="rounded-card bg-white p-6">
+          <h2 className="text-title-3 font-bold break-keep text-slate-900">어떤 직원을 구하세요?</h2>
+          <p className="mt-1 text-body-2 break-keep text-slate-600">직종을 누르면 바로 공고를 쓸 수 있어요.</p>
+          <ul className="mt-6 grid grid-cols-4 gap-x-2 gap-y-5">
             {CATS.map((c) => (
               <li key={c.id}>
                 <Link href={post(c.id)} className="flex flex-col items-center gap-2">
@@ -223,19 +244,15 @@ function BossHome() {
               </li>
             ))}
           </ul>
-          <p className="mt-7 text-center text-title-3 leading-[1.4] font-bold break-keep text-slate-900">
-            공고 올리고
-            <br />
-            빠르게 직원을 구해 보세요
-          </p>
-          <Link href={post()} className="mt-5 flex h-14 items-center justify-center rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+          <Link href={post()} className="mt-7 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+            <Plus className="size-5" aria-hidden />
             공고 올리기
           </Link>
         </section>
 
-        <section className="rounded-card bg-white p-5">
+        <section className="rounded-card bg-white p-6">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-title-3 font-semibold text-slate-900">내 공고</h2>
+            <h2 className="text-title-3 font-bold text-slate-900">내 공고</h2>
             {jobs.length > 0 && (
               <Link href={`${BASE}?tab=jobs`} className="flex items-center text-body-2 font-medium text-slate-600">
                 전체 보기
@@ -244,7 +261,7 @@ function BossHome() {
             )}
           </div>
           {jobs.length ? (
-            <ul className="mt-4 grid grid-cols-3 divide-x divide-slate-200 rounded-xl bg-baro-field py-3 text-center">
+            <ul className="mt-5 grid grid-cols-3 divide-x divide-slate-200 rounded-xl bg-baro-field py-4 text-center">
               {[
                 { label: "게시 중", value: open.length, href: `${BASE}?tab=jobs` },
                 { label: "지원자", value: applicants.length, href: `${BASE}?tab=applicants` },
@@ -267,11 +284,12 @@ function BossHome() {
   );
 }
 
-/* ── 공고 관리: 게시 중 / 마감 나눠 보기, 마감하기 · 다시 올리기 ── */
+/* ── 공고 관리: 게시 중 / 마감 나눠 보기 · 고치기 · 마감하기(한 번 더 묻는다) · 다시 올리기 ── */
 function JobsTab() {
   const jobs = useJobs();
   const applicants = useApplicants();
   const [show, setShow] = useState<"open" | "closed">("open");
+  const [asking, setAsking] = useState<string | null>(null);
   const list = jobs.filter((j) => (show === "open" ? j.open : !j.open));
   const setOpen = (id: string, open: boolean) => saveJobs(jobs.map((j) => (j.id === id ? { ...j, open } : j)));
   return (
@@ -284,7 +302,7 @@ function JobsTab() {
           </Link>
         }
       />
-      <div className="flex gap-2 px-5 pb-3">
+      <div className="flex gap-2 px-5 pb-4">
         {(["open", "closed"] as const).map((k) => {
           const count = jobs.filter((j) => (k === "open" ? j.open : !j.open)).length;
           return (
@@ -301,33 +319,66 @@ function JobsTab() {
         })}
       </div>
       {list.length ? (
-        <ul className="space-y-3 px-5 pb-6">
+        <ul className="space-y-4 px-5 pb-8">
           {list.map((j) => {
             const mine = applicants.filter((a) => a.jobId === j.id);
             const fresh = mine.filter((a) => a.status === "new").length;
             return (
-              <li key={j.id} className="rounded-card bg-white p-5">
+              <li key={j.id} className="rounded-card bg-white p-6">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-body-1 font-semibold break-keep text-slate-900">{j.title}</p>
-                    <p className="mt-1 text-body-2 break-keep text-slate-600">
-                      {catLabel(j.cat)} · {j.payType} {n(j.pay)}원
-                    </p>
-                    <p className="mt-0.5 text-body-2 text-slate-600">마감 {j.deadline}</p>
+                  <p className="min-w-0 text-title-3 font-bold break-keep text-slate-900">{j.title}</p>
+                  {fresh > 0 && <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-body-3 font-semibold text-baro-blue">새 지원 {fresh}</span>}
+                </div>
+                <dl className="mt-4 space-y-1.5 text-body-2 break-keep">
+                  {[
+                    ["직종", catLabel(j.cat)],
+                    ["급여", `${j.payType} ${n(j.pay)}원`],
+                    ["근무", [j.days, j.hours].filter(Boolean).join(" · ") || j.type],
+                    ["마감", deadlineLabel(j.deadline)],
+                  ].map(([k, v]) => (
+                    <div key={k} className="flex gap-3">
+                      <dt className="w-9 shrink-0 text-slate-500">{k}</dt>
+                      <dd className="font-medium text-slate-800">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <Link href={`${BASE}?tab=applicants&job=${j.id}`} className="mt-5 flex h-13 items-center justify-between rounded-xl bg-baro-field px-4 text-body-1 font-semibold text-slate-900">
+                  지원자 {mine.length}명 보기
+                  <ChevronRight className="size-5 text-slate-400" aria-hidden />
+                </Link>
+                {asking === j.id ? (
+                  <div className="mt-2 rounded-xl bg-rose-50 px-4 py-3">
+                    <p className="text-body-2 font-semibold break-keep text-slate-900">이 공고를 마감할까요? 마감하면 더 이상 지원을 받지 않아요.</p>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <button type="button" onClick={() => setAsking(null)} className="h-12 rounded-xl border border-slate-300 bg-white text-body-1 font-medium text-slate-800">
+                        그만두기
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpen(j.id, false);
+                          setAsking(null);
+                        }}
+                        className="h-12 rounded-xl bg-rose-600 text-body-1 font-semibold text-white"
+                      >
+                        마감하기
+                      </button>
+                    </div>
                   </div>
-                  <Link href={`${BASE}?tab=applicants&job=${j.id}`} className="shrink-0 rounded-full bg-baro-blue-50 px-3 py-1.5 text-body-3 font-semibold text-baro-blue-600">
-                    지원자 {mine.length}
-                    {fresh > 0 && ` · 새 ${fresh}`}
-                  </Link>
-                </div>
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <Link href={`${BASE}?tab=applicants&job=${j.id}`} className="flex h-12 items-center justify-center rounded-xl border border-slate-300 text-body-2 font-semibold text-slate-800">
-                    지원자 보기
-                  </Link>
-                  <button type="button" onClick={() => setOpen(j.id, !j.open)} className="h-12 rounded-xl border border-slate-300 text-body-2 font-semibold text-slate-800">
-                    {j.open ? "마감하기" : "다시 올리기"}
-                  </button>
-                </div>
+                ) : (
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <Link href={`${BASE}?tab=new&edit=${j.id}`} className="flex h-12 items-center justify-center rounded-xl border border-slate-300 text-body-1 font-medium text-slate-800">
+                      고치기
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => (j.open ? setAsking(j.id) : setOpen(j.id, true))}
+                      className={cn("h-12 rounded-xl border border-slate-300 text-body-1 font-medium", j.open ? "text-rose-600" : "text-slate-800")}
+                    >
+                      {j.open ? "마감하기" : "다시 올리기"}
+                    </button>
+                  </div>
+                )}
               </li>
             );
           })}
@@ -349,7 +400,7 @@ function JobsTab() {
   );
 }
 
-/* ── 지원자: 공고별로 모아 보고 상태를 정한다(사이트와 같은 열람 · 연락함 · 합격 · 불합격) ── */
+/* ── 지원자: 공고별로 모아 보고, 펼치면 짧은 이력서 · 전화하기 · 상태(사이트와 같은 열람 · 연락함 · 합격 · 불합격) ── */
 function ApplicantsTab({ job }: { job?: string }) {
   const jobs = useJobs();
   const applicants = useApplicants();
@@ -360,24 +411,25 @@ function ApplicantsTab({ job }: { job?: string }) {
     <>
       <Head title="지원자" />
       {job && (
-        <div className="px-5 pb-3">
+        <div className="px-5 pb-4">
           <Link href={`${BASE}?tab=applicants`} className="inline-flex h-10 items-center rounded-full border border-slate-300 bg-white px-4 text-body-2 font-medium text-slate-700">
             모든 공고 지원자 보기
           </Link>
         </div>
       )}
       {shown.length ? (
-        <div className="space-y-4 px-5 pb-6">
+        <div className="space-y-5 px-5 pb-8">
           {shown.map((j) => (
-            <section key={j.id} className="rounded-card bg-white p-5">
-              <h2 className="text-body-1 font-semibold break-keep text-slate-900">{j.title}</h2>
+            <section key={j.id} className="rounded-card bg-white px-6 pt-6 pb-2">
+              <h2 className="text-title-3 font-bold break-keep text-slate-900">{j.title}</h2>
               <ul className="mt-2 divide-y divide-slate-100">
                 {applicants
                   .filter((a) => a.jobId === j.id)
                   .map((a) => {
                     const open = opened === a.id;
+                    const cv = profile(a);
                     return (
-                      <li key={a.id} className="py-4">
+                      <li key={a.id} className="py-5">
                         <button
                           type="button"
                           aria-expanded={open}
@@ -398,25 +450,50 @@ function ApplicantsTab({ job }: { job?: string }) {
                               {a.town} · {a.career}
                             </span>
                           </span>
-                          <span className={cn("shrink-0 rounded-md px-2 py-1 text-body-3 font-semibold", STATUS[a.status].tone)}>{STATUS[a.status].label}</span>
+                          <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-body-3 font-semibold", STATUS[a.status].tone)}>{STATUS[a.status].label}</span>
                         </button>
                         {open && (
-                          <div className="mt-3 rounded-xl bg-baro-field p-4">
-                            <p className="text-body-2 break-keep text-slate-700">
-                              희망 직종 {catLabel(j.cat)} · {a.career}
-                            </p>
-                            <div className="mt-3 grid grid-cols-3 gap-2">
-                              {(["contacted", "hired", "rejected"] as const).map((s) => (
-                                <button
-                                  key={s}
-                                  type="button"
-                                  aria-pressed={a.status === s}
-                                  onClick={() => setStatus(a.id, s)}
-                                  className={cn("h-11 rounded-xl text-body-2 font-semibold", a.status === s ? "bg-slate-800 text-white" : "border border-slate-300 bg-white text-slate-800")}
-                                >
-                                  {STATUS[s].label}
-                                </button>
+                          <div className="mt-4 rounded-xl bg-baro-field p-5">
+                            <p className="text-body-1 break-keep text-slate-900">“{cv.intro}”</p>
+                            <dl className="mt-4 space-y-2 text-body-2 break-keep">
+                              {[
+                                ["경력", a.career],
+                                ["자격", cv.license],
+                                ["가능", cv.when],
+                                ["지원", cv.applied],
+                              ].map(([k, v]) => (
+                                <div key={k} className="flex gap-3">
+                                  <dt className="w-9 shrink-0 text-slate-500">{k}</dt>
+                                  <dd className="font-medium text-slate-800">{v}</dd>
+                                </div>
                               ))}
+                            </dl>
+                            <a
+                              href={`tel:${cv.tel.replace(/\D/g, "")}`}
+                              onClick={() => a.status === "viewed" && setStatus(a.id, "contacted")}
+                              className="mt-5 flex h-13 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white"
+                            >
+                              <Phone className="size-5" aria-hidden />
+                              전화하기
+                            </a>
+                            <p className="mt-1.5 text-center text-body-3 text-slate-500">안심번호 {cv.tel}로 연결돼요</p>
+                            <p className="mt-5 text-body-2 font-semibold text-slate-700">결과 표시하기</p>
+                            <div className="mt-2 grid grid-cols-3 gap-2">
+                              {(["contacted", "hired", "rejected"] as const).map((s) => {
+                                const on = a.status === s;
+                                return (
+                                  <button
+                                    key={s}
+                                    type="button"
+                                    aria-pressed={on}
+                                    onClick={() => setStatus(a.id, s)}
+                                    className={cn("flex h-11 items-center justify-center gap-1 rounded-xl border text-body-2 font-semibold", on ? PICKED[s] : "border-slate-300 bg-white text-slate-800")}
+                                  >
+                                    {on && <Check className="size-4" strokeWidth={2.8} aria-hidden />}
+                                    {STATUS[s].label}
+                                  </button>
+                                );
+                              })}
                             </div>
                           </div>
                         )}
@@ -559,8 +636,8 @@ function BizCheck({ next }: { next?: string }) {
   );
 }
 
-const INPUT = "h-13 w-full rounded-xl border border-slate-300 bg-white px-4 text-body-1 text-slate-900 placeholder:text-slate-400 focus:border-slate-800 focus:outline-none";
-const AREA = "min-h-28 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-body-1 text-slate-900 placeholder:text-slate-400 focus:border-slate-800 focus:outline-none";
+const INPUT = "h-13 w-full rounded-xl border border-slate-300 bg-white px-4 text-body-1 text-slate-900 placeholder:text-slate-400 focus:border-baro-blue focus:outline-none";
+const AREA = "min-h-28 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-body-1 text-slate-900 placeholder:text-slate-400 focus:border-baro-blue focus:outline-none";
 
 function Field({ label, optional = false, children }: { label: string; optional?: boolean; children: React.ReactNode }) {
   return (
@@ -585,8 +662,9 @@ function Chips({ label, options, value, onChange }: { label: string; options: { 
             type="button"
             aria-pressed={value === o.id}
             onClick={() => onChange(o.id)}
-            className={cn("h-11 rounded-full px-4 text-body-2 font-semibold", value === o.id ? "bg-slate-800 text-white" : "border border-slate-300 bg-white text-slate-700")}
+            className={chip(value === o.id)}
           >
+            {value === o.id && <Check className="size-4" strokeWidth={2.8} aria-hidden />}
             {o.label}
           </button>
         ))}
@@ -597,19 +675,43 @@ function Chips({ label, options, value, onChange }: { label: string; options: { 
 
 const plain = (xs: string[]) => xs.map((x) => ({ id: x, label: x }));
 
-/* ── 공고 올리기: 사이트 사장님 보드와 같은 항목. 사업자 확인 전이면 확인부터 ── */
-function NewJob({ cat: start }: { cat?: string }) {
+/* ── 공고 올리기 · 고치기: 사이트 사장님 보드와 같은 항목을 세 단계로 나눴다(12/9).
+   한 화면에 열두 칸이면 길고 부담스러워서 ① 어떤 일 ② 언제 · 어디서 ③ 급여 · 마감. 사업자 확인 전이면 확인부터 ── */
+const MIN_WAGE = 10320; // 2026년 최저시급
+const STEPS = ["어떤 일인가요?", "언제, 어디서 일하나요?", "급여와 마감을 정해 주세요"];
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const DUE = [
+  { label: "1주 뒤", days: 7 },
+  { label: "2주 뒤", days: 14 },
+  { label: "한 달 뒤", days: 30 },
+];
+
+function NewJob({ cat: start, edit }: { cat?: string; edit?: string }) {
   const router = useRouter();
   const biz = useBiz();
   const jobs = useJobs();
   const applicants = useApplicants();
-  const [f, setF] = useState({ title: "", cat: start ?? "", place: "", type: "시간제", payType: "시급", pay: "", days: "", hours: "", desc: "", deadline: "", contact: "", midlife: true, careerAny: false });
+  const [f, setF] = useState(() => {
+    const old = edit ? (JSON.parse(read(JOBS_KEY) ?? "[]") as BossJob[]).find((j) => j.id === edit) : undefined;
+    if (old) return { ...old, pay: String(old.pay) };
+    return { title: "", cat: start ?? "", place: "", type: "시간제", payType: "시급", pay: "", days: "", hours: "", desc: "", deadline: "", contact: "", midlife: true, careerAny: false };
+  });
+  const [step, setStep] = useState(0);
+  const [pickDate, setPickDate] = useState(false);
+  const [today] = useState(() => Date.now());
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   if (!biz) return <BizCheck next={`${BASE}?tab=new${start ? `&cat=${start}` : ""}`} />;
-  const ok = f.title.trim() && f.cat && f.place.trim() && Number(f.pay) > 0 && f.desc.trim() && f.deadline;
+  const editing = edit && "id" in f;
+  const pay = Number(f.pay);
+  const ready = [f.title.trim() && f.cat && f.desc.trim(), f.place.trim(), pay > 0 && f.deadline];
+  const last = step === STEPS.length - 1;
   const submit = () => {
+    if (editing) {
+      saveJobs(jobs.map((j) => (j.id === edit ? { ...j, ...f, title: f.title.trim(), place: f.place.trim(), pay, contact: f.contact.trim() } : j)));
+      return router.replace(`${BASE}?tab=jobs`);
+    }
     const id = `b${Date.now().toString(36)}`;
-    const job: BossJob = { id, ...f, title: f.title.trim(), place: f.place.trim(), pay: Number(f.pay), contact: f.contact.trim(), open: true };
+    const job: BossJob = { id, ...f, title: f.title.trim(), place: f.place.trim(), pay, contact: f.contact.trim(), open: true };
     saveJobs([job, ...jobs]);
     // 시안: 올리자마자 예시 지원자 둘(가짜 이름)이 붙어 지원자 화면을 볼 수 있게
     saveApplicants([
@@ -621,67 +723,128 @@ function NewJob({ cat: start }: { cat?: string }) {
   };
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-white zz-tight">
-      <header className="pt-[env(safe-area-inset-top)]">
-        <BackButton fallback={BASE} />
+      <header className="sticky top-0 z-10 bg-white pt-[env(safe-area-inset-top)]">
+        <div className="flex h-14 items-center justify-between pr-5">
+          <BackButton fallback={BASE} />
+          <span className="text-body-2 font-medium text-slate-600">
+            {step + 1} / {STEPS.length}
+          </span>
+        </div>
+        <div className="mx-5 h-1.5 overflow-hidden rounded-full bg-slate-200">
+          <span className="block h-full rounded-full bg-baro-blue transition-[width] duration-300" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+        </div>
       </header>
-      <div className="flex-1 space-y-6 px-5 pb-6">
+      <div key={step} className="zz-swap flex-1 space-y-7 px-5 pt-6 pb-8">
         <div>
-          <h1 className="pt-2 text-title-1 font-bold tracking-[-0.02em] text-slate-900">새 공고 올리기</h1>
-          <p className="mt-2 text-body-1 break-keep text-slate-600">{biz.name} 이름으로 올라가요.</p>
+          <p className="text-body-2 font-semibold text-baro-blue">{editing ? "공고 고치기" : `${biz.name} 이름으로 올라가요`}</p>
+          <h1 className="mt-1 text-title-1 font-bold tracking-[-0.02em] break-keep text-slate-900">{STEPS[step]}</h1>
         </div>
-        <Field label="제목">
-          <input value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="예: 주간 요양보호사 구해요" className={INPUT} />
-        </Field>
-        <Chips label="직종" options={CATS} value={f.cat} onChange={(v) => set("cat", v)} />
-        <Field label="근무지">
-          <input value={f.place} onChange={(e) => set("place", e.target.value)} placeholder="예: 수원시 영통구 매탄동" className={INPUT} />
-        </Field>
-        <Chips label="근무 형태" options={plain(["정규직", "시간제", "계약직", "일용직"])} value={f.type} onChange={(v) => set("type", v)} />
-        <div>
-          <Chips label="급여" options={plain(["시급", "일급", "월급"])} value={f.payType} onChange={(v) => set("payType", v)} />
-          <input inputMode="numeric" value={f.pay} onChange={(e) => set("pay", e.target.value.replace(/\D/g, ""))} placeholder="숫자만, 원 단위 (예: 12000)" aria-label="급여 금액" className={cn(INPUT, "mt-3")} />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="근무 요일">
-            <input value={f.days} onChange={(e) => set("days", e.target.value)} placeholder="예: 월~금" className={INPUT} />
-          </Field>
-          <Field label="근무 시간">
-            <input value={f.hours} onChange={(e) => set("hours", e.target.value)} placeholder="예: 09:00~13:00" className={INPUT} />
-          </Field>
-        </div>
-        <Field label="하는 일">
-          <textarea value={f.desc} onChange={(e) => set("desc", e.target.value)} placeholder="어떤 일을 하는지 적어 주세요" className={AREA} />
-        </Field>
-        <fieldset>
-          <legend className="mb-2 text-body-2 font-semibold text-slate-800">
-            우대 사항 <span className="font-medium text-slate-500">(선택)</span>
-          </legend>
-          <div className="flex flex-wrap gap-2">
-            {([["midlife", "중장년 환영"], ["careerAny", "경력 무관"]] as const).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                role="checkbox"
-                aria-checked={f[k]}
-                onClick={() => set(k, !f[k])}
-                className={cn("flex h-11 items-center gap-1.5 rounded-full px-4 text-body-2 font-semibold", f[k] ? "bg-slate-800 text-white" : "border border-slate-300 bg-white text-slate-700")}
-              >
-                {f[k] && <Check className="size-4" strokeWidth={3} aria-hidden />}
-                {label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <Field label="마감일">
-          <input type="date" value={f.deadline} onChange={(e) => set("deadline", e.target.value)} className={INPUT} />
-        </Field>
-        <Field label="담당자 이름" optional>
-          <input value={f.contact} onChange={(e) => set("contact", e.target.value)} className={INPUT} />
-        </Field>
+        {step === 0 && (
+          <>
+            <Chips label="직종" options={CATS} value={f.cat} onChange={(v) => set("cat", v)} />
+            <Field label="제목">
+              <input value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="예: 주간 요양보호사 구해요" className={INPUT} />
+            </Field>
+            <Field label="하는 일">
+              <textarea value={f.desc} onChange={(e) => set("desc", e.target.value)} placeholder="예: 어르신 식사와 산책을 도와 드려요" className={AREA} />
+            </Field>
+          </>
+        )}
+        {step === 1 && (
+          <>
+            <Field label="근무지">
+              <input value={f.place} onChange={(e) => set("place", e.target.value)} placeholder="예: 수원시 영통구 매탄동" className={INPUT} />
+            </Field>
+            <Chips label="근무 형태" options={plain(["정규직", "시간제", "계약직", "일용직"])} value={f.type} onChange={(v) => set("type", v)} />
+            <Chips label="근무 요일" options={plain(["월~금", "주말", "요일 협의"])} value={f.days} onChange={(v) => set("days", v)} />
+            <Field label="근무 시간" optional>
+              <input value={f.hours} onChange={(e) => set("hours", e.target.value)} placeholder="예: 09:00~13:00" className={INPUT} />
+            </Field>
+          </>
+        )}
+        {step === 2 && (
+          <>
+            <div>
+              <Chips label="급여" options={plain(["시급", "일급", "월급"])} value={f.payType} onChange={(v) => set("payType", v)} />
+              <div className="relative mt-3">
+                <input
+                  inputMode="numeric"
+                  value={f.pay ? n(pay) : ""}
+                  onChange={(e) => set("pay", e.target.value.replace(/\D/g, "").slice(0, 9))}
+                  placeholder={f.payType === "시급" ? n(MIN_WAGE) : f.payType === "일급" ? "100,000" : "2,200,000"}
+                  aria-label="급여 금액"
+                  className={cn(INPUT, "pr-10 text-right text-title-3 font-semibold")}
+                />
+                <span className="absolute top-1/2 right-4 -translate-y-1/2 text-body-1 font-medium text-slate-600">원</span>
+              </div>
+              {f.payType === "시급" && (
+                <p className={cn("mt-2 text-body-2 break-keep", pay > 0 && pay < MIN_WAGE ? "font-semibold text-rose-600" : "text-slate-500")}>
+                  {pay > 0 && pay < MIN_WAGE ? `2026년 최저시급 ${n(MIN_WAGE)}원보다 적어요.` : `2026년 최저시급은 ${n(MIN_WAGE)}원이에요.`}
+                </p>
+              )}
+            </div>
+            <fieldset>
+              <legend className="mb-2 text-body-2 font-semibold text-slate-800">마감일</legend>
+              <div className="flex flex-wrap gap-2">
+                {DUE.map((d) => {
+                  const v = ymd(new Date(today + d.days * 864e5));
+                  const on = !pickDate && f.deadline === v;
+                  return (
+                    <button
+                      key={d.label}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        setPickDate(false);
+                        set("deadline", v);
+                      }}
+                      className={chip(on)}
+                    >
+                      {d.label}
+                    </button>
+                  );
+                })}
+                <button type="button" aria-pressed={pickDate} onClick={() => setPickDate(true)} className={chip(pickDate)}>
+                  날짜 고르기
+                </button>
+              </div>
+              {pickDate && <input type="date" value={f.deadline} onChange={(e) => set("deadline", e.target.value)} aria-label="마감 날짜" className={cn(INPUT, "mt-3")} />}
+              {f.deadline && <p className="mt-2 text-body-2 font-medium text-slate-700">{deadlineLabel(f.deadline)}까지 지원을 받아요.</p>}
+            </fieldset>
+            <fieldset>
+              <legend className="mb-2 text-body-2 font-semibold text-slate-800">
+                우대 사항 <span className="font-medium text-slate-500">(선택)</span>
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {([["midlife", "중장년 환영"], ["careerAny", "경력 무관"]] as const).map(([k, label]) => (
+                  <button key={k} type="button" role="checkbox" aria-checked={f[k]} onClick={() => set(k, !f[k])} className={chip(f[k])}>
+                    {f[k] && <Check className="size-4" strokeWidth={2.8} aria-hidden />}
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <Field label="담당자 이름" optional>
+              <input value={f.contact} onChange={(e) => set("contact", e.target.value)} className={INPUT} />
+            </Field>
+          </>
+        )}
       </div>
-      <div className="sticky bottom-0 bg-white px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-        <button type="button" disabled={!ok} onClick={submit} className="h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500">
-          공고 올리기
+      <div className="sticky bottom-0 grid grid-cols-[auto_1fr] gap-2 bg-white px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <button
+          type="button"
+          onClick={() => (step ? setStep(step - 1) : router.back())}
+          className="h-14 rounded-xl border border-slate-300 px-6 text-body-1 font-medium text-slate-800"
+        >
+          {step ? "이전" : "취소"}
+        </button>
+        <button
+          type="button"
+          disabled={!ready[step]}
+          onClick={() => (last ? submit() : (setStep(step + 1), scrollTo(0, 0)))}
+          className="h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
+        >
+          {last ? (editing ? "고친 내용 저장하기" : "공고 올리기") : "다음"}
         </button>
       </div>
     </div>
