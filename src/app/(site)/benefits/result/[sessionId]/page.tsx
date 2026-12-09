@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth/session";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { isAppRequest } from "@/lib/app-shell/is-app";
 import { Coins } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
@@ -22,6 +23,8 @@ export const metadata: Metadata = {
 
 export default async function SupportResultPage({ params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params;
+  // 앱은 결과를 지원금 탭 첫 화면에서 보여 준다(확정안). 결과는 늘 마지막 진단 기준이라(getSupportResultView) 어느 세션 주소든 같은 결과다.
+  if (await isAppRequest()) redirect("/benefits");
   // 목록과 같은 이유로 로그인 필요. 로그인 후 이 화면으로 그대로 돌아온다.
   const user = await requireUser(`/benefits/result/${sessionId}`);
   // 남의 진단 결과는 없는 화면으로 보인다(있는지조차 알리지 않는다).

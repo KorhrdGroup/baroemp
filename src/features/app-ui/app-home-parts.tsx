@@ -71,8 +71,8 @@ function withOverrides(viewerId: string, savedIds: string[]) {
   return set;
 }
 
-/** 찜(별). 회원은 실제 찜(toggleJobBookmarkAction)에 바로 저장하고, 손님은 로그인 시트(askLogin "save")를 띄운다 */
-function useSavedJobs(viewerId: string | null, savedIds: string[]) {
+/** 찜(별). 회원은 실제 찜(toggleJobBookmarkAction)에 바로 저장하고, 손님은 로그인 시트(askLogin "save")를 띄운다. 앱 일자리 목록(app-jobs-screen)도 같은 것을 쓴다 */
+export function useSavedJobs(viewerId: string | null, savedIds: string[]) {
   // 손님은 찜이 없다(로그아웃 뒤 같은 화면에서 회원 때 켠 별이 남아 보이지 않게)
   const [saved, setSaved] = useState(() => (viewerId ? withOverrides(viewerId, savedIds) : new Set<string>()));
   // 서버가 새 찜 목록을 주면(새로 고침 · 다시 그리기) 그 값 위에 다시 맞춘다

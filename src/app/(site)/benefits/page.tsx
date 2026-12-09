@@ -3,6 +3,9 @@ import { SupportFlow } from "@/features/support/support-flow";
 import { getCurrentUser, requireUser } from "@/lib/auth/session";
 import { getSupportAssessmentSessionRepository } from "@/lib/repositories";
 import { getSupportShowcase } from "@/services/support-search.service";
+import { isAppRequest } from "@/lib/app-shell/is-app";
+import { loadAppSupport } from "@/services/app-support.service";
+import { AppSupport } from "@/features/app-ui/app-support";
 
 export const metadata: Metadata = {
   title: "지원금 찾기 | 한평생 바로취업",
@@ -14,6 +17,13 @@ export default async function SupportPage({
   searchParams: Promise<{ start?: string }>;
 }) {
   const { start } = await searchParams;
+
+  // 앱은 확정안 모양의 지원금 탭(features/app-ui/app-support.tsx). 손님도 소개 · 예시 카드 · 지원제도 상세는 볼 수 있어 로그인으로 보내지 않는다.
+  // 손님이 "지원금 찾기"를 누르거나 ?start=1 로 오면 시안대로 그 자리에서 로그인 시트(로그인 뒤 곧바로 질문). 웹은 아래 그대로.
+  if (await isAppRequest()) {
+    const props = await loadAppSupport();
+    return <AppSupport {...props} autoStart={start === "1"} />;
+  }
 
   // ?start=1 은 곧바로 진단을 시작하는 경로라 로그인해야 한다.
   // 복귀 경로에서는 start 를 떼고 소개 화면으로 되돌린다. 로그인 직후 바로 문항이

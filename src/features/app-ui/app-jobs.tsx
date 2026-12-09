@@ -1,0 +1,55 @@
+import { getUserJobBookmarkIdsAction } from "@/features/jobs/job-actions";
+import { appJobsPagesOf, resolveAppJobsFilter, type AppJobsFilter, type AppJobsSearchParams } from "@/lib/app-shell/app-jobs-view";
+import { AppJobsScreen } from "./app-jobs-screen";
+import { loadAppAssess, loadAppJobs, loadAppJobsViewer, loadCategoryCodeName } from "./app-jobs-data";
+
+/*
+  앱 일자리 목록(확정안 ListFinal, 12/9 5차)의 서버 쪽. (site)/jobs/page.tsx 가 앱 요청일 때만 부른다 — 웹 목록 · GuestGate · 2쪽 로그인은 그대로 웹에만.
+  앱은 손님도 목록을 본다(찜만 로그인 시트). 쪽 번호(page)는 쓰지 않고 "공고 더 보기"로 늘린다 —
+  더 보기는 주소 n(본 쪽 수)을 바꾸고, 여기서 앞에서부터 n 쪽을 한 번에 받아 그린다(공고를 보고 뒤로 와도 늘린 목록 그대로).
+  웹 목록에만 있는 것(맞춤 큐레이션 띠 · "자격 따면 열리는" 묶음 · 자격 배지 · 테스트 계정의 숨긴 사장님 공고)은 확정안에 없어 그리지 않는다.
+*/
+
+/**
+ * 지도로 보기: 웹 /jobs 와 같은 주소(급여도 넘겨 지도가 알리고, "목록"이 뒤로 가기로 돌아오게 from=list).
+ * 앱 목록의 근무 형태(work) · 정렬(sort)도 붙인다 — 지도가 지금은 읽지 않아도 해가 없고, 읽게 되면 같은 조건이 걸린다(지도 화면은 고치지 않는다).
+ */
+function mapHrefOf(sp: AppJobsSearchParams, filter: AppJobsFilter): string {
+  const params = new URLSearchParams();
+  // 검색어 · 직종은 목록이 다듬은 값으로(문법 글자를 뺀 검색어, 아는 직종만)
+  if (filter.keyword) params.set("keyword", filter.keyword);
+  if (filter.category.length) params.set("category", filter.category.join(","));
+  for (const k of ["region", "sgg", "work", "beginner", "closingSoon", "direct", "pay", "payMin", "sort"] as const) {
+    const v = sp[k];
+    const value = Array.isArray(v) ? v[0] : v;
+    if (value) params.set(k, value);
+  }
+  params.set("from", "list");
+  return `/jobs/map?${params}`;
+}
+
+export async function AppJobs({ sp }: { sp: AppJobsSearchParams }) {
+  const viewer = await loadAppJobsViewer();
+  const filter = resolveAppJobsFilter(sp, viewer.defaultRegion);
+  const pages = appJobsPagesOf(sp);
+  const [first, savedIds, assess, codeName] = await Promise.all([
+    loadAppJobs(filter, viewer, pages),
+    viewer.userId ? getUserJobBookmarkIdsAction() : Promise.resolve<string[]>([]),
+    loadAppAssess(viewer),
+    loadCategoryCodeName(filter),
+  ]);
+  return (
+    <AppJobsScreen
+      filter={filter}
+      defaultRegion={viewer.defaultRegion}
+      rows={first.rows}
+      total={first.total}
+      pages={pages}
+      viewerId={viewer.userId}
+      savedIds={savedIds}
+      assess={assess}
+      codeName={codeName}
+      mapHref={mapHrefOf(sp, filter)}
+    />
+  );
+}

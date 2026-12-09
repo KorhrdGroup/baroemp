@@ -1,5 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHead } from "@/components/layout/page-head";
+import { AppJobsLoading } from "@/features/app-ui/app-jobs-loading";
 
 /**
  * 일자리찾기 목록을 서버에서 불러오는 동안 보여주는 화면.
@@ -11,8 +12,11 @@ import { PageHead } from "@/components/layout/page-head";
  */
 export default function JobsLoading() {
   return (
-    // page.tsx 와 같은 머리 · 바탕(흰 머리 + 옅은 회색 바탕)이라 다 불러온 뒤 화면이 들썩이지 않는다.
-    <div className="draft3-theme page-gray" aria-busy="true" aria-label="채용공고를 불러오는 중">
+    <>
+    {/* 앱(12/9 5차): 앱 바탕(.ah-app) 안에서만 앱 목록 자리 잡기를 보이고 웹 자리 잡기는 숨긴다. 웹에는 .ah-app 이 없어 그대로다 */}
+    <AppJobsLoading className="hidden in-[.ah-app]:block" />
+    {/* page.tsx 와 같은 머리 · 바탕(흰 머리 + 옅은 회색 바탕)이라 다 불러온 뒤 화면이 들썩이지 않는다. */}
+    <div className="draft3-theme page-gray in-[.ah-app]:hidden" aria-busy="true" aria-label="채용공고를 불러오는 중">
     <PageHead
       crumbs={[{ label: "일자리 찾기" }]}
       title="일자리 찾기"
@@ -57,5 +61,6 @@ export default function JobsLoading() {
     </div>
     </div>
     </div>
+    </>
   );
 }
