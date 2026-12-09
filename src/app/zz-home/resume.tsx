@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Ellipsis, Eye, FileCheck2, FileText, HandHeart, Sparkles, Star, ThumbsUp, Trash2, X } from "lucide-react";
+import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Download, Ellipsis, Eye, FileCheck2, FileText, HandHeart, Sparkles, PenLine, Star, ThumbsUp, Trash2, UserRound, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CoverLetterSection, ExperienceBank, NewRow } from "./cover-letter";
 import { BackButton } from "./detail";
@@ -24,7 +24,7 @@ const RESUMES = [
 export function ResumeHome() {
   const [pick, setPick] = useState(false);
   const [result, setResult] = useState<{ agent: string; id: string; title: string } | null>(null);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
   // 대표 이력서(웹사이트 "대표로 지정"과 같다, 12/9). 대표는 하나뿐이고 맨 앞에 온다. 시안이라 이 화면 안에서만 바뀐다
   const [mainId, setMainId] = useState("r1");
   const [gone, setGone] = useState<string[]>([]);
@@ -92,7 +92,7 @@ export function ResumeHome() {
                   </button>
                 </div>
                 <div className="mt-5 grid grid-cols-2 gap-2">
-                  <button type="button" onClick={() => setPreview(true)} className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-slate-100 text-body-1 font-medium text-slate-800">
+                  <button type="button" onClick={() => setPreview(r.id)} className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-slate-100 text-body-1 font-medium text-slate-800">
                     <Eye className="size-5" aria-hidden />
                     미리보기
                   </button>
@@ -124,7 +124,7 @@ export function ResumeHome() {
       )}
       {pickResume && <ResumePickSheet resumes={resumes} value={(resumes.find((r) => r.id === checkId) ?? resumes[0])?.id} onClose={() => setPickResume(false)} onPick={setCheckId} />}
       {result && <ReviewSheet agent={result.agent} resumeId={result.id} resume={result.title} onClose={() => setResult(null)} />}
-      {preview && <PreviewSheet onClose={() => setPreview(false)} />}
+      {preview && <PreviewSheet resumeId={preview} title={RESUMES.find((r) => r.id === preview)?.title ?? ""} onClose={() => setPreview(null)} />}
       {menuFor && (
         <ResumeMenu
           title={menuFor.title}
@@ -453,64 +453,131 @@ const ME = {
   job: "요양보호사",
   area: "경기 수원시 영통구",
   intro: "",
-  career: [{ company: "○○요양원", role: "요양보호사", period: "2024.04 ~ 지금", work: "요양원에서 어르신 돌봄" }],
+  career: [
+    { company: "○○요양원", role: "요양보호사", period: "2024.04 ~ 지금", work: "요양원에서 어르신 돌봄" },
+    { company: "△△상사", role: "사무 · 고객응대", period: "2002.03 ~ 2022.02 (20년)", work: "고객 민원 응대, 거래처 정산, 서류 정리" },
+  ],
   license: [{ name: "요양보호사 1급", org: "보건복지부", when: "" }],
   skills: ["상담", "엑셀", "운전"],
 };
 
-function PreviewSheet({ onClose }: { onClose: () => void }) {
+/** 미리보기 내용은 이력서마다(12/9). 이름 · 연락처는 같고 희망 직무 · 소개 · 경력 순서 · 자격 · 스킬이 다르다 */
+const PREVIEW: Record<string, Pick<typeof ME, "job" | "intro" | "career" | "license" | "skills">> = {
+  r1: ME,
+  r2: {
+    job: "사무 · 경리",
+    intro: "사무 · 고객응대 20년, 거래처 정산과 서류 정리를 꼼꼼히 해 온 지원자예요.",
+    career: [ME.career[1], ME.career[0]],
+    license: [
+      { name: "컴퓨터활용능력 2급", org: "대한상공회의소", when: "" },
+      { name: "전산회계 2급", org: "한국세무사회", when: "" },
+    ],
+    skills: ["엑셀", "한글", "더존 회계", "고객응대"],
+  },
+};
+
+function PreviewSheet({ resumeId, title, onClose }: { resumeId: string; title: string; onClose: () => void }) {
   const age = new Date().getFullYear() - Number(ME.birth) - 1;
-  const block = (title: string, children: React.ReactNode) => (
-    <section className="border-t border-slate-200 py-5">
-      <h3 className="text-body-2 font-semibold text-slate-600">{title}</h3>
-      <div className="mt-2">{children}</div>
+  const r = PREVIEW[resumeId] ?? PREVIEW.r1;
+  const [note, setNote] = useState(false);
+  const block = (name: string, children: React.ReactNode) => (
+    <section className="mt-10">
+      <h3 className="border-b border-slate-300 pb-2 text-body-1 font-bold text-slate-900">{name}</h3>
+      <div className="mt-4 space-y-5">{children}</div>
     </section>
+  );
+  // 빈 칸은 회색 글씨 대신 점선 상자 + 채우기(12/9)
+  const empty = (what: string) => (
+    <Link href="/zz-home/final/resume/edit" className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-3 text-body-2 text-slate-600">
+      {what} 비어 있어요
+      <span className="shrink-0 font-semibold text-baro-blue">채우기</span>
+    </Link>
   );
   return (
     <SheetFrame page label="이력서 미리보기" onClose={onClose}>
       {(close) => (
         <>
           <div className="mx-auto flex h-[calc(3.5rem+env(safe-area-inset-top))] w-full max-w-xl shrink-0 items-center justify-between pt-[env(safe-area-inset-top)] pr-2 pl-5">
-            <h2 className="text-body-1 font-semibold text-slate-900">미리보기</h2>
-            <button type="button" aria-label="닫기" onClick={close} className="flex size-12 items-center justify-center text-slate-800">
+            <h2 className="min-w-0 truncate text-body-1 font-semibold text-slate-900">{title || "미리보기"}</h2>
+            <button type="button" aria-label="닫기" onClick={close} className="flex size-12 shrink-0 items-center justify-center text-slate-800">
               <X className="size-6" aria-hidden />
             </button>
           </div>
-          <div className="mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pb-8">
-            <p className="text-title-2 font-bold text-slate-900">{ME.name}</p>
-            <p className="mt-1 text-body-2 text-slate-700">
-              {ME.birth}년생 (만 {age}세) · 희망 {ME.job}
-            </p>
-            <dl className="mt-4 grid grid-cols-[4.5rem_1fr] gap-y-1.5 pb-5 text-body-2">
-              <dt className="text-slate-600">휴대폰</dt>
-              <dd className="text-slate-900">{ME.phone}</dd>
-              <dt className="text-slate-600">이메일</dt>
-              <dd className="text-slate-900">{ME.email}</dd>
-              <dt className="text-slate-600">희망지역</dt>
-              <dd className="text-slate-900">{ME.area}</dd>
-            </dl>
-            {block("한 줄 소개", <p className="text-body-2 text-slate-500">아직 쓰지 않았어요</p>)}
-            {block(
-              "경력",
-              ME.career.map((c) => (
-                <div key={c.company}>
-                  <p className="text-body-1 font-semibold text-slate-900">
-                    {c.company} · {c.role}
+          <div className="mx-auto w-full max-w-xl flex-1 overflow-y-auto bg-baro-field px-4 pt-4 pb-6">
+            {/* 종이 한 장처럼(12/9): 흰 카드 · 그림자 · 사진 칸 · 굵은 구역 제목 */}
+            <article className="rounded-lg bg-white px-6 py-8 shadow-[0_2px_12px_rgba(15,23,42,0.08)]">
+              <p className="text-center text-title-3 font-bold tracking-[0.3em] text-slate-900">이력서</p>
+              <div className="mt-7 flex gap-4">
+                <span className="flex h-24 w-[4.5rem] shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 text-slate-400">
+                  <UserRound className="size-8" aria-hidden />
+                  <span className="text-caption-1">사진</span>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-title-3 font-bold text-slate-900">{ME.name}</p>
+                  <p className="mt-0.5 text-body-3 text-slate-700">
+                    {ME.birth}년생 (만 {age}세)
+                    <span className="block">
+                      희망 <b className="font-semibold text-slate-900">{r.job}</b>
+                    </span>
                   </p>
-                  <p className="text-body-3 text-slate-600">{c.period}</p>
-                  <p className="mt-1 text-body-2 text-slate-800">담당업무: {c.work}</p>
+                  <dl className="mt-2 grid grid-cols-[3.5rem_1fr] gap-y-1 text-body-3">
+                    <dt className="text-slate-500">휴대폰</dt>
+                    <dd className="text-slate-900">{ME.phone}</dd>
+                    <dt className="text-slate-500">이메일</dt>
+                    <dd className="truncate text-slate-900">{ME.email}</dd>
+                    <dt className="text-slate-500">희망지역</dt>
+                    <dd className="text-slate-900">{ME.area}</dd>
+                  </dl>
                 </div>
-              )),
-            )}
-            {block(
-              "보유 자격",
-              ME.license.map((l) => (
-                <p key={l.name} className="text-body-2 text-slate-900">
-                  {l.name} · {l.org}
-                </p>
-              )),
-            )}
-            {block("보유 스킬", <p className="text-body-2 text-slate-900">{ME.skills.join(" · ")}</p>)}
+              </div>
+              {block("한 줄 소개", r.intro ? <p className="text-body-2 break-keep text-slate-900">{r.intro}</p> : empty("한 줄 소개가"))}
+              {block(
+                "경력",
+                r.career.map((c) => (
+                  <div key={c.company}>
+                    <p className="flex items-baseline justify-between gap-2">
+                      <span className="text-body-1 font-semibold text-slate-900">{c.company}</span>
+                      <span className="shrink-0 text-body-3 text-slate-600">{c.period}</span>
+                    </p>
+                    <p className="text-body-2 text-slate-700">{c.role}</p>
+                    <p className="mt-1 text-body-2 break-keep text-slate-800">{c.work}</p>
+                  </div>
+                )),
+              )}
+              {block(
+                "보유 자격",
+                r.license.map((l) => (
+                  <p key={l.name} className="flex justify-between gap-2 text-body-2">
+                    <span className="font-medium text-slate-900">{l.name}</span>
+                    <span className="text-slate-600">{l.org}</span>
+                  </p>
+                )),
+              )}
+              {block(
+                "보유 스킬",
+                <p className="flex flex-wrap gap-1.5">
+                  {r.skills.map((s) => (
+                    <span key={s} className="rounded-full bg-slate-100 px-2.5 py-1 text-body-3 font-medium text-slate-800">
+                      {s}
+                    </span>
+                  ))}
+                </p>,
+              )}
+            </article>
+          </div>
+          {/* 다음 할 일(12/9): 고치기 · PDF 저장. 시안이라 저장은 알림만 */}
+          <div className="mx-auto w-full max-w-xl shrink-0 bg-white px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-1px_0_rgba(15,23,42,0.06)]">
+            {note && <p className="pb-2 text-center text-body-3 text-slate-600">시안이라 실제로 저장되지는 않아요</p>}
+            <div className="grid grid-cols-2 gap-2">
+              <Link href="/zz-home/final/resume/edit" className="flex h-14 items-center justify-center gap-1.5 rounded-xl border border-slate-300 text-body-1 font-semibold text-slate-900">
+                <PenLine className="size-5" aria-hidden />
+                고치기
+              </Link>
+              <button type="button" onClick={() => setNote(true)} className="flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+                <Download className="size-5" aria-hidden />
+                PDF로 저장
+              </button>
+            </div>
           </div>
         </>
       )}
