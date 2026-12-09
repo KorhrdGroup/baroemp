@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, FileEdit, GraduationCap, Headphones, RotateCcw, Sparkles, X } from "lucide-react";
+import { ArrowRight, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, FileEdit, GraduationCap, Headphones, Info, MapPin, RotateCcw, Sparkles, X } from "lucide-react";
 import { Art } from "./duck";
 import { cn } from "@/lib/utils";
 import { CITY, type Row } from "./data";
@@ -23,7 +23,8 @@ import { read, subscribe, write } from "./toast";
 type Answers = Record<string, string | string[]>;
 type Q = { id: string; group: number; title: string; help?: string; kind: "single" | "multi" | "scale"; options?: string[]; none?: string; ends?: [string, string] };
 
-const GROUPS = ["경력 · 역량", "직업 성향", "근무 조건", "준비 · 교육 의향"];
+const GROUPS = ["경력 · 역량", "직업 성향", "근무 조건", "준비 · 교육 의향", "AI 맞춤 질문"];
+const AI_GROUP = 4;
 const FIELDS = ["사무/행정", "영업/상담", "서비스", "교육", "복지/돌봄", "생산/현장", "운전/배송", "자영업", "주부/경력단절", "기타"];
 const QUESTIONS: Q[] = [
   { id: "field", group: 0, kind: "single", title: "지금까지 가장 오래 일한 분야는 무엇인가요?", options: FIELDS },
@@ -69,7 +70,41 @@ const MEMBER: Answers = {
   hours: "풀타임",
   edu: "4",
   cost: "부담이 적으면 가능하다",
+  ai_care: "시설에서 여럿과 함께(요양원 · 주간보호)",
+  ai_office: "손님 응대 · 전화",
+  ai_commute: "30분 이내",
 };
+
+/**
+ * AI 맞춤 질문(12/9, 앱과 같은 흐름). 기본 문항 답을 보고 2~3개를 더 묻는다.
+ * 시안은 규칙으로 고르지만, 앱에서는 AI가 답을 읽고 만든다. 기본 문항 답만 보고 정하므로 답하는 중에 목록이 바뀌지 않는다
+ */
+function aiQuestions(a: Answers): Q[] {
+  const certs = (a.certs as string[] | undefined) ?? [];
+  const out: Q[] = [];
+  if (certs.includes("요양보호사") || num(a, "care") >= 4)
+    out.push({
+      id: "ai_care",
+      group: AI_GROUP,
+      kind: "single",
+      title: "돌봄 일을 한다면 어디가 더 편하세요?",
+      help: certs.includes("요양보호사") ? "요양보호사 자격이 있으셔서 여쭤봐요." : "돌봄에 거부감이 없다고 하셔서 여쭤봐요.",
+      options: ["어르신 댁에 방문해서(방문요양)", "시설에서 여럿과 함께(요양원 · 주간보호)", "둘 다 괜찮아요"],
+    });
+  if (a.field === "사무/행정" || a.field === "영업/상담")
+    out.push({
+      id: "ai_office",
+      group: AI_GROUP,
+      kind: "single",
+      title: `${a.field} 일 중에서 가장 자신 있는 건 무엇인가요?`,
+      help: `${a.field} 경력이 있으셔서 여쭤봐요.`,
+      options: ["손님 응대 · 전화", "서류 · 엑셀 정리", "회계 · 경리", "다른 직원 챙기기"],
+    });
+  else if (num(a, "body") >= 4)
+    out.push({ id: "ai_body", group: AI_GROUP, kind: "single", title: "서서 일하는 시간은 하루에 어느 정도 괜찮으세요?", help: "몸 쓰는 일이 괜찮다고 하셔서 여쭤봐요.", options: ["2시간 이내", "4시간 정도", "하루 종일 괜찮아요"] });
+  out.push({ id: "ai_commute", group: AI_GROUP, kind: "single", title: "출퇴근은 얼마나 걸려도 괜찮으세요?", help: "집 가까운 공고를 먼저 보여 드릴게요.", options: ["30분 이내", "1시간 이내", "상관없어요"] });
+  return out.slice(0, 3);
+}
 
 /* 시작 화면 "지금까지 해 온 일" 빠른 고르기 → 첫 문항 답(웹사이트 assessment-intro 와 같은 여섯) */
 const QUICK: { label: string; field: string }[] = [
@@ -118,7 +153,39 @@ const OCCS: Occ[] = [
   },
 ];
 const TRAIT_WHY: Record<Trait, string> = { people: "사람 대하는 일이 편해요", care: "돌봄에 거부감이 없어요", admin: "문서 일이 익숙해요", body: "몸 쓰는 일이 괜찮아요" };
-const num = (a: Answers, k: string) => Number(a[k] ?? 3);
+const TRAIT_CHIP: Record<Trait, string> = { people: "사람 대하기", care: "돌봄", admin: "문서 일", body: "체력" };
+function num(a: Answers, k: string) {
+  return Number(a[k] ?? 3);
+}
+
+/** 결과 맨 위 AI 요약(12/9). 앱의 긴 문단 대신 해요체 두 문장 + 강점 칩 */
+function summary(a: Answers, top: Occ) {
+  const certs = ((a.certs as string[] | undefined) ?? []).filter((c) => c !== "없어요");
+  const yrs = a.years === "10년 이상" ? "10년 넘게" : a.years === "5~10년" ? "5년 넘게" : "";
+  const did = a.field === "주부/경력단절" ? "집안일과 가족 돌봄을 오래" : `${a.field} 일을${yrs ? ` ${yrs}` : ""}`;
+  const own = certs.find((c) => c === top.cert || c === top.name);
+  const first = own
+    ? `${did} 해 오셨고 ${own} 자격도 있어서, 바로 일을 시작할 수 있어요.`
+    : `${did} 해 오셔서, ${top.name} 일을 바로 시작하기 좋아요.`;
+  const pref = a.ai_care?.toString().startsWith("시설")
+    ? "여럿이 함께 일하는 시설이 더 잘 맞아요."
+    : a.ai_care?.toString().startsWith("어르신 댁")
+      ? "어르신 댁을 찾아가는 방문 일이 더 잘 맞아요."
+      : a.ai_office
+        ? `${String(a.ai_office).split(" · ")[0]} 경험은 어느 일터에서나 강점이에요.`
+        : "답하신 성향을 보면 오래 다니기 좋은 일이에요.";
+  const chips = [...certs.slice(0, 1), ...(a.years === "10년 이상" && a.field !== "주부/경력단절" ? [`${String(a.field).split("/")[0]} 10년+`] : []), ...(["people", "care", "admin", "body"] as Trait[]).filter((t) => num(a, t) >= 4).map((t) => TRAIT_CHIP[t])].slice(0, 4);
+  return { text: `${first} ${pref}`, chips };
+}
+
+/** 미리 알아 두면 좋은 점(12/9). 걸리는 게 없으면 빈 목록 → 칸을 아예 안 보인다 */
+function consider(o: Occ, a: Answers) {
+  return [
+    ...(!o.fields.includes(a.field as string) && !(o.cert && ((a.certs as string[] | undefined) ?? []).includes(o.cert)) ? ["처음 해 보는 일이라 처음 몇 주는 배우는 시간이 필요해요."] : []),
+    ...((o.id === "care" || o.id === "guard") && a.weekend === "불가능하다" ? ["주말에도 일하는 곳이 많아요. 공고에서 근무 요일을 꼭 확인하세요."] : []),
+    ...(o.traits.includes("body") && num(a, "body") <= 2 ? ["몸을 쓰는 일이 꽤 있어요."] : []),
+  ];
+}
 
 function score(o: Occ, a: Answers) {
   const traits = o.traits.reduce((s, t) => s + num(a, t), 0) / o.traits.length; // 1~5
@@ -201,7 +268,7 @@ export function AssessmentHome({ isNew, jobs }: { isNew: boolean; jobs: Row[] })
 
 const STEPS = [
   { title: "경력·희망 조건 고르기", body: "해 온 일과 원하는 근무 조건을 골라요." },
-  { title: "성향 문항에 답하기", body: "어떤 일이 편한지 쉬운 질문 몇 개에 답해요." },
+  { title: "성향 문항에 답하기", body: "어떤 일이 편한지 쉬운 질문에 답하고, AI가 답을 보고 몇 가지만 더 여쭤봐요." },
   { title: "맞는 직업 확인하기", body: "적합도와 준비도를 바로 보여드려요." },
 ];
 const EXAMPLE = [
@@ -281,19 +348,22 @@ function Intro({ onStart }: { onStart: (field?: string) => void }) {
   );
 }
 
-const ANALYZE = ["답하신 경력을 정리하고 있어요", "성향에 맞는 직업을 고르고 있어요", "필요한 자격과 준비도를 확인하고 있어요", "결과를 준비하고 있어요"];
+const ANALYZE = ["답하신 경력을 정리하고 있어요", "AI가 성향에 맞는 직업을 고르고 있어요", "필요한 자격과 공고를 확인하고 있어요", "결과를 준비하고 있어요"];
 
 function Quiz({ start, onClose, onDone }: { start: Answers; onClose: () => void; onDone: (a: Answers) => void }) {
   // 빠른 고르기로 첫 답이 채워졌으면 둘째 문항부터
   const [i, setI] = useState(start.field && Object.keys(start).length === 1 ? 1 : 0);
   const [answers, setAnswers] = useState<Answers>(start);
   const [analyzing, setAnalyzing] = useState(-1);
-  const q = QUESTIONS[i];
-  const inGroup = QUESTIONS.filter((x) => x.group === q.group);
+  // 기본 12문항 뒤에 AI 맞춤 질문 2~3개(기본 답을 보고 정해진다)
+  const all = [...QUESTIONS, ...aiQuestions(answers)];
+  const q = all[i];
+  const inGroup = all.filter((x) => x.group === q.group);
   const nth = inGroup.indexOf(q) + 1;
   const a = answers[q.id] ?? (q.kind === "multi" ? [] : "");
-  const set = (v: string | string[]) => setAnswers((all) => ({ ...all, [q.id]: v }));
-  const last = i === QUESTIONS.length - 1;
+  const set = (v: string | string[]) => setAnswers((prev) => ({ ...prev, [q.id]: v }));
+  const last = i === all.length - 1;
+  const ai = q.group === AI_GROUP;
 
   useEffect(() => {
     if (analyzing < 0) return;
@@ -327,14 +397,17 @@ function Quiz({ start, onClose, onDone }: { start: Answers; onClose: () => void;
           <button type="button" aria-label="이전" onClick={() => (i ? setI(i - 1) : onClose())} className="flex size-12 items-center justify-center text-slate-800">
             <ChevronLeft className="size-6" aria-hidden />
           </button>
-          <p className="text-body-1 font-semibold text-slate-900">{GROUPS[q.group]}</p>
+          <p className={cn("flex items-center gap-1 text-body-1 font-semibold", ai ? "text-baro-blue" : "text-slate-900")}>
+            {ai && <Sparkles className="size-4" aria-hidden />}
+            {GROUPS[q.group]}
+          </p>
           <button type="button" aria-label="닫기" onClick={onClose} className="flex size-12 items-center justify-center text-slate-800">
             <X className="size-6" aria-hidden />
           </button>
         </div>
         <ol aria-hidden className="flex gap-1 px-5">
           {GROUPS.map((g, k) => {
-            const n = QUESTIONS.filter((x) => x.group === k).length;
+            const n = all.filter((x) => x.group === k).length || 1;
             const done = k < q.group ? n : k === q.group ? nth : 0;
             return (
               <li key={g} className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
@@ -346,6 +419,14 @@ function Quiz({ start, onClose, onDone }: { start: Answers; onClose: () => void;
       </div>
 
       <div key={i} className="zz-swap mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pt-7 pb-6">
+        {ai && nth === 1 && (
+          <p className="mb-6 flex items-start gap-2.5 rounded-xl bg-blue-50 px-4 py-3.5 text-body-2 break-keep text-slate-800">
+            <Sparkles className="mt-0.5 size-5 shrink-0 text-baro-blue" aria-hidden />
+            <span>
+              <b className="font-semibold text-slate-900">거의 다 왔어요.</b> 답하신 내용을 보고 AI가 {inGroup.length}가지만 더 여쭤볼게요. 결과가 더 정확해져요.
+            </span>
+          </p>
+        )}
         <p className="text-body-2 font-medium text-slate-600">
           {nth}/{inGroup.length}
         </p>
@@ -418,12 +499,18 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
   // 공고 수는 고른 동네(회원은 영통구, 손님은 첫 설정에서 고른 곳, 없으면 수원시 전체)
   const district = wish?.d ?? (isNew ? null : "영통구");
   const where = district ?? CITY;
-  const count = (o: Occ) => jobs.filter((j) => (o.q ? j.title.includes(o.q) : j.category === o.cat) && (!district || j.district === district)).length;
-  const list = (o: Occ) => `/zz-home/final/jobs?${new URLSearchParams({ ...(isNew ? { who: "new" } : {}), d: district ?? "all", ...(o.q ? { q: o.q } : { c: o.cat }), s: "rec" })}`;
+  const count = (o: Occ, d = district) => jobs.filter((j) => (o.q ? j.title.includes(o.q) : j.category === o.cat) && (!d || j.district === d)).length;
+  const list = (o: Occ, d = district) => `/zz-home/final/jobs?${new URLSearchParams({ ...(isNew ? { who: "new" } : {}), d: d ?? "all", ...(o.q ? { q: o.q } : { c: o.cat }), s: "rec" })}`;
   const top = ready[0];
+  const sum = summary(answers, top.o);
+  // 2위부터는 접어 두고 눌러서 펼친다(앱과 같게). 1위는 펼친 채
+  const [open, setOpen] = useState<string | null>(top.o.id);
+  const [alarm, setAlarm] = useState<string[]>([]);
+  const resumeHref = isNew ? "/resume" : "/zz-home/final/resume";
 
   return (
-    <div className="zz-swap space-y-4 px-5 pb-10">
+    <div className="zz-swap space-y-5 px-5 pb-10">
+      {/* 맨 위(12/9): 앱의 긴 문단 대신 결론 한 줄 + AI 요약 두 문장 + 강점 칩 */}
       <section className="rounded-card bg-white p-6">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
@@ -438,19 +525,36 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
             <Art name="assess" priority className="size-13" />
           </span>
         </div>
-        <p className="mt-2 text-body-1 break-keep text-slate-700">{top.why.length ? `${top.why.join(", ")}.` : "답하신 성향과 경력을 바탕으로 골랐어요."}</p>
+        <div className="mt-5 rounded-xl bg-baro-field px-4 py-4">
+          <p className="flex items-center gap-1 text-body-3 font-semibold text-baro-blue">
+            <Sparkles className="size-4" aria-hidden />
+            AI 요약
+          </p>
+          <p className="mt-1.5 text-body-1 break-keep text-slate-800">{sum.text}</p>
+          {sum.chips.length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-1.5">
+              {sum.chips.map((c) => (
+                <li key={c} className="rounded-full bg-white px-3 py-1 text-body-3 font-semibold text-slate-800">
+                  {c}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
 
       <section>
         <h2 className="px-1 text-title-3 font-semibold text-slate-900">지금 바로 지원할 수 있는 직업</h2>
-        <p className="mt-0.5 px-1 text-body-2 text-slate-700">현재 조건 그대로 도전할 수 있는 직업이에요.</p>
+        <p className="mt-0.5 px-1 text-body-2 text-slate-700">지금 조건 그대로 도전할 수 있어요.</p>
         <ul className="mt-3 space-y-3">
           {ready.map(({ o, s, why }, k) => {
             const n = count(o);
             const t = fitTone(s);
+            const shown = open === o.id;
+            const care = consider(o, answers);
             return (
-              <li key={o.id} className="rounded-card bg-white p-5">
-                <div className="flex items-center gap-3">
+              <li key={o.id} className="rounded-card bg-white">
+                <button type="button" aria-expanded={shown} onClick={() => setOpen(shown ? null : o.id)} className="flex w-full items-center gap-3 p-5 text-left">
                   <span className="relative flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
                     <CategoryIcon id={o.cat} className="size-8" />
                     <span className={cn("absolute -top-1.5 -left-1.5 flex size-6 items-center justify-center rounded-full text-body-3 font-bold ring-2 ring-white", k === 0 ? "bg-baro-blue text-white" : "bg-slate-200 text-slate-700")}>{k + 1}</span>
@@ -463,29 +567,77 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
                     <span className={cn("block text-title-2 leading-none font-extrabold", t.num)}>{s}</span>
                     <span className="mt-1 block text-caption-1 font-medium text-slate-600">적합도</span>
                   </span>
-                </div>
-                <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
-                  <span className={cn("zz-bar block h-full rounded-full", t.bar)} style={{ width: `${s}%` }} />
-                </div>
-                {why.length > 0 && (
-                  <div className="mt-4 rounded-xl bg-blue-50/70 px-4 py-3">
-                    <p className="flex items-center gap-1.5 text-body-2 font-semibold text-slate-900">
-                      <Sparkles className="size-4 shrink-0 text-baro-blue" aria-hidden />왜 추천되었나요
-                    </p>
-                    <ul className="mt-1.5 space-y-1">
-                      {why.map((w) => (
-                        <li key={w} className="flex items-center gap-2 text-body-2 text-slate-800">
-                          <Check className="size-4 shrink-0 text-baro-blue" strokeWidth={2.8} aria-hidden />
-                          {w}
-                        </li>
-                      ))}
-                    </ul>
+                  <ChevronDown className={cn("size-5 shrink-0 text-slate-400 transition-transform", shown && "rotate-180")} aria-hidden />
+                </button>
+                {shown && (
+                  <div className="px-5 pb-5">
+                    {why.length > 0 && (
+                      <div className="rounded-xl bg-blue-50/70 px-4 py-3">
+                        <p className="flex items-center gap-1.5 text-body-2 font-semibold text-slate-900">
+                          <Sparkles className="size-4 shrink-0 text-baro-blue" aria-hidden />왜 추천되었나요
+                        </p>
+                        <ul className="mt-1.5 space-y-1">
+                          {why.map((w) => (
+                            <li key={w} className="flex items-center gap-2 text-body-2 text-slate-800">
+                              <Check className="size-4 shrink-0 text-baro-blue" strokeWidth={2.8} aria-hidden />
+                              {w}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {/* 걸리는 점이 있을 때만(12/9). "걸리는 점이 없어요" 같은 빈 칸은 안 보인다 */}
+                    {care.length > 0 && (
+                      <div className="mt-2 rounded-xl bg-amber-50/80 px-4 py-3">
+                        <p className="flex items-center gap-1.5 text-body-2 font-semibold text-amber-800">
+                          <Info className="size-4 shrink-0" aria-hidden />
+                          미리 알아 두세요
+                        </p>
+                        <ul className="mt-1.5 space-y-1">
+                          {care.map((c) => (
+                            <li key={c} className="text-body-2 break-keep text-slate-800">
+                              {c}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {n ? (
+                      <Link href={list(o)} className={cn("mt-4 flex h-12 items-center justify-center gap-1 rounded-xl text-body-1 font-semibold", k === 0 ? "bg-baro-blue text-white" : "bg-slate-100 text-slate-900")}>
+                        {where} 공고 {n}건 보기
+                        <ChevronRight className="size-5" aria-hidden />
+                      </Link>
+                    ) : (
+                      // 공고가 없을 때 막다른 길 대신(12/9): 넓혀 보기 · 새 공고 알림
+                      <div className="mt-4 rounded-xl border border-slate-200 px-4 py-4">
+                        <p className="flex items-center gap-1.5 text-body-2 break-keep text-slate-700">
+                          <MapPin className="size-4 shrink-0 text-slate-500" aria-hidden />
+                          {where}에는 지금 {o.name} 공고가 없어요.
+                        </p>
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                          <Link href={list(o, null)} className="flex h-12 items-center justify-center rounded-xl bg-slate-100 text-body-2 font-semibold break-keep text-slate-900">
+                            {CITY} 전체 {count(o, null)}건
+                          </Link>
+                          <button
+                            type="button"
+                            aria-pressed={alarm.includes(o.id)}
+                            onClick={() => setAlarm(alarm.includes(o.id) ? alarm.filter((x) => x !== o.id) : [...alarm, o.id])}
+                            className={cn("flex h-12 items-center justify-center gap-1 rounded-xl border text-body-2 font-semibold", alarm.includes(o.id) ? "border-baro-blue bg-blue-50 text-baro-blue" : "border-slate-300 text-slate-800")}
+                          >
+                            {alarm.includes(o.id) ? <Check className="size-4" strokeWidth={2.8} aria-hidden /> : <Bell className="size-4" aria-hidden />}
+                            {alarm.includes(o.id) ? "알림 켰어요" : "새 공고 알림"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    {k === 0 && (
+                      <Link href={resumeHref} className="mt-2 flex h-12 items-center justify-center gap-1.5 rounded-xl border border-slate-300 text-body-1 font-semibold text-slate-800">
+                        <FileEdit className="size-5" aria-hidden />
+                        {o.name} 이력서 쓰기
+                      </Link>
+                    )}
                   </div>
                 )}
-                <Link href={list(o)} className={cn("mt-4 flex h-12 items-center justify-center gap-1 rounded-xl text-body-1 font-semibold", k === 0 ? "bg-baro-blue text-white" : "bg-slate-100 text-slate-900")}>
-                  {n ? `${where} 공고 ${n}건 보기` : "채용공고 보기"}
-                  <ChevronRight className="size-5" aria-hidden />
-                </Link>
               </li>
             );
           })}
@@ -497,22 +649,27 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
           <h2 className="px-1 text-title-3 font-semibold text-slate-900">준비하면 열리는 직업</h2>
           <p className="mt-0.5 px-1 text-body-2 text-slate-700">자격을 따면 도전할 수 있어요.</p>
           <ul className="mt-3 space-y-3">
-            {later.map(({ o, s }) => (
+            {/* 12/9: 점수 대신 필요한 자격과 걸리는 기간을 앞에(앱에서 "성향 적합도 92"가 위 직업보다 높아 헷갈렸다) */}
+            {later.map(({ o }) => (
               <li key={o.id} className="rounded-card bg-white p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-body-1 font-semibold text-slate-900">{o.name}</span>
-                  <span className="rounded-full bg-amber-50 px-2.5 py-1 text-body-3 font-semibold text-amber-700">자격 취득 시 가능</span>
+                <div className="flex items-center gap-3">
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
+                    <CategoryIcon id={o.cat} className="size-8" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-body-1 font-semibold text-slate-900">{o.name}</span>
+                    <span className="mt-0.5 block text-body-2 break-keep text-slate-700">
+                      <b className="font-semibold text-slate-900">{o.cert}</b> 자격이 있으면 돼요
+                    </span>
+                  </span>
                 </div>
-                <p className="mt-1 text-body-2 text-slate-700">
-                  적합도 <span className={cn("font-semibold", fitTone(s).num)}>{s}%</span> · 필요한 자격 <span className="font-semibold whitespace-nowrap text-slate-900">{o.cert}</span>
-                </p>
                 {o.course && (
-                  <div className="mt-3 flex items-center gap-3 rounded-xl bg-emerald-50/70 px-4 py-3">
+                  <div className="mt-4 flex items-center gap-3 rounded-xl bg-emerald-50/70 px-4 py-3">
                     <GraduationCap className="size-6 shrink-0 text-emerald-600" aria-hidden />
                     <span className="min-w-0 flex-1">
                       <span className="block text-body-2 font-semibold break-keep text-slate-900">{o.course.name}</span>
                       <span className="block text-body-3 text-slate-600">
-                        {o.course.org} · {o.course.time}
+                        {o.course.org} · <b className="font-semibold text-emerald-700">{o.course.time}</b>
                       </span>
                     </span>
                   </div>
@@ -520,8 +677,8 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
                 {!isNew && o.course && ["한평생직업훈련", "한평생원격교육원"].includes(o.course.org) && (
                   <p className="mt-2 text-body-2 break-keep text-slate-700">모은 교육포인트로 수강료를 낼 수 있어요.</p>
                 )}
-                <Link href={`/zz-home/final/consulting?${new URLSearchParams({ ...(isNew ? { who: "new" } : {}), about: o.cert ?? o.name })}`} className="mt-4 flex h-12 items-center justify-center rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
-                  준비하러 가기
+                <Link href={`/zz-home/final/consulting?${new URLSearchParams({ ...(isNew ? { who: "new" } : {}), about: o.cert ?? o.name })}`} className="mt-4 flex h-12 items-center justify-center rounded-xl border border-slate-300 text-body-1 font-semibold text-slate-900">
+                  준비 방법 상담받기
                 </Link>
               </li>
             ))}
@@ -533,7 +690,7 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
         <h2 className="text-title-3 font-semibold text-slate-900">이제 이렇게 해 보세요</h2>
         <ul className="mt-2 divide-y divide-border">
           <NextRow href={list(top.o)} icon={<CategoryIcon id={top.o.cat} className="size-6" />} title={`${top.o.name} 공고 보기`} sub={`${where} ${count(top.o)}건`} />
-          <NextRow href={isNew ? "/resume" : "/zz-home/final/resume"} icon={<FileEdit className="size-5 text-slate-700" aria-hidden />} title="이 직업으로 이력서 쓰기" sub="내 정보를 불러와 빠르게 시작해요" />
+          <NextRow href={resumeHref} icon={<FileEdit className="size-5 text-slate-700" aria-hidden />} title="이 직업으로 이력서 쓰기" sub="내 정보를 불러와 빠르게 시작해요" />
           <NextRow href="/consulting" icon={<Headphones className="size-5 text-slate-700" aria-hidden />} title="1:1 취업 상담 받기" sub="상담사가 같이 준비해 드려요" />
         </ul>
       </section>
@@ -551,6 +708,8 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
         <RotateCcw className="size-5" aria-hidden />
         다시 진단하기
       </button>
+      {/* 주의 문구는 결과보다 먼저 두지 않고 맨 아래에(12/9) */}
+      <p className="px-2 text-center text-body-3 break-keep text-slate-500">추천 결과는 취업을 약속하는 것이 아니라, 답하신 성향과 조건을 바탕으로 한 참고 정보예요.</p>
     </div>
   );
 }
