@@ -165,7 +165,9 @@ export function ExperienceBank() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body-1 font-semibold text-slate-900">{e.title}</span>
                 <span className="block text-body-3 text-slate-600">
-                  4칸 중 {filled(e)}칸 · {e.edited} 고침
+                  {/* 다 채운 경험은 날짜만, 덜 채웠으면 남은 칸만(12/9) */}
+                  {filled(e) < 4 && <span className="font-semibold text-slate-800">{4 - filled(e)}칸 남음 · </span>}
+                  {e.edited} 고침
                 </span>
               </span>
               <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />

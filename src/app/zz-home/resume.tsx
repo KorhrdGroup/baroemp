@@ -23,12 +23,14 @@ const RESUMES = [
 
 export function ResumeHome() {
   const [pick, setPick] = useState(false);
-  const [result, setResult] = useState<string | null>(null);
+  const [result, setResult] = useState<{ agent: string; title: string } | null>(null);
   const [preview, setPreview] = useState(false);
   // 대표 이력서(웹사이트 "대표로 지정"과 같다, 12/9). 대표는 하나뿐이고 맨 앞에 온다. 시안이라 이 화면 안에서만 바뀐다
   const [mainId, setMainId] = useState("r1");
   const [gone, setGone] = useState<string[]>([]);
   const [menu, setMenu] = useState<string | null>(null);
+  const [checkId, setCheckId] = useState<string | null>(null); // 점검할 이력서(없으면 대표)
+  const [pickResume, setPickResume] = useState(false);
   const resumes = RESUMES.filter((r) => !gone.includes(r.id))
     .map((r) => ({ ...r, main: r.id === mainId }))
     .sort((a, b) => Number(b.main) - Number(a.main));
@@ -111,8 +113,17 @@ export function ResumeHome() {
       </div>
 
       <TabBar v="final" isNew={false} current="이력서" />
-      {pick && <AgentSheet onClose={() => setPick(false)} onPick={setResult} />}
-      {result && <ReviewSheet agent={result} onClose={() => setResult(null)} />}
+      {pick && (
+        <AgentSheet
+          resume={resumes.find((r) => r.id === checkId) ?? resumes[0]}
+          canChange={resumes.length > 1}
+          onChange={() => setPickResume(true)}
+          onClose={() => setPick(false)}
+          onPick={(agent, title) => setResult({ agent, title })}
+        />
+      )}
+      {pickResume && <ResumePickSheet resumes={resumes} value={(resumes.find((r) => r.id === checkId) ?? resumes[0])?.id} onClose={() => setPickResume(false)} onPick={setCheckId} />}
+      {result && <ReviewSheet agent={result.agent} resume={result.title} onClose={() => setResult(null)} />}
       {preview && <PreviewSheet onClose={() => setPreview(false)} />}
       {menuFor && (
         <ResumeMenu
@@ -179,6 +190,48 @@ function ResumeMenu({ title, isMain, onClose, onMain, onDelete }: { title: strin
   );
 }
 
+/** 점검할 이력서 고르기 시트(점검 창 위에 하나 더). 고르면 바로 닫힌다 */
+function ResumePickSheet({ resumes, value, onClose, onPick }: { resumes: ResumeItem[]; value?: string; onClose: () => void; onPick: (id: string) => void }) {
+  return (
+    <SheetFrame label="점검할 이력서 고르기" onClose={onClose} className="max-h-[80dvh] overflow-y-auto px-5 pt-7 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+      {(close) => (
+        <>
+          <h2 className="text-title-3 font-bold text-slate-900">점검할 이력서</h2>
+          <ul className="mt-3 divide-y divide-slate-100">
+            {resumes.map((r) => {
+              const on = r.id === value;
+              return (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      onPick(r.id);
+                      close();
+                    }}
+                    className="flex min-h-17 w-full items-center gap-3 py-3 text-left"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        {r.main && <span className="shrink-0 rounded-full bg-baro-blue px-2 py-0.5 text-body-3 font-semibold text-white">대표</span>}
+                        <span className={cn("truncate text-body-1 text-slate-900", on ? "font-semibold" : "font-medium")}>{r.title}</span>
+                      </span>
+                      <span className="mt-0.5 block text-body-3 text-slate-600">
+                        {r.done < 100 ? `${r.done}% 채움` : "완성"} · {r.edited} 고침
+                      </span>
+                    </span>
+                    <Check className={cn("size-6 shrink-0 text-baro-blue", !on && "invisible")} aria-hidden />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </SheetFrame>
+  );
+}
+
 /** 점검 기준(웹사이트 resume-agents 넷). 이모지 대신 앱의 회색 동그라미 그림. 예시 회원은 중장년 재취업을 먼저 골라 둔다. */
 const AGENTS = [
   { id: "standard", icon: ClipboardList, name: "표준 취업", why: "어느 직무에나 맞는 기본 점검" },
@@ -187,46 +240,54 @@ const AGENTS = [
   { id: "care", icon: HandHeart, name: "복지 · 돌봄", why: "요양 · 복지 현장에서 보는 것 중심" },
 ];
 
-function AgentSheet({ onClose, onPick }: { onClose: () => void; onPick: (id: string) => void }) {
+type ResumeItem = (typeof RESUMES)[number];
+
+/** 점검 창(12/9): 이력서가 둘 이상이면 맨 위에서 점검할 이력서를 고른다(대표가 먼저 골라져 있다). 그 아래 기준 */
+function AgentSheet({ resume: cur, canChange, onChange, onClose, onPick }: { resume?: ResumeItem; canChange: boolean; onChange: () => void; onClose: () => void; onPick: (agent: string, title: string) => void }) {
   const [id, setId] = useState("senior");
+  const agent = AGENTS.find((a) => a.id === id);
   return (
-    <SheetFrame label="점검 기준 고르기" onClose={onClose} className="px-5 pt-7 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+    <SheetFrame label="AI 이력서 점검" onClose={onClose} className="max-h-[92dvh] overflow-y-auto px-5 pt-7 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
       {(close) => (
         <>
-          <h2 className="text-title-3 font-semibold text-slate-900">어떤 기준으로 점검할까요?</h2>
-          <p className="mt-1.5 text-body-2 break-keep text-slate-700">고른 기준에 맞춰 AI가 이력서를 처음부터 끝까지 살펴봐요.</p>
-          <ul className="mt-5 space-y-2">
-            {AGENTS.map(({ id: a, icon: Icon, name, why }) => {
+          <h2 className="text-title-3 font-bold text-slate-900">AI 이력서 점검</h2>
+
+          {/* 이력서는 한 줄(12/9). 누르면 이력서 고르는 시트가 하나 더 올라온다(모바일 앱 방식). 대표가 먼저 골라져 있다 */}
+          <p className="mt-5 text-body-2 font-semibold text-slate-700">점검할 이력서</p>
+          <button type="button" disabled={!canChange} onClick={onChange} className="mt-2 flex h-14 w-full items-center gap-2 rounded-xl border border-slate-300 px-4 text-left">
+            {cur?.main && <span className="shrink-0 rounded-full bg-baro-blue px-2 py-0.5 text-body-3 font-semibold text-white">대표</span>}
+            <span className="min-w-0 flex-1 truncate text-body-1 font-semibold text-slate-900">{cur?.title}</span>
+            {canChange && <ChevronDown className="size-5 shrink-0 text-slate-500" aria-hidden />}
+          </button>
+
+          {/* 기준은 이름만 두 줄 두 칸, 고른 기준의 설명은 아래 한 줄(12/9) */}
+          <p className="mt-6 text-body-2 font-semibold text-slate-700">점검 기준</p>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {AGENTS.map(({ id: a, icon: Icon, name }) => {
               const on = a === id;
               return (
-                <li key={a}>
-                  <button type="button" aria-pressed={on} onClick={() => setId(a)} className={cn("flex min-h-17 w-full items-center gap-3 rounded-xl border px-4 py-3 text-left", on ? "border-slate-800" : "border-slate-300")}>
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
-                      <Icon className="size-5" aria-hidden />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className={cn("block text-body-1 text-slate-900", on ? "font-semibold" : "font-medium")}>{name}</span>
-                      <span className="block text-body-3 break-keep text-slate-600">{why}</span>
-                    </span>
-                    <Check className={cn("size-5 shrink-0 text-baro-blue", !on && "invisible")} aria-hidden />
-                  </button>
-                </li>
+                <button key={a} type="button" aria-pressed={on} onClick={() => setId(a)} className={cn("flex h-14 items-center gap-2 rounded-xl border px-3.5 text-left", on ? "border-baro-blue bg-blue-50" : "border-slate-300")}>
+                  <Icon className={cn("size-5 shrink-0", on ? "text-baro-blue" : "text-slate-600")} aria-hidden />
+                  <span className={cn("text-body-1 break-keep", on ? "font-semibold text-baro-blue" : "font-medium text-slate-800")}>{name}</span>
+                </button>
               );
             })}
-          </ul>
-          <div className="mt-5 grid grid-cols-[auto_1fr] gap-2">
+          </div>
+          <p className="mt-3 px-1 text-body-2 break-keep text-slate-600">{agent?.why}</p>
+
+          <div className="mt-6 grid grid-cols-[auto_1fr] gap-2">
             <button type="button" onClick={close} className="h-14 rounded-xl border border-slate-300 px-6 text-body-1 font-medium text-slate-800">
               취소
             </button>
             <button
               type="button"
               onClick={() => {
-                onPick(id);
+                onPick(id, cur?.title ?? "");
                 close();
               }}
               className="h-14 rounded-xl bg-baro-blue text-body-1 font-semibold text-white"
             >
-              이 기준으로 점검
+              점검 시작
             </button>
           </div>
         </>
@@ -244,7 +305,7 @@ const FIXES = [
 const GOOD = ["희망 직무와 근무 지역이 분명해요", "연락처가 빠짐없이 적혀 있어요"];
 const BASE_SCORE = 72;
 
-function ReviewSheet({ agent, onClose }: { agent: string; onClose: () => void }) {
+function ReviewSheet({ agent, resume, onClose }: { agent: string; resume: string; onClose: () => void }) {
   const [fixed, setFixed] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(FIXES[0].id);
   const [good, setGood] = useState(false);
@@ -267,7 +328,7 @@ function ReviewSheet({ agent, onClose }: { agent: string; onClose: () => void })
             </button>
           </div>
           <div className="mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pb-6">
-            <p className="text-body-3 text-slate-600">{name} 기준 · 요양보호사 지원용 이력서</p>
+            <p className="text-body-3 text-slate-600">{name} 기준 · {resume || "요양보호사 지원용 이력서"}</p>
             <p className="mt-2 flex items-baseline gap-1">
               <span className="text-[44px] leading-none font-bold tracking-[-0.03em] text-slate-900 tabular-nums">{score}</span>
               <span className="text-title-3 font-semibold text-slate-600">/ 100점</span>
