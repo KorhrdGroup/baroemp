@@ -264,8 +264,8 @@ function HomeJobItem({ job }: { job: HomeJobRow }) {
   );
 }
 
-/** 공고 줄 오른쪽 위 별(찜). 누르는 칸은 44px, 보이는 동그라미는 32px. 켤 때 한 번 톡(.ah-pop) */
-function SaveStar({ on, pop, onClick }: { on: boolean; pop: boolean; onClick: () => void }) {
+/** 공고 줄 오른쪽 위 별(찜). 누르는 칸은 44px, 보이는 동그라미는 32px. 켤 때 한 번 톡(.ah-pop). 앱 일자리 지도 판 줄(app-job-map-parts)도 쓴다 */
+export function SaveStar({ on, pop, onClick }: { on: boolean; pop: boolean; onClick: () => void }) {
   return (
     <button
       type="button"

@@ -9,6 +9,11 @@ import { geocodeAddress } from "@/services/job-geocode.service";
 import { JobMapScreen, type JobMapInitial } from "@/features/jobs/map/job-map-screen";
 import { DEFAULT_CENTER, REGION_CENTERS, type JobMapFilter } from "@/features/jobs/map/job-map-types";
 import type { Region } from "@/types";
+import { isAppRequest } from "@/lib/app-shell/is-app";
+import { appMapSearch, resolveAppMapFilter, type AppMapSearchParams } from "@/lib/app-shell/app-job-map-view";
+import { AppJobMap } from "@/features/app-ui/app-job-map";
+import { loadAppJobsViewer, loadCategoryCodeName } from "@/features/app-ui/app-jobs-data";
+import { getUserJobBookmarkIdsAction } from "@/features/jobs/job-actions";
 
 export const metadata: Metadata = {
   title: "일자리 지도 | 한평생 바로취업",
@@ -65,21 +70,22 @@ async function sigunguCenter(region: Region, sgg: string): Promise<{ lat: number
   }
 }
 
-async function initialView(sp: JobsMapSearchParams, user: { id: string } | null): Promise<JobMapInitial> {
+/** 주소에 적힌 마지막 지도 자리(공고를 보고 뒤로 왔을 때 그대로). 없거나 한국 밖이면 null */
+function savedView(sp: JobsMapSearchParams): JobMapInitial | null {
   const lat = Number(one(sp.lat));
   const lng = Number(one(sp.lng));
   const level = Number(one(sp.level));
   if (Number.isFinite(lat) && Number.isFinite(lng) && lat > 32 && lat < 39.5 && lng > 123.5 && lng < 132.5) {
     return { lat, lng, level: Number.isInteger(level) && level >= 1 && level <= 13 ? level : 6, isDefault: false };
   }
+  return null;
+}
 
-  // 목록에서 고른 지역 → 없으면 회원 희망 지역(목록 화면과 같은 기본값). "지역 전체"(all)면 단서 없음.
+/** 동네 가운데: 목록에서 고른 지역 → 없으면 회원 희망 지역(profileRegion, 목록 화면과 같은 기본값). "지역 전체"(all)면 단서 없음. */
+async function townCenter(sp: JobsMapSearchParams, profileRegion: () => Promise<Region | undefined>): Promise<JobMapInitial> {
   const regionParam = one(sp.region);
   let region = asRegion(regionParam);
-  if (!region && regionParam !== "all") {
-    const profile = user ? await findCareerProfileByUserId(user.id).catch(() => null) : null;
-    region = asRegion(profile?.region ?? undefined);
-  }
+  if (!region && regionParam !== "all") region = await profileRegion();
   if (!region) return { ...DEFAULT_CENTER, isDefault: true };
 
   const firstSgg = one(sp.sgg)?.split(",").find(Boolean);
@@ -90,6 +96,16 @@ async function initialView(sp: JobsMapSearchParams, user: { id: string } | null)
   return { ...REGION_CENTERS[region], isDefault: false };
 }
 
+async function initialView(sp: JobsMapSearchParams, user: { id: string } | null): Promise<JobMapInitial> {
+  return (
+    savedView(sp) ??
+    townCenter(sp, async () => {
+      const profile = user ? await findCareerProfileByUserId(user.id).catch(() => null) : null;
+      return asRegion(profile?.region ?? undefined);
+    })
+  );
+}
+
 export default async function JobsMapPage({ searchParams }: { searchParams: Promise<JobsMapSearchParams> }) {
   const sp = await searchParams;
   const filter: JobMapFilter = {
@@ -98,6 +114,37 @@ export default async function JobsMapPage({ searchParams }: { searchParams: Prom
     beginner: one(sp.beginner) === "1" ? "1" : undefined,
     closingSoon: one(sp.closingSoon) === "1" ? "1" : undefined,
   };
+  /*
+    앱(웹뷰 UA "BaroJobApp")은 확정안 지도(features/app-ui/app-job-map.tsx, 12/9 9차). 웹 · 모바일웹은 아래 그대로.
+    앱 손님도 지도 · 공고 상세를 연다(12/8 결정) — GuestGate 없이, 찜만 로그인 시트. 조건은 앱 일자리 목록과 같은 이름으로 읽는다.
+    동네를 바꾸면 지도를 새로 만든다(key = 처음 자리 + 조건 — 시·군·구 가운데를 못 찾아 시·도 가운데로 떨어져 자리가 같아도 새로 만든다).
+  */
+  if (await isAppRequest()) {
+    const viewer = await loadAppJobsViewer();
+    const appFilter = resolveAppMapFilter(sp as AppMapSearchParams, viewer.defaultRegion);
+    const [savedIds, codeName, townView] = await Promise.all([
+      viewer.userId ? getUserJobBookmarkIdsAction() : Promise.resolve<string[]>([]),
+      loadCategoryCodeName(appFilter.list),
+      // 지금 동네의 가운데. 같은 동네를 다시 고르면 지도를 여기로 되돌린다 — 시·군·구 가운데는 서버가 기억해 다시 묻지 않는다.
+      // 희망 지역은 viewer 가 이미 읽은 프로필 값을 쓴다(프로필을 한 번만 읽는다)
+      townCenter(sp, async () => asRegion(viewer.defaultRegion ?? undefined)),
+    ]);
+    const initial = savedView(sp) ?? townView;
+    return (
+      <AppJobMap
+        key={`${initial.lat},${initial.lng},${initial.level}|${appMapSearch(appFilter, viewer.defaultRegion)}`}
+        initial={initial}
+        townView={townView}
+        filter={appFilter}
+        defaultRegion={viewer.defaultRegion}
+        fromList={one(sp.from) === "list"}
+        codeName={codeName}
+        viewerId={viewer.userId}
+        savedIds={savedIds}
+      />
+    );
+  }
+
   const user = await getCurrentUser();
   const initial = await initialView(sp, user);
 

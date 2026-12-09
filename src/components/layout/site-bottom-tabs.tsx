@@ -23,10 +23,13 @@ const APP_HIDDEN_PATTERNS = [
   /^\/mypage\/account$/, // 앱 내 정보: 아래 붙은 "저장하기"(확정안 AccountScreen)
 ];
 
+/** 위 감추는 목록에 걸려도 앱에서는 탭을 두는 화면. 앱 일자리 지도는 확정안처럼 아래 탭 위까지만 지도를 그린다(12/9 9차, 웹 지도는 화면 전체라 그대로 감춤) */
+const APP_SHOWN_PATTERNS = [/^\/jobs\/map$/];
+
 /** app = 앱 요청((site)/layout 의 isAppRequest). 앱에서만 확정안 탭(조금 높고 글자 큼 · 보던 탭 다시 누르면 맨 위로) */
 export function SiteBottomTabs({ app = false }: { app?: boolean }) {
   const pathname = usePathname();
-  if (HIDDEN_PATTERNS.some((p) => p.test(pathname))) return null;
+  if (HIDDEN_PATTERNS.some((p) => p.test(pathname)) && !(app && APP_SHOWN_PATTERNS.some((p) => p.test(pathname)))) return null;
   if (app && APP_HIDDEN_PATTERNS.some((p) => p.test(pathname))) return null;
   return (
     // draft3-theme: 고른 탭의 파랑이 세부 화면과 같은 바로취업 파랑으로 나오게 한다 (레이아웃에서 그려져 화면의 테마 밖이다).
