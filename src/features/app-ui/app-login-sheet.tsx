@@ -30,6 +30,7 @@ const COPY: Record<LoginReason, { title: string; body: string }> = {
     title: "지원금 자세한 내용은 로그인하고 봐요",
     body: "지원 대상 · 신청 방법 · 필요한 서류까지 확인하고, 찜해 두고 다시 봐요.",
   },
+  assessResult: { title: "진단 결과는 로그인하고 봐요", body: "이 기기에서 받은 직업진단 결과를 내 계정에 모아 두고, 언제든 다시 봐요." },
   resume: { title: "이력서는 로그인하고 써요", body: "써 둔 이력서를 저장해 두고, 지원할 때 바로 꺼내 써요." },
   login: { title: "로그인하고 시작해요", body: "희망 지역 · 직종에 맞는 공고를 골라 드리고, 교육포인트를 쌓아 드려요." },
 };

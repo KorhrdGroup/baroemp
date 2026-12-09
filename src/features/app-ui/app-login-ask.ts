@@ -5,7 +5,7 @@
   - 로그인 여부는 시트 호스트(AppLoginSheetHost, 앱일 때만 (site)/layout 에 하나)가 setLoginHostSignedIn 으로 알려 준다.
 */
 
-export type LoginReason = "save" | "apply" | "my" | "resume" | "support" | "supportDetail" | "login";
+export type LoginReason = "save" | "apply" | "my" | "resume" | "support" | "supportDetail" | "assessResult" | "login";
 
 export const LOGIN_SHEET_OPEN_EVENT = "baro:app-login-open";
 

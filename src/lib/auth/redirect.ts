@@ -127,8 +127,16 @@ export const AUTH_ROUTE_PATHS = ["/login", "/signup", "/find-id", "/find-passwor
  */
 const PUBLIC_LANDING_PATHS: readonly string[] = ["/assessment", "/benefits", "/jobs", "/jobs/map"];
 
-export function isProtectedPath(pathname: string): boolean {
+/**
+ * 앱(BaroJobApp)에서만 비로그인에게 여는 경로. 지원금 상세(/benefits/{id})는 앱 확정안대로 손님도 보고
+ * "내 조건과 비교" · 찜에서 로그인 시트를 띄운다. 공개 중인 제도인지는 페이지(AppDetail)가 다시 거른다.
+ * /benefits/result/... 는 그대로 로그인 필요. 웹은 이 목록을 쓰지 않는다.
+ */
+const APP_GUEST_PATH = /^\/benefits\/(?!result(?:\/|$))[^/]+\/?$/;
+
+export function isProtectedPath(pathname: string, opts?: { app?: boolean }): boolean {
   if (PUBLIC_LANDING_PATHS.includes(pathname)) return false;
+  if (opts?.app && APP_GUEST_PATH.test(pathname)) return false;
   return PROTECTED_ROUTE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 

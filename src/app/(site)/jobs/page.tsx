@@ -23,6 +23,8 @@ import { objectParticle } from "@/lib/utils/korean";
 import { EMPLOYER_SOURCE } from "@/lib/employer/constants";
 import { getProfileRepository } from "@/lib/repositories/profile-repository";
 import { listHiddenEmployerJobs } from "@/services/employer/employer-job.service";
+import { isAppRequest } from "@/lib/app-shell/is-app";
+import { AppJobs } from "@/features/app-ui/app-jobs";
 
 export const metadata: Metadata = {
   title: "일자리 찾기 | 한평생 바로취업",
@@ -56,6 +58,11 @@ export default async function JobsPage({
   searchParams: Promise<JobsPageSearchParams>;
 }) {
   const sp = await searchParams;
+  /*
+    앱(12/9 5차): 확정안 일자리 목록(features/app-ui/app-jobs.tsx). 손님도 보고(GuestGate · 2쪽 로그인 없음), 쪽 번호 대신 "공고 더 보기".
+    웹 · 모바일웹은 아래 그대로.
+  */
+  if (await isAppRequest()) return <AppJobs sp={sp} />;
   // 로그인 화면으로 보낼 때 보던 조건 그대로 돌아오도록 쿼리까지 next에 싣는다.
   const query = new URLSearchParams(
     Object.entries(sp).filter(([, v]) => typeof v === "string" && v !== "") as [string, string][],

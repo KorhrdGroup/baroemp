@@ -50,3 +50,18 @@ test("앱: 돌아가는 주소로 로그인 화면을 우회하지 못한다", (
   }
   assert.equal(afterLoginPath(APP, "/jobs/../mypage"), "/jobs/../mypage");
 });
+
+test("isProtectedPath: 앱 손님은 지원금 상세만 열린다(결과 · 웹은 그대로 로그인)", async () => {
+  const { isProtectedPath } = await import("./redirect");
+  assert.equal(isProtectedPath("/benefits"), false);
+  assert.equal(isProtectedPath("/benefits/abc-123"), true);
+  assert.equal(isProtectedPath("/benefits/abc-123", { app: true }), false);
+  assert.equal(isProtectedPath("/benefits/abc-123/", { app: true }), false);
+  assert.equal(isProtectedPath("/benefits/result", { app: true }), true);
+  assert.equal(isProtectedPath("/benefits/result/", { app: true }), true);
+  assert.equal(isProtectedPath("/benefits/abc-123/"), true);
+  assert.equal(isProtectedPath("/benefits/result/s1", { app: true }), true);
+  assert.equal(isProtectedPath("/benefits/a/b", { app: true }), true);
+  assert.equal(isProtectedPath("/jobs/123", { app: true }), true);
+  assert.equal(isProtectedPath("/mypage", { app: true }), true);
+});

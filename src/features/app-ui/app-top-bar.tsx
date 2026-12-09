@@ -20,7 +20,8 @@ const TAB_ROOTS = new Set(["/jobs", "/benefits", "/resume", "/mypage"]);
  * 자기 머리(AppScreenHeader "← 마이", 위로 밀어도 남음)를 그리는 앱 하위 화면(12/8 3차, 확정안 my.tsx · attendance.tsx · help.tsx).
  * 여기서는 위쪽 줄을 그리지 않고 상태바 자리만 비운다(머리가 두 줄로 겹치지 않게)
  */
-const SELF_HEADED = /^\/(mypage\/(jobs|settings|account|attendance|points)|support)$/;
+// 지원제도 상세(12/9 8차, 확정안 SupportDetail "← 지원금")도. 결과(/benefits/result/…)는 앱에서 지원금 탭으로 돌려보낸다
+const SELF_HEADED = /^\/(mypage\/(jobs|settings|account|attendance|points)|support|benefits\/(?!result\/)[^/]+)$/;
 
 const TITLES: [RegExp, string][] = [
   [/^\/jobs\/map$/, "일자리 지도"],
