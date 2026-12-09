@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Download, Ellipsis, Eye, FileCheck2, FileText, HandHeart, Sparkles, PenLine, Star, ThumbsUp, Trash2, UserRound, X } from "lucide-react";
+import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Download, Ellipsis, Eye, FileCheck2, FileText, HandHeart, Sparkles, PenLine, Plus, Star, ThumbsUp, Trash2, UserRound, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CoverLetterSection, ExperienceBank, NewRow } from "./cover-letter";
 import { BackButton } from "./detail";
@@ -96,14 +96,14 @@ export function ResumeHome() {
                     <Eye className="size-5" aria-hidden />
                     미리보기
                   </button>
-                  <Link href="/zz-home/final/resume/edit" className={cn("flex h-12 items-center justify-center rounded-xl text-body-1 font-semibold", r.done < 100 ? "bg-baro-blue text-white" : "border border-slate-300 text-slate-900")}>
+                  <Link href={`/zz-home/final/resume/edit?r=${r.id}`} className={cn("flex h-12 items-center justify-center rounded-xl text-body-1 font-semibold", r.done < 100 ? "bg-baro-blue text-white" : "border border-slate-300 text-slate-900")}>
                     {r.done < 100 ? "이어서 쓰기" : "고치기"}
                   </Link>
                 </div>
               </li>
             ))}
             <li>
-              <NewRow href="/zz-home/final/resume/edit" top="내 정보를 불러와 빠르게" title="새 이력서 만들기" />
+              <NewRow href="/zz-home/final/resume/edit?r=new" top="내 정보를 불러와 빠르게" title="새 이력서 만들기" />
             </li>
           </ul>
         </section>
@@ -421,7 +421,7 @@ function ReviewSheet({ agent, resumeId, resume, onClose }: { agent: string; resu
                               적용하기
                             </button>
                           ) : (
-                            <Link href="/zz-home/final/resume/edit" className="flex h-12 items-center justify-center rounded-xl border border-slate-800 text-body-2 font-semibold text-slate-900">
+                            <Link href={`/zz-home/final/resume/edit?r=${resumeId}`} className="flex h-12 items-center justify-center rounded-xl border border-slate-800 text-body-2 font-semibold text-slate-900">
                               고치러 가기
                             </Link>
                           )}
@@ -488,7 +488,7 @@ function PreviewSheet({ resumeId, title, onClose }: { resumeId: string; title: s
   );
   // 빈 칸은 회색 글씨 대신 점선 상자 + 채우기(12/9)
   const empty = (what: string) => (
-    <Link href="/zz-home/final/resume/edit" className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-3 text-body-2 text-slate-600">
+    <Link href={`/zz-home/final/resume/edit?r=${resumeId}`} className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-3 text-body-2 text-slate-600">
       {what} 비어 있어요
       <span className="shrink-0 font-semibold text-baro-blue">채우기</span>
     </Link>
@@ -569,7 +569,7 @@ function PreviewSheet({ resumeId, title, onClose }: { resumeId: string; title: s
           <div className="mx-auto w-full max-w-xl shrink-0 bg-white px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-1px_0_rgba(15,23,42,0.06)]">
             {note && <p className="pb-2 text-center text-body-3 text-slate-600">시안이라 실제로 저장되지는 않아요</p>}
             <div className="grid grid-cols-2 gap-2">
-              <Link href="/zz-home/final/resume/edit" className="flex h-14 items-center justify-center gap-1.5 rounded-xl border border-slate-300 text-body-1 font-semibold text-slate-900">
+              <Link href={`/zz-home/final/resume/edit?r=${resumeId}`} className="flex h-14 items-center justify-center gap-1.5 rounded-xl border border-slate-300 text-body-1 font-semibold text-slate-900">
                 <PenLine className="size-5" aria-hidden />
                 고치기
               </Link>
@@ -585,22 +585,62 @@ function PreviewSheet({ resumeId, title, onClose }: { resumeId: string; title: s
   );
 }
 
-/** 고치기: 웹사이트 편집 화면의 항목 카드를 위아래로. 한 줄 소개 · 하신 일에 AI 단추(누르면 예시 문장이 들어간다). */
-export function ResumeEdit() {
-  const [intro, setIntro] = useState(ME.intro);
-  const [work, setWork] = useState(ME.career[0].work);
+/** AI 다듬기 예시 문장(회사별). 없는 회사는 단추를 숨긴다 */
+const AI_WORK: Record<string, string> = { "○○요양원": FIXES[0].ai, "△△상사": "고객센터에서 하루 50여 건의 민원을 응대하고, 매달 거래처 40곳의 정산을 마감 날짜에 맞춰 끝냈어요." };
+type Career = (typeof ME.career)[number];
+type License = (typeof ME.license)[number];
+
+/**
+ * 이력서 고치기(12/9). ?r= 로 어떤 이력서인지 받는다(r1 요양보호사 · r2 사무보조 · new 새 이력서는 기본정보만 불러온 상태).
+ * 경력 · 자격 · 스킬은 더하고 뺄 수 있다. 구역마다 채움 표시, 위에는 비어 있는 구역으로 바로 가는 단추. 시안이라 저장은 이 화면 안에서만.
+ */
+export function ResumeEdit({ id = "r1" }: { id?: string }) {
+  const isNew = id === "new";
+  const src = isNew ? { job: ME.job, intro: "", career: [] as Career[], license: [] as License[], skills: [] as string[] } : (PREVIEW[id] ?? PREVIEW.r1);
+  const title = isNew ? "새 이력서" : (RESUMES.find((r) => r.id === id)?.title ?? RESUMES[0].title);
+  const [intro, setIntro] = useState(src.intro);
+  const [careers, setCareers] = useState<Career[]>(src.career);
+  const [licenses, setLicenses] = useState<License[]>(src.license);
+  const [skills, setSkills] = useState<string[]>(src.skills);
+  const [skillText, setSkillText] = useState("");
   const [saved, setSaved] = useState(true);
-  const filled = [true, Boolean(intro), true, Boolean(work), true, true].filter(Boolean).length;
-  const done = Math.round((filled / 6) * 100);
-  const field = "mt-1.5 h-13 w-full rounded-xl border border-slate-300 bg-white px-4 text-body-1 text-slate-900";
+  const [preview, setPreview] = useState(false);
+  const dirty = () => setSaved(false);
+
+  const careerOk = careers.some((c) => c.company.trim() && c.work.trim());
+  const status = {
+    basic: true,
+    intro: Boolean(intro.trim()),
+    career: careerOk,
+    license: licenses.some((l) => l.name.trim()),
+    skills: skills.length > 0,
+  };
+  const names: Record<keyof typeof status, string> = { basic: "기본정보", intro: "한 줄 소개", career: "경력", license: "보유 자격", skills: "보유 스킬" };
+  // 경력은 무게가 두 배(필수이자 가장 중요). 요양보호사 예시가 83% 로 나온다
+  const points = Object.entries(status).reduce((s, [k, ok]) => s + (ok ? (k === "career" ? 2 : 1) : 0), 0);
+  const done = Math.round((points / 6) * 100);
+  const missing = (Object.keys(status) as (keyof typeof status)[]).filter((k) => !status[k]);
+  const go = (k: string) => document.getElementById(`sec-${k}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  const field = "mt-1.5 h-13 w-full rounded-xl border border-slate-300 bg-white px-4 text-body-1 text-slate-900 placeholder:text-slate-400";
   const label = "block text-body-2 font-medium text-slate-700";
-  const card = (title: string, children: React.ReactNode, must = false) => (
-    <section className="bg-white px-5 py-6">
+  const card = (key: keyof typeof status, children: React.ReactNode, must = false) => (
+    <section id={`sec-${key}`} className="scroll-mt-32 bg-white px-5 py-7">
       <h2 className="flex items-center gap-1.5 text-title-3 font-semibold text-slate-900">
-        {title}
-        {must && <span className="rounded-md bg-baro-field px-1.5 py-0.5 text-body-3 font-semibold text-slate-700">필수</span>}
+        {names[key]}
+        {must && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-body-3 font-semibold text-rose-600">필수</span>}
+        <span className={cn("ml-auto flex items-center gap-1 text-body-3 font-semibold", status[key] ? "text-baro-blue" : "text-slate-500")}>
+          {status[key] ? (
+            <>
+              <Check className="size-4" strokeWidth={2.8} aria-hidden />
+              채움
+            </>
+          ) : (
+            "비어 있어요"
+          )}
+        </span>
       </h2>
-      <div className="mt-4 space-y-4">{children}</div>
+      <div className="mt-5 space-y-4">{children}</div>
     </section>
   );
   const aiButton = (text: string, onClick: () => void) => (
@@ -609,27 +649,75 @@ export function ResumeEdit() {
       {text}
     </button>
   );
+  const addButton = (text: string, onClick: () => void) => (
+    <button
+      type="button"
+      onClick={() => {
+        onClick();
+        dirty();
+      }}
+      className="flex h-13 w-full items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 text-body-1 font-medium text-slate-700"
+    >
+      <Plus className="size-5" aria-hidden />
+      {text}
+    </button>
+  );
+  const removeButton = (what: string, onClick: () => void) => (
+    <button
+      type="button"
+      aria-label={`${what} 빼기`}
+      onClick={() => {
+        onClick();
+        dirty();
+      }}
+      className="-mr-2 flex size-10 items-center justify-center rounded-full text-slate-500"
+    >
+      <X className="size-5" aria-hidden />
+    </button>
+  );
+  const setCareer = (i: number, patch: Partial<Career>) => setCareers((cs) => cs.map((c, k) => (k === i ? { ...c, ...patch } : c)));
+  const setLicense = (i: number, patch: Partial<License>) => setLicenses((ls) => ls.map((l, k) => (k === i ? { ...l, ...patch } : l)));
+  const addSkill = () => {
+    const s = skillText.trim();
+    if (s && !skills.includes(s)) setSkills([...skills, s]);
+    setSkillText("");
+    dirty();
+  };
+
   return (
-    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field" onChange={() => setSaved(false)}>
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field" onChange={dirty}>
       <header className="sticky top-0 z-30 bg-white pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center justify-between pr-5">
           <BackButton fallback="/zz-home/final/resume" label="이력서" />
           <span className="text-body-3 text-slate-600">{saved ? "저장됨" : "저장하지 않은 내용이 있어요"}</span>
         </div>
-        <div className="flex items-center gap-3 border-b border-border px-5 pb-3">
-          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
-            <span className="zz-bar block h-full rounded-full bg-slate-800" style={{ width: `${done}%` }} />
-          </span>
-          <span className="text-body-2 font-medium text-slate-700">완성도 {done}%</span>
+        <div className="border-b border-border px-5 pb-3">
+          <div className="flex items-center gap-3">
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
+              <span className="block h-full rounded-full bg-baro-blue transition-[width] duration-500" style={{ width: `${done}%` }} />
+            </span>
+            <span className="text-body-2 font-semibold text-slate-800">완성도 {done}%</span>
+          </div>
+          {/* 무엇이 비었는지 바로(12/9). 누르면 그 구역으로 내려간다 */}
+          {missing.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className="text-body-3 text-slate-600">남은 곳</span>
+              {missing.map((k) => (
+                <button key={k} type="button" onClick={() => go(k)} className="rounded-full bg-slate-100 px-2.5 py-1 text-body-3 font-semibold text-slate-800">
+                  {names[k]}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </header>
 
       <div className="space-y-2 pb-4">
-        <div className="bg-white px-5 pt-5 pb-1">
-          <input defaultValue="요양보호사 지원용 이력서" aria-label="이력서 제목" className="w-full text-title-2 font-bold tracking-[-0.02em] text-slate-900 outline-none" />
+        <div className="bg-white px-5 pt-6 pb-2">
+          <input defaultValue={title} aria-label="이력서 제목" className="w-full text-title-2 font-bold tracking-[-0.02em] text-slate-900 outline-none" />
         </div>
         {card(
-          "기본정보",
+          "basic",
           <>
             <label className={label}>
               이름
@@ -641,7 +729,7 @@ export function ResumeEdit() {
             </label>
             <label className={label}>
               희망직무
-              <input defaultValue={ME.job} className={field} />
+              <input defaultValue={src.job} className={field} />
             </label>
             <label className={label}>
               희망근무지역
@@ -651,7 +739,7 @@ export function ResumeEdit() {
           true,
         )}
         {card(
-          "한 줄 소개",
+          "intro",
           <>
             <textarea
               value={intro}
@@ -660,67 +748,128 @@ export function ResumeEdit() {
               placeholder="예) 사무 · 고객응대 경력 8년, 사회복지 분야로 직무를 바꾸려는 지원자"
               className="w-full rounded-xl border border-slate-300 px-4 py-3 text-body-1 text-slate-900 placeholder:text-slate-400"
             />
-            {aiButton("내 경력으로 문장 만들기", () => {
-              setIntro(FIXES[1].ai);
-              setSaved(false);
-            })}
+            {careerOk &&
+              aiButton("내 경력으로 문장 만들기", () => {
+                setIntro(id === "r2" ? (PREVIEW.r2.intro as string) : FIXES[1].ai);
+                dirty();
+              })}
           </>,
         )}
         {card(
-          "경력",
+          "career",
           <>
-            <label className={label}>
-              회사명
-              <input defaultValue={ME.career[0].company} className={field} />
-            </label>
-            <label className={label}>
-              다닌 기간
-              <input defaultValue={ME.career[0].period} className={field} />
-            </label>
-            <label className={label}>
-              어떤 일을 하셨나요?
-              <textarea value={work} onChange={(e) => setWork(e.target.value)} rows={3} className="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3 text-body-1 text-slate-900" />
-            </label>
-            {aiButton("AI 다듬기", () => {
-              setWork(FIXES[0].ai);
-              setSaved(false);
-            })}
+            {careers.map((c, i) => (
+              <div key={i} className={cn("space-y-4", i > 0 && "border-t border-slate-100 pt-5")}>
+                <p className="flex items-center justify-between text-body-2 font-semibold text-slate-500">
+                  경력 {i + 1}
+                  {removeButton(`경력 ${i + 1}`, () => setCareers((cs) => cs.filter((_, k) => k !== i)))}
+                </p>
+                <label className={label}>
+                  회사명
+                  <input value={c.company} onChange={(e) => setCareer(i, { company: e.target.value })} placeholder="예: ○○요양원" className={field} />
+                </label>
+                <label className={label}>
+                  다닌 기간
+                  <input value={c.period} onChange={(e) => setCareer(i, { period: e.target.value })} placeholder="예: 2020.03 ~ 2024.02" className={field} />
+                </label>
+                <label className={label}>
+                  어떤 일을 하셨나요?
+                  <textarea value={c.work} onChange={(e) => setCareer(i, { work: e.target.value })} rows={3} placeholder="예: 어르신 식사 · 목욕 · 이동 돕기" className="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3 text-body-1 text-slate-900 placeholder:text-slate-400" />
+                </label>
+                {AI_WORK[c.company] &&
+                  c.work !== AI_WORK[c.company] &&
+                  aiButton("AI 다듬기", () => {
+                    setCareer(i, { work: AI_WORK[c.company] });
+                    dirty();
+                  })}
+              </div>
+            ))}
+            {addButton("경력 더하기", () => setCareers([...careers, { company: "", role: "", period: "", work: "" }]))}
           </>,
           true,
         )}
         {card(
-          "보유 자격",
+          "license",
           <>
-            <label className={label}>
-              자격명
-              <input defaultValue={ME.license[0].name} className={field} />
-            </label>
-            <label className={label}>
-              취득 연월
-              <input placeholder="예: 2025.03" className={cn(field, "placeholder:text-slate-400")} />
-            </label>
+            {licenses.map((l, i) => (
+              <div key={i} className={cn("space-y-4", i > 0 && "border-t border-slate-100 pt-5")}>
+                <p className="flex items-center justify-between text-body-2 font-semibold text-slate-500">
+                  자격 {i + 1}
+                  {removeButton(`자격 ${i + 1}`, () => setLicenses((ls) => ls.filter((_, k) => k !== i)))}
+                </p>
+                <label className={label}>
+                  자격명
+                  <input value={l.name} onChange={(e) => setLicense(i, { name: e.target.value })} placeholder="예: 요양보호사 1급" className={field} />
+                </label>
+                <label className={label}>
+                  취득 연월
+                  <input value={l.when} onChange={(e) => setLicense(i, { when: e.target.value })} placeholder="예: 2025.03" className={field} />
+                </label>
+              </div>
+            ))}
+            {addButton("자격 더하기", () => setLicenses([...licenses, { name: "", org: "", when: "" }]))}
           </>,
         )}
         {card(
-          "보유 스킬",
-          <ul className="flex flex-wrap gap-2">
-            {ME.skills.map((s) => (
-              <li key={s} className="rounded-full bg-baro-field px-3 py-1.5 text-body-2 font-medium text-slate-800">
-                {s}
-              </li>
-            ))}
-          </ul>,
+          "skills",
+          <>
+            {skills.length > 0 && (
+              <ul className="flex flex-wrap gap-2">
+                {skills.map((s) => (
+                  <li key={s} className="flex items-center gap-0.5 rounded-full bg-slate-100 py-1 pr-1 pl-3 text-body-2 font-medium text-slate-800">
+                    {s}
+                    <button
+                      type="button"
+                      aria-label={`${s} 빼기`}
+                      onClick={() => {
+                        setSkills(skills.filter((x) => x !== s));
+                        dirty();
+                      }}
+                      className="flex size-7 items-center justify-center rounded-full text-slate-500"
+                    >
+                      <X className="size-4" aria-hidden />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex gap-2">
+              <input
+                value={skillText}
+                onChange={(e) => setSkillText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addSkill();
+                  }
+                }}
+                placeholder="예: 운전, 한글, 요리"
+                aria-label="더할 스킬"
+                className="h-13 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-4 text-body-1 text-slate-900 placeholder:text-slate-400"
+              />
+              <button type="button" onClick={addSkill} disabled={!skillText.trim()} className="h-13 shrink-0 rounded-xl bg-slate-800 px-5 text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500">
+                더하기
+              </button>
+            </div>
+          </>,
         )}
       </div>
 
       <div aria-hidden className="h-[calc(5.5rem+env(safe-area-inset-bottom))]" />
+      {/* 미리보기 · 저장(12/9). 고친 게 없으면 "저장했어요"(눌리지 않음), 고치면 파란 "저장하기" */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto max-w-xl px-5 py-3">
-          <button type="button" disabled={saved} onClick={() => setSaved(true)} className="h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500">
+        <div className="mx-auto grid max-w-xl grid-cols-[auto_1fr] gap-2 px-5 py-3">
+          <button type="button" onClick={() => setPreview(true)} className="flex h-14 items-center gap-1.5 rounded-xl border border-slate-300 px-5 text-body-1 font-medium text-slate-800">
+            <Eye className="size-5" aria-hidden />
+            미리보기
+          </button>
+          <button type="button" disabled={saved} onClick={() => setSaved(true)} className="flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-100 disabled:text-slate-500">
+            {saved && <Check className="size-5" aria-hidden />}
             {saved ? "저장했어요" : "저장하기"}
           </button>
         </div>
       </div>
+      {preview && <PreviewSheet resumeId={isNew ? "r1" : id} title={title} onClose={() => setPreview(false)} />}
     </div>
   );
 }
