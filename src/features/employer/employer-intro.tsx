@@ -17,7 +17,7 @@ export function EmployerIntro() {
   return (
     <div className="draft3-theme page-gray bg-baro-page">
       <EmployerHead
-        crumbs={[{ label: "홈", href: "/" }, { label: "사장님 보드" }]}
+        crumbs={[{ label: "사장님 보드" }]}
         title="직원을 구하시나요?"
         description="사장님 보드에서 구인 공고를 올리고, 지원자 이력서를 바로 받아 보세요."
       >

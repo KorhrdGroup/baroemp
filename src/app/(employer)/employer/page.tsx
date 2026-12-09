@@ -76,7 +76,7 @@ export default async function EmployerBoardPage() {
     // 마이페이지와 같은 짜임: 흰 띠(인사 · 지금 할 일) 아래 회색 바탕에 흰 카드.
     <div className="draft3-theme page-gray bg-baro-page">
       <EmployerHead
-        crumbs={[{ label: "마이페이지", href: "/mypage" }, { label: "사장님 보드" }]}
+        crumbs={[{ label: "사장님 보드" }]}
         title={`${business.businessName} 사장님, 반가워요`}
         description={
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
