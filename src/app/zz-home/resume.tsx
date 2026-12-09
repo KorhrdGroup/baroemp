@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Eye, FileCheck2, FileText, HandHeart, Sparkles, X } from "lucide-react";
+import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Ellipsis, Eye, FileCheck2, FileText, HandHeart, Sparkles, Star, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CoverLetterSection, ExperienceBank, NewRow } from "./cover-letter";
 import { BackButton } from "./detail";
@@ -25,6 +25,14 @@ export function ResumeHome() {
   const [pick, setPick] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
+  // 대표 이력서(웹사이트 "대표로 지정"과 같다, 12/9). 대표는 하나뿐이고 맨 앞에 온다. 시안이라 이 화면 안에서만 바뀐다
+  const [mainId, setMainId] = useState("r1");
+  const [gone, setGone] = useState<string[]>([]);
+  const [menu, setMenu] = useState<string | null>(null);
+  const resumes = RESUMES.filter((r) => !gone.includes(r.id))
+    .map((r) => ({ ...r, main: r.id === mainId }))
+    .sort((a, b) => Number(b.main) - Number(a.main));
+  const menuFor = resumes.find((r) => r.id === menu);
   return (
     <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
       <header className="sticky top-0 z-30 bg-baro-field pt-[env(safe-area-inset-top)]">
@@ -54,33 +62,32 @@ export function ResumeHome() {
         </section>
 
         <section>
-          <h3 className="px-1 pb-4 text-title-3 font-bold tracking-[-0.01em] text-slate-900">
-            내 이력서 <span className="font-medium text-slate-600">{RESUMES.length}</span>
+          <h3 className={cn("px-1 text-title-3 font-bold tracking-[-0.01em] text-slate-900", resumes.length > 1 ? "pb-1" : "pb-4")}>
+            내 이력서 <span className="font-medium text-slate-600">{resumes.length}</span>
           </h3>
+          {/* 대표가 무엇인지는 딱지만 봐서는 모른다. 고를 수 있을 때(2개 이상)만 한 줄로(웹사이트와 같은 말) */}
+          {resumes.length > 1 && <p className="px-1 pb-4 text-body-2 break-keep text-slate-600">대표 이력서가 맨 앞에 와요. 진단과 상담에서는 이 이력서를 봐요.</p>}
           <ul className="space-y-4">
-            {RESUMES.map((r) => (
+            {resumes.map((r) => (
               <li key={r.id} className="rounded-card bg-white p-6">
-                {/* 진단 결과처럼 색(12/9): 왼쪽 색 그림 · 상태 딱지(쓰는 중 파랑, 완성 초록) · 같은 색 막대 */}
+                {/* 12/9: 왼쪽 그림 · 상태 딱지(쓰는 중 회색, 완성 파랑) · 대표 파랑. 막대는 뺐다(남은 % 는 딱지에) */}
                 <div className="flex items-start gap-3">
-                  <span className={cn("flex size-12 shrink-0 items-center justify-center rounded-2xl", r.done < 100 ? "bg-blue-50 text-baro-blue" : "bg-emerald-50 text-emerald-600")}>
+                  <span className={cn("flex size-12 shrink-0 items-center justify-center rounded-2xl", r.done < 100 ? "bg-slate-100 text-slate-700" : "bg-blue-50 text-baro-blue")}>
                     {r.done < 100 ? <FileText className="size-6" strokeWidth={2.2} aria-hidden /> : <FileCheck2 className="size-6" strokeWidth={2.2} aria-hidden />}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-1.5 text-body-3 font-semibold">
                       {r.main && <span className="rounded-full bg-baro-blue px-2 py-0.5 text-white">대표</span>}
-                      <span className={cn("rounded-full px-2 py-0.5", r.done < 100 ? "bg-blue-50 text-baro-blue" : "bg-emerald-50 text-emerald-700")}>{r.done < 100 ? `${100 - r.done}%만 더 채우면 완성` : "완성했어요"}</span>
+                      <span className={cn("rounded-full px-2 py-0.5", r.done < 100 ? "bg-slate-100 text-slate-700" : "bg-blue-50 text-baro-blue")}>{r.done < 100 ? `${100 - r.done}%만 더 채우면 완성` : "완성했어요"}</span>
                     </span>
                     <span className="mt-1.5 block text-body-1 font-semibold text-slate-900">{r.title}</span>
                     <span className="mt-0.5 block text-body-2 text-slate-600">
                       {r.job} · {r.edited} 고침
                     </span>
                   </span>
-                </div>
-                <div className="mt-5 flex items-center gap-3">
-                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
-                    <span className={cn("block h-full rounded-full", r.done < 100 ? "bg-baro-blue" : "bg-emerald-500")} style={{ width: `${r.done}%` }} />
-                  </span>
-                  <span className={cn("text-body-2 font-bold", r.done < 100 ? "text-baro-blue" : "text-emerald-700")}>{r.done}%</span>
+                  <button type="button" onClick={() => setMenu(r.id)} aria-label={`${r.title} 메뉴`} className="-mt-2 -mr-3 flex size-11 shrink-0 items-center justify-center rounded-full text-slate-500">
+                    <Ellipsis className="size-5" aria-hidden />
+                  </button>
                 </div>
                 <div className="mt-5 grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => setPreview(true)} className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-slate-100 text-body-1 font-medium text-slate-800">
@@ -107,7 +114,68 @@ export function ResumeHome() {
       {pick && <AgentSheet onClose={() => setPick(false)} onPick={setResult} />}
       {result && <ReviewSheet agent={result} onClose={() => setResult(null)} />}
       {preview && <PreviewSheet onClose={() => setPreview(false)} />}
+      {menuFor && (
+        <ResumeMenu
+          title={menuFor.title}
+          isMain={menuFor.main}
+          onClose={() => setMenu(null)}
+          onMain={() => setMainId(menuFor.id)}
+          onDelete={() => {
+            const left = resumes.filter((r) => r.id !== menuFor.id);
+            setGone([...gone, menuFor.id]);
+            if (menuFor.main && left[0]) setMainId(left[0].id);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** 이력서 ⋯ 메뉴(웹사이트 document-menu). 이미 대표면 눌리지 않는 자리로 남겨 메뉴 모양이 늘 같다 */
+function ResumeMenu({ title, isMain, onClose, onMain, onDelete }: { title: string; isMain: boolean; onClose: () => void; onMain: () => void; onDelete: () => void }) {
+  return (
+    <SheetFrame label={`${title} 메뉴`} onClose={onClose} className="px-5 pt-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+      {(close) => (
+        <>
+          <p className="px-1 text-body-1 font-semibold text-slate-900">{title}</p>
+          <ul className="mt-3 divide-y divide-slate-100">
+            <li>
+              <button
+                type="button"
+                disabled={isMain}
+                onClick={() => {
+                  onMain();
+                  close();
+                }}
+                className="flex min-h-15 w-full items-center gap-3 px-1 text-left text-body-1 font-medium text-slate-900 disabled:text-slate-500"
+              >
+                <Star className={cn("size-5 shrink-0", isMain ? "fill-slate-400 text-slate-400" : "text-slate-700")} aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block">{isMain ? "대표 이력서예요" : "대표로 지정"}</span>
+                  {!isMain && <span className="block text-body-3 font-normal text-slate-600">맨 앞에 오고, 진단과 상담에서 이 이력서를 봐요</span>}
+                </span>
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  onDelete();
+                  close();
+                }}
+                className="flex min-h-15 w-full items-center gap-3 px-1 text-left text-body-1 font-medium text-red-600"
+              >
+                <Trash2 className="size-5 shrink-0" aria-hidden />
+                삭제
+              </button>
+            </li>
+          </ul>
+          <button type="button" onClick={close} className="mt-3 h-14 w-full rounded-xl bg-slate-100 text-body-1 font-medium text-slate-800">
+            닫기
+          </button>
+        </>
+      )}
+    </SheetFrame>
   );
 }
 
