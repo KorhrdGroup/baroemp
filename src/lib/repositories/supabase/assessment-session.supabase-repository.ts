@@ -84,6 +84,8 @@ export function createSupabaseAssessmentSessionRepository(): AssessmentSessionRe
         .from("assessment_sessions")
         .update({ user_id: userId, anonymous_id: null })
         .eq("anonymous_id", anonymousId)
+        // 아직 주인 없는 비회원 행만. 같은 브라우저 번호가 남은 다른 회원의 행은 옮기지 않는다(0118 과 같은 조건).
+        .is("user_id", null)
         .select("id");
       if (error) throwDataSourceError("AssessmentSessionRepository.linkAnonymousToUser", error);
       return (data ?? []).length;

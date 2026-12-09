@@ -1,5 +1,8 @@
 import type { SupportProgram } from "@/types";
 
+/** 태그 규칙이 보는 칸. 동기화 보강(support-enrichment)도 같은 규칙을 쓰려고 SupportProgram 전체 대신 이 둘만 받는다. */
+export type SupportTagSubject = Pick<SupportProgram, "category" | "targetAgeGroups">;
+
 /**
  * Support Interest Tag 규칙 (STEP5 스펙 [17]).
  *
@@ -10,7 +13,7 @@ import type { SupportProgram } from "@/types";
  */
 export interface SupportTagRule {
   tag: string;
-  matches: (program: SupportProgram) => boolean;
+  matches: (program: SupportTagSubject) => boolean;
 }
 
 export const SUPPORT_TAG_RULES: SupportTagRule[] = [
@@ -25,7 +28,7 @@ export const SUPPORT_TAG_RULES: SupportTagRule[] = [
 ];
 
 /** 지원제도 조회 행동에서 매칭되는 관심 태그를 추출한다 (중복 제거). */
-export function extractSupportInterestTags(program: SupportProgram): string[] {
+export function extractSupportInterestTags(program: SupportTagSubject): string[] {
   return [...new Set(SUPPORT_TAG_RULES.filter((rule) => rule.matches(program)).map((rule) => rule.tag))];
 }
 

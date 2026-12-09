@@ -1,6 +1,7 @@
 import { getSupportProvider, isUsingMockSupportProvider, PublicServiceSupportProvider } from "@/features/support/providers";
 import type { NormalizedSupportProgram } from "@/features/support/providers";
 import { normalizedSupportToSupportInput } from "@/features/support/providers/to-support-input";
+import { applySupportEnrichment } from "@/features/support/providers/apply-enrichment";
 import { getSupportProgramRepository, getSupportProgramRuleRepository, getSupportSyncRunRepository } from "@/lib/repositories";
 import { CAREER_RELEVANCE_THRESHOLD, computeCareerRelevance, deriveSupportCategory } from "@/lib/support/career-relevance";
 import type { SupportSyncRunStatus, SupportSyncSummary } from "@/types";
@@ -43,6 +44,9 @@ function pickEnrichmentMarkers(rawPayload: Record<string, unknown> | undefined):
  *    매번 Detail/Conditions를 호출하면 한도를 초과할 수 있기 때문 — 완료보고 5번 참고).
  * 3. supportConditions에서 확인된 신청 가능 연령(JA0110/JA0111)만 targetAgeMin/targetAgeMax에 반영한다.
  *    (기존 Eligibility Rule Engine의 base-field 판정 경로를 그대로 재사용하기 위해 별도 Rule을 만들지 않음.)
+ * 4. (12-09) 저장 직전 applySupportEnrichment 로 대상 연령대 · 지역 · 관련 직종 · 태그 · 신청 시작/마감을
+ *    원문 규칙(src/lib/support/support-enrichment.ts)으로 채운다. 이미 들어 있는 행은
+ *    scripts/backfill-support-enrichment.ts 로 같은 규칙을 다시 계산한다.
  */
 export async function syncSupportProgramsFromProvider(options: SyncSupportProgramsOptions = {}): Promise<SupportSyncSummary> {
   const provider = getSupportProvider();
@@ -147,6 +151,10 @@ export async function syncSupportProgramsFromProvider(options: SyncSupportProgra
               };
             }
           }
+
+          // 매칭 엔진이 보는 칸(연령대 · 지역 · 직종 · 태그)과 신청 마감을 원문 규칙으로 채운다.
+          // 예전에는 이 단계가 없어 1만여 건 모두 빈 배열로 덮어써졌다(12-09 전수조사).
+          normalized = applySupportEnrichment(normalized);
 
           const programInput = normalizedSupportToSupportInput(normalized);
           const { program, isNew } = await programRepo.upsertExternal(programInput);

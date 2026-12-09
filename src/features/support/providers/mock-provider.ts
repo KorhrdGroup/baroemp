@@ -70,6 +70,7 @@ function toNormalized(program: (typeof mockSupportPrograms)[number]): Normalized
     targetAgeGroups: program.targetAgeGroups,
     targetAgeMin: program.targetAgeMin,
     targetAgeMax: program.targetAgeMax,
+    targetRegions: program.targetRegions,
     regionScope: program.regionScope,
     employmentStatusTargets: program.employmentStatusTargets,
     incomeCondition: program.incomeCondition,

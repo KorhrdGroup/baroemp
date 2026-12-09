@@ -51,7 +51,8 @@ export function createSupabaseJobInterestRepository(): JobInterestRepository | n
       let existingQuery = client.from("user_job_interests").select("*").eq("occupation_id", input.occupationId);
       existingQuery = input.userId
         ? existingQuery.eq("user_id", input.userId)
-        : existingQuery.eq("anonymous_id", input.anonymousId ?? "");
+        : // 비회원은 주인 없는 행만 — 같은 브라우저를 쓴 회원 행을 덮어쓰지 않게(12/9 2차 리뷰)
+          existingQuery.eq("anonymous_id", input.anonymousId ?? "").is("user_id", null);
       const existingResult = await existingQuery.maybeSingle();
       const existingRow = unwrapMaybe("JobInterestRepository.upsert.find", existingResult);
 
@@ -96,6 +97,8 @@ export function createSupabaseJobInterestRepository(): JobInterestRepository | n
         .from("user_job_interests")
         .update({ user_id: userId, anonymous_id: null })
         .eq("anonymous_id", anonymousId)
+        // 아직 주인 없는 비회원 행만. 같은 브라우저 번호가 남은 다른 회원의 행은 옮기지 않는다(0118 과 같은 조건).
+        .is("user_id", null)
         .select("id");
       if (error) throwDataSourceError("JobInterestRepository.linkAnonymousToUser", error);
       return (data ?? []).length;

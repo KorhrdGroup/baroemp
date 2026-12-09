@@ -8,6 +8,7 @@ import type {
 } from "@/types";
 import { evaluateRecommendationRuleRows } from "./rule-evaluator";
 import { toJobCategoryPatterns } from "@/lib/jobs/job-category-groups";
+import { normalizeInterestTags } from "./interest-tags";
 
 /**
  * Matching Engine 인터페이스.
@@ -34,6 +35,14 @@ export interface MatchingEngine {
 function overlapCount<T>(a: T[] = [], b: T[] = []): number {
   const setB = new Set(b);
   return a.filter((v) => setB.has(v)).length;
+}
+
+/**
+ * 관심 태그 겹침 수. 회원 쪽은 '#교육지원관심'처럼 '#' 붙어 저장된 것이 있고 보강 태그는 '#' 가 없어서
+ * 양쪽 다 '#' 를 떼고 비교한다(데이터는 그대로).
+ */
+function tagOverlapCount(profileTags: string[] | undefined, targetTags: string[] | undefined): number {
+  return overlapCount(normalizeInterestTags(profileTags), normalizeInterestTags(targetTags));
 }
 
 function nowIso(): string {
@@ -97,7 +106,7 @@ export class SimpleRuleBasedMatchingEngine implements MatchingEngine {
           reasons.push({ ruleKey: "job_category", label: "희망 직종 연관", score: 25 * jobCategoryOverlap });
         }
 
-        const tagOverlap = overlapCount(profile.interestTags, rules.matchTags ?? content.tags);
+        const tagOverlap = tagOverlapCount(profile.interestTags, rules.matchTags ?? content.tags);
         if (tagOverlap > 0) {
           reasons.push({ ruleKey: "interest_tag", label: "관심 태그 일치", score: 10 * tagOverlap });
         }
@@ -150,7 +159,7 @@ export class SimpleRuleBasedMatchingEngine implements MatchingEngine {
         if (profile.canDrive && job.tags.some((tag) => tag.includes("운전"))) {
           reasons.push({ ruleKey: "can_drive", label: "운전 가능 우대", score: 10 });
         }
-        const tagOverlap = overlapCount(profile.interestTags, job.tags);
+        const tagOverlap = tagOverlapCount(profile.interestTags, job.tags);
         if (tagOverlap > 0) {
           reasons.push({ ruleKey: "interest_tag", label: "관심 태그 일치", score: 8 * tagOverlap });
         }
@@ -186,7 +195,7 @@ export class SimpleRuleBasedMatchingEngine implements MatchingEngine {
         if (categoryOverlap > 0) {
           reasons.push({ ruleKey: "job_category", label: "희망 직종 연관", score: 20 * categoryOverlap });
         }
-        const tagOverlap = overlapCount(profile.interestTags, program.tags);
+        const tagOverlap = tagOverlapCount(profile.interestTags, program.tags);
         if (tagOverlap > 0) {
           reasons.push({ ruleKey: "interest_tag", label: "관심 태그 일치", score: 10 * tagOverlap });
         }

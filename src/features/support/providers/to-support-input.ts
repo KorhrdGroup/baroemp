@@ -26,6 +26,7 @@ export function normalizedSupportToSupportInput(
     targetAgeGroups: program.targetAgeGroups ?? [],
     targetAgeMin: program.targetAgeMin,
     targetAgeMax: program.targetAgeMax,
+    targetRegions: program.targetRegions ?? [],
     targetConditions: program.targetDescription ? [program.targetDescription] : [],
     regionScope: program.regionScope,
     employmentStatusTargets: program.employmentStatusTargets ?? [],

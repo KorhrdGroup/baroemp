@@ -24,7 +24,7 @@ test("지원금 후보: 열려 있고 점수를 줄 수 있는 것만", async ()
   assert.equal(isMockMode(), true, "목업 모드에서만 돌린다");
   const { getSupportProgramRepository } = await import("@/lib/repositories");
   const repo = getSupportProgramRepository();
-  const base = { organization: "시험 기관", status: "published" as const, isActive: true };
+  const base = { organization: "시험 기관", status: "published" as const, isActive: true, careerRelevanceScore: 50 };
   const ok = await repo.create({ ...base, title: "후보-맞음", targetAgeGroups: ["30s"], regionScope: "seoul" });
   const ended = await repo.create({
     ...base,
@@ -35,9 +35,10 @@ test("지원금 후보: 열려 있고 점수를 줄 수 있는 것만", async ()
   const otherRegion = await repo.create({ ...base, title: "후보-부산", targetAgeGroups: ["30s"], regionScope: "busan" });
   const noOverlap = await repo.create({ ...base, title: "후보-안겹침", targetAgeGroups: ["60s"] });
   const biz = await repo.create({ ...base, title: "후보-기업", targetAgeGroups: ["30s"], audience: "business" });
+  const irrelevant = await repo.create({ ...base, title: "후보-관련도낮음", targetAgeGroups: ["30s"], careerRelevanceScore: 0 });
 
   const ids = new Set((await repo.findMatchCandidates({ ageGroup: "30s", region: "seoul" })).map((p) => p.id));
   assert.equal(ids.has(ok.id), true);
-  for (const p of [ended, otherRegion, noOverlap, biz]) assert.equal(ids.has(p.id), false, p.title);
+  for (const p of [ended, otherRegion, noOverlap, biz, irrelevant]) assert.equal(ids.has(p.id), false, p.title);
   assert.deepEqual(await repo.findMatchCandidates({}), [], "겹칠 조건이 없으면 후보 없음");
 });

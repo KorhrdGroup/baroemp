@@ -5,10 +5,11 @@ import { throwDataSourceError } from "@/lib/data/errors";
 import { isUuid, unwrapList, unwrapMaybe } from "./query-helpers";
 import { fetchAllPages } from "@/lib/data/postgrest-paging";
 import { supportNotEndedOrFilter, supportRegionOrFilter, supportScoreOrFilter } from "@/lib/support/match-candidates";
+import { CAREER_RELEVANCE_THRESHOLD } from "@/lib/support/career-relevance";
 
 /** 회원 상세 매칭 후보에 필요한 열만(raw_payload · 본문 같은 큰 열은 읽지 않는다). */
 const MATCH_CANDIDATE_COLUMNS =
-  "id,title,organization,status,is_active,audience,region_scope,application_end_at,target_age_groups,target_regions,related_job_categories,tags,created_at,updated_at";
+  "id,title,organization,status,is_active,audience,region_scope,application_end_at,career_relevance_score,target_age_groups,target_regions,related_job_categories,tags,created_at,updated_at";
 /** 후보 상한. 조건이 넓어도 회원 상세 한 번에 이 이상은 읽지 않는다(최신 등록순). */
 const MATCH_CANDIDATE_MAX_ROWS = 3000;
 
@@ -270,6 +271,8 @@ export function createSupabaseSupportProgramRepository(): SupportProgramReposito
             .select(MATCH_CANDIDATE_COLUMNS)
             .eq("status", "published")
             .eq("is_active", true)
+            // 웹 · 앱 사용자 화면과 같은 관련도 기준 — 지역 + 나이만 겹치는 체육시설 감면 같은 혜택이 위로 오지 않게(isOpenForProfile 과 같다).
+            .gte("career_relevance_score", CAREER_RELEVANCE_THRESHOLD)
             .or("audience.is.null,audience.neq.business")
             .or(notEndedOr)
             .or(scoreOr);

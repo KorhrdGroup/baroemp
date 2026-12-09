@@ -9,6 +9,7 @@ import {
   supportRegionOrFilter,
   supportScoreOrFilter,
 } from "./match-candidates";
+import { CAREER_RELEVANCE_THRESHOLD } from "./career-relevance";
 
 function program(partial: Partial<SupportProgram>): SupportProgram {
   return {
@@ -24,6 +25,7 @@ function program(partial: Partial<SupportProgram>): SupportProgram {
     tags: [],
     status: "published",
     isActive: true,
+    careerRelevanceScore: 50,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     ...partial,
@@ -44,6 +46,26 @@ test("지금 신청할 수 있는 개인 대상만 후보: 마감 · 비게시 �
   assert.equal(isOpenForProfile(program({ regionScope: "national" }), me, NOW), true);
   assert.equal(isOpenForProfile(program({ regionScope: "seoul" }), me, NOW), true);
   assert.equal(isOpenForProfile(program({ regionScope: "busan" }), {}, NOW), true, "회원 지역 모르면 지역으로 안 거름");
+});
+
+test("관련도 기준(웹 · 앱 사용자 화면과 같은 값) 미만은 후보에서 뺀다 — 지역 + 나이만 맞는 체육시설 감면 등", () => {
+  const me = { ageGroup: "50s" as const, region: "seoul" as const };
+  const gym = program({ title: "체육시설 이용요금 감면", regionScope: "seoul", targetAgeGroups: ["50s"], targetRegions: ["seoul"] });
+  assert.equal(isOpenForProfile({ ...gym, careerRelevanceScore: 0 }, me, NOW), false);
+  assert.equal(isOpenForProfile({ ...gym, careerRelevanceScore: undefined }, me, NOW), false, "점수 없음 = 0점");
+  assert.equal(isOpenForProfile({ ...gym, careerRelevanceScore: CAREER_RELEVANCE_THRESHOLD - 1 }, me, NOW), false);
+  assert.equal(isOpenForProfile({ ...gym, careerRelevanceScore: CAREER_RELEVANCE_THRESHOLD }, me, NOW), true);
+});
+
+test("태그는 '#' 유무를 빼고 비교한다(회원 행동 태그 '#교육지원관심' ↔ 보강 태그 '교육지원관심')", () => {
+  assert.equal(canScoreForProfile(program({ tags: ["교육지원관심"] }), { interestTags: ["#교육지원관심"] }), true);
+  assert.equal(canScoreForProfile(program({ tags: ["#중장년"] }), { interestTags: ["중장년"] }), true);
+  assert.equal(canScoreForProfile(program({ tags: ["청년"] }), { interestTags: ["#중장년"] }), false);
+  // DB 거르기: '#' 뗀 꼴과 붙은 꼴 둘 다 묻는다
+  assert.equal(
+    supportScoreOrFilter({ interestTags: ["#교육지원관심", "교육지원관심"] }),
+    'tags.cs."[\\"교육지원관심\\"]",tags.cs."[\\"#교육지원관심\\"]"',
+  );
 });
 
 test("매칭 엔진이 점수를 줄 수 있는(하나라도 겹치는) 것만 후보", () => {
@@ -71,7 +93,8 @@ test("겹칠 값이 하나도 없으면 후보 없음(null)", () => {
 test("값이 많아도 조건 하나에 상한까지만 넣는다", () => {
   const many = Array.from({ length: 50 }, (_, i) => `t${i}`);
   const or = supportScoreOrFilter({ interestTags: many })!;
-  assert.equal(or.split("tags.cs.").length - 1, SUPPORT_MATCH_VALUE_LIMIT);
+  // 태그 하나에 '#' 없는 꼴 · 붙은 꼴 두 조건
+  assert.equal(or.split("tags.cs.").length - 1, SUPPORT_MATCH_VALUE_LIMIT * 2);
 });
 
 test("지역 · 마감 조건 문자열", () => {
