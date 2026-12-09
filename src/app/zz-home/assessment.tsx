@@ -236,6 +236,7 @@ export function useAssessTop(isNew: boolean): { name: string; cat: string; q?: s
 export function AssessmentHome({ isNew, jobs }: { isNew: boolean; jobs: Row[] }) {
   const answers = useAnswers(isNew);
   const [quiz, setQuiz] = useState<Answers | null>(null);
+  const [jump, setJump] = useState(false);
   const home = isNew ? "/zz-home/final?who=new" : "/zz-home/final";
 
   return (
@@ -251,13 +252,32 @@ export function AssessmentHome({ isNew, jobs }: { isNew: boolean; jobs: Row[] })
       ) : (
         <Intro onStart={(first) => setQuiz(first ? { field: first } : {})} />
       )}
+      {/* 시안 보기용(12/9): 기본 12문항을 건너뛰고 AI 맞춤 질문부터. 실제 앱에는 없다 */}
+      <div className="px-5 pb-10">
+        <button
+          type="button"
+          onClick={() => {
+            setJump(true);
+            setQuiz({ ...MEMBER });
+          }}
+          className="flex h-12 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 text-body-2 font-medium text-slate-600"
+        >
+          <Sparkles className="size-4" aria-hidden />
+          시안 보기용 · AI 맞춤 질문으로 바로 가기
+        </button>
+      </div>
       {quiz && (
         <Quiz
           start={quiz}
-          onClose={() => setQuiz(null)}
+          jump={jump}
+          onClose={() => {
+            setQuiz(null);
+            setJump(false);
+          }}
           onDone={(a) => {
             write(KEY, JSON.stringify(a));
             setQuiz(null);
+            setJump(false);
             window.scrollTo({ top: 0 });
           }}
         />
@@ -358,9 +378,9 @@ const ORBIT: { art: ArtName; at: string }[] = [
 const SAY = ["경력을 살펴보고 있어요", "성향에 맞는 직업을 고르는 중이에요", "자격과 공고를 확인하고 있어요", "거의 다 됐어요"];
 const ANALYZE = ["답하신 경력을 정리하고 있어요", "AI가 성향에 맞는 직업을 고르고 있어요", "필요한 자격과 공고를 확인하고 있어요", "결과를 준비하고 있어요"];
 
-function Quiz({ start, onClose, onDone }: { start: Answers; onClose: () => void; onDone: (a: Answers) => void }) {
+function Quiz({ start, jump = false, onClose, onDone }: { start: Answers; jump?: boolean; onClose: () => void; onDone: (a: Answers) => void }) {
   // 빠른 고르기로 첫 답이 채워졌으면 둘째 문항부터
-  const [i, setI] = useState(start.field && Object.keys(start).length === 1 ? 1 : 0);
+  const [i, setI] = useState(jump ? QUESTIONS.length : start.field && Object.keys(start).length === 1 ? 1 : 0);
   const [answers, setAnswers] = useState<Answers>(start);
   const [analyzing, setAnalyzing] = useState(-1);
   // 기본 12문항 뒤에 AI 맞춤 질문 2~3개(기본 답을 보고 정해진다)
@@ -395,7 +415,7 @@ function Quiz({ start, onClose, onDone }: { start: Answers; onClose: () => void;
               </span>
             ) : null,
           )}
-          <FinalDuck key={done ? "done" : "look"} stage={done ? 4 : 3} priority className={cn("absolute inset-x-12 bottom-6 top-10", done && "zz-grow")} />
+          <FinalDuck key={done ? "done" : "look"} stage={done ? 4 : 3} priority className={cn("absolute bottom-5 left-[calc(50%-5.5rem)] size-44", done && "zz-grow")} />
         </div>
         <p key={analyzing} className="zz-swap relative mt-1 rounded-2xl bg-slate-900 px-4 py-2.5 text-body-1 font-semibold break-keep text-white">
           <span aria-hidden className="absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 bg-slate-900" />
