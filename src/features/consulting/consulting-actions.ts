@@ -34,7 +34,8 @@ export async function submitConsultingRequestAction(input: ConsultingRequestInpu
   const name = String(input.name ?? "").trim();
   const phone = String(input.phone ?? "").replace(/[^0-9]/g, "");
   const channel = String(input.channel ?? "");
-  const topic = String(input.topic ?? "").trim();
+  // "[바로취업_포인트]" 머리는 포인트 사용 신청(DB 함수)만 붙인다. 회원이 적은 글이 그 머리로 시작하면 관리자 화면에 포인트 딱지가 붙으므로 뗀다
+  const topic = String(input.topic ?? "").trim().replace(/^(?:\[바로취업_포인트\]\s*)+/, "").trim();
 
   if (!name || name.length > 50) return { ok: false, error: "이름을 확인해 주세요." };
   if (!/^0[0-9]{8,10}$/.test(phone)) return { ok: false, error: "연락처를 다시 확인해 주세요. 예: 010-1234-5678" };

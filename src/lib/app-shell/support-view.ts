@@ -70,29 +70,44 @@ export function matchedReasonNames(reasons: MatchReasonDetail[] = []): string[] 
 
 export type GradeCounts = Record<SupportEligibilityGrade, number>;
 
+/** 앱 결과에 보이는 세 등급(확정안 GRADES). LOW(가능성 낮음)는 앱 결과에 카드도 칸도 없다 */
+export const APP_SUPPORT_GRADES = ["HIGH", "MEDIUM", "CHECK_REQUIRED"] as const satisfies readonly SupportEligibilityGrade[];
+
+/** 세 칸 합(= 앱 결과에 보이는 카드 수) */
+export function visibleSupportCount(counts: GradeCounts): number {
+  return APP_SUPPORT_GRADES.reduce((sum, g) => sum + (counts[g] ?? 0), 0);
+}
+
 /**
  * 결과 머리 두 줄(확정안: "김영희님이 받을 가능성 높은 / 지원제도 2개를 찾았어요").
- * 높은 가능성이 없으면 웹 결과 화면처럼 "가능성 있는" → "조건 확인이 필요한" 순으로 센다(숫자는 아래 세 칸 중 하나와 같다).
+ * 높은 가능성이 없으면 웹 결과 화면처럼 "가능성 있는" → "조건 확인이 필요한" 순으로 센다. 숫자는 늘 아래 세 칸 가운데 하나와 같다
+ * (마지막 갈래도 전체 매칭 수가 아니라 "확인 필요" 칸 — 앞 두 칸이 0 이라 세 칸 합과 같다, 12/9).
  */
-export function supportResultHeadline(
-  name: string | undefined,
-  counts: GradeCounts,
-  total: number,
-): { lead: string; count: number } {
+export function supportResultHeadline(name: string | undefined, counts: GradeCounts): { lead: string; count: number } {
   const who = name ? `${name}님이 ` : "";
   if (counts.HIGH > 0) return { lead: `${who}받을 가능성 높은`, count: counts.HIGH };
   if (counts.MEDIUM > 0) return { lead: `${who}받을 가능성 있는`, count: counts.MEDIUM };
-  return { lead: `${who}조건 확인이 필요한`, count: total };
+  return { lead: `${who}조건 확인이 필요한`, count: visibleSupportCount(counts) };
 }
 
-/** 등급 거르기: "all" 이면 그대로, 아니면 그 등급만. 분야 묶음 차례는 그대로, 빈 묶음은 뺀다. */
+/** 분야 묶음은 많은 차례(같으면 원래 차례: 안정 정렬). 확정안 SupportResult 가 거른 뒤 다시 세우는 것과 같다 */
+const byCountDesc = <G extends { items: unknown[] }>(groups: G[]): G[] => [...groups].sort((a, b) => b.items.length - a.items.length);
+
+/** 앱 결과 묶음에서 LOW 카드를 빼고(확정안 세 칸에 없는 등급), 빈 묶음을 빼고, 묶음을 다시 많은 차례로 */
+export function dropLowGrade<T extends { grade: SupportEligibilityGrade }, G extends { items: T[] }>(groups: G[]): G[] {
+  return byCountDesc(groups.map((g): G => ({ ...g, items: g.items.filter((i) => i.grade !== "LOW") })).filter((g) => g.items.length > 0));
+}
+
+/** 등급 거르기: "all" 이면 그대로, 아니면 그 등급만. 빈 묶음은 빼고, 거른 뒤 묶음을 많은 차례로 다시 세운다(확정안 12/9). */
 export function filterGroupsByGrade<T extends { grade: SupportEligibilityGrade }, G extends { items: T[] }>(
   groups: G[],
   grade: SupportEligibilityGrade | "all",
 ): G[] {
-  return groups
-    .map((g): G => ({ ...g, items: grade === "all" ? g.items : g.items.filter((i) => i.grade === grade) }))
-    .filter((g) => g.items.length > 0);
+  return byCountDesc(
+    groups
+      .map((g): G => ({ ...g, items: grade === "all" ? g.items : g.items.filter((i) => i.grade === grade) }))
+      .filter((g) => g.items.length > 0),
+  );
 }
 
 /**

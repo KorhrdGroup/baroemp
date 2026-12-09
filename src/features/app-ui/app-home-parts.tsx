@@ -12,6 +12,7 @@ import { announcePoints, CHECK_IN_LABEL, POINTS_EARNED_EVENT } from "@/features/
 import { cn } from "@/lib/utils";
 import { AppArt } from "./app-art";
 import { askLogin } from "./app-login-sheet";
+import { AppPointsUseSheet } from "./app-points-use-sheet";
 
 /*
   앱 홈(확정안)에서 누르면 화면이 바뀌는 조각: 조건별 공고 탭(별 = 찜) · 출석 카드 · 교육포인트 칸.
@@ -152,7 +153,7 @@ export function HomeJobTabs({
   const tab = usable.find((t) => t.id === tabId) ?? usable[0];
   if (!tab) return null;
   return (
-    <section className="mx-4.5 mb-4 rounded-card bg-white pt-5 pb-5">
+    <section className="mx-5 mb-4 rounded-card bg-white pt-5 pb-5">
       <h2 className="px-5 text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">{title}</h2>
       {/* 탭 구조(tablist · tab · tabpanel). 바뀐 목록 대신 "○○ 공고 5건" 한 줄만 읽어 준다 */}
       <div role="tablist" aria-label={title} className="scrollbar-hidden mt-3 flex gap-1.5 overflow-x-auto px-5">
@@ -166,7 +167,7 @@ export function HomeJobTabs({
             aria-controls="home-tab-panel"
             onClick={() => setTabId(t.id)}
             className={cn(
-              "h-11 shrink-0 rounded-full border bg-white px-3.5 text-body-2 whitespace-nowrap",
+              "h-11 shrink-0 rounded-full border bg-white px-3 text-body-2 whitespace-nowrap",
               t.id === tab.id ? "border-slate-800 font-semibold text-slate-900" : "border-slate-300 font-medium text-slate-800",
             )}
           >
@@ -208,7 +209,7 @@ type Saves = ReturnType<typeof useSavedJobs>;
 
 function JobList({ jobs, saves }: { jobs: HomeJobRow[]; saves: Saves }) {
   return (
-    <ul className="ah-swap mt-2 divide-y divide-slate-100 px-5">
+    <ul className="ah-swap mt-2 divide-y divide-border px-5">
       {jobs.map((job) => (
         <li key={job.id} className="relative">
           <HomeJobItem job={job} />
@@ -234,32 +235,41 @@ function HomeJobItem({ job }: { job: HomeJobRow }) {
   return (
     <Link href={`/jobs/${job.id}`} className="block py-5 active:bg-slate-50">
       <p className="line-clamp-2 pr-12 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</p>
-      <p className="mt-2 flex min-w-0 gap-1 pr-12 text-body-2 whitespace-nowrap text-slate-600">
-        <span className="truncate">{job.company}</span>
+      {/* 큰 글씨(확정안 12/8)일 때는 회사 이름이 "삼성노…"처럼 잘리지 않게 회사 한 줄, 지역은 아랫줄로(· 은 뺀다). 보통 크기는 한 줄 */}
+      <p className="mt-2 flex min-w-0 gap-1 pr-12 text-body-2 whitespace-nowrap text-slate-600 [html[data-ah-big]_&]:flex-wrap [html[data-ah-big]_&]:gap-y-0">
+        <span className="truncate [html[data-ah-big]_&]:basis-full">{job.company}</span>
         {job.location && (
           <span className="shrink-0">
-            · <span className="font-medium text-slate-800">{job.location}</span>
+            <span className="[html[data-ah-big]_&]:hidden">· </span>
+            <span className="font-medium text-slate-800">{job.location}</span>
           </span>
         )}
       </p>
-      <p className="mt-2 flex items-baseline gap-1.5">
+      {/* 큰 글씨: 짧은 줄이 하나씩 쌓여 오른쪽이 비어 보여, 마감을 급여 바로 뒤에 붙여 한 줄을 줄인다.
+          급여가 길면 마감만 다음 줄로(flex-wrap), 그때 줄 앞에 "·"가 남지 않게 점 없이 띄우기만 한다(확정안 12/8) */}
+      <p className="mt-2 flex items-baseline gap-1.5 [html[data-ah-big]_&]:flex-wrap [html[data-ah-big]_&]:gap-x-2.5">
         {job.typeLabel && <span className="shrink-0 text-body-2 text-slate-600">{job.typeLabel}</span>}
         <span className="min-w-0 text-body-1 font-semibold break-keep text-slate-900">{job.amount}</span>
+        <span className="hidden shrink-0 text-body-2 font-medium text-slate-700 [html[data-ah-big]_&]:inline">
+          <span className={cn(job.urgent && "font-semibold text-baro-danger")}>{job.deadline}</span>
+        </span>
       </p>
-      <p className="mt-0.5 text-body-2 font-medium text-slate-700">
+      {/* 큰 글씨에서는 마감이 급여 줄로 가니 여기엔 근무 요일 · 시간만, 없으면 줄째 숨긴다 */}
+      <p className={cn("mt-0.5 text-body-2 font-medium text-slate-700", !job.time && "[html[data-ah-big]_&]:hidden")}>
         {job.time}
-        {job.time && " · "}
-        <span className={cn(job.urgent && "font-semibold text-baro-danger")}>{job.deadline}</span>
+        <span className="[html[data-ah-big]_&]:hidden">
+          {job.time && " · "}
+          <span className={cn(job.urgent && "font-semibold text-baro-danger")}>{job.deadline}</span>
+        </span>
       </p>
-      {job.tags.length > 0 && (
-        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-body-3">
-          {job.tags.map((t) => (
-            <span key={t} className="rounded-md bg-baro-field px-2 py-1 font-medium text-slate-700">
-              {t}
-            </span>
-          ))}
-        </p>
-      )}
+      {/* 꼬리표 줄은 없어도 둔다(확정안 JobItem: 빈 줄이 아래 8px 여백이 되어 줄 높이가 고르다) */}
+      <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-body-3">
+        {job.tags.map((t) => (
+          <span key={t} className="rounded-md bg-baro-field px-2 py-1 font-medium text-slate-700">
+            {t}
+          </span>
+        ))}
+      </p>
     </Link>
   );
 }
@@ -317,40 +327,53 @@ function Coin() {
 /** 다음 할 일 카드 아래 한 줄: 왼쪽 최근 7일 구직활동, 오른쪽 내 교육포인트(포인트를 끈 때는 구직활동만).
  * 포인트가 쌓이면 바로 더해 보이고, 화면 데이터도 새로 받는다(router.refresh). 그래야 공고를 봤다가 뒤로 돌아와도
  * 처음 받아 둔 옛 화면(적립 전 잔액 · 출석 전 카드)이 다시 보이지 않는다. 부모가 key 로 새 값마다 새로 그린다 */
-export function ActivityStrip({ activity, points }: { activity: number; points: number | null }) {
+export function ActivityStrip({ activity, points, creditOff = false }: { activity: number; points: number | null; creditOff?: boolean }) {
   const router = useRouter();
   const [added, setAdded] = useState(0);
+  // 교육포인트 칸 → 쓰는 곳 시트(확정안 UseSheet final, 12/9 쓰기 1단계)
+  const [useSheet, setUseSheet] = useState(false);
   usePointsEarned((amount) => {
     if (points === null) return;
     setAdded((a) => a + amount);
     router.refresh();
   });
+  // 이름표가 칸보다 길면 "최근 7일 / 구직활동"처럼 낱말 단위로 넘긴다(확정안 12/8)
   const cell = (label: string, value: string, coin = false) => (
-    <span>
-      <span className="block text-body-3 whitespace-nowrap text-slate-700">{label}</span>
+    <span className="min-w-0">
+      <span className="block text-body-3 break-keep text-slate-700">{label}</span>
       <span className="mt-0.5 flex items-center gap-1.5 text-title-3 font-semibold text-slate-900">
         {coin && <Coin />}
         {value}
       </span>
     </span>
   );
+  // 줄이 19em 보다 좁으면(좁은 휴대폰 · 큰 글씨) 두 칸을 위아래로 쌓고 구분선도 가로로(확정안 activity.tsx ActivityStrip)
   return (
-    <ul className={cn("mt-2 grid", points === null ? "grid-cols-1" : "grid-cols-2")}>
-      <li>
-        <Link href="/mypage" className="flex min-h-18 items-center justify-between py-3 pr-3 pl-5">
-          {cell("최근 7일 구직활동", `${activity.toLocaleString("ko-KR")}번`)}
-          <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
-        </Link>
-      </li>
-      {points !== null && (
-        <li className="relative before:absolute before:inset-y-4 before:left-0 before:w-px before:bg-slate-300">
-          <Link href="/mypage/points" className="flex min-h-18 items-center justify-between py-3 pr-3 pl-5">
-            {cell("내 교육포인트", `${(points + added).toLocaleString("ko-KR")}P`, true)}
+    <div className="@container mt-2">
+      <ul className={cn("grid", points === null ? "grid-cols-1" : "grid-cols-2 @max-[19em]:grid-cols-1")}>
+        <li>
+          {/* 확정안: 구직활동 칸은 최근 7일 구직활동 목록으로(12/9) */}
+          <Link href="/mypage/activity" className="flex min-h-18 items-center justify-between gap-1 py-3 pr-3 pl-5">
+            {cell("최근 7일 구직활동", `${activity.toLocaleString("ko-KR")}번`)}
             <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
           </Link>
         </li>
-      )}
-    </ul>
+        {points !== null && (
+          <li className="relative before:absolute before:inset-y-4 before:left-0 before:w-px before:bg-slate-300 @max-[19em]:before:inset-x-5 @max-[19em]:before:top-0 @max-[19em]:before:bottom-auto @max-[19em]:before:h-px @max-[19em]:before:w-auto">
+            <button
+              type="button"
+              onClick={() => setUseSheet(true)}
+              aria-haspopup="dialog"
+              className="flex min-h-18 w-full items-center justify-between gap-1 py-3 pr-3 pl-5 text-left"
+            >
+              {cell("내 교육포인트", `${(points + added).toLocaleString("ko-KR")}P`, true)}
+              <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
+            </button>
+          </li>
+        )}
+      </ul>
+      {useSheet && points !== null && <AppPointsUseSheet points={points + added} creditOff={creditOff} onClose={() => setUseSheet(false)} />}
+    </div>
   );
 }
 
@@ -358,7 +381,6 @@ export function ActivityStrip({ activity, points }: { activity: number; points: 
  * 출석 카드. 출석은 홈을 열면 자동으로 된다(points-checkin). 그 알림을 들으면 "출석 완료"로 바뀌고(화면 데이터는 위 ActivityStrip 이 새로 받는다),
  * 자동 출석이 아직이면 눌러서 바로 출석한다. 휴대폰 인증 전에는 출석 포인트가 쌓이지 않아 인증으로 보낸다.
  * 값은 서버가 준 것이 기준이다. 이 카드가 혼자 "완료"로 정하는 것은 적립 알림을 받았을 때뿐이다.
- * inset = 앱 마이 교육포인트 카드 안의 출석 줄(확정안 MyHome: 회색 칸 · 조금 작은 달력). 데이터 · 누름은 홈 카드와 같다.
  * 가는 곳: 출석 뒤 → 출석 체크 화면(/mypage/attendance), 인증 전 → 인증 카드가 있는 내 교육포인트(/mypage/points).
  */
 export function AttendCard({
@@ -368,7 +390,6 @@ export function AttendCard({
   streak,
   amount,
   firstWeek,
-  inset = false,
 }: {
   userId: string;
   verified: boolean;
@@ -376,7 +397,6 @@ export function AttendCard({
   streak: number;
   amount: number;
   firstWeek: boolean;
-  inset?: boolean;
 }) {
   const router = useRouter();
   const [justChecked, setJustChecked] = useState(false);
@@ -395,7 +415,7 @@ export function AttendCard({
 
   const body = (eyebrow: string, title: string) => (
     <>
-      <AppArt name="calendar" className={cn("shrink-0", inset ? "size-10" : "size-12")} />
+      <AppArt name="calendar" className="size-12 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="block text-body-3 font-semibold text-baro-blue-600">{eyebrow}</span>
         <span className="block text-body-1 font-semibold text-slate-900">{title}</span>
@@ -403,9 +423,7 @@ export function AttendCard({
       <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
     </>
   );
-  const cls = inset
-    ? "flex w-full items-center gap-3 rounded-xl bg-baro-field px-4 py-3 text-left"
-    : "flex w-full items-center gap-3 rounded-card bg-white px-5 py-4 text-left active:bg-slate-50";
+  const cls = "flex w-full items-center gap-3 rounded-card bg-white px-5 py-4 text-left active:bg-slate-50";
 
   if (!verified) {
     return (
@@ -418,7 +436,8 @@ export function AttendCard({
   if (checked) {
     return (
       <Link href="/mypage/attendance" className={cls}>
-        {body(days > 1 ? `${days}일째 출석 중` : "오늘 출석했어요", "오늘 출석 완료")}
+        {/* 확정안: 첫날도 "1일째 출석 중"(실제 이어 온 날 수) */}
+        {body(`${Math.max(days, 1)}일째 출석 중`, "오늘 출석 완료")}
       </Link>
     );
   }

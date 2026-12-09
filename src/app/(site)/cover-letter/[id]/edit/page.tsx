@@ -6,6 +6,8 @@ import { getCoverLetterDetail } from "@/services/cover-letter.service";
 import { listExperienceBankForUser } from "@/services/experience-bank.service";
 import { buildQuestionCatalog } from "@/lib/cover-letter/questions";
 import { CoverLetterEditor } from "@/features/cover-letter/cover-letter-editor";
+import { isAppRequest } from "@/lib/app-shell/is-app";
+import { AppCoverLetterEdit } from "@/features/app-ui/app-cover-letter-edit";
 
 export const metadata: Metadata = {
   title: "자기소개서 편집 | 한평생 바로취업",
@@ -32,7 +34,14 @@ export default async function CoverLetterEditPage({
   ]);
   if (!detail) notFound();
 
-  const applicantName = linkedResume?.name?.trim() || user.name?.trim() || undefined;
+  // 연결된 이력서가 본인 것일 때만 그 이름을 쓴다(예전에 남의 이력서 id 가 붙어 저장됐어도 이름이 새지 않게)
+  const ownResume = linkedResume?.userId === user.id ? linkedResume : null;
+  const applicantName = ownResume?.name?.trim() || user.name?.trim() || undefined;
+
+  // 앱(웹뷰)은 확정안 자기소개서 고치기(features/app-ui/app-cover-letter-edit.tsx). 웹 · 모바일웹은 아래 편집기 그대로
+  if (await isAppRequest()) {
+    return <AppCoverLetterEdit initialDetail={detail} experienceBank={experienceBank} />;
+  }
 
   return (
     // 흰 머리 아래 회색 바탕에 흰 카드(테두리 · 그림자 없음). /draft3 색 구성 (globals.css .draft3-theme).

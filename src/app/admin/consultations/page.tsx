@@ -16,6 +16,7 @@ import {
 import { formatPhone } from "@/lib/utils/phone";
 import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 import { kstDateTime } from "@/lib/utils/kst-time";
+import { isPointUseTopic, stripPointUsePrefix } from "@/lib/points/use-places";
 
 function formatRequestedAt(iso: string): string {
   // "2026-09-01 14:03" 꼴(한국 시각). 신청 순서 파악이 목적이라 초 단위까지는 필요 없다.
@@ -67,7 +68,20 @@ export default async function AdminConsultationsPage() {
                     <TableCell className="whitespace-nowrap">
                       {req.channel ? (CONSULTATION_CHANNEL_LABELS[req.channel] ?? req.channel) : "-"}
                     </TableCell>
-                    <TableCell className="max-w-80 break-keep text-slate-600">{req.topic ?? "-"}</TableCell>
+                    <TableCell className="max-w-80 break-keep text-slate-600">
+                      {/* 앱 교육포인트 쓰기로 들어온 신청(12/9, DB 0115): 머리 "[바로취업_포인트]"를 딱지로. 처리는 포인트 관리 > 사용 신청에서 */}
+                      {isPointUseTopic(req.topic) ? (
+                        <>
+                          <span className="mr-1.5 inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-label-2 font-bold text-amber-800">
+                            바로취업_포인트
+                          </span>
+                          <span className="whitespace-pre-line">{stripPointUsePrefix(req.topic ?? "")}</span>
+                        </>
+                      ) : (
+                        // 앱 신청은 "궁금한 것: …" 줄과 적은 내용을 빈 줄로 나눠 보낸다 — 줄바꿈을 살린다
+                        <span className="whitespace-pre-line">{req.topic ?? "-"}</span>
+                      )}
+                    </TableCell>
                     <TableCell className="whitespace-nowrap text-slate-500">
                       {req.userId ? `회원${req.memberName ? ` (${req.memberName})` : ""}` : "비회원"}
                     </TableCell>

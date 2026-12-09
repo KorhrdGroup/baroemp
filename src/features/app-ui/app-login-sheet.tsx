@@ -206,11 +206,14 @@ function SocialLink({
 export function AppLoginLink({
   href,
   reason = "login",
+  next,
   className,
   children,
 }: {
   href: string;
   reason?: LoginReason;
+  /** 로그인 뒤 갈 곳(없으면 지금 화면). 지원금 상세처럼 막은 그 화면으로 이어 갈 때 */
+  next?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -219,7 +222,7 @@ export function AppLoginLink({
       href={href}
       className={className}
       onClick={(e) => {
-        if (askLogin(reason)) e.preventDefault();
+        if (askLogin(reason, next)) e.preventDefault();
       }}
     >
       {children}

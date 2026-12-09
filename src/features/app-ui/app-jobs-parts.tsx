@@ -5,9 +5,10 @@ import Link from "next/link";
 import { ArrowUp, CalendarDays, ChevronRight, Clock, createLucideIcon, RotateCcw, Search, Star, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { REGION_LABELS, WORK_TYPE_LABELS } from "@/lib/labels";
-import { JOB_CATEGORY_GROUPS } from "@/lib/jobs/job-category-groups";
+import { APP_JOB_CATEGORIES, isAppCategoryKey } from "@/lib/app-shell/app-job-categories";
 import { SIGUNGU_BY_REGION } from "@/lib/regions/sigungu-list";
 import { appCategoryName, appJobsSearch, clearedAppJobsFilter, type AppAssessTop, type AppJobsFilter } from "@/lib/app-shell/app-jobs-view";
+import { hereDistanceLabel } from "@/lib/app-shell/app-jobs-near";
 import type { Region, WorkType } from "@/types";
 import { AppArt } from "./app-art";
 import { AppSheet } from "./app-sheet";
@@ -40,14 +41,18 @@ const WonCoin = createLucideIcon("won-coin", [
  * 제목 링크의 ::after 를 카드 전체에 펼치고, 찜하기 · 자세히 보기 단추는 그 위(relative z-10)에 둔다.
  */
 export function AppJobCard({ job, saved, pop, onSave }: { job: AppJobRow; saved: boolean; pop: boolean; onSave: () => void }) {
+  // "가까운" 정렬이면 지역 대신 지금 위치에서의 거리(확정안 "회사 · 집에서 약 0.9km" → 지금 위치 기준이라 "여기서")
+  const where = job.km !== undefined ? hereDistanceLabel(job.km) : job.location;
   return (
     <article className="relative rounded-card border border-border bg-white p-6 transition-colors has-[a:active]:bg-slate-50">
+      {/* 큰 글씨(확정안 12/8)일 때는 회사 이름 한 줄, 지역은 아랫줄로(홈 공고 줄과 같게, · 은 뺀다). 보통 크기는 한 줄 */}
       <p className="text-body-2 whitespace-nowrap text-slate-600">
-        <span className="flex min-w-0 gap-x-1">
-          <span className="truncate">{job.company}</span>
-          {job.location && (
+        <span className="flex min-w-0 gap-x-1 [html[data-ah-big]_&]:flex-wrap">
+          <span className="truncate [html[data-ah-big]_&]:basis-full">{job.company}</span>
+          {where && (
             <span className="shrink-0">
-              · <span className="font-medium text-slate-800">{job.location}</span>
+              <span className="[html[data-ah-big]_&]:hidden">· </span>
+              <span className="font-medium text-slate-800">{where}</span>
             </span>
           )}
         </span>
@@ -313,8 +318,9 @@ export function AppJobsFilterSheet({
   }, [search, counted.search]);
 
   const set = (patch: Partial<AppJobsFilter>) => setDraft((d) => ({ ...d, ...patch }));
-  // 직업진단 결과에서 온 직종 코드(묶음에 없는 것)는 업무 칸 끝에 따로 보인다
-  const codes = filter.category.filter((c) => !JOB_CATEGORY_GROUPS.some((g) => g.key === c));
+  // 업무 칸은 확정안 일곱 개(app-job-categories, 지도 직종 칸과 같은 이름 · 차례). 직업진단 결과에서 온 직종 코드 ·
+  // 앱 칸에 없는 웹 묶음(사회복지사 등, 홈 희망 직종 링크로 들어옴)은 끝에 따로 보인다
+  const codes = filter.category.filter((c) => !isAppCategoryKey(c));
   const sigungus = draft.region ? SIGUNGU_BY_REGION[draft.region] : [];
 
   return (
@@ -359,7 +365,7 @@ export function AppJobsFilterSheet({
                 <button type="button" aria-pressed={draft.category.length === 0} onClick={() => set({ category: [] })} className={chip(draft.category.length === 0)}>
                   모든 업무
                 </button>
-                {[...JOB_CATEGORY_GROUPS.map((g) => g.key), ...codes].map((id) => (
+                {[...APP_JOB_CATEGORIES.map((c) => c.key), ...codes].map((id) => (
                   <button key={id} type="button" aria-pressed={draft.category.includes(id)} onClick={() => set({ category: [id] })} className={chip(draft.category.includes(id))}>
                     {appCategoryName(id, codeName)}
                   </button>

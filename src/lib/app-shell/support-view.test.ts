@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  dropLowGrade,
   filterGroupsByGrade,
   kstMonthDay,
   matchedReasonNames,
@@ -11,6 +12,7 @@ import {
   supportResultHeadline,
   supportTargetText,
   tidySourceText,
+  visibleSupportCount,
 } from "./support-view";
 
 const NOW = new Date("2026-12-09T03:00:00Z");
@@ -53,9 +55,12 @@ test("맞은 조건 이름: 아는 근거만, 차례대로, 겹치면 한 번", 
 });
 
 test("결과 머리: 높음 → 있음 → 확인 필요 순, 이름 없으면 빼기", () => {
-  assert.deepEqual(supportResultHeadline("김영희", { HIGH: 2, MEDIUM: 1, CHECK_REQUIRED: 3, LOW: 0 }, 6), { lead: "김영희님이 받을 가능성 높은", count: 2 });
-  assert.deepEqual(supportResultHeadline(undefined, { HIGH: 0, MEDIUM: 4, CHECK_REQUIRED: 3, LOW: 0 }, 7), { lead: "받을 가능성 있는", count: 4 });
-  assert.deepEqual(supportResultHeadline("박", { HIGH: 0, MEDIUM: 0, CHECK_REQUIRED: 3, LOW: 0 }, 3), { lead: "박님이 조건 확인이 필요한", count: 3 });
+  assert.deepEqual(supportResultHeadline("김영희", { HIGH: 2, MEDIUM: 1, CHECK_REQUIRED: 3, LOW: 0 }), { lead: "김영희님이 받을 가능성 높은", count: 2 });
+  assert.deepEqual(supportResultHeadline(undefined, { HIGH: 0, MEDIUM: 4, CHECK_REQUIRED: 3, LOW: 0 }), { lead: "받을 가능성 있는", count: 4 });
+  assert.deepEqual(supportResultHeadline("박", { HIGH: 0, MEDIUM: 0, CHECK_REQUIRED: 3, LOW: 0 }), { lead: "박님이 조건 확인이 필요한", count: 3 });
+  // LOW 가 섞여도 머리 숫자는 세 칸 가운데 하나(전체 매칭 수가 아니다)
+  assert.deepEqual(supportResultHeadline("박", { HIGH: 0, MEDIUM: 0, CHECK_REQUIRED: 2, LOW: 5 }), { lead: "박님이 조건 확인이 필요한", count: 2 });
+  assert.equal(visibleSupportCount({ HIGH: 1, MEDIUM: 2, CHECK_REQUIRED: 3, LOW: 9 }), 6);
 });
 
 test("등급 거르기: 전체는 그대로, 등급이면 그 등급만 · 빈 묶음 빼기", () => {
@@ -66,6 +71,25 @@ test("등급 거르기: 전체는 그대로, 등급이면 그 등급만 · 빈 �
   assert.equal(filterGroupsByGrade(groups, "all").length, 2);
   assert.deepEqual(filterGroupsByGrade(groups, "HIGH"), [{ c: "a", items: [{ grade: "HIGH" }] }]);
   assert.deepEqual(filterGroupsByGrade(groups, "CHECK_REQUIRED"), []);
+  // 거른 뒤 묶음을 많은 차례로 다시 세운다(같으면 원래 차례)
+  const more = [
+    { c: "a", items: [{ grade: "HIGH" as const }, { grade: "HIGH" as const }, { grade: "MEDIUM" as const }] },
+    { c: "b", items: [{ grade: "MEDIUM" as const }, { grade: "MEDIUM" as const }] },
+    { c: "d", items: [{ grade: "MEDIUM" as const }] },
+  ];
+  assert.deepEqual(filterGroupsByGrade(more, "MEDIUM").map((g) => g.c), ["b", "a", "d"]);
+});
+
+test("LOW 빼기: 카드 · 빈 묶음을 빼고 많은 차례로", () => {
+  const groups = [
+    { c: "a", items: [{ grade: "LOW" as const }, { grade: "LOW" as const }, { grade: "HIGH" as const }] },
+    { c: "b", items: [{ grade: "MEDIUM" as const }, { grade: "CHECK_REQUIRED" as const }] },
+    { c: "e", items: [{ grade: "LOW" as const }] },
+  ];
+  assert.deepEqual(dropLowGrade(groups), [
+    { c: "b", items: [{ grade: "MEDIUM" }, { grade: "CHECK_REQUIRED" }] },
+    { c: "a", items: [{ grade: "HIGH" }] },
+  ]);
 });
 
 test("원문 다듬기 · 지원내용 · 지원대상", () => {

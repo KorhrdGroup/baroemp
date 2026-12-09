@@ -19,7 +19,7 @@ import { daysLeft, deadlineLabel, shortLocation } from "@/features/jobs/job-card
 import { AppJobDetail } from "@/features/app-ui/app-job-detail";
 import { readWorkDays } from "@/features/app-ui/app-home-rows";
 import { appJobCardTags } from "@/lib/app-shell/app-jobs-view";
-import { appJobDeadlineText, appJobHoursText, appJobSourceLabel, blankDash, type AppJobDetailData } from "@/lib/app-shell/job-detail-view";
+import { appJobCoords, appJobDeadlineText, appJobHoursText, appJobSourceLabel, blankDash, type AppJobDetailData } from "@/lib/app-shell/job-detail-view";
 import { labelCareerRequirement, labelQualification, labelRegion, labelWorkType } from "@/lib/labels";
 import { splitSalary } from "@/lib/salary";
 
@@ -153,6 +153,8 @@ async function AppDetail({ id }: { id: string }) {
     days: readWorkDays(job.workDays),
     hours: appJobHoursText(job.workHours),
     place: job.address ?? job.locationDetail ?? [labelRegion(job.region), job.regionSigungu].filter(Boolean).join(" "),
+    coords: appJobCoords(job.lat, job.lng),
+    category: job.jobCategory,
     workType: blankDash(job.workType ? labelWorkType(job.workType) : ""),
     career: blankDash(labelCareerRequirement(job.careerRequirement)),
     education: blankDash(job.educationRequirement),

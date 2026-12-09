@@ -10,7 +10,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { throwDataSourceError } from "@/lib/data/errors";
 import { guessRegionFromText, labelOrganization, REGION_LABELS } from "@/lib/labels";
 import { resolveOrganizationLogo } from "@/lib/support/organization-logo";
-import { kstMonthDay, matchedReasonNames, supportPeriodLabel, supportRegionText } from "@/lib/app-shell/support-view";
+import { dropLowGrade, kstMonthDay, matchedReasonNames, supportPeriodLabel, supportRegionText } from "@/lib/app-shell/support-view";
 import { chunkIds, groupSupportMatches, topSupportMatches, type SupportResultGroups } from "@/lib/app-shell/support-result";
 import type {
   MatchReasonDetail,
@@ -186,13 +186,22 @@ export async function loadAppSupport() {
   ]);
   const now = new Date();
 
+  // 앱 결과는 확정안 세 칸(높음 · 있음 · 확인 필요)만 — LOW 카드는 빼고 묶음을 다시 많은 차례로(12/9). 노출 기록도 보이는 카드로
+  const shownCategories = view
+    ? dropLowGrade(
+        view.categories.map((c) => ({
+          ...c,
+          items: c.items.map((i) => ({ ...i, grade: ((i.matchResult.grade as SupportEligibilityGrade | undefined) ?? "CHECK_REQUIRED") })),
+        })),
+      )
+    : [];
   const result: AppSupportResult | null =
     latest && view
       ? {
           sessionId: latest.id,
           gradeCounts: view.gradeCounts,
           totalCount: view.totalCount,
-          groups: view.categories.map((c) => ({
+          groups: shownCategories.map((c) => ({
             category: c.category,
             label: c.label,
             items: c.items.map(({ program, matchResult }) => {
@@ -200,7 +209,7 @@ export async function loadAppSupport() {
               return { ...card, grade: card.grade ?? "CHECK_REQUIRED" };
             }),
           })),
-          tracked: topSupportMatches(view.categories),
+          tracked: topSupportMatches(shownCategories),
         }
       : null;
 

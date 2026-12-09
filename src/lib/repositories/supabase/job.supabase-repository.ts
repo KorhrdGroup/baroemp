@@ -20,6 +20,9 @@ function mapRow(row: Record<string, unknown>): Job {
     locationDetail: (row.location_detail as string | null) ?? undefined,
     address: (row.address as string | null) ?? undefined,
     zipCode: (row.zip_code as string | null) ?? undefined,
+    // 좌표는 읽기만(앱 공고 상세 작은 지도). 저장(toRow)은 동기화 · 지오코딩 쪽이 따로 한다
+    lat: row.lat !== null && row.lat !== undefined ? Number(row.lat) : undefined,
+    lng: row.lng !== null && row.lng !== undefined ? Number(row.lng) : undefined,
     workType: (row.work_type as Job["workType"]) ?? "full_time",
     employmentTypeCode: (row.employment_type_code as string | null) ?? undefined,
     salaryType: (row.salary_type as Job["salaryType"]) ?? undefined,
@@ -363,6 +366,38 @@ export function createSupabaseJobRepository(): JobRepository | null {
         page,
         pageSize,
       } satisfies JobSearchResult;
+    },
+    async searchPointsInBox(filter, box, limit) {
+      /*
+        앱 "가까운" 정렬 후보. search() 와 같은 조건(applySearchFilters — 지역 · 직종 · 근무 형태 · 급여 · 검색어 등)에 좌표 네모를 더하고,
+        id · 좌표만 받는다(공고 전체를 읽지 않게). 네모는 jobs_lng_lat_idx(0110)를 탄다. 좌표 없는 공고는 범위 조건에서 빠진다.
+        검색어는 이 길에서 DB 함수(search_jobs_keyword)를 거치지 않고 ilike 로 거른다 — 네모가 먼저 좁혀 두어 가볍다.
+      */
+      let query = client.from("jobs").select("id,lat,lng", { count: "exact" });
+      query = applySearchFilters(query, filter);
+      query = query
+        .gte("lat", box.minLat)
+        .lte("lat", box.maxLat)
+        .gte("lng", box.minLng)
+        .lte("lng", box.maxLng)
+        .range(0, Math.max(1, Math.min(1000, limit)) - 1);
+      const result = await query;
+      if (result.error) throwDataSourceError("JobRepository.searchPointsInBox", result.error);
+      const rows = (result.data ?? []) as { id: string; lat: number | string | null; lng: number | string | null }[];
+      const points = rows
+        .map((r) => ({ id: String(r.id), lat: Number(r.lat), lng: Number(r.lng) }))
+        .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+      return { points, total: result.count ?? points.length };
+    },
+    async findByIds(ids) {
+      const unique = [...new Set(ids)].filter(Boolean);
+      if (unique.length === 0) return [];
+      // in.(…) 이 주소에 실리므로 길어지지 않게 나눠 묻는다(uuid 60개 ≈ 2.2KB)
+      const CHUNK = 60;
+      const chunks: string[][] = [];
+      for (let i = 0; i < unique.length; i += CHUNK) chunks.push(unique.slice(i, i + CHUNK));
+      const results = await Promise.all(chunks.map((chunk) => client.from("jobs").select("*").in("id", chunk)));
+      return results.flatMap((result) => (unwrapList("JobRepository.findByIds", result) as Record<string, unknown>[]).map((row) => mapRow(row)));
     },
     async findByExternalId(externalSource, externalId) {
       const result = await client

@@ -8,12 +8,14 @@ import { AppTopBar } from "@/features/app-ui/app-top-bar";
 import { AppLoginSheetHost } from "@/features/app-ui/app-login-sheet";
 import { isSocialProviderConfigured } from "@/lib/auth/social-oauth";
 import { AppPointsToast } from "@/features/app-ui/app-points-toast";
+import { AppTextScaleHost } from "@/features/app-ui/app-text-scale";
 import { UiEventTracker } from "@/features/activity/ui-event-tracker";
 import { PointsCheckIn } from "@/features/points/points-checkin";
 import { PointsToast } from "@/features/points/points-toast";
 import { getCurrentUser } from "@/lib/auth/session";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 import { pointsVisible } from "@/lib/app-shell/points-visible";
+import { APP_TEXT_SCALE_SCRIPT } from "@/lib/app-shell/text-scale";
 import { cn } from "@/lib/utils";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
@@ -26,6 +28,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       모바일웹 · PC 웹에는 붙지 않아 그대로다.
     */
     <div className={cn("draft-cool-grey flex min-h-screen flex-col bg-white", inApp && "ah-app")}>
+      {/* 앱 큰 글씨(마이 "글자 크기"): 첫 그림 전에 <html> 에 확대 · data-ah-big 을 단다(깜빡임 없이). 이 기기에 저장한 값만 읽는다. 웹에는 넣지 않는다 */}
+      {inApp && <script dangerouslySetInnerHTML={{ __html: APP_TEXT_SCALE_SCRIPT }} />}
       {/* /draft3 머리글(시안 D)로 맞춘다 - 홈 시안에서 세부 화면으로 넘어가도 머리글이 바뀌지 않게. */}
       {/* 앱 안에서는 웹 머리글 대신 앱 전용 위쪽 줄(로고 · 제목 · 뒤로). 모바일웹은 그대로. */}
       {inApp ? (
@@ -59,6 +63,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           {inApp ? <AppPointsToast /> : <PointsToast />}
         </>
       )}
+      {/* 앱 큰 글씨: 화면을 옮기거나 값을 바꿀 때 확대를 맞추고, 큰 글씨면 낱말 묶음을 붙인다(app-ui/app-text-scale.tsx). 웹에는 두지 않는다. */}
+      {inApp && <AppTextScaleHost />}
       {/* 앱 로그인 시트: 손님이 찜 등을 누르면 askLogin 으로 띄운다(app-ui/app-login-sheet.tsx). 웹에는 두지 않는다. */}
       {inApp && <AppLoginSheetHost signedIn={Boolean(user)} apple={isSocialProviderConfigured("apple")} showPoints={showPoints} />}
     </div>

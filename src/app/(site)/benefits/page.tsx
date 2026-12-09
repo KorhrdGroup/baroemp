@@ -18,7 +18,8 @@ export default async function SupportPage({
 }) {
   const { start } = await searchParams;
 
-  // 앱은 확정안 모양의 지원금 탭(features/app-ui/app-support.tsx). 손님도 소개 · 예시 카드 · 지원제도 상세는 볼 수 있어 로그인으로 보내지 않는다.
+  // 앱은 확정안 모양의 지원금 탭(features/app-ui/app-support.tsx). 손님도 소개 · 예시 카드는 볼 수 있어 로그인으로 보내지 않는다
+  // (카드를 누르면 시안대로 로그인 시트 → 로그인 뒤 그 상세).
   // 손님이 "지원금 찾기"를 누르거나 ?start=1 로 오면 시안대로 그 자리에서 로그인 시트(로그인 뒤 곧바로 질문). 웹은 아래 그대로.
   if (await isAppRequest()) {
     const props = await loadAppSupport();

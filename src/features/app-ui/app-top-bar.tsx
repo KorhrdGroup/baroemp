@@ -22,7 +22,8 @@ const TAB_ROOTS = new Set(["/jobs", "/benefits", "/resume", "/mypage"]);
  */
 // 지원제도 상세(12/9 8차, 확정안 SupportDetail "← 지원금")도. 결과(/benefits/result/…)는 앱에서 지원금 탭으로 돌려보낸다
 // 공고 상세(12/9 6차, 확정안 DetailB "← 뒤로")도. 일자리 지도(/jobs/map, 12/9 9차)도 위에 떠 있는 동네 · 검색 막대를 스스로 그린다
-const SELF_HEADED = /^\/(mypage\/(jobs|settings|account|attendance|points)|support|benefits\/(?!result\/)[^/]+|jobs\/[^/]+)$/;
+// 이력서 고치기(12/9 10차, 확정안 ResumeEdit "← 이력서" · 저장 상태 · 완성도)도
+const SELF_HEADED = /^\/(mypage\/(jobs|settings|account|attendance|points|points\/use|activity)|support|benefits\/(?!result\/)[^/]+|jobs\/[^/]+|resume\/[^/]+\/edit|cover-letter\/(?:new|[^/]+\/edit)|consulting|assessment(?:\/(?:ai|result\/[^/]+))?)$/;
 
 const TITLES: [RegExp, string][] = [
   [/^\/jobs\//, "공고 상세"],
@@ -50,9 +51,10 @@ export function AppTopBar({ signedIn = false }: { signedIn?: boolean }) {
   if (pathname === "/") {
     return (
       <header data-track-zone="상단바" className="bg-baro-field pt-[env(safe-area-inset-top)]">
-        <div className="flex h-14 items-center justify-between px-4.5">
+        {/* 확정안 머리: 가운데 max-w-xl, 왼쪽 20px · 오른쪽 8px, 로고 18px(시안 variant-a.tsx 101-102). 종(알림함)은 알림함이 생기면 */}
+        <div className="mx-auto flex h-14 max-w-xl items-center justify-between pr-2 pl-5">
           <Link href="/" aria-label="홈">
-            <Logo height={24} priority />
+            <Logo height={18} priority />
           </Link>
           {signedIn ? (
             <div className="flex items-center gap-1">
@@ -65,7 +67,7 @@ export function AppTopBar({ signedIn = false }: { signedIn?: boolean }) {
             </div>
           ) : (
             // 확정안 손님: 로그인 화면으로 넘기지 않고 로그인 시트(네이버 · 카카오 · 이메일)를 띄운다
-            <AppLoginLink href="/login" className="-mr-3 flex h-12 items-center px-3 text-body-2 font-medium text-slate-800">
+            <AppLoginLink href="/login" className="flex h-12 items-center px-3 text-body-2 font-medium text-slate-800">
               로그인
             </AppLoginLink>
           )}

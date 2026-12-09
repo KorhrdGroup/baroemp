@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Briefcase, Check, ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { REGION_LABELS } from "@/lib/labels";
-import { JOB_CATEGORY_GROUPS } from "@/lib/jobs/job-category-groups";
+import { APP_JOB_CATEGORIES, categoryKeyOfCode } from "@/lib/app-shell/app-job-categories";
 import { SIGUNGU_BY_REGION } from "@/lib/regions/sigungu-list";
 import type { Region } from "@/types";
 import { AppSheet } from "./app-sheet";
@@ -101,13 +101,7 @@ const CATEGORY_ART: Record<string, React.ReactNode> = {
 function categoryKeyOf(value: string | null): string {
   if (!value) return "etc";
   if (CATEGORY_ART[value]) return value;
-  let best: { key: string; len: number } | null = null;
-  for (const g of JOB_CATEGORY_GROUPS) {
-    for (const p of g.prefixes) {
-      if (value.startsWith(p) && (!best || p.length > best.len)) best = { key: g.key, len: p.length };
-    }
-  }
-  return best?.key ?? "etc";
+  return categoryKeyOfCode(value) ?? "etc";
 }
 
 export function MapCategoryIcon({ id, className }: { id: string | null; className?: string }) {
@@ -118,17 +112,8 @@ export function MapCategoryIcon({ id, className }: { id: string | null; classNam
   );
 }
 
-/** 판 맨 위 직종 칸(확정안 CATEGORIES: 전체 + 일곱). key 는 운영 직종 묶음과 같다 */
-export const MAP_CATEGORIES = [
-  { id: "all", label: "전체" },
-  { id: "care_worker", label: "요양보호" },
-  { id: "cook", label: "조리·주방" },
-  { id: "facility_cleaning", label: "미화·시설" },
-  { id: "security", label: "경비·보안" },
-  { id: "logistics_driver", label: "배송·운전" },
-  { id: "nurse_assistant", label: "간호조무" },
-  { id: "office_admin", label: "사무·행정" },
-];
+/** 판 맨 위 직종 칸(확정안 CATEGORIES: 전체 + 일곱). 앱 일자리 목록 조건 판과 같은 묶음(app-job-categories) */
+export const MAP_CATEGORIES = [{ id: "all", label: "전체" }, ...APP_JOB_CATEGORIES.map((c) => ({ id: c.key, label: c.label }))];
 
 /* ---------- 핀 ---------- */
 
@@ -136,8 +121,8 @@ export const MAP_CATEGORIES = [
 const HALO = "[text-shadow:0_0_2px_#fff,0_0_2px_#fff,0_0_3px_#fff,0_0_4px_#fff]";
 const SHADOW = "shadow-[0_1px_4px_rgba(0,0,0,0.28)]";
 
-/** 공고 핀의 동그라미: 흰 바탕에 직종 그림. 고르면 파란 테두리로 조금 커진다 */
-function PinDot({ category, on }: { category: string | null; on?: boolean }) {
+/** 공고 핀의 동그라미: 흰 바탕에 직종 그림. 고르면 파란 테두리로 조금 커진다. 앱 공고 상세 근무 위치 지도(app-job-work-map)도 쓴다 */
+export function PinDot({ category, on }: { category: string | null; on?: boolean }) {
   return (
     <span className={cn("flex size-9 items-center justify-center rounded-full bg-white transition-transform duration-150", SHADOW, on && "scale-110 ring-[3px] ring-baro-blue")}>
       <MapCategoryIcon id={category} className="size-5.5" />
@@ -200,11 +185,11 @@ export function MapClusterPin({ count, on }: { count: number; on: boolean }) {
 
 /**
  * 공고 한 줄(확정안 FeedItem v="final"): 제목 두 줄 / 동네 · 언제 / 급여 / 근무 요일 · 시간. 오른쪽 위 별(찜).
- * 확정안의 "약 ○km"(집에서의 거리)는 집 위치가 없어 뺀다. town = 위에 이미 보이는 동네 — 그 동네 공고면 동네 이름을 뺀다
+ * 확정안의 "약 ○km"(집에서의 거리)는 집 위치가 없어 뺀다. 동네 이름은 확정안 지도 목록(lists.tsx ListC)처럼 고른 동네와 같아도 늘 적는다(12/9)
  */
-export function MapFeedItem({ job, town, saved, pop, onSave }: { job: AppMapJob; town?: string; saved: boolean; pop: boolean; onSave: () => void }) {
+export function MapFeedItem({ job, saved, pop, onSave }: { job: AppMapJob; saved: boolean; pop: boolean; onSave: () => void }) {
   const time = [job.days, job.hours].filter(Boolean).join(" · ");
-  const district = job.district && job.district !== town ? (job.district.split(" ").at(-1) ?? "") : "";
+  const district = job.district ? (job.district.split(" ").at(-1) ?? "") : "";
   const meta = [district, job.age].filter(Boolean).join(" · ");
   return (
     <div className="relative">

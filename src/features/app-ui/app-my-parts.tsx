@@ -1,12 +1,14 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, X } from "lucide-react";
+import { ChevronRight, LogOut, X } from "lucide-react";
 import { usePushState } from "@/features/app-shell/app-push-setting";
 import { signOutAction } from "@/features/auth/auth-actions";
 import { JobAlertSettingsForm } from "@/features/mypage/job-alert-settings-form";
 import { useJobAlertSwitches } from "@/features/mypage/use-job-alert-switches";
+import { CHECK_IN_LABEL } from "@/features/points/points-toast";
 import { cn } from "@/lib/utils";
 import type { JobAlertSettings } from "@/services/job-alert.service";
 import { AppArt } from "./app-art";
@@ -20,14 +22,44 @@ import { AppSheet } from "./app-sheet";
 */
 
 /** 노란 동전 P(교육포인트 표시, 확정안 activity.tsx Coin). 포인트 숫자 앞에만 쓰는, 파랑 말고 유일한 색 */
-export function MyCoin() {
+/** className: 크기를 바꿀 때(내 교육포인트 화면은 확정안대로 size-8) */
+export function MyCoin({ className }: { className?: string }) {
   return (
     <span
       aria-hidden
-      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[#FFC233] text-body-3 font-bold text-white shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)]"
+      className={cn(
+        "inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[#FFC233] text-body-3 font-bold text-white shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)]",
+        className,
+      )}
     >
       P
     </span>
+  );
+}
+
+/**
+ * 교육포인트 카드 안의 출석 줄(확정안 my.tsx MyHome 12/8): 늘 출석 체크 화면(/mypage/attendance)으로 간다 — 출석 · 휴대폰 인증 안내 · 달력이 다 거기 있다.
+ * 위 작은 파란 글씨에 받는 것, 아래 굵은 글씨에 할 일. 마이에 있는 동안 출석 알림을 받으면 "오늘 출석 완료"로 바꾼다.
+ */
+export function MyAttendRow({ checkedToday, amount, verified }: { checkedToday: boolean; amount: number; verified: boolean }) {
+  const [justChecked, setJustChecked] = useState(false);
+  usePointsEarned((_, label) => {
+    if (label === CHECK_IN_LABEL) setJustChecked(true);
+  });
+  const checked = checkedToday || justChecked;
+  const p = `${amount.toLocaleString("ko-KR")}P`;
+  // \u00a0: 좁은 칸에서 "오늘 / 출석하면"으로 갈라지지 않게(확정안과 같은 말)
+  const eyebrow = checked ? "내일 또 만나요" : verified ? `오늘\u00a0출석하면 ${p}` : `휴대폰 인증하면 출석마다 ${p}`;
+  return (
+    <Link href="/mypage/attendance" className="mt-2 flex items-center gap-3 rounded-xl bg-baro-field px-4 py-3">
+      {/* 큰 글씨: "오늘 / 출석하면 300P"로 갈라져 그림을 조금 줄여 한 줄에(확정안 12/8) */}
+      <AppArt name="calendar" className="size-10 shrink-0 [html[data-ah-big]_&]:size-8" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-body-3 font-semibold text-baro-blue-600">{eyebrow}</span>
+        <span className="block text-body-1 font-semibold text-slate-900">{checked ? "오늘 출석 완료" : "출석 체크하기"}</span>
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
+    </Link>
   );
 }
 
@@ -150,7 +182,8 @@ export function MyAlertsCard({
 
   return (
     <section id="alerts" className="scroll-mt-20 rounded-card bg-white">
-      <div className="flex items-center justify-between pt-5 pr-2 pl-5">
+      {/* 머리 여백은 확정안(pt-3 + 44px 줄)과 같게. 확정안 오른쪽 "받은 알림 ›"은 알림함이 생길 때 */}
+      <div className="flex min-h-11 items-center justify-between pt-3 pr-2 pl-5 box-content">
         <h2 className="text-title-3 font-semibold text-slate-900">알림</h2>
       </div>
       <button
@@ -159,7 +192,7 @@ export function MyAlertsCard({
         aria-checked={allOn}
         disabled={pending}
         onClick={toggleAll}
-        className={cn("mx-2 mt-2 flex w-[calc(100%-1rem)] items-center gap-3 rounded-xl px-3 py-3 text-left", !allOn && "bg-[#EEF3FC]")}
+        className={cn("mx-2 mt-1 flex w-[calc(100%-1rem)] items-center gap-3 rounded-xl px-3 py-3 text-left", !allOn && "bg-[#EEF3FC]")}
       >
         <AppArt name="bell" className="size-11 shrink-0" />
         <span className="min-w-0 flex-1">

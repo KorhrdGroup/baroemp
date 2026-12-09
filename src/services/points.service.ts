@@ -1,6 +1,8 @@
 import "server-only";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { ADMIN_POINT_LABELS, POINT_NAME } from "@/lib/points/labels";
+import { POINT_USE_REASONS, pointUseLedgerLabel } from "@/lib/points/use-places";
+import { loadPointUseRequestsByIds } from "@/services/point-use.service";
 
 /*
   한평생 교육포인트 (설계안 v2.2, DB 0084_points).
@@ -216,7 +218,7 @@ export async function getPointsSummary(userId: string): Promise<PointsSummary> {
     db.from("point_phones").select("phone").eq("user_id", userId).maybeSingle(),
     db
       .from("point_ledger")
-      .select("id, amount, reason, remaining, expires_at, created_at")
+      .select("id, amount, reason, ref_key, remaining, expires_at, created_at")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(100),
@@ -230,10 +232,18 @@ export async function getPointsSummary(userId: string): Promise<PointsSummary> {
     id: string;
     amount: number;
     reason: string;
+    ref_key: string | null;
     remaining: number;
     expires_at: string | null;
     created_at: string;
   }[];
+  // 사용 신청 줄(0115): 잠근 줄 · 되돌린 줄의 이름을 신청 상태(신청 · 사용 완료 · 취소 되돌림)와 쓰는 곳으로. 못 읽으면 쓰는 곳 없이.
+  const useIds = rows
+    .filter((r) => r.reason === POINT_USE_REASONS.request || r.reason === POINT_USE_REASONS.cancel)
+    .map((r) => r.ref_key ?? "");
+  const useOf: Awaited<ReturnType<typeof loadPointUseRequestsByIds>> = useIds.length
+    ? await loadPointUseRequestsByIds(userId, useIds).catch(() => new Map())
+    : new Map();
   const expiringSoon = rows
     .filter((r) => r.remaining > 0 && r.expires_at && Date.parse(r.expires_at) > now && Date.parse(r.expires_at) <= soon)
     .reduce((s, r) => s + r.remaining, 0);
@@ -265,7 +275,11 @@ export async function getPointsSummary(userId: string): Promise<PointsSummary> {
       amount: r.amount,
       reason: r.reason,
       // 관리자 지급 · 차감 줄은 규칙표에 없다 → 회원에게는 "교육포인트 지급/차감"으로만 보인다(관리자가 적은 사유는 숨김).
-      label: labelOf.get(r.reason as PointReason) ?? ADMIN_POINT_LABELS[r.reason] ?? r.reason,
+      label:
+        labelOf.get(r.reason as PointReason) ??
+        ADMIN_POINT_LABELS[r.reason] ??
+        pointUseLedgerLabel(r.reason, useOf.get(r.ref_key ?? "")?.place, useOf.get(r.ref_key ?? "")?.status) ??
+        r.reason,
       remaining: r.remaining,
       expiresAt: r.expires_at,
       createdAt: r.created_at,

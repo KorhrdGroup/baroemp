@@ -22,6 +22,7 @@ import { announcePoints } from "@/features/points/points-toast";
 import { AppScreenHeader } from "./app-screen-header";
 import { askLogin } from "./app-login-ask";
 import { useSavedJobs } from "./app-home-parts";
+import { AppJobWorkMap } from "./app-job-work-map";
 
 /*
   앱 공고 상세(확정안 detail-views.tsx DetailB v="final" + detail.tsx ApplyBar, 12/9 6차). 웹 상세(features/jobs/job-detail-view.tsx)는 그대로.
@@ -31,7 +32,7 @@ import { useSavedJobs } from "./app-home-parts";
     바로 새 창으로 넘기면 포인트 알림을 못 본다(확정안 설명). 이미 지원 기록이 있으면 처음부터 바뀐 단추.
   - 사장님 직접 공고: 웹 상세와 같은 갈래(내 공고 관리 · 숨김 · 지원 완료 · 마감 · 바로 지원하기).
   - 손님: 공고는 보고(앱 확정안), 찜 · 지원에서 로그인 시트. 로그인 뒤 이 상세로 돌아온다.
-  확정안의 작은 지도(WorkMap)는 공고에 좌표가 없고 지도는 웹디자이너가 고치는 중이라 넣지 않았다(12/9).
+  근무 조건 카드 아래 작은 지도(확정안 WorkMap, h-40): 공고에 좌표(jobs.lat · lng)가 있을 때만(app-job-work-map, 12/9).
 */
 export function AppJobDetail({
   job,
@@ -101,6 +102,7 @@ export function AppJobDetail({
           </p>
         </section>
 
+        {/* 근무 조건 줄이 하나도 없으면 카드째 뺀다(지도를 못 불러오면 제목만 남은 빈 카드가 되지 않게) */}
         {facts.length > 0 && (
           <section className={card}>
             <h2 className="text-title-3 font-semibold text-slate-900">근무 조건</h2>
@@ -117,6 +119,7 @@ export function AppJobDetail({
                 </li>
               ))}
             </ul>
+            {job.coords && <AppJobWorkMap lat={job.coords.lat} lng={job.coords.lng} category={job.category} className="mt-4 h-40 rounded-2xl" />}
           </section>
         )}
 
@@ -125,7 +128,8 @@ export function AppJobDetail({
           <dl className="mt-2 divide-y divide-border">
             {terms.map((t) => (
               <div key={t.label} className="flex gap-4 py-3.5">
-                <dt className="w-24 shrink-0 text-body-2 break-keep text-slate-600">{t.label}</dt>
+                {/* 이름 칸은 확정안 Terms 와 같은 w-20. 긴 이름("우대·필요 자격")은 낱말에서 줄을 바꾼다 */}
+                <dt className="w-20 shrink-0 text-body-2 break-keep text-slate-600">{t.label}</dt>
                 <dd className="min-w-0 text-body-2 font-medium break-keep text-slate-900">{t.value}</dd>
               </div>
             ))}
@@ -251,6 +255,8 @@ function ApplyBar({
   const main = "flex h-14 flex-1 items-center justify-center gap-1.5 rounded-xl text-body-1 font-semibold";
   let action: React.ReactNode;
   let note: React.ReactNode = null;
+  /** 지원 완료 + 지원 취소처럼 단추가 두 줄이면 찜 단추를 위에 맞춘다(한 줄이면 확정안처럼 가운데) */
+  let stacked = false;
   if (directApply) {
     if (directApply.isOwner) {
       action = (
@@ -261,6 +267,7 @@ function ApplyBar({
     } else if (directApply.hidden) {
       action = <span className={cn(main, "bg-slate-100 text-slate-500")}>숨겨진 공고예요</span>;
     } else if (directApply.myStatus && directApply.myStatus !== "cancelled") {
+      stacked = true;
       action = (
         <span className="flex flex-1 flex-col">
           <Link href="/mypage/jobs?tab=applied" className={cn(main, "bg-slate-100 text-slate-800")}>
@@ -331,7 +338,7 @@ function ApplyBar({
             {error}
           </p>
         )}
-        <div className="mx-auto flex max-w-xl items-start gap-2 px-5 py-3">
+        <div className={cn("mx-auto flex max-w-xl gap-2 px-5 py-3", stacked ? "items-start" : "items-center")}>
           {/* 찜(확정안 12/7: 별). 손님이면 로그인 시트(useSavedJobs) */}
           <button
             type="button"

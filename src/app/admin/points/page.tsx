@@ -4,11 +4,14 @@ import { Coins } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AdminPageShell } from "@/features/admin/admin-page-shell";
 import { PointAdjustForm } from "@/features/admin/point-adjust-form";
+import { PointUseDecideButtons, PointUseOfficeStatus } from "@/features/admin/point-use-decide-buttons";
 import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 import { POINT_NAME, formatPoints } from "@/lib/points/labels";
 import { formatPhone } from "@/lib/utils/phone";
 import { kstDate, kstDateTime } from "@/lib/utils/kst-time";
 import { cn } from "@/lib/utils";
+import { ADMIN_POINT_USE_STATUS_LABELS, POINT_USE_REASONS, findUsePlace } from "@/lib/points/use-places";
+import { listAdminPointUseRequests, type AdminPointUseRequestRow } from "@/services/point-use.service";
 import {
   getAdminPointMember,
   getAdminPointTotals,
@@ -23,6 +26,7 @@ import {
  * - 맨 위: 전체 쌓인 총액 · 쓰인 총액 · 소멸 · 지금 잔액 합계(테스트 · 직원 계정 제외, DB 에서 합계).
  * - 왼쪽: 회원별 잔액 목록. 검색(이름 · 전화번호)하면 포인트가 없는 회원도 찾아 지급할 수 있다.
  * - 오른쪽: 고른 회원(?user=)의 잔액 · 직접 지급/차감 · 쌓인 내역 · 쓴 내역.
+ * - 사용 신청(12/9, DB 0115): 앱 "교육포인트 쓰기"로 들어온 신청. 상담 뒤 사용 처리 · 취소(되돌림). 처리 전은 먼저 온 순.
  * 주소: /admin/points?q=검색어&page=2&user=회원id
  */
 
@@ -57,6 +61,8 @@ export default async function AdminPointsPage({ searchParams }: { searchParams: 
   let totals: AdminPointTotals | null = null;
   let list: { items: AdminPointMember[]; total: number } = { items: [], total: 0 };
   let detail: Awaited<ReturnType<typeof getAdminPointMember>> = null;
+  let useRequests: { open: AdminPointUseRequestRow[]; recent: AdminPointUseRequestRow[] } | null = null;
+  let useError: string | null = null;
   let loadError: string | null = null;
   try {
     [totals, list, detail] = await Promise.all([
@@ -67,6 +73,13 @@ export default async function AdminPointsPage({ searchParams }: { searchParams: 
   } catch (error) {
     unstable_rethrow(error);
     loadError = error instanceof Error ? error.message : "불러오지 못했습니다.";
+  }
+  // 사용 신청은 따로 읽는다 — 표(0115)가 아직 없을 때도 위 합계 · 회원 목록은 보이게.
+  try {
+    useRequests = await listAdminPointUseRequests();
+  } catch (error) {
+    unstable_rethrow(error);
+    useError = error instanceof Error ? error.message : "사용 신청을 불러오지 못했습니다.";
   }
   const totalPages = Math.max(1, Math.ceil(list.total / PAGE_SIZE));
 
@@ -81,6 +94,8 @@ export default async function AdminPointsPage({ searchParams }: { searchParams: 
       ) : (
         <>
           {totals && <TotalsCards totals={totals} />}
+
+          <UseRequests sp={sp} data={useRequests} error={useError} />
 
           <form className="flex flex-wrap items-center gap-2" action="/admin/points" method="get">
             <input
@@ -124,6 +139,119 @@ export default async function AdminPointsPage({ searchParams }: { searchParams: 
         </>
       )}
     </AdminPageShell>
+  );
+}
+
+function UseRequests({
+  sp,
+  data,
+  error,
+}: {
+  sp: PointsSearchParams;
+  data: { open: AdminPointUseRequestRow[]; recent: AdminPointUseRequestRow[] } | null;
+  error: string | null;
+}) {
+  const row = (r: AdminPointUseRequestRow, open: boolean) => {
+    const place = findUsePlace(r.place);
+    return (
+      <TableRow key={r.id} className="text-label-1 align-top">
+        <TableCell className="font-semibold whitespace-nowrap">
+          <Link href={buildHref(sp, { user: r.userId })} scroll={false} className="text-brand-blue-600 hover:underline">
+            {r.memberName}
+          </Link>
+        </TableCell>
+        <TableCell className="whitespace-nowrap">
+          {place?.label ?? r.place}
+          <span className="block text-label-2 text-slate-400">{place?.org}</span>
+        </TableCell>
+        <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">{formatPoints(r.amount)}</TableCell>
+        <TableCell className="whitespace-nowrap text-slate-500 tabular-nums">{kstDateTime(r.createdAt)}</TableCell>
+        <TableCell className="whitespace-nowrap">
+          <span
+            className={cn(
+              "rounded-md px-1.5 py-0.5 text-label-2 font-semibold",
+              r.status === "requested" ? "bg-amber-50 text-amber-700" : r.status === "used" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600",
+            )}
+          >
+            {ADMIN_POINT_USE_STATUS_LABELS[r.status]}
+          </span>
+          {r.place === "credit" && (
+            <PointUseOfficeStatus requestId={r.id} status={r.status} sentAt={r.officeSentAt} cancelSentAt={r.officeCancelSentAt} error={r.officeError} />
+          )}
+          {!open && r.decidedAt && (
+            <span className="mt-0.5 block text-label-2 text-slate-400">
+              {kstDateTime(r.decidedAt)}
+              {r.decidedByName ? ` · ${r.decidedByName}` : ""}
+            </span>
+          )}
+        </TableCell>
+        <TableCell className="text-right">
+          {open ? <PointUseDecideButtons requestId={r.id} amount={r.amount} memberName={r.memberName} /> : null}
+        </TableCell>
+      </TableRow>
+    );
+  };
+  const head = (
+    <TableHeader>
+      <TableRow className="bg-slate-50/80 hover:bg-slate-50/80">
+        <TableHead className="text-label-2">회원</TableHead>
+        <TableHead className="text-label-2">쓰는 곳</TableHead>
+        <TableHead className="text-right text-label-2">금액</TableHead>
+        <TableHead className="text-label-2">신청일</TableHead>
+        <TableHead className="text-label-2">상태</TableHead>
+        <TableHead className="text-right text-label-2">처리</TableHead>
+      </TableRow>
+    </TableHeader>
+  );
+  return (
+    <section className="space-y-2" aria-labelledby="point-use-requests">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 id="point-use-requests" className="text-body-1 font-bold text-slate-900">
+          사용 신청{data ? ` · 처리 전 ${data.open.length.toLocaleString("ko-KR")}건` : ""}
+        </h2>
+        <p className="text-label-2 text-slate-500">
+          앱 &quot;{POINT_NAME} 쓰기&quot;로 들어온 신청입니다. 신청한 만큼 포인트가 잠겨 있고, 같은 내용이 취업 컨설팅 목록에도 &quot;바로취업_포인트&quot;로 올라갑니다.
+          상담 뒤 사용 처리하거나, 취소해 포인트를 되돌려 주세요.
+        </p>
+      </div>
+      {error ? (
+        <p className="rounded-xl bg-rose-50 px-4 py-3 text-body-3 text-rose-700">{error}</p>
+      ) : data ? (
+        <>
+          <div className="overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
+            <div className="overflow-x-auto">
+              <Table>
+                {head}
+                <TableBody>
+                  {data.open.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="py-6 text-center text-slate-400">
+                        처리 전 사용 신청이 없습니다.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    data.open.map((r) => row(r, true))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+          {data.recent.length > 0 && (
+            <details className="rounded-xl bg-white ring-1 ring-slate-200">
+              <summary className="cursor-pointer px-4 py-3 text-label-1 font-semibold text-slate-700">
+                최근 처리한 신청 {data.recent.length.toLocaleString("ko-KR")}건
+              </summary>
+              <div className="overflow-x-auto border-t border-slate-100">
+                <Table>
+                  {head}
+                  <TableBody>{data.recent.map((r) => row(r, false))}</TableBody>
+                </Table>
+              </div>
+            </details>
+          )}
+        </>
+      ) : null}
+    </section>
   );
 }
 
@@ -339,7 +467,9 @@ function LedgerTable({ title, rows, kind }: { title: string; rows: AdminPointLed
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-label-2 text-slate-500">
                       {kind === "earned" ? (
-                        r.expired ? (
+                        r.reason === POINT_USE_REASONS.cancel && r.remaining === 0 ? (
+                          <span className="text-slate-400">원래 적립분으로 되돌림</span>
+                        ) : r.expired ? (
                           r.remaining > 0 ? (
                             <span className="text-slate-400">{formatPoints(r.remaining)} 소멸</span>
                           ) : (

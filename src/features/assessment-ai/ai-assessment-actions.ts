@@ -51,6 +51,12 @@ async function requireLogin() {
   return user;
 }
 
+/**
+ * 회원에게 보일 오류는 던지지 않고 값으로 돌려준다 — 운영 빌드는 서버 액션이 던진 오류 글을 영어 일반 문구로 바꾼다.
+ */
+const LOGIN_LOST = "로그인이 풀렸어요. 다시 로그인한 뒤 진단해 주세요.";
+const DAILY_LIMIT = "오늘은 진단을 더 할 수 없어요. 내일 다시 해 주세요.";
+
 const AI_FOLLOWUPS_PER_DAY = 5;
 /** 하루 완료 한도: 넘으면 결과를 만들지 않는다(반복 호출로 결과 · 매칭 기록 · AI 요약 비용이 쌓이지 않게). */
 const COMPLETIONS_PER_DAY = 10;
@@ -182,8 +188,9 @@ export async function getAiAssessmentSetupAction(): Promise<AiAssessmentSetup> {
 /** 고정 5문항 답 → 후속 문항. AI 가 안 되면 기존 문항으로 대신한다. */
 export async function generateAiFollowupsAction(
   fixedAnswers: RawAnswerInput[],
-): Promise<{ questions: AssessmentQuestion[]; source: "ai" | "fallback" | "mixed" }> {
-  const user = await requireLogin();
+): Promise<{ questions: AssessmentQuestion[]; source: "ai" | "fallback" | "mixed" } | { error: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: LOGIN_LOST };
   const loaded = await loadActive();
   const fixed = fixedQuestionsOf(loaded.orderedQuestions);
   const records = toRecords(fixed, fixedAnswers, "preview");
@@ -244,10 +251,11 @@ export async function completeAiAssessmentAction(input: {
   followupAnswers: RawAnswerInput[];
   /** 화면이 첫 문항을 띄운 시각(ms). 관리자 통계의 평균 소요 시간용 — 2시간 안의 과거 값만 믿는다. */
   startedAt?: number;
-}): Promise<{ sessionId: string }> {
-  const user = await requireLogin();
+}): Promise<{ sessionId: string } | { error: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: LOGIN_LOST };
   if ((await countRecent(user.id, "assessment_ai_completed")) >= COMPLETIONS_PER_DAY) {
-    throw new Error("오늘은 진단을 더 할 수 없어요. 내일 다시 해 주세요.");
+    return { error: DAILY_LIMIT };
   }
   const loaded = await loadActive();
   const fixed = fixedQuestionsOf(loaded.orderedQuestions);

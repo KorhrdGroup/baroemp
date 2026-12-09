@@ -40,6 +40,9 @@ export interface Job {
   locationDetail?: string;
   address?: string;
   zipCode?: string;
+  /** 근무지 좌표(jobs.lat · lng, 0110 · 0112 동기화가 채움). 없으면 undefined */
+  lat?: number;
+  lng?: number;
 
   workType: WorkType;
   /** Work24 고용형태 코드 (10/11/20/21 등). Normalize 시 workType으로도 매핑하되 원본 코드를 보존한다. */

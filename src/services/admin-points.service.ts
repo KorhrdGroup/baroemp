@@ -1,6 +1,8 @@
 import "server-only";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { ADMIN_POINT_LABELS, POINT_NAME, POINT_NAME_OBJ, formatPoints } from "@/lib/points/labels";
+import { POINT_USE_REASONS, pointUseLedgerLabel } from "@/lib/points/use-places";
+import { loadPointUseRequestsByIds } from "@/services/point-use.service";
 
 /*
   관리자 > 포인트 관리 (이사님 요청 19 · 20 · 21번, DB 0107_admin_point_adjust).
@@ -133,7 +135,7 @@ export async function getAdminPointMember(
     db.rpc("admin_point_members", { p_query: "", p_user: userId, p_limit: 1, p_offset: 0 }),
     db
       .from("point_ledger")
-      .select("id, amount, reason, memo, remaining, expires_at, created_at, created_by")
+      .select("id, amount, reason, memo, remaining, expires_at, created_at, created_by, ref_key")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(ADMIN_POINT_LEDGER_LIMIT),
@@ -153,6 +155,7 @@ export async function getAdminPointMember(
     expires_at: string | null;
     created_at: string;
     created_by: string | null;
+    ref_key: string | null;
   }[];
   const labelOf = new Map(((rulesRes.data ?? []) as { reason: string; label: string }[]).map((r) => [r.reason, r.label]));
 
@@ -166,6 +169,14 @@ export async function getAdminPointMember(
     }
   }
 
+  // 사용 신청 줄(잠금 · 되돌림)은 신청 상태에 따라 이름을 바꾼다(회원 화면 points.service 와 같은 방식) — 취소된 신청이 "상담 후 차감"으로 보이지 않게
+  const useIds = rows
+    .filter((r) => r.reason === POINT_USE_REASONS.request || r.reason === POINT_USE_REASONS.cancel)
+    .map((r) => r.ref_key ?? "");
+  const useOf: Awaited<ReturnType<typeof loadPointUseRequestsByIds>> = useIds.length
+    ? await loadPointUseRequestsByIds(userId, useIds).catch(() => new Map())
+    : new Map();
+
   const now = Date.now();
   return {
     member: toMember(memberRow),
@@ -174,7 +185,7 @@ export async function getAdminPointMember(
       id: r.id,
       amount: r.amount,
       reason: r.reason,
-      label: ADMIN_POINT_LABELS[r.reason] ?? labelOf.get(r.reason) ?? r.reason,
+      label: ADMIN_POINT_LABELS[r.reason] ?? labelOf.get(r.reason) ?? pointUseLedgerLabel(r.reason, useOf.get(r.ref_key ?? "")?.place, useOf.get(r.ref_key ?? "")?.status) ?? r.reason,
       memo: r.memo,
       remaining: r.remaining,
       expiresAt: r.expires_at,

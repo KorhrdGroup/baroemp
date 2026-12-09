@@ -4,6 +4,9 @@ import { AssessmentAutoStart } from "@/features/assessment/assessment-auto-start
 import { getCurrentUser, requireUser } from "@/lib/auth/session";
 import { getAssessmentResultRepository } from "@/lib/repositories";
 import { getOccupationShowcase } from "@/services/occupation-showcase.service";
+import { redirect } from "next/navigation";
+import { isAppRequest } from "@/lib/app-shell/is-app";
+import { AppAssessmentIntro } from "@/features/app-ui/app-assessment-intro";
 
 export const metadata: Metadata = {
   title: "내게 맞는 직업 찾기 | 한평생 바로취업",
@@ -34,6 +37,21 @@ export default async function AssessmentPage({
   // 소개 화면은 비로그인도 볼 수 있다. 무엇을 하는 서비스인지 확인할 수 없으면
   // 로그인할 이유도 생기지 않는다. 시작 버튼을 누르는 순간 로그인으로 보낸다.
   const user = await getCurrentUser();
+
+  /*
+    앱(웹뷰)은 확정안 직업진단(features/app-ui/app-assessment-intro.tsx). 확정안처럼 이미 진단을 마친 회원은 결과부터 보인다
+    (결과의 "다시 진단하기"는 진단으로 바로 간다). 웹 · 모바일웹은 아래 그대로
+  */
+  if (await isAppRequest()) {
+    const latest = user
+      ? await getAssessmentResultRepository()
+          .findAll({ userId: user.id })
+          .then((all) => all[0])
+          .catch(() => undefined)
+      : undefined;
+    if (latest) redirect(`/assessment/result/${latest.sessionId}`);
+    return <AppAssessmentIntro />;
+  }
 
   // 이미 받은 진단이 있으면 소개 화면에서 지난 결과로 가는 길을 보여준다.
   const [latestResult, showcase] = await Promise.all([

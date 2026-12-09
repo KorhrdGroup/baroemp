@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { filterGroupsByGrade, supportResultHeadline, type GradeCounts } from "@/lib/app-shell/support-view";
+import { filterGroupsByGrade, supportResultHeadline, visibleSupportCount, type GradeCounts } from "@/lib/app-shell/support-view";
 import { SUPPORT_ELIGIBILITY_GRADE_LABELS, type SupportAssessmentAnswers, type SupportEligibilityGrade } from "@/types";
 import type { AppSupportCard } from "@/services/app-support.service";
 import type { SupportMatchViewItem } from "@/features/support/support-match-view-tracker";
@@ -135,7 +135,8 @@ export function AppSupport({
   }, [autoStart, signedIn, dropQuery]);
 
   return (
-    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+    // ah-tight: 큰 글씨일 때 여백을 줄인다(globals.css, 확정안 support.tsx 12/8)
+    <div className="ah-tight mx-auto min-h-dvh max-w-xl bg-baro-field">
       <SupportHeader title="지원금" />
       {result ? (
         <SupportResult name={name} result={result} totalCount={totalCount} asOf={asOf} saved={saved} onRestart={openQuiz} />
@@ -165,10 +166,10 @@ function SupportResult({
 }) {
   const [grade, setGrade] = useState<SupportEligibilityGrade | "all">("all");
   const counts = result.gradeCounts;
-  const head = supportResultHeadline(name, counts, result.totalCount);
+  const head = supportResultHeadline(name, counts);
   const groups = filterGroupsByGrade(result.groups, grade);
-  // 매칭이 있어도 보여 줄 카드가 하나도 없으면(그사이 제도가 끝났거나 사업주 전용만 남음) 빈 결과로 본다
-  const empty = result.totalCount === 0 || result.groups.every((g) => g.items.length === 0);
+  // 세 칸이 모두 0 이거나 보여 줄 카드가 하나도 없으면(그사이 제도가 끝났거나 사업주 전용 · 가능성 낮음만 남음) 빈 결과로 본다
+  const empty = visibleSupportCount(counts) === 0 || result.groups.every((g) => g.items.length === 0);
   return (
     <div className="space-y-4 px-5 pb-6">
       <AppSupportMatchViewTracker sessionId={result.sessionId} items={result.tracked} />

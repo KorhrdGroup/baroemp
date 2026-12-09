@@ -5,6 +5,8 @@ import { ConsultingRequestForm } from "@/features/consulting/consulting-request-
 import { getCurrentUser } from "@/lib/auth/session";
 import { getProfileRepository } from "@/lib/repositories/profile-repository";
 import { formatPhoneInput } from "@/lib/utils/phone";
+import { isAppRequest } from "@/lib/app-shell/is-app";
+import { AppConsulting } from "@/features/app-ui/app-consulting";
 
 export const metadata: Metadata = {
   title: "1:1 취업컨설팅 | 한평생 바로취업",
@@ -12,10 +14,24 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-export default async function ConsultingPage() {
+export default async function ConsultingPage({ searchParams }: { searchParams: Promise<{ about?: string | string[] }> }) {
   // 로그인한 회원은 이름 · 연락처를 미리 채워 둔다. 비회원은 빈 칸 그대로.
   const user = await getCurrentUser();
   const profile = user ? await getProfileRepository().findById(user.id) : null;
+
+  // 앱(웹뷰)은 확정안 상담 신청(features/app-ui/app-consulting.tsx). 신청은 아래 웹 폼과 같은 서버 액션. 웹 · 모바일웹은 아래 그대로
+  if (await isAppRequest()) {
+    // ?about=자격이름: 직업진단 결과 "준비하러 가기"에서 온 것. 칩 · 내용을 미리 채운다
+    const about = (await searchParams).about;
+    return (
+      <AppConsulting
+        defaultName={profile?.name ?? ""}
+        defaultPhone={profile?.phone ?? ""}
+        about={typeof about === "string" ? about : undefined}
+        signedIn={Boolean(user)}
+      />
+    );
+  }
 
   return (
     // /draft3 색 구성 (globals.css .draft3-theme): 흰 머리 아래 회색 바탕에 흰 신청 카드.

@@ -40,7 +40,8 @@ export function AppSupportDetail({
   signedIn: boolean;
 }) {
   const business = program.audience === "business";
-  const applyUrl = program.sourceUrl ?? program.applyUrl;
+  // 확정안: 신청 주소(applyUrl)가 있으면 그것부터, 없으면 원문 주소(12/9)
+  const applyUrl = program.applyUrl || program.sourceUrl;
   const rows = [
     ["지원대상", supportTargetText(program.targetDescription, program.targetAgeMin, program.targetAgeMax, (program.employmentStatusTargets ?? []).map((s) => labelEmploymentStatus(s)))],
     ["지역", regionText],
@@ -165,19 +166,19 @@ export function AppSupportDetail({
           </section>
         ) : null}
 
-        {(program.description || applyUrl) && (
-          <section className="bg-white px-5 py-6">
-            <h2 className="text-title-3 font-semibold text-slate-900">사업 상세</h2>
-            {program.description && (
-              <div className="mt-3">
-                <SupportLongText text={program.description} className="text-body-2 break-keep text-slate-800" />
-              </div>
-            )}
-            {applyUrl && (
-              <p className="mt-5 text-body-3 break-keep text-slate-500">이 정보는 {orgName}에서 제공한 내용이에요. 신청하면 공식 페이지로 이동해요.</p>
-            )}
-          </section>
-        )}
+        {/* 사업 상세(확정안: 늘 있는 칸, 본문 + 출처 문구). 아주 긴 원문(400자 넘음)만 6줄로 접고 "더보기"(웹 상세와 같은 SupportLongText) —
+            공공데이터 본문은 신청서류 목록까지 한 칸에 와서 다 펼치면 아래 단추까지 몇 화면을 밀어야 한다 */}
+        <section className="bg-white px-5 py-6">
+          <h2 className="text-title-3 font-semibold text-slate-900">사업 상세</h2>
+          {program.description && (
+            <div className="mt-3">
+              <SupportLongText text={program.description} className="text-body-2 break-keep text-slate-800" />
+            </div>
+          )}
+          <p className="mt-5 text-body-3 break-keep text-slate-500">
+            이 정보는 {orgName}에서 제공한 내용이에요.{applyUrl ? " 신청하면 공식 페이지로 이동해요." : ""}
+          </p>
+        </section>
       </div>
 
       <div aria-hidden className="h-[calc(5.5rem+env(safe-area-inset-bottom))]" />

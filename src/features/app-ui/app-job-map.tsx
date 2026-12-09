@@ -80,8 +80,11 @@ const SCREEN_LIMIT = 300;
 const SERVER_CELL_PX = 112;
 /** 화면 묶기 칸(확정안 CELLS.c). named = 회사 이름까지 붙는 배율의 세로 */
 const CELL = { w: 124, h: 72, named: 96 };
-/** 이 배율(카카오 level)부터 핀에 회사 이름을 적는다(확정안 NAME_Z = 15) */
-const NAME_LEVEL = 4;
+/**
+ * 이 배율(카카오 level)부터 핀에 회사 이름을 적는다(확정안 NAME_Z = 15).
+ * 카카오 level 1 은 0.25m/px 이고 한 단계마다 두 배, 웹 지도 zoom z 는 위도 37° 에서 약 125km/2^z per px → z ≈ 19.9 − level. z15 ≈ level 5(12/9)
+ */
+const NAME_LEVEL = 5;
 /** 이보다 가까우면 묶음을 눌러도 더 키우지 않고 그 자리 공고를 판에 보인다 */
 const MIN_ZOOM_LEVEL = 2;
 const SEARCH_DELAY_MS = 450;
@@ -707,7 +710,6 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
   // 화면 읽기 프로그램에는 숫자가 정해졌을 때만 알린다("찾는 중"을 거듭 읽지 않게)
   const settled = sel ? sel.jobs !== null : areaTotal !== null;
   const town = appRegionLabel(f.list);
-  const townSgg = f.list.sgg.length === 1 ? f.list.sgg[0] : undefined;
 
   /* ---------- 위 알약 ---------- */
   const quick: { id: string; label: string; on: boolean }[] = [
@@ -758,8 +760,9 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
           }}
           className={cn(FLOAT, "mx-4 mt-3 flex h-14 items-center rounded-full pr-1")}
         >
-          <button type="button" onClick={() => setTownOpen(true)} className="flex h-full max-w-[45%] shrink-0 items-center gap-0.5 pr-3 pl-5 text-body-1 font-semibold text-slate-900">
-            <span className="truncate">{town}</span>
+          {/* 동네 이름은 확정안처럼 다 보인다("수원시 영통구"가 45% 폭에서 잘렸다, 12/9). 아주 긴 이름만 70% 에서 자른다(검색 칸 자리) */}
+          <button type="button" onClick={() => setTownOpen(true)} className="flex h-full max-w-[70%] shrink-0 items-center gap-0.5 pr-3 pl-5 text-body-1 font-semibold text-slate-900">
+            <span className="truncate whitespace-nowrap">{town}</span>
             <ChevronDown className="size-5 shrink-0 text-slate-600" aria-hidden />
           </button>
           <span aria-hidden className="h-5 w-px shrink-0 bg-slate-200" />
@@ -904,7 +907,7 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
             <ul className="border-t border-border px-5">
               {shown.map((job, i) => (
                 <li key={job.id} className={cn(i > 0 && "border-t border-border")}>
-                  <MapFeedItem job={job} town={townSgg} saved={saves.saved.has(job.id)} pop={saves.popped === job.id} onSave={() => saves.toggle(job.id)} />
+                  <MapFeedItem job={job} saved={saves.saved.has(job.id)} pop={saves.popped === job.id} onSave={() => saves.toggle(job.id)} />
                 </li>
               ))}
             </ul>

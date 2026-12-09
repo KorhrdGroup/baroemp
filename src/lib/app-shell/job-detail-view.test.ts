@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appJobDeadlineText, appJobHoursText, appJobFinishWhere, appJobGoSourceText, appJobSourceLabel, blankDash } from "./job-detail-view";
+import { appJobCoords, appJobDeadlineText, appJobHoursText, appJobFinishWhere, appJobGoSourceText, appJobSourceLabel, blankDash } from "./job-detail-view";
 
 test("appJobSourceLabel: 출처 이름", () => {
   assert.equal(appJobSourceLabel("work24"), "고용24");
@@ -38,4 +38,12 @@ test("appJobHoursText: 한 구간은 다듬고, 여러 구간 · 못 읽는 글�
   assert.equal(appJobHoursText("평일 09:00~18:00, 토 09:00~13:00"), "평일 09:00~18:00, 토 09:00~13:00");
   assert.equal(appJobHoursText("협의"), "협의");
   assert.equal(appJobHoursText(undefined), "");
+});
+
+test("appJobCoords: 우리나라 둘레 안의 숫자일 때만 지도", () => {
+  assert.deepEqual(appJobCoords(37.2636, 127.0286), { lat: 37.2636, lng: 127.0286 });
+  assert.equal(appJobCoords(undefined, 127), undefined);
+  assert.equal(appJobCoords(0, 0), undefined);
+  assert.equal(appJobCoords(127.0286, 37.2636), undefined); // 뒤바뀐 값
+  assert.equal(appJobCoords(Number.NaN, 127), undefined);
 });

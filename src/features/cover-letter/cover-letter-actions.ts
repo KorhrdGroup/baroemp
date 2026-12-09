@@ -17,7 +17,9 @@ export type CoverLetterSaveActionInput = Omit<CoverLetterDetailSaveInput, "cover
   coverLetter: Omit<CoverLetterDetailSaveInput["coverLetter"], "userId"> & { id: string };
 };
 import { requireSessionUser } from "@/lib/auth/session";
-import { getCoverLetterRepository, getCoverLetterTemplateRepository } from "@/lib/repositories";
+import { getCoverLetterRepository, getCoverLetterTemplateRepository, getResumeRepository } from "@/lib/repositories";
+import { getExperienceBankRepository } from "@/lib/repositories/experience-bank-repository";
+import { isOwnResume, keepOwnIds } from "@/lib/cover-letter/owned-links";
 import {
   createCoverLetterFromTemplate,
   deleteCoverLetter,
@@ -35,6 +37,24 @@ async function requireOwnCoverLetter(coverLetterId: string): Promise<CoverLetter
     throw new Error("본인의 자기소개서만 접근할 수 있습니다.");
   }
   return coverLetter;
+}
+
+/**
+ * 화면에서 받은 연결(이력서 · 재료 경험)을 본인 것으로만 좁힌다. 남의 이력서면 거절하고, 남의 · 없는 경험 id 는 뺀다.
+ * 빈 이력서 id("")는 보내지 않은 것과 같게 뺀다(uuid 칸에 "" 를 쓰면 DB 오류). 보내지 않은 칸은 건드리지 않는다(undefined 그대로).
+ */
+async function ownLinks<T extends { resumeId?: string; experienceBankIds?: string[] }>(userId: string, input: T): Promise<T> {
+  const out = { ...input };
+  if (out.resumeId === "") out.resumeId = undefined;
+  if (out.resumeId) {
+    const resume = await getResumeRepository().findById(out.resumeId);
+    if (!isOwnResume(resume, userId)) throw new Error("연결할 이력서를 찾을 수 없어요. 다시 해 주세요.");
+  }
+  if (out.experienceBankIds?.length) {
+    const mine = await getExperienceBankRepository().findAll({ userId });
+    out.experienceBankIds = keepOwnIds(out.experienceBankIds, mine.map((e) => e.id));
+  }
+  return out;
 }
 
 export async function listCoverLetterTemplatesAction(): Promise<CoverLetterTemplate[]> {
@@ -64,13 +84,15 @@ export async function createCoverLetterAction(input: {
   experienceBankIds?: string[];
 }): Promise<CoverLetterDetail> {
   const user = await requireSessionUser();
-  return createCoverLetterFromTemplate({ userId: user.id, ...input });
+  return createCoverLetterFromTemplate({ ...(await ownLinks(user.id, input)), userId: user.id });
 }
 
 export async function saveCoverLetterAction(input: CoverLetterSaveActionInput): Promise<CoverLetterDetail> {
   if (!input.coverLetter.id) throw new Error("coverLetter.id가 필요합니다.");
   const coverLetter = await requireOwnCoverLetter(input.coverLetter.id);
-  return saveCoverLetterDetail({ ...input, coverLetter: { ...input.coverLetter, userId: coverLetter.userId } });
+  // 저장 때 이력서 · 재료 경험을 바꿔 보내도 본인 것만(지금 화면들은 이 칸을 보내지 않는다)
+  const fields = await ownLinks(coverLetter.userId, input.coverLetter);
+  return saveCoverLetterDetail({ ...input, coverLetter: { ...fields, userId: coverLetter.userId } });
 }
 
 export async function deleteCoverLetterAction(coverLetterId: string): Promise<void> {
