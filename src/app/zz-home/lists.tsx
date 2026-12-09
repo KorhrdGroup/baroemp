@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { CATEGORIES, categoryLabel, recommend, zzUrl } from "./categories";
 import type { Row } from "./data";
 import { CategoryIcon, FeedItem, JobCard, JobItem, scrollToTop, Sheet, TabBar } from "./parts";
+import { DirectCard } from "./direct";
 import { MapScreen } from "./map";
 import { Art } from "./duck";
 import { useAssessTop } from "./assessment";
@@ -738,6 +739,8 @@ export function ListB(props: ListProps) {
               <JobCard job={job} v={v} />
               {/* 확정안(12/8): 3번째 공고 뒤에 직업진단 카드 한 장. 웹 /jobs 의 진단 맞춤 공고 · 목록 사이 묶음과 같은 자리 */}
               {v === "final" && i === Math.min(2, rows.length - 1) && <AssessCard isNew={isNew} f={f} pick={pick} />}
+              {/* 12/9: 첫 공고 뒤에 사장님 직접 공고(바로 지원) 한 장 */}
+              {v === "final" && i === 0 && <DirectCard v={v} />}
             </Fragment>
           ))}
           {rows.length > limit && <More onClick={more} />}

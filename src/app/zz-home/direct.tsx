@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Building2, CalendarDays, Check, ChevronLeft, Clock, Coins, FileText, MapPin, Send } from "lucide-react";
+import { Building2, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Coins, FileText, MapPin, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BossJob } from "./boss";
 import { CATEGORIES } from "./categories";
@@ -333,3 +333,59 @@ function ApplySheet({ job, company, onClose, onApply }: { job: BossJob; company:
   );
 }
 
+
+/**
+ * 일자리 목록에 끼우는 "바로 지원" 공고 카드(12/9). 목록 카드(parts.tsx JobCard 확정안)와 같은 모양에 파란 "바로 지원" 꼬리표.
+ * 사장님 모드에서 올린 공고가 있으면 맨 앞 게시 중 공고를, 없으면 예시 공고를 보인다.
+ */
+export function DirectCard({ v }: { v: string }) {
+  const jobs = useStored<BossJob[]>(JOBS_KEY, "[]");
+  const biz = useStored<{ name: string } | null>(BIZ_KEY, "null");
+  const job = jobs.find((j) => j.open) ?? DEMO;
+  const tags = [job.type, catLabel(job.cat), job.midlife ? "중장년 우대" : "", job.careerAny ? "경력 무관" : ""].filter(Boolean);
+  return (
+    <article className="rounded-card border border-border bg-white p-6">
+      <p className="text-body-2 text-slate-600">
+        {biz?.name ?? "행복돌봄센터"} · <span className="font-medium text-slate-800">{job.place.split(" ")[1] ?? "수원시"}</span>
+      </p>
+      <h3 className="mt-1.5 line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</h3>
+      <p className="mt-3 flex flex-wrap gap-1.5">
+        <span className="flex items-center gap-1 rounded-md bg-blue-50 px-2 py-1 text-body-3 font-semibold text-baro-blue">
+          <Send className="size-3.5" aria-hidden />
+          바로 지원
+        </span>
+        {tags.map((t) => (
+          <span key={t} className="rounded-md bg-baro-field px-2 py-1 text-body-3 font-medium text-slate-700">
+            {t}
+          </span>
+        ))}
+      </p>
+      <ul className="mt-4 space-y-2 text-body-1">
+        <li className="flex items-center gap-2">
+          <Coins className="size-5 shrink-0 text-slate-500" aria-hidden />
+          <span className="text-slate-600">{job.payType}</span>
+          <span className="font-semibold text-slate-900">{won(job.pay)}원</span>
+        </li>
+        <li className="flex items-center gap-2 text-slate-800">
+          <CalendarDays className="size-5 shrink-0 text-slate-500" aria-hidden />
+          {job.days && `${job.days} · `}
+          {dateLabel(job.deadline)}
+        </li>
+        {job.hours && (
+          <li className="flex items-center gap-2 text-slate-800">
+            <Clock className="size-5 shrink-0 text-slate-500" aria-hidden />
+            {job.hours}
+          </li>
+        )}
+      </ul>
+      <p className="mt-4 flex items-center gap-2 rounded-xl bg-blue-50/70 px-3.5 py-2.5 text-body-2 break-keep text-slate-700">
+        <Building2 className="size-4 shrink-0 text-baro-blue" aria-hidden />
+        사장님이 직접 올린 공고라 여기서 바로 지원해요
+      </p>
+      <Link href={`/zz-home/${v}/jobs/direct-${job.id}`} className="mt-3 flex h-13 items-center justify-center gap-1 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+        자세히 보고 바로 지원하기
+        <ChevronRight className="size-5" aria-hidden />
+      </Link>
+    </article>
+  );
+}
