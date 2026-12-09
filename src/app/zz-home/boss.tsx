@@ -46,18 +46,18 @@ const useApplicants = () => useJson<Applicant[]>(APPL_KEY, "[]");
 const saveJobs = (jobs: BossJob[]) => write(JOBS_KEY, JSON.stringify(jobs));
 const saveApplicants = (list: Applicant[]) => write(APPL_KEY, JSON.stringify(list));
 
-// 12/9: 새 지원은 연한 파랑(꽉 찬 파랑은 너무 진해서), 합격은 초록, 연락함은 주황
+// 12/9: 새 지원은 연한 파랑(꽉 찬 파랑은 너무 진해서), 합격은 초록, 불합격은 빨강, 연락함은 주황
 const STATUS: Record<Status, { label: string; tone: string }> = {
   new: { label: "새 지원", tone: "bg-blue-50 text-baro-blue" },
   viewed: { label: "열람", tone: "bg-slate-100 text-slate-600" },
   contacted: { label: "연락함", tone: "bg-amber-50 text-amber-700" },
   hired: { label: "합격", tone: "bg-emerald-50 text-emerald-700" },
-  rejected: { label: "불합격", tone: "bg-slate-100 text-slate-500" },
+  rejected: { label: "불합격", tone: "bg-rose-50 text-rose-600" },
 };
 const PICKED: Record<"contacted" | "hired" | "rejected", string> = {
   contacted: "border-amber-400 bg-amber-50 text-amber-700",
   hired: "border-emerald-500 bg-emerald-50 text-emerald-700",
-  rejected: "border-slate-400 bg-slate-100 text-slate-700",
+  rejected: "border-rose-400 bg-rose-50 text-rose-600",
 };
 /** 시안: 지원자 짧은 이력서(가짜). 지원자 번호 끝자리로 둘 중 하나 */
 function profile(a: Applicant) {
@@ -561,9 +561,9 @@ function ApplicantsTab({ job }: { job?: string }) {
                                       setStatus(a.id, asking.s);
                                       setAsking(null);
                                     }}
-                                    className={cn("h-12 rounded-xl text-body-1 font-semibold text-white", asking.s === "hired" ? "bg-emerald-600" : "bg-slate-800")}
+                                    className={cn("h-12 rounded-xl text-body-1 font-semibold text-white", asking.s === "hired" ? "bg-emerald-600" : "bg-rose-600")}
                                   >
-                                    {STATUS[asking.s].label}으로 표시
+                                    {STATUS[asking.s].label}
                                   </button>
                                 </div>
                               </div>
