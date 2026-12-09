@@ -3,7 +3,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Briefcase, Check, ChevronRight, HandHeart, Lightbulb, PenLine, Plus, Sparkles, ThumbsUp, User, X } from "lucide-react";
+import { Briefcase, Check, ChevronRight, HandHeart, Lightbulb, PenLine, Plus, Sparkles, User, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BackButton } from "./detail";
 import { SheetFrame } from "./motion";
@@ -327,13 +327,17 @@ export function CoverLetterNew() {
                     setQs(t.qs);
                     setStep(1);
                   }}
-                  className="flex w-full items-start gap-4 rounded-card border border-slate-200 p-5 text-left"
+                  className={cn("flex w-full items-start gap-4 rounded-card border p-5 text-left", t.id === "care" ? "border-baro-blue" : "border-slate-200")}
                 >
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
+                  <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-full", t.id === "care" ? "bg-blue-50 text-baro-blue" : "bg-baro-field text-slate-700")}>
                     <t.icon className="size-6" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-body-1 font-semibold text-slate-900">{t.name}</span>
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-body-1 font-semibold text-slate-900">{t.name}</span>
+                      {/* 직업진단 결과(요양보호사)에 맞는 양식에 추천(12/9) */}
+                      {t.id === "care" && <span className="rounded-full bg-baro-blue px-2 py-0.5 text-body-3 font-semibold text-white">진단 결과 추천</span>}
+                    </span>
                     <span className="mt-0.5 block text-body-2 break-keep text-slate-700">{t.why}</span>
                     <span className="mt-2 block text-body-3 font-medium text-slate-600">문항 {t.qs.length}개</span>
                   </span>
@@ -345,39 +349,34 @@ export function CoverLetterNew() {
 
         {step === 1 && (
           <>
-            <p className="mt-5 flex items-center gap-1.5 text-body-3 text-slate-600">
-              <ThumbsUp className="size-4" aria-hidden />는 {tpl.name}에서 자주 묻는 문항이에요
+            {/* 12/9: 고른 문항은 연한 파랑 + 체크(검은 바탕 대신). 엄지 표시와 아래 중복 목록은 뺐다. 양식의 추천 문항은 미리 골라져 있다 */}
+            <p className="mt-5 flex items-center justify-between text-body-2 font-medium text-slate-700">
+              <span>{tpl.name} 추천 문항을 미리 골라 두었어요</span>
+              <span className={cn("shrink-0 font-semibold", qs.length ? "text-baro-blue" : "text-slate-500")}>
+                {qs.length} / {MAX_Q}
+              </span>
             </p>
             <ul className="mt-3 flex flex-wrap gap-2">
               {QUESTIONS.map((q) => {
                 const on = qs.includes(q.id);
+                const full = !on && qs.length >= MAX_Q;
                 return (
                   <li key={q.id}>
                     <button
                       type="button"
                       aria-pressed={on}
+                      disabled={full}
                       onClick={() => toggleQ(q.id)}
-                      className={cn("flex h-11 items-center gap-1 rounded-full border px-4 text-body-2", on ? "border-slate-800 bg-slate-800 font-semibold text-white" : "border-slate-300 font-medium text-slate-800")}
+                      className={cn("flex h-11 items-center gap-1 rounded-full border px-4 text-body-2 disabled:opacity-40", on ? "border-baro-blue bg-blue-50 font-semibold text-baro-blue" : "border-slate-300 font-medium text-slate-800")}
                     >
-                      {tpl.qs.includes(q.id) && <ThumbsUp className="size-3.5" aria-hidden />}
+                      {on && <Check className="size-4" strokeWidth={2.8} aria-hidden />}
                       {q.short}
                     </button>
                   </li>
                 );
               })}
             </ul>
-            <ol className="mt-6 space-y-2">
-              {qs.map((id, i) => (
-                <li key={id} className="flex items-start gap-3 rounded-xl bg-baro-field px-4 py-3">
-                  <span className="text-body-2 font-semibold text-slate-600">{i + 1}</span>
-                  <span className="min-w-0 flex-1 text-body-2 break-keep text-slate-900">{Q(id).text}</span>
-                  <button type="button" aria-label="빼기" onClick={() => toggleQ(id)} className="-m-2 flex size-10 shrink-0 items-center justify-center text-slate-500">
-                    <X className="size-5" aria-hidden />
-                  </button>
-                </li>
-              ))}
-              {!qs.length && <li className="text-body-2 text-slate-600">위에서 문항을 골라 주세요. 한 개는 있어야 다음으로 갈 수 있어요.</li>}
-            </ol>
+            {!qs.length && <p className="mt-4 text-body-2 text-slate-600">문항을 한 개 이상 골라야 다음으로 갈 수 있어요.</p>}
             <label className="mt-6 block text-body-2 font-medium text-slate-700">
               자기소개서 이름 (선택)
               <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예: 요양보호사 지원용 자기소개서" className="mt-1.5 h-13 w-full rounded-xl border border-slate-300 px-4 text-body-1 text-slate-900 placeholder:text-slate-400" />
@@ -499,30 +498,40 @@ export function CoverLetterEdit() {
         <div className="px-5 pb-1">
           <input value={letter.title} onChange={(e) => update({ title: e.target.value })} placeholder="제목을 입력해주세요" aria-label="자기소개서 제목" className="w-full text-title-3 font-bold text-slate-900 outline-none" />
         </div>
-        <ol className="scrollbar-hidden flex gap-2 overflow-x-auto border-b border-border px-5 py-3">
-          {letter.qs.map((id, k) => {
-            const on = k === i;
-            const done = Boolean(letter.answers[id]?.trim());
-            return (
-              <li key={id}>
-                <button
-                  type="button"
-                  aria-current={on ? "step" : undefined}
-                  onClick={() => go(k)}
-                  className={cn("flex h-10 items-center gap-1 rounded-full border px-3.5 text-body-2 whitespace-nowrap", on ? "border-slate-800 font-semibold text-slate-900" : "border-slate-300 font-medium text-slate-700")}
-                >
-                  {done ? <Check className="size-4 text-baro-blue-600" aria-label="채움" /> : <span className="text-slate-500">{k + 1}</span>}
-                  {Q(id).short}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+        {/* 문항은 번호 동그라미로 한 줄에(12/9). 채운 문항은 파란 체크, 지금 문항은 진한 테두리. 오른쪽에 채운 수 */}
+        <div className="flex items-center gap-3 border-b border-border px-5 py-3">
+          <ol className="flex flex-1 flex-wrap gap-2">
+            {letter.qs.map((id, k) => {
+              const on = k === i;
+              const done = Boolean(letter.answers[id]?.trim());
+              return (
+                <li key={id}>
+                  <button
+                    type="button"
+                    aria-current={on ? "step" : undefined}
+                    aria-label={`${k + 1}번 ${Q(id).short}${done ? " 채움" : ""}`}
+                    onClick={() => go(k)}
+                    className={cn(
+                      "flex size-10 items-center justify-center rounded-full text-body-2 font-semibold",
+                      done ? "bg-baro-blue text-white" : "bg-slate-100 text-slate-600",
+                      on && "ring-2 ring-slate-800 ring-offset-2",
+                    )}
+                  >
+                    {done ? <Check className="size-5" strokeWidth={2.8} aria-hidden /> : k + 1}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <span className="shrink-0 text-body-2 font-semibold text-slate-800">
+            <span className="text-baro-blue">{filled}</span> / {letter.qs.length} 채움
+          </span>
+        </div>
       </header>
 
       <div key={qid} className="zz-swap px-5 pt-5 pb-6">
         <p className="text-body-2 font-medium text-slate-600">
-          문항 {i + 1} / {letter.qs.length}
+          {i + 1}번 · {q.short}
         </p>
         <h1 className="mt-1 text-title-3 font-semibold break-keep text-slate-900">{q.text}</h1>
         <textarea
@@ -535,15 +544,28 @@ export function CoverLetterEdit() {
         <p className="mt-1 text-right text-body-3 text-slate-600 tabular-nums">
           {text.length.toLocaleString("ko-KR")} / {q.limit.toLocaleString("ko-KR")}자
         </p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button type="button" className={aiBtn} disabled={!mine.length} onClick={() => setAi({ kind: "draft", text: draftFrom(pool.filter((e) => mine.includes(e.id))) })}>
-            <Sparkles className="size-4" aria-hidden />
-            AI 초안 만들기
+        {/* 빈 문항이면 AI 초안이 첫 할 일이라 크게, 쓴 뒤에는 작은 단추 둘(12/9) */}
+        {!text.trim() && !ai ? (
+          <button
+            type="button"
+            disabled={!mine.length}
+            onClick={() => setAi({ kind: "draft", text: draftFrom(pool.filter((e) => mine.includes(e.id))) })}
+            className="mt-2 flex h-14 w-full items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-100 disabled:text-slate-500"
+          >
+            <Sparkles className="size-5" aria-hidden />
+            내 경험으로 AI 초안 만들기
           </button>
-          <button type="button" className={aiBtn} disabled={!text.trim()} onClick={() => setAi({ kind: "review", items: reviewOf(text) })}>
-            AI로 다듬기
-          </button>
-        </div>
+        ) : (
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className={aiBtn} disabled={!mine.length} onClick={() => setAi({ kind: "draft", text: draftFrom(pool.filter((e) => mine.includes(e.id))) })}>
+              <Sparkles className="size-4" aria-hidden />
+              AI 초안 다시 만들기
+            </button>
+            <button type="button" className={aiBtn} disabled={!text.trim()} onClick={() => setAi({ kind: "review", items: reviewOf(text) })}>
+              AI로 다듬기
+            </button>
+          </div>
+        )}
         {ai && (
           <div className="mt-3 rounded-xl bg-baro-blue-50 px-4 py-3.5">
             <p className="flex items-center gap-1 text-body-3 font-semibold text-baro-blue">
@@ -615,13 +637,10 @@ export function CoverLetterEdit() {
         )}
       </div>
 
-      <div aria-hidden className="h-[calc(6.5rem+env(safe-area-inset-bottom))]" />
+      <div aria-hidden className="h-[calc(5rem+env(safe-area-inset-bottom))]" />
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto max-w-xl px-5 pt-2.5 pb-3">
-          <p className="text-body-3 text-slate-600">
-            채운 문항 {filled} / {letter.qs.length}
-          </p>
-          <div className="mt-2 grid grid-cols-[auto_1fr] gap-2">
+          <div className="grid grid-cols-[auto_1fr] gap-2">
             <button type="button" onClick={() => setPreview(true)} className="h-13 rounded-xl border border-slate-300 px-5 text-body-1 font-medium text-slate-800">
               미리보기
             </button>
