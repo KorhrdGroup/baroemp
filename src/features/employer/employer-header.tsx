@@ -92,6 +92,12 @@ export function EmployerHeader({ signedIn }: { signedIn: boolean }) {
       {signedIn && (
         <nav aria-label="사장님 메뉴" className="flex h-12 items-stretch overflow-x-auto border-t border-border/70 px-2 lg:hidden">
           {nav}
+          {/* 휴대폰은 로고 줄이 빠듯해 로그아웃을 메뉴 줄 끝에 둔다(넓은 화면은 로고 줄 오른쪽). */}
+          <form action={signOutAction} className="ml-auto flex items-center">
+            <button type="submit" className="h-10 cursor-pointer px-3 text-body-2 font-semibold whitespace-nowrap text-slate-500">
+              로그아웃
+            </button>
+          </form>
         </nav>
       )}
     </header>
