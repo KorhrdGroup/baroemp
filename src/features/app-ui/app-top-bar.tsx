@@ -21,11 +21,10 @@ const TAB_ROOTS = new Set(["/jobs", "/benefits", "/resume", "/mypage"]);
  * 여기서는 위쪽 줄을 그리지 않고 상태바 자리만 비운다(머리가 두 줄로 겹치지 않게)
  */
 // 지원제도 상세(12/9 8차, 확정안 SupportDetail "← 지원금")도. 결과(/benefits/result/…)는 앱에서 지원금 탭으로 돌려보낸다
-// 공고 상세(12/9 6차, 확정안 DetailB "← 뒤로")도. 일자리 지도(/jobs/map)는 그대로 위쪽 줄
-const SELF_HEADED = /^\/(mypage\/(jobs|settings|account|attendance|points)|support|benefits\/(?!result\/)[^/]+|jobs\/(?!map$)[^/]+)$/;
+// 공고 상세(12/9 6차, 확정안 DetailB "← 뒤로")도. 일자리 지도(/jobs/map, 12/9 9차)도 위에 떠 있는 동네 · 검색 막대를 스스로 그린다
+const SELF_HEADED = /^\/(mypage\/(jobs|settings|account|attendance|points)|support|benefits\/(?!result\/)[^/]+|jobs\/[^/]+)$/;
 
 const TITLES: [RegExp, string][] = [
-  [/^\/jobs\/map$/, "일자리 지도"],
   [/^\/jobs\//, "공고 상세"],
   [/^\/benefits\//, "지원금"],
   [/^\/resume\//, "이력서"],
