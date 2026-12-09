@@ -771,6 +771,8 @@ html.app-onboard .app-onboard-cover {
 .draft-cool-grey.ah-app{--atomic-mono-900:#31363E;--atomic-mono-800:#444A54;--atomic-mono-700:#565D68;--atomic-mono-600:#686E79}
 .ah-app .text-title-1{line-height:1.35} .ah-app .text-title-2{line-height:1.4} .ah-app .text-title-3{line-height:1.45}
 .ah-app .text-body-1{line-height:1.55} .ah-app .text-body-2{line-height:1.55} .ah-app .text-body-3{line-height:1.5}
+/* 아래 탭을 감춘 화면(마이 하위 · 고객센터 등)은 알림을 바닥 가까이로. 아래 두 줄(고정 단추 화면)이 뒤에 와서 이긴다 */
+.ah-app:not(:has(.site-bottom-tabs)){--ah-toast-bottom:1rem}
 .ah-app:has(.ah-detail){--ah-toast-bottom:10rem}
 .ah-app:has(.ah-detail-note){--ah-toast-bottom:13.5rem}
 .ah-toast{animation:ah-toast-in .28s ease-out both}
@@ -797,3 +799,34 @@ html.app-onboard .app-onboard-cover {
   .ah-toast,.ah-pop,.ah-grow,.ah-bubble{animation:none} .ah-bar{transition:none}
   .ah-app :is(button,a){transition:none} .ah-app :is(button,a):active{scale:none}
 }
+
+/*
+ * 앱 큰 글씨(확정안 draft/app-home layout.tsx · my.tsx TextScaleHost, 12/8). 마이 "글자 크기 · 크게"를 고르면 <html> 에 zoom 1.2 와
+ * data-ah-big 이 붙는다(lib/app-shell/text-scale.ts, 앱에서만). 아래는 그때만 걸린다 — 웹 · 보통 크기는 그대로.
+ * - 줄바꿈: 마지막 줄에 한 낱말만 남지 않게(pretty), 낱말 중간에서는 끊지 않게(keep-all). 제목 고르게(balance)는 뜻을 갈라 뺐다.
+ *   text-wrap 묶음 대신 text-wrap-style 을 써야 whitespace-nowrap · truncate 를 풀지 않는다. 시트는 body 로 나가 그려져(.ah-backdrop) 함께 건다
+ * - 여백: 화면을 1.2배 키우면 여백도 같이 커져 빈 곳이 늘어난다. .ah-tight 를 붙인 화면(홈 · 일자리 · 지원금 · 마이)은
+ *   카드 안 여백 20→16px(24→20px), 카드 사이 16→12px, 양옆 20→16px 로 줄여 확대 뒤 보통 크기와 비슷하게. 글자 · 단추 높이는 그대로.
+ *   오리 카드처럼 오른쪽 여백(pr-)을 따로 둔 곳은 그 값을 지킨다
+ */
+/* 화면 높이(dvh)로 정한 크기도 zoom 1.2 로 커진다 — 1.2 로 나눠 확대 뒤에도 화면 높이에 맞게.
+   안 그러면 키 큰 시트의 제목 · 닫기가 화면 위로 잘리고, 짧은 화면도 아래가 빈 채로 스크롤된다(12/9 리뷰) */
+html[data-ah-big] :is(.ah-app,.ah-backdrop) .min-h-dvh{min-height:calc(100dvh/1.2)}
+html[data-ah-big] :is(.ah-app,.ah-backdrop) .h-dvh{height:calc(100dvh/1.2)}
+html[data-ah-big] :is(.ah-app,.ah-backdrop) .max-h-\[80dvh\]{max-height:calc(80dvh/1.2)}
+html[data-ah-big] :is(.ah-app,.ah-backdrop) .max-h-\[85dvh\]{max-height:calc(85dvh/1.2)}
+html[data-ah-big] :is(.ah-app,.ah-backdrop) .max-h-\[88dvh\]{max-height:calc(88dvh/1.2)}
+html[data-ah-big] :is(.ah-app,.ah-backdrop) .max-h-\[90dvh\]{max-height:calc(90dvh/1.2)}
+html[data-ah-big] :is(.ah-app,.ah-backdrop) .max-h-\[92dvh\]{max-height:calc(92dvh/1.2)}
+html[data-ah-big] :is(.ah-app,.ah-backdrop){word-break:keep-all}
+html[data-ah-big] :is(.ah-app,.ah-backdrop) :is(p,span,a,button,li,dd,dt,label,div):not(.text-balance){text-wrap-style:pretty}
+html[data-ah-big] .ah-tight .p-5{padding-block:1rem;padding-left:1rem}
+html[data-ah-big] .ah-tight .p-5:not([class*="pr-"]){padding-right:1rem}
+html[data-ah-big] .ah-tight .p-6{padding:1.25rem}
+html[data-ah-big] .ah-tight .px-5{padding-inline:1rem}
+html[data-ah-big] .ah-tight .pl-5{padding-left:1rem}
+html[data-ah-big] .ah-tight .pt-5{padding-top:1rem}
+html[data-ah-big] .ah-tight .pb-5{padding-bottom:1rem}
+html[data-ah-big] .ah-tight .mx-5{margin-inline:1rem}
+html[data-ah-big] .ah-tight .mb-4{margin-bottom:.75rem}
+html[data-ah-big] .ah-tight .space-y-4>:not(:last-child){margin-block-end:.75rem}

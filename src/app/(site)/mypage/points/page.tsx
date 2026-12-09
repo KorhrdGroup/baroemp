@@ -13,6 +13,7 @@ import { pointsVisible } from "@/lib/app-shell/points-visible";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 import { MY_POINT_TITLE, POINT_NAME, POINT_NAME_OBJ, POINT_NAME_TOPIC } from "@/lib/points/labels";
 import { AppPoints } from "@/features/app-ui/app-points";
+import { isCreditUseOff, listMyPointUseRequests } from "@/services/point-use.service";
 
 export const metadata: Metadata = {
   title: `${MY_POINT_TITLE} | 한평생 바로취업`,
@@ -44,7 +45,17 @@ export default async function MyPointsPage() {
   if (!(await pointsVisible())) redirect("/mypage");
   const summary = await getPointsSummary(user.id).catch(() => null);
   // 앱은 확정안 모양(features/app-ui/app-points.tsx). 못 읽은 때도 앱 모양 안에서 알린다
-  if (inApp) return <AppPoints summary={summary} defaultPhone={summary && !summary.verified ? await loadDefaultPhone(user.id) : ""} />;
+  // 앱은 사용 신청 목록 · 학점은행제 스위치도 함께(12/9 교육포인트 쓰기 1단계). 웹은 쓰기가 없어 읽지 않는다
+  if (inApp) {
+    return (
+      <AppPoints
+        summary={summary}
+        defaultPhone={summary && !summary.verified ? await loadDefaultPhone(user.id) : ""}
+        requests={summary ? await listMyPointUseRequests(user.id) : []}
+        creditOff={isCreditUseOff()}
+      />
+    );
+  }
   if (!summary) {
     return (
       <div className="mx-auto max-w-3xl px-4.5 pt-10 pb-20 lg:px-8">

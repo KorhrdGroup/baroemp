@@ -128,12 +128,18 @@ export function SaveSupport({
 
 /**
  * 지원제도 카드: 기관 · 지역 / 제목 / 금액 / 맞는 조건 / 등급 · 신청기간. 등급이 없으면(로그인 전 예시) 조건 줄도 없다.
- * 누르면 상세. 손님도 시안대로 상세까지 연다(상세의 "내 조건과 비교" · 찜에서 로그인 시트).
+ * 누르면 상세. 손님은 상세 대신 로그인 시트(supportDetail)를 띄우고, 로그인하면 그 상세로 간다(확정안 outside.tsx, 12/9 "다 시안대로").
  */
 export function ProgramCard({ card, graded, saved }: { card: AppSupportCard; graded: boolean; saved: boolean }) {
   return (
     <li className="relative">
-      <Link href={`/benefits/${card.id}`} className="block rounded-card bg-white p-5">
+      <Link
+        href={`/benefits/${card.id}`}
+        onClick={(e) => {
+          if (askLogin("supportDetail", `/benefits/${card.id}`)) e.preventDefault();
+        }}
+        className="block rounded-card bg-white p-5"
+      >
         <span className="flex min-w-0 items-center gap-2 pr-10 text-body-3 text-slate-600">
           <OrgMark name={card.orgName} logo={card.logo} />
           {card.region && (

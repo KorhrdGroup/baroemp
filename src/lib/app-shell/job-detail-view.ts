@@ -55,6 +55,14 @@ export function blankDash(value: string | null | undefined): string {
   return !value || value.trim() === "-" ? "" : value;
 }
 
+/**
+ * 근무 위치 작은 지도(확정안 WorkMap)에 쓸 좌표. 숫자이고 우리나라 둘레(위도 33~39 · 경도 124~132) 안일 때만 — 0 · 뒤바뀐 값은 지도를 띄우지 않는다
+ */
+export function appJobCoords(lat: number | null | undefined, lng: number | null | undefined): { lat: number; lng: number } | undefined {
+  if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) return undefined;
+  return lat >= 33 && lat <= 39 && lng >= 124 && lng <= 132 ? { lat, lng } : undefined;
+}
+
 /** 앱 공고 상세에 넘기는 값(공고 전체를 화면에 넘기지 않는다). 만드는 곳: (site)/jobs/[id]/page.tsx AppDetail */
 export interface AppJobDetailData {
   id: string;
@@ -75,6 +83,10 @@ export interface AppJobDetailData {
   days: string;
   hours: string;
   place: string;
+  /** 근무지 좌표(appJobCoords 를 거친 것). 있을 때만 근무 조건 카드 아래 작은 지도 */
+  coords?: { lat: number; lng: number };
+  /** 핀 그림용 직종 코드 */
+  category?: string;
   /** 모집 요강 */
   workType: string;
   career: string;

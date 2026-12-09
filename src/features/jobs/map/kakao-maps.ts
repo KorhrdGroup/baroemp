@@ -34,7 +34,11 @@ export interface KakaoCustomOverlay {
 
 export interface KakaoMaps {
   LatLng: new (lat: number, lng: number) => KakaoLatLng;
-  Map: new (container: HTMLElement, options: { center: KakaoLatLng; level: number }) => KakaoMap;
+  Map: new (
+    container: HTMLElement,
+    // draggable · scrollwheel · disableDoubleClickZoom: 움직이지 않는 작은 지도(앱 공고 상세 근무 위치)에서만 끈다. 빼면 카카오 기본값(켬)
+    options: { center: KakaoLatLng; level: number; draggable?: boolean; scrollwheel?: boolean; disableDoubleClickZoom?: boolean },
+  ) => KakaoMap;
   CustomOverlay: new (options: {
     position: KakaoLatLng;
     content: HTMLElement;

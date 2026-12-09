@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Check, ChevronRight, Headphones, MapPin, Plus, Settings, UserRound } from "lucide-react";
+import { Check, ChevronRight, Coins, Headphones, MapPin, Plus, Settings, UserRound } from "lucide-react";
 import type { CurrentUser } from "@/lib/auth/session";
 import { pointsVisible } from "@/lib/app-shell/points-visible";
 import { CONSULTATION_CHANNEL_LABELS } from "@/lib/consultation/constants";
@@ -14,18 +14,19 @@ import { listMyConsultations, loadAppMyCounts } from "@/services/app-my.service"
 import { countRecentJobsForAlert, getJobAlertSettings } from "@/services/job-alert.service";
 import { getPointsBadge } from "@/services/points.service";
 import { AppArt, type AppArtName } from "./app-art";
-import { AttendCard } from "./app-home-parts";
-import { MyAlertsCard, MyCoin, MyLogoutRow, MyPointsAmount } from "./app-my-parts";
+import { MyAlertsCard, MyAttendRow, MyCoin, MyLogoutRow, MyPointsAmount } from "./app-my-parts";
 import { MyLinkRow } from "./app-my-row";
+import { AppTextScaleRow } from "./app-text-scale";
 import { APP_STEPS, appProfileHref, appStepHref } from "./app-steps";
 
 /*
   앱 전용 마이 첫 화면 — 확정안(draft/app-home 의 /zz-home/final my.tsx MyHome, 12/7~8). 웹 마이(/mypage)는 그대로.
   (site)/mypage/page.tsx 가 앱 요청(isAppRequest)일 때만 그린다. 로그인은 page 가 requireUser 로 이미 확인했다.
   순서: 머리(마이 · 톱니) → 인사 · 희망 조건 → 교육포인트 · 출석 → 찜 · 지원 · 최근 본 → 나의 취업 준비(홈 다음 할 일과 같은 5단계)
-  → 상담 신청 내역 → 사장님 보드 → 알림 → 내 계정 → 약관.
-  확정안에서 뺀 것: 사장님 모드 배너(범위 밖, 대신 웹 마이의 사장님 보드 카드를 같은 자리에), 글자 크기 줄(큰 글씨 차례), "받은 알림 ›"(알림함 차례).
-  하위 화면(3차): 톱니 → 설정(/mypage/settings), 세 칸 → 찜 · 지원 · 최근 본(/mypage/jobs), 출석 줄 → 출석 체크(/mypage/attendance).
+  → 상담 신청 내역 → 사장님 보드 → 알림 → 글자 크기(큰 글씨, app-text-scale) → 내 계정 → 약관.
+  확정안에서 뺀 것: 사장님 모드 배너(범위 밖, 대신 웹 마이의 사장님 보드 카드를 같은 자리에), "받은 알림 ›"(알림함 차례).
+  큰 글씨(html[data-ah-big], 12/9): .ah-tight 로 여백을 줄이고(globals.css), 희망 조건은 조건마다 한 줄, 출석 · 사장님 보드 그림은 조금 작게.
+  하위 화면(3차): 톱니 → 설정(/mypage/settings), 세 칸 → 찜 · 지원 · 최근 본(/mypage/jobs), 출석 줄 → 늘 출석 체크(/mypage/attendance, 12/9).
   색은 확정안대로 파랑 하나 + 노란 P 동전, 나머지는 무채색.
 */
 
@@ -69,7 +70,7 @@ export async function AppMyHome({ user }: { user: CurrentUser }) {
 
   return (
     // 웹 마이 바깥 판(draft3-theme)과 나눠 앱 확정안 바탕(연회색 + 흰 카드)으로
-    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+    <div className="ah-tight mx-auto min-h-dvh max-w-xl bg-baro-field">
       {/* 머리줄: 위로 밀어도 남는다. 상태바 자리(앱 위쪽 줄이 비워 둔 흰 칸)를 같은 회색으로 덮고 그만큼 안쪽을 띄운다. 톱니는 설정(/mypage/settings) */}
       <header className="sticky top-0 z-30 -mt-[env(safe-area-inset-top)] bg-baro-field pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center justify-between pr-2 pl-5">
@@ -96,8 +97,16 @@ export async function AppMyHome({ user }: { user: CurrentUser }) {
             <MapPin className="size-5 shrink-0 text-slate-600" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-body-3 text-slate-600">희망 조건</span>
+              {/* 큰 글씨: "수원시 영통구 · / 요양보호사"처럼 줄 끝에 "·"가 매달려, 조건마다 한 줄씩 두고 "·"는 뺀다(확정안 12/8) */}
               <span className="block text-body-2 font-semibold break-keep text-slate-900">
-                {wish.length > 0 ? wish.join(" · ") : "희망 지역 · 직종을 적어 주세요"}
+                {wish.length > 0
+                  ? wish.map((part, i) => (
+                      <span key={`${i}-${part}`} className="[html[data-ah-big]_&]:block">
+                        {i > 0 && <span className="[html[data-ah-big]_&]:hidden"> · </span>}
+                        {part}
+                      </span>
+                    ))
+                  : "희망 지역 · 직종을 적어 주세요"}
               </span>
             </span>
             <span className="shrink-0 text-body-2 font-medium text-slate-700">{wish.length > 0 ? "바꾸기" : "적기"}</span>
@@ -120,21 +129,22 @@ export async function AppMyHome({ user }: { user: CurrentUser }) {
                 <ChevronRight className="size-5 text-slate-400" aria-hidden />
               </span>
             </Link>
-            {/* "교육포인트 쓰기" 단추(확정안)는 사용 신청 화면(12차례)이 생길 때 넣는다 — 지금 두면 내역으로만 가서 헷갈린다(12/8 리뷰) */}
-            {/* 출석 줄: 홈 출석 카드와 같은 데이터 · 같은 누름(인증 전이면 인증으로). 출석 규칙을 꺼 두었으면(금액 0) 두지 않는다 */}
+            {/* "교육포인트 쓰기"(확정안, 12/9 1단계): 쓰기 화면으로. 휴대폰 인증 전이면 쓰기 화면이 인증 카드가 있는 내 교육포인트로 보낸다 */}
+            <Link
+              href="/mypage/points/use"
+              className="mt-4 flex h-13 w-full items-center justify-center gap-2 rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900"
+            >
+              <Coins className="size-5" aria-hidden />
+              교육포인트 쓰기
+            </Link>
+            {/* 출석 줄(확정안 12/8): 늘 출석 체크 화면으로(출석 전에도 달력으로 갈 길). 출석 규칙을 꺼 두었으면(금액 0) 두지 않는다 */}
             {attendance && attendance.amount > 0 && (
-              <div className="mt-2">
-                <AttendCard
-                  key={`${attendance.checkedToday}-${attendance.streak}`}
-                  inset
-                  userId={userId}
-                  verified={attendance.verified}
-                  checkedToday={attendance.checkedToday}
-                  streak={attendance.streak}
-                  amount={attendance.amount}
-                  firstWeek={attendance.firstWeek}
-                />
-              </div>
+              <MyAttendRow
+                key={`${attendance.checkedToday}-${attendance.streak}`}
+                checkedToday={attendance.checkedToday}
+                amount={attendance.amount}
+                verified={attendance.verified}
+              />
             )}
           </section>
         )}
@@ -251,8 +261,9 @@ export async function AppMyHome({ user }: { user: CurrentUser }) {
         )}
 
         {/* 사장님 보드: 웹 마이에 있는 카드를 같은 자리(상담 내역 아래 · 알림 위)에 확정안 배너 모양으로. 사장님 모드 바꾸기는 범위 밖 */}
-        <Link href="/employer" className="flex w-full items-center gap-4 rounded-card bg-slate-800 p-5 text-left">
-          <AppArt name="briefcase" className="size-12 shrink-0" />
+        {/* 큰 글씨: 그림 · 사이를 조금 줄여 "사장님 보드로 가기"가 한 줄에(확정안 boss.tsx ModeBand 12/8) */}
+        <Link href="/employer" className="flex w-full items-center gap-4 rounded-card bg-slate-800 p-5 text-left [html[data-ah-big]_&]:gap-3">
+          <AppArt name="briefcase" className="size-12 shrink-0 [html[data-ah-big]_&]:size-9" />
           <span className="min-w-0 flex-1">
             <span className="block text-body-2 font-medium break-keep text-slate-300">직원을 구하시나요?</span>
             <span className="mt-0.5 block text-title-3 font-semibold break-keep text-white">사장님 보드로 가기</span>
@@ -266,6 +277,11 @@ export async function AppMyHome({ user }: { user: CurrentUser }) {
           suggestedRegion={careerProfile?.region}
           recentJobCount={recentJobCount}
         />
+
+        {/* 화면: 글자 크기 한 줄(보통 · 크게). 이 기기에만 저장한다 */}
+        <section className="rounded-card bg-white">
+          <AppTextScaleRow />
+        </section>
 
         {/* 내 계정 */}
         <section className="rounded-card bg-white">

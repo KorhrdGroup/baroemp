@@ -18,12 +18,15 @@ import {
   isShowingAssessTop,
   pickAssessTop,
   type AppAssessTop,
+  type AppJobSort,
   type AppJobsFilter,
 } from "@/lib/app-shell/app-jobs-view";
+import { nearRadiusLabel } from "@/lib/app-shell/app-jobs-near";
 import type { Region } from "@/types";
 import { AppArt } from "./app-art";
 import { useSavedJobs } from "./app-home-parts";
-import type { AppJobRow } from "./app-jobs-data";
+import type { AppJobRow, AppNearInfo } from "./app-jobs-data";
+import { askHere as askDeviceHere, HERE_FAIL_NOTICE, HERE_NOTICE, readHere } from "./app-jobs-here";
 import {
   AppAssessCard,
   AppJobCard,
@@ -46,17 +49,26 @@ import {
     조건이 바뀌면 n 은 지운다(1쪽부터). 불러오는 중 표시는 그 조건(주소 열쇠)에만 붙는다.
   - 찜(별)은 앱 홈과 같은 useSavedJobs: 회원은 바로 저장, 손님은 로그인 시트.
   - 지도는 기존 /jobs/map 으로 링크만(같은 조건). 아래 탭은 레이아웃의 앱 아래 탭 그대로.
+  - "가까운"(확정안 B_SORTS near): 휴대폰 지금 위치로 잰다. 이 기기에 받아 둔 위치(쿠키, app-jobs-here.ts)가 있으면 바로,
+    없으면 휴대폰에 묻는다. 거절 · 실패면 정렬은 그대로 두고 알림 한 줄. 위치는 주소에 넣지 않는다(쿠키만).
+    주소가 sort=near 인데 서버에 위치가 없으면(쿠키가 지남) 서버는 추천순으로 그리고 askHere 를 주어 여기서 다시 묻는다.
 */
 
 const n = (v: number) => v.toLocaleString("ko-KR");
 /** 검색 칸에서 손을 멈춘 뒤 주소에 적기까지 */
 const SEARCH_DELAY_MS = 450;
+/** 알림 한 줄이 떠 있는 시간 */
+const NOTICE_MS = 3000;
 
 export interface AppJobsScreenProps {
   filter: AppJobsFilter;
   defaultRegion: Region | null;
   rows: AppJobRow[];
   total: number;
+  /** "가까운" 정렬일 때만: 반경 안 공고 수와 반경(더 보기 · 목록 끝 말). 다른 정렬은 null */
+  near: AppNearInfo | null;
+  /** 주소는 "가까운"인데 서버에 위치가 없어 추천순으로 그렸다 — 화면이 위치를 다시 묻는다 */
+  askHere: boolean;
   /** 더 보기로 본 쪽 수(주소 n). rows 는 앞에서부터 이만큼 */
   pages: number;
   viewerId: string | null;
@@ -69,7 +81,7 @@ export interface AppJobsScreenProps {
 }
 
 export function AppJobsScreen(props: AppJobsScreenProps) {
-  const { filter, defaultRegion, rows, total, pages, viewerId, savedIds, assess, codeName, mapHref } = props;
+  const { filter, defaultRegion, rows, total, near, askHere, pages, viewerId, savedIds, assess, codeName, mapHref } = props;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   // 고른 조건을 서버 답보다 먼저 보인다(정렬 칸 · 내 조건). 답이 오면 서버 값으로 돌아간다
@@ -82,9 +94,71 @@ export function AppJobsScreen(props: AppJobsScreenProps) {
   const go = (next: AppJobsFilter) => {
     startTransition(() => {
       setShown(next);
-      router.replace(appJobsHref(next, defaultRegion), { scroll: false });
+      const href = appJobsHref(next, defaultRegion);
+      // 주소가 그대로면(위치를 막 받아 같은 sort=near 주소를 다시 그릴 때) 다시 불러오기만 한다
+      if (href === `${location.pathname}${location.search}`) router.refresh();
+      else router.replace(href, { scroll: false });
     });
   };
+
+  /* ---------- 알림 한 줄 ---------- */
+  const [notice, setNotice] = useState<{ text: string; n: number } | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => clearTimeout(t);
+  }, [notice]);
+  const showNotice = (text: string) => setNotice((v) => ({ text, n: (v?.n ?? 0) + 1 }));
+
+  /* ---------- 가까운 순: 위치 ---------- */
+  const [locating, setLocating] = useState(false);
+  const locatingRef = useRef(false);
+  // 위치 답은 10초까지 걸린다. 그 사이 다른 화면으로 갔으면(언마운트) 주소를 바꾸지 않는다 — 상세에서 목록으로 끌려오지 않게
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  /** 휴대폰에 위치를 묻고, 받으면 가까운 순으로. 못 받으면 알림 한 줄과 함께 onFail */
+  const locateThenNear = (onFail?: () => void) => {
+    if (locatingRef.current) return;
+    locatingRef.current = true;
+    setLocating(true);
+    // 물을 때의 조건. 답이 오기 전에 다른 정렬 · 조건을 골랐으면 그 선택을 덮어쓰지 않는다
+    // (값으로 비교한다 — 화면이 새로 그려지면 같은 조건도 새 객체가 된다)
+    const asked = appJobsHref(latest.current, defaultRegion);
+    void askDeviceHere().then((r) => {
+      locatingRef.current = false;
+      if (!mounted.current) return;
+      setLocating(false);
+      if (appJobsHref(latest.current, defaultRegion) !== asked) return;
+      if (r === "ok") {
+        go({ ...latest.current, sort: "near" });
+        return;
+      }
+      showNotice(r === "denied" ? HERE_NOTICE : HERE_FAIL_NOTICE);
+      onFail?.();
+    });
+  };
+  const pickSort = (id: AppJobSort) => {
+    if (id === shown.sort) return;
+    if (id !== "near" || readHere()) go({ ...latest.current, sort: id });
+    else locateThenNear();
+  };
+  // 주소는 "가까운"인데 서버에 위치가 없었다(쿠키가 지남): 다시 묻고, 못 받으면 주소에서 sort=near 를 지운다(추천순 그대로)
+  const askedFor = useRef<boolean>(false);
+  useEffect(() => {
+    if (!askHere) {
+      askedFor.current = false;
+      return;
+    }
+    if (askedFor.current) return;
+    askedFor.current = true;
+    locateThenNear(() => go({ ...latest.current, sort: "recommended" }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- askHere 가 켜질 때 한 번만 묻는다
+  }, [askHere]);
 
   /* ---------- 검색 ---------- */
   const [searching, setSearching] = useState(Boolean(filter.keyword));
@@ -136,7 +210,21 @@ export function AppJobsScreen(props: AppJobsScreenProps) {
   const [moreFor, setMoreFor] = useState<string | null>(null);
   const loadingMore = morePending && moreFor === key;
   const list = rows;
-  const hasMore = appJobsHasMore(rows.length, total, pages);
+  // "가까운"은 반경 안 공고까지만 늘린다(좌표 없는 공고 · 반경 밖은 이 정렬에 없다)
+  const hasMore = appJobsHasMore(rows.length, near ? near.count : total, pages);
+  /* 목록 끝 말: 끝 쪽까지 봤는데 남았으면 "조건을 좁혀", 가까운 순이 반경에서 끝났는데 큰 카드 건수보다 적으면 어디까지 보였는지 */
+  const endNote =
+    hasMore || list.length === 0
+      ? null
+      : near
+        ? list.length < near.count
+          ? "더 보려면 조건을 좁혀 보세요"
+          : list.length < total
+            ? `여기서 ${nearRadiusLabel(near.radiusKm)} 안 공고까지 보여 드렸어요`
+            : null
+        : pages >= APP_JOBS_MAX_PAGE && list.length < total
+          ? "더 보려면 조건을 좁혀 보세요"
+          : null;
   const loadMore = () => {
     // 조건을 바꾸는 중이면 옛 조건의 더 보기가 새 조건 이동을 덮지 않게 누르지 않는다
     if (loadingMore || pending) return;
@@ -169,7 +257,8 @@ export function AppJobsScreen(props: AppJobsScreenProps) {
   const assessAt = assess ? assessCardIndex(list.length) : -1;
 
   return (
-    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+    // ah-tight: 큰 글씨일 때 여백을 줄인다(globals.css, 확정안 lists.tsx 12/8 — 공고 카드 안 24→20px)
+    <div className="ah-tight mx-auto min-h-dvh max-w-xl bg-baro-field">
       {/* 앱 위쪽 줄은 일자리 탭에서 상태바 자리만 비운다. 이 머리가 그 자리를 같은 색으로 덮는다(앱 마이 머리와 같은 방식) */}
       <header className="sticky top-0 z-30 -mt-[env(safe-area-inset-top)] bg-baro-field pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center justify-between pr-2 pl-5">
@@ -250,12 +339,12 @@ export function AppJobsScreen(props: AppJobsScreenProps) {
             </Link>
           </div>
         </section>
-        <div role="group" aria-label="정렬" className="relative mt-3 grid grid-cols-3 rounded-xl bg-slate-200/70 p-1">
+        <div role="group" aria-label="정렬" className="relative mt-3 grid grid-cols-4 rounded-xl bg-slate-200/70 p-1">
           {/* 확정안(12/7): 흰 바탕 하나가 고른 칸으로 좌우로 미끄러진다 */}
           {sortIndex >= 0 && (
             <span
               aria-hidden
-              className="absolute top-1 bottom-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-lg bg-white shadow-sm transition-transform duration-300 ease-out motion-reduce:transition-none"
+              className="absolute top-1 bottom-1 left-1 w-[calc((100%-0.5rem)/4)] rounded-lg bg-white shadow-sm transition-transform duration-300 ease-out motion-reduce:transition-none"
               style={{ transform: `translateX(${sortIndex * 100}%)` }}
             />
           )}
@@ -264,10 +353,12 @@ export function AppJobsScreen(props: AppJobsScreenProps) {
               key={o.id}
               type="button"
               aria-pressed={o.id === shown.sort}
-              onClick={() => o.id !== shown.sort && go({ ...latest.current, sort: o.id })}
+              aria-busy={o.id === "near" && locating}
+              onClick={() => pickSort(o.id)}
               className={cn(
-                "relative h-10 rounded-lg text-body-2 transition-colors duration-300",
+                "relative h-10 rounded-lg text-body-2 whitespace-nowrap transition-colors duration-300",
                 o.id === shown.sort ? "font-semibold text-slate-900" : "font-medium text-slate-600",
+                o.id === "near" && locating && "animate-pulse",
               )}
             >
               {o.label}
@@ -277,7 +368,10 @@ export function AppJobsScreen(props: AppJobsScreenProps) {
       </div>
       <div aria-busy={pending} className={cn("transition-opacity duration-200", pending && "opacity-60")}>
         {list.length === 0 ? (
-          <AppJobsEmpty text="조건에 맞는 공고가 없어요" onReset={reset} />
+          <AppJobsEmpty
+            text={near ? `여기서 ${nearRadiusLabel(near.radiusKm)} 안에는 맞는 공고가 없어요` : "조건에 맞는 공고가 없어요"}
+            onReset={reset}
+          />
         ) : (
           <div key={key} className="ah-swap space-y-4 px-5 pt-4 pb-8">
             {list.map((job, i) => (
@@ -296,13 +390,23 @@ export function AppJobsScreen(props: AppJobsScreenProps) {
             ))}
             {hasMore && <AppJobsMore onClick={loadMore} busy={loadingMore} />}
             {/* 끝 쪽까지 봤는데 남은 공고가 있으면 말없이 끝나지 않게(12/9 리뷰) */}
-            {!hasMore && pages >= APP_JOBS_MAX_PAGE && list.length < total && (
-              <p className="py-2 text-center text-body-2 text-slate-600">더 보려면 조건을 좁혀 보세요</p>
-            )}
+            {endNote && <p className="py-2 text-center text-body-2 break-keep text-slate-600">{endNote}</p>}
           </div>
         )}
       </div>
       <AppToTop />
+      {/* 알림 한 줄(포인트 알림과 같은 자리 · 모양) */}
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--ah-toast-bottom,5.25rem)+env(safe-area-inset-bottom))] z-[60] flex justify-center px-5"
+      >
+        {notice && (
+          <p key={notice.n} className="ah-toast w-full max-w-md rounded-2xl bg-slate-900/95 px-4 py-3.5 text-center text-body-2 font-medium break-keep text-white shadow-lg">
+            {notice.text}
+          </p>
+        )}
+      </div>
       {sheetFrom && (
         <AppJobsFilterSheet
           filter={sheetFrom}

@@ -25,10 +25,11 @@ export function consultStatusView(status: string): ConsultStatusView | null {
   return Object.hasOwn(CONSULT_STATUS_VIEW, status) ? CONSULT_STATUS_VIEW[status] : CONSULT_STATUS_VIEW.new;
 }
 
-/** ISO 시각 → 한국 날짜 "12.3"(앞자리 0 없이). 서버는 UTC 라 그대로 자르면 아침 9시 전이 하루 앞 날짜가 된다 */
+/** ISO 시각 → 한국 날짜 "12.03"(확정안 consulting.tsx today() 와 같은 두 자리, 12/9). 서버는 UTC 라 그대로 자르면 아침 9시 전이 하루 앞 날짜가 된다 */
 export function kstMonthDay(iso: string): string {
   const d = new Date(new Date(iso).getTime() + 9 * 60 * 60 * 1000);
-  return `${d.getUTCMonth() + 1}.${d.getUTCDate()}`;
+  const two = (v: number) => String(v).padStart(2, "0");
+  return `${two(d.getUTCMonth() + 1)}.${two(d.getUTCDate())}`;
 }
 
 /** 인사 아래 한 줄 "카카오로 로그인했어요". 소셜이 아니면 null(줄을 그리지 않는다) */

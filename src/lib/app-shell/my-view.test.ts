@@ -15,9 +15,9 @@ test("상담 상태: 0091 의 여섯 값과 모르는 값", () => {
 });
 
 test("한국 날짜: UTC 아침 9시 전은 다음 날", () => {
-  assert.equal(kstMonthDay("2026-12-02T15:30:00Z"), "12.3");
-  assert.equal(kstMonthDay("2026-12-02T14:59:00Z"), "12.2");
-  assert.equal(kstMonthDay("2026-12-31T16:00:00Z"), "1.1");
+  assert.equal(kstMonthDay("2026-12-02T15:30:00Z"), "12.03");
+  assert.equal(kstMonthDay("2026-12-02T14:59:00Z"), "12.02");
+  assert.equal(kstMonthDay("2026-12-31T16:00:00Z"), "01.01");
 });
 
 test("로그인 방식 줄: 소셜만, 나머지는 줄 없음", () => {

@@ -4,13 +4,14 @@
 
   주소는 웹 /jobs 와 같은 이름을 쓴다(keyword · region · sgg · category · beginner · closingSoon · direct · pay · payMin · sort).
   앱 홈 "… 더 보기"(/jobs?beginner=1&sort=latest 등) · 지도 "목록" · 직업진단 결과 링크가 앱에서도 그대로 걸리게.
-  앱에만 있는 것: work(근무 형태 — 확정안 조건 판의 "근무 형태", 웹 검색바에는 없다).
+  앱에만 있는 것: work(근무 형태 — 확정안 조건 판의 "근무 형태", 웹 검색바에는 없다) · sort=near(가까운 순, 위치는 주소가 아니라 쿠키로 — app-jobs-near.ts).
   지역: region 이 없으면 회원 희망 지역(웹과 같은 기본), region=all 이면 전국.
 */
 import type { JobSortOrder, Region, WorkType } from "@/types";
 import { REGION_LABELS, WORK_TYPE_LABELS } from "@/lib/labels";
 import { JOB_CATEGORY_GROUPS, parseJobCategories } from "@/lib/jobs/job-category-groups";
 import { SIGUNGU_BY_REGION } from "@/lib/regions/sigungu-list";
+import { appCategoryLabel } from "./app-job-categories";
 import {
   parseSalaryAtLeast,
   parseSalaryUnit,
@@ -28,16 +29,23 @@ export const APP_JOBS_PAGE = 12;
 export const APP_JOBS_MAX_PAGE = 20;
 
 /**
- * 정렬 칸(확정안 B_SORTS 추천 · 가까운 · 최신 · 마감). "가까운"은 집 위치가 아직 없어(백엔드 필요) 뺀다.
+ * 앱 목록의 정렬. 웹과 같이 쓰는 JobSortOrder 에 앱에만 있는 "near"(가까운 — 휴대폰 지금 위치에서 가까운 순)를 더한다.
+ * near 는 공고 저장소 정렬이 아니라 앱 서버가 따로 세운다(app-jobs-near.ts · app-jobs-data.ts loadAppNearJobs). 웹 /jobs 는 near 를 모른다.
+ */
+export type AppJobSort = JobSortOrder | "near";
+
+/**
+ * 정렬 칸(확정안 B_SORTS 추천 · 가까운 · 최신 · 마감). "가까운"은 집 주소 대신 휴대폰의 지금 위치로 잰다(12/9 사용자 합의).
  * 웹에서 온 급여 높은 순(salary_desc)은 칸이 없어 아무 칸도 고르지 않은 채로 그 순서를 지킨다.
  */
-export const APP_JOB_SORTS: { id: JobSortOrder; label: string }[] = [
+export const APP_JOB_SORTS: { id: AppJobSort; label: string }[] = [
   { id: "recommended", label: "추천" },
+  { id: "near", label: "가까운" },
   { id: "latest", label: "최신" },
   { id: "deadline", label: "마감" },
 ];
 
-const SORT_IDS: JobSortOrder[] = ["recommended", "latest", "deadline", "salary_desc"];
+const SORT_IDS: AppJobSort[] = ["recommended", "near", "latest", "deadline", "salary_desc"];
 
 export interface AppJobsFilter {
   keyword: string;
@@ -53,7 +61,7 @@ export interface AppJobsFilter {
   direct: boolean;
   pay: SalaryFilterUnit | "";
   payMin?: number;
-  sort: JobSortOrder;
+  sort: AppJobSort;
 }
 
 type ParamKey = "keyword" | "region" | "sgg" | "category" | "work" | "beginner" | "closingSoon" | "direct" | "pay" | "payMin" | "sort" | "n";
@@ -96,7 +104,7 @@ export function resolveAppJobsFilter(sp: AppJobsSearchParams, defaultRegion?: Re
   const region: Region | "" = regionParam === "all" ? "" : isRegion(regionParam) ? regionParam : (defaultRegion ?? "");
   const sggParam = one(sp.sgg);
   const pay = parseSalaryUnit(one(sp.pay));
-  const sortParam = one(sp.sort) as JobSortOrder | undefined;
+  const sortParam = one(sp.sort) as AppJobSort | undefined;
   const work = one(sp.work);
   return {
     keyword: cleanAppJobsKeyword(one(sp.keyword)),
@@ -166,15 +174,29 @@ export function clearedAppJobsFilter(f: AppJobsFilter, defaultRegion: Region | n
   };
 }
 
-/** 직종 key 또는 6자리 코드의 이름. 묶음에 없는 코드는 codeName(직업 이름 표에서 찾은 것)을, 그마저 없으면 "선택한 직종" */
-export function appCategoryName(token: string, codeName?: string): string {
-  return JOB_CATEGORY_GROUPS.find((g) => g.key === token)?.label ?? codeName ?? "선택한 직종";
+/**
+ * 앱 홈 "맞는 공고 N건 모두 보기" · 추천 탭 "맞는 공고 더 보기"가 여는 목록(확정안 TodayPick: 희망 직종 + 추천순, 12/9).
+ * 희망 직종은 맞춤 추천 후보(job-curation getCandidateJobsForUser)처럼 앞 5개, 아는 묶음 · 6자리 코드만. 지역은 기본(희망 지역)이라 주소에 적지 않는다.
+ * 추천순이 목록 기본값이라 주소엔 sort 가 붙지 않는다. 단추 건수는 이 조건으로 센다(countAppJobs) — 열리는 목록과 같은 수.
+ */
+export function appMatchedJobsFilter(desired: string[] | undefined, defaultRegion?: Region | null): AppJobsFilter {
+  const category = [...new Set((desired ?? []).filter(isAppJobCategoryToken))].slice(0, 5);
+  return { ...resolveAppJobsFilter({}, defaultRegion), category, sort: "recommended" };
 }
 
-/** 공고의 6자리 직종 코드가 속한 묶음 이름(카드 꼬리표). 어느 묶음에도 없으면 "" */
+/**
+ * 직종 key 또는 6자리 코드의 이름. 묶음은 앱 이름(확정안 categories.ts "요양보호" 등, app-job-categories), 앱 칸에 없는 웹 묶음은 웹 이름.
+ * 묶음에 없는 코드는 codeName(직업 이름 표에서 찾은 것)을, 그마저 없으면 "선택한 직종"
+ */
+export function appCategoryName(token: string, codeName?: string): string {
+  return appCategoryLabel(token) ?? codeName ?? "선택한 직종";
+}
+
+/** 공고의 6자리 직종 코드가 속한 묶음 이름(카드 꼬리표). 조건 판 칩과 같은 앱 이름(확정안 일곱 개), 앱에 없는 묶음은 웹 이름. 어느 묶음에도 없으면 "" */
 export function categoryGroupLabel(jobCategory: string | null | undefined): string {
   if (!jobCategory) return "";
-  return JOB_CATEGORY_GROUPS.find((g) => g.prefixes.some((p) => jobCategory.startsWith(p)))?.label ?? "";
+  const g = JOB_CATEGORY_GROUPS.find((x) => x.prefixes.some((p) => jobCategory.startsWith(p)));
+  return g ? (appCategoryLabel(g.key) ?? g.label) : "";
 }
 
 /** 여럿 고른 값은 첫 것 + "외 n"(웹 검색바 알약과 같은 말) */

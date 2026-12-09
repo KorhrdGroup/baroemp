@@ -16,6 +16,8 @@ import { DocumentMenu } from "@/components/common/document-menu";
 import { deleteResumeAction, setPrimaryResumeAction } from "@/features/resume/resume-actions";
 import { deleteCoverLetterAction } from "@/features/cover-letter/cover-letter-actions";
 import { PageHead } from "@/components/layout/page-head";
+import { isAppRequest } from "@/lib/app-shell/is-app";
+import { AppResumeHome } from "@/features/app-ui/app-resume";
 
 export const metadata: Metadata = {
   title: "이력서 · 자기소개서 | 한평생 바로취업",
@@ -69,6 +71,8 @@ function NewCard({ href, label, hint, locked, lockedMessage }: { href: string; l
 
 export default async function ResumeListPage() {
   const user = await requireUser("/resume");
+  // 앱(웹뷰)은 확정안 이력서 탭(features/app-ui/app-resume.tsx). 웹 · 모바일웹은 아래 그대로
+  if (await isAppRequest()) return <AppResumeHome user={user} />;
   const [resumes, coverLetters, experiences] = await Promise.all([
     listResumesForUser(user.id),
     listCoverLettersForUser(user.id),

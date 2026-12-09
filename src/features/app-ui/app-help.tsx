@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChevronDown, Mail, Phone } from "lucide-react";
 import { POINT_NAME, POINT_NAME_TOPIC } from "@/lib/points/labels";
 import { customerCenter } from "@/lib/site-config";
+import { isCreditUseOff } from "@/services/point-use.service";
 import { AppArt, type AppArtName } from "./app-art";
 import { AppScreenHeader } from "./app-screen-header";
 
@@ -13,9 +14,7 @@ import { AppScreenHeader } from "./app-screen-header";
   - 가입: 이메일 가입도 있다(확정안은 카카오 · 네이버만)
   - 새 공고 알림: 휴대폰 알림으로 새 공고를 보내는 기능은 아직 없다 — 카카오톡 공고 알림만(웹 답과 같게)
   - 교육포인트 쌓기: 출석 금액은 DB 규칙이라 숫자를 적지 않는다(확정안 300P 는 예시), 휴대폰 인증 뒤에 쌓인다
-  - 교육포인트 쓰기: 사용 신청이 아직 없다(12차례). 그때까지 "곧 열려요". 열리면 확정안 답으로 바꾼다 —
-    "1만P부터 자격증 발급비 · 학점은행제 수강료에 쓸 수 있어요. 쓰기를 신청하면 상담사가 연락드려 상담을 진행해요. 자격증은 정확한 발급비 안내를 위해,
-     학점은행제는 나라에서 운영하는 학위 제도라 상담이 꼭 필요해요."
+  - 교육포인트 쓰기: 12/9 사용 신청(1단계)이 열려 확정안 답으로 바꿨다. 학점은행제를 닫았으면(POINT_USE_CREDIT_OFF) 자격증만 말한다.
   교육포인트를 꺼 두었으면(POINTS_HIDDEN) 교육포인트 묶음은 빼고, 탈퇴 답에서도 교육포인트를 말하지 않는다.
 */
 
@@ -121,11 +120,13 @@ function faqGroups(showPoints: boolean): Group[] {
               q: `${POINT_NAME_TOPIC} 어디에 쓰나요?`,
               a: (
                 <>
-                  자격증 발급비 · 학점은행제 수강료에 쓰는 기능은 곧 열려요. 모은 {POINT_NAME_TOPIC} 그대로 쌓여 있어요.{" "}
+                  {isCreditUseOff()
+                    ? "1만P부터 자격증 발급비에 쓸 수 있어요(학점은행제 수강료는 준비 중이에요). 쓰기를 신청하면 상담사가 연락드려 상담을 진행해요. 정확한 발급비 안내를 위해 상담이 꼭 필요해요."
+                    : "1만P부터 자격증 발급비 · 학점은행제 수강료에 쓸 수 있어요. 쓰기를 신청하면 상담사가 연락드려 상담을 진행해요. 자격증은 정확한 발급비 안내를 위해, 학점은행제는 나라에서 운영하는 학위 제도라 상담이 꼭 필요해요."}{" "}
                   <Link href="/mypage/points" className={inlineLink}>
                     마이 › {POINT_NAME}
                   </Link>
-                  에서 볼 수 있어요.
+                  에서 쓸 수 있어요.
                 </>
               ),
             },
@@ -157,7 +158,8 @@ function faqGroups(showPoints: boolean): Group[] {
 
 /** signedIn: 회원은 마이 › 고객센터에서 오므로 "← 마이"(앞 화면이 없으면 마이로), 손님은 "← 뒤로"(없으면 홈으로) */
 export function AppHelp({ showPoints, signedIn }: { showPoints: boolean; signedIn: boolean }) {
-  const { phone, email, hours, closed } = customerCenter;
+  // 쉬는 날 문구는 확정안 help.tsx 말("주말 · 공휴일은 쉬어요", 12/9). 웹 고객센터는 site-config 의 "휴무" 그대로
+  const { phone, email, hours } = customerCenter;
   return (
     <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
       <AppScreenHeader label={signedIn ? "마이" : "뒤로"} fallback={signedIn ? "/mypage" : "/"} />
@@ -194,7 +196,7 @@ export function AppHelp({ showPoints, signedIn }: { showPoints: boolean; signedI
             <Mail aria-hidden className="size-5 shrink-0 text-slate-600" />
             메일로 문의하기
           </a>
-          <p className="mt-3 text-center text-body-2 text-slate-500">{closed}</p>
+          <p className="mt-3 text-center text-body-2 text-slate-500">주말 · 공휴일은 쉬어요</p>
         </section>
 
         <h2 className="px-1 pt-2 text-title-3 font-semibold text-slate-900">자주 묻는 질문</h2>

@@ -5,6 +5,21 @@ import { scoreJobBySignal } from "@/lib/jobs/job-match-signal";
 import { resolveRepository } from "@/lib/data/resolve-repository";
 import { createSupabaseJobRepository } from "./supabase/job.supabase-repository";
 
+/** 위도 · 경도 네모(앱 "가까운" 정렬 후보 조회) */
+export interface JobGeoBox {
+  minLat: number;
+  maxLat: number;
+  minLng: number;
+  maxLng: number;
+}
+
+/** 공고 id 와 근무지 좌표 */
+export interface JobGeoPoint {
+  id: string;
+  lat: number;
+  lng: number;
+}
+
 /**
  * Job Repository.
  *
@@ -21,6 +36,14 @@ export interface JobRepository extends CrudRepository<Job, JobInput, JobSearchFi
    * 점수 규칙은 lib/jobs/job-match-signal.ts (mock) · search_jobs_scored (Supabase) 가 같게 유지한다.
    */
   searchRanked(filter: JobSearchFilter, signal: JobMatchSignal): Promise<JobSearchResult>;
+  /**
+   * 앱 일자리 목록 "가까운" 정렬의 후보(lib/app-shell/app-jobs-near.ts). search() 와 같은 조건에, 좌표가 네모(box) 안인 공고만.
+   * 행 전체가 아니라 id · 좌표만 limit 건까지 받고, total 은 네모 안 전체 건수(limit 를 넘으면 부르는 쪽이 네모를 좁힌다).
+   * 좌표가 없는 공고는 빠진다. sort · page · pageSize 는 쓰지 않는다.
+   */
+  searchPointsInBox(filter: JobSearchFilter, box: JobGeoBox, limit: number): Promise<{ points: JobGeoPoint[]; total: number }>;
+  /** id 로 여러 공고. 차례는 보장하지 않는다(부르는 쪽이 세운다). 없는 id 는 빠진다 */
+  findByIds(ids: string[]): Promise<Job[]>;
   findByExternalId(externalSource: string, externalId: string): Promise<Job | null>;
   upsertExternal(input: JobInput & { externalSource: string; externalId: string }): Promise<{ job: Job; isNew: boolean }>;
   /**
@@ -179,6 +202,23 @@ function createMockJobRepository(): JobRepository {
         .map(({ job }) => job);
       const start = (page - 1) * pageSize;
       return { items: ranked.slice(start, start + pageSize), total: ranked.length, page, pageSize };
+    },
+    async searchPointsInBox(filter, box, limit) {
+      const hit = items.filter(
+        (item) =>
+          item.lat !== undefined &&
+          item.lng !== undefined &&
+          item.lat >= box.minLat &&
+          item.lat <= box.maxLat &&
+          item.lng >= box.minLng &&
+          item.lng <= box.maxLng &&
+          matchesFilter(item, filter),
+      );
+      return { points: hit.slice(0, Math.max(0, limit)).map((j) => ({ id: j.id, lat: j.lat as number, lng: j.lng as number })), total: hit.length };
+    },
+    async findByIds(ids) {
+      const want = new Set(ids);
+      return items.filter((item) => want.has(item.id));
     },
     async findByExternalId(externalSource, externalId) {
       return items.find((item) => item.externalSource === externalSource && item.externalId === externalId) ?? null;

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  APP_JOB_SORTS,
   APP_JOBS_MAX_PAGE,
   appAssessTop,
   appCategoryName,
@@ -19,6 +20,7 @@ import {
   assessCardIndex,
   categoryGroupLabel,
   clearedAppJobsFilter,
+  appMatchedJobsFilter,
   resolveAppJobsFilter,
 } from "./app-jobs-view";
 
@@ -88,7 +90,7 @@ test("내 조건 한 줄: 고르지 않은 직종은 '모든 직종', 근무시�
   assert.deepEqual(appJobsSummary(resolveAppJobsFilter({}, "seoul")), ["서울 전체", "모든 직종"]);
   assert.deepEqual(
     appJobsSummary(resolveAppJobsFilter({ region: "gyeonggi", sgg: "수원시 영통구", category: "care_worker", work: "part_time", beginner: "1", closingSoon: "1" }, null)),
-    ["수원시 영통구", "요양보호사", "파트타임", "경력 무관", "마감 임박"],
+    ["수원시 영통구", "요양보호", "파트타임", "경력 무관", "마감 임박"],
   );
   assert.deepEqual(appJobsSummary(resolveAppJobsFilter({ category: "550102" }, null), "요양보호사(재가)"), ["전국", "요양보호사(재가)"]);
 });
@@ -100,12 +102,16 @@ test("동네 이름: 여럿이면 첫 것 외 n", () => {
 test("직종 이름 · 카드 꼬리표", () => {
   assert.equal(appCategoryName("cook"), "조리·주방");
   assert.equal(appCategoryName("999999"), "선택한 직종");
-  assert.equal(categoryGroupLabel("550102"), "요양보호사");
+  // 앱 이름(확정안 categories.ts). 앱 칸에 없는 웹 묶음은 웹 이름
+  assert.equal(appCategoryName("care_worker"), "요양보호");
+  assert.equal(appCategoryName("social_worker"), "사회복지사");
+  // 카드 꼬리표도 칩과 같은 앱 이름(확정안 parts.tsx JobCard 의 categoryLabel)
+  assert.equal(categoryGroupLabel("550102"), "요양보호");
   assert.equal(categoryGroupLabel("999999"), "");
   assert.equal(categoryGroupLabel(null), "");
   assert.deepEqual(appJobCardTags({ workTypeLabel: "파트타임", jobCategory: "550102", companyName: "수원시청", beginner: true }), [
     "파트타임",
-    "요양보호사",
+    "요양보호",
     "공공 일자리",
     "경력 무관",
   ]);
@@ -194,4 +200,30 @@ test("진단 카드: 공고만 보기 → 이미 보고 있으면 결과 다시 
   const picked2 = pickAssessTop(byWord, base);
   assert.deepEqual([picked2.keyword, picked2.category], ["병원동행매니저", []]);
   assert.equal(isShowingAssessTop(byWord, picked2), true);
+});
+
+test("홈 맞는 공고 목록: 희망 직종(아는 것만 · 앞 5개) + 추천순, 지역은 기본이라 주소에 없다", () => {
+  const f = appMatchedJobsFilter(["care_worker", "nope", "550102", "care_worker", "cook", "security", "office_admin", "childcare"], "gyeonggi");
+  assert.deepEqual(f.category, ["care_worker", "550102", "cook", "security", "office_admin"]);
+  assert.equal(f.sort, "recommended");
+  assert.equal(f.region, "gyeonggi");
+  assert.equal(appJobsHref(f, "gyeonggi"), "/jobs?category=care_worker%2C550102%2Ccook%2Csecurity%2Coffice_admin");
+  assert.equal(appJobsHref(appMatchedJobsFilter(undefined, null), null), "/jobs");
+});
+
+test("정렬 칸: 추천 · 가까운 · 최신 · 마감, near 는 주소를 오가도 그대로(좌표는 주소에 없다)", () => {
+  assert.deepEqual(
+    APP_JOB_SORTS.map((o) => o.label),
+    ["추천", "가까운", "최신", "마감"],
+  );
+  const f = resolveAppJobsFilter({ sort: "near", region: "gyeonggi" }, null);
+  assert.equal(f.sort, "near");
+  const qs = appJobsSearch(f, null);
+  assert.equal(qs, "region=gyeonggi&sort=near");
+  assert.doesNotMatch(qs, /lat|lng|\d+\.\d+/);
+  assert.deepEqual(resolveAppJobsFilter(Object.fromEntries(new URLSearchParams(qs)), null), f);
+  // 처음으로 · 모두 풀기는 정렬을 둔다
+  assert.equal(clearedAppJobsFilter(f, null, false).sort, "near");
+  // 모르는 정렬은 추천
+  assert.equal(resolveAppJobsFilter({ sort: "nearby" }, null).sort, "recommended");
 });

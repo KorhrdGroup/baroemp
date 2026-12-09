@@ -1,7 +1,7 @@
 import { getUserJobBookmarkIdsAction } from "@/features/jobs/job-actions";
 import { appJobsPagesOf, resolveAppJobsFilter, type AppJobsFilter, type AppJobsSearchParams } from "@/lib/app-shell/app-jobs-view";
 import { AppJobsScreen } from "./app-jobs-screen";
-import { loadAppAssess, loadAppJobs, loadAppJobsViewer, loadCategoryCodeName } from "./app-jobs-data";
+import { loadAppAssess, loadAppJobs, loadAppJobsViewer, loadAppNearJobs, loadCategoryCodeName, type AppNearInfo } from "./app-jobs-data";
 
 /*
   앱 일자리 목록(확정안 ListFinal, 12/9 5차)의 서버 쪽. (site)/jobs/page.tsx 가 앱 요청일 때만 부른다 — 웹 목록 · GuestGate · 2쪽 로그인은 그대로 웹에만.
@@ -30,10 +30,20 @@ function mapHrefOf(sp: AppJobsSearchParams, filter: AppJobsFilter): string {
 
 export async function AppJobs({ sp }: { sp: AppJobsSearchParams }) {
   const viewer = await loadAppJobsViewer();
-  const filter = resolveAppJobsFilter(sp, viewer.defaultRegion);
+  const asked = resolveAppJobsFilter(sp, viewer.defaultRegion);
   const pages = appJobsPagesOf(sp);
+  /*
+    "가까운"(sort=near)인데 위치 쿠키가 없거나 틀리면(하루가 지남 · 손으로 고침) 추천순으로 그리고, 화면이 위치를 다시 묻는다(askHere).
+    허용하면 화면이 쿠키를 쓰고 다시 불러 가까운 순이 되고, 거절하면 주소에서 sort=near 를 지운다.
+  */
+  const here = asked.sort === "near" ? viewer.here : null;
+  const askHere = asked.sort === "near" && !here;
+  const filter: AppJobsFilter = askHere ? { ...asked, sort: "recommended" } : asked;
+  const list: Promise<{ rows: Awaited<ReturnType<typeof loadAppJobs>>["rows"]; total: number; near?: AppNearInfo }> = here
+    ? loadAppNearJobs(filter, here, pages)
+    : loadAppJobs(filter, viewer, pages);
   const [first, savedIds, assess, codeName] = await Promise.all([
-    loadAppJobs(filter, viewer, pages),
+    list,
     viewer.userId ? getUserJobBookmarkIdsAction() : Promise.resolve<string[]>([]),
     loadAppAssess(viewer),
     loadCategoryCodeName(filter),
@@ -44,6 +54,8 @@ export async function AppJobs({ sp }: { sp: AppJobsSearchParams }) {
       defaultRegion={viewer.defaultRegion}
       rows={first.rows}
       total={first.total}
+      near={first.near ?? null}
+      askHere={askHere}
       pages={pages}
       viewerId={viewer.userId}
       savedIds={savedIds}

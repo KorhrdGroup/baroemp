@@ -9,6 +9,7 @@ import {
 } from "@/features/assessment-engine/assessment-service";
 import { ResultView } from "@/features/assessment/result-view";
 import { isAppRequest } from "@/lib/app-shell/is-app";
+import { AppAssessmentResult } from "@/features/app-ui/app-assessment-result";
 import { getOccupationRepository } from "@/lib/repositories";
 import { listContents } from "@/services/content.service";
 import { countJobsForOccupation } from "@/services/job-search.service";
@@ -42,29 +43,6 @@ export default async function AssessmentResultPage({
   */
   void logAssessmentResultViewed(sessionId, result.userId, result.anonymousId).catch(() => {});
 
-  const [occupations, contentRecs, publishedContents] = await Promise.all([
-    getOccupationRepository().findAll(),
-    getContentRecommendationsForResult(result),
-    listContents({ status: "published" }),
-  ]);
-  const occupationsById = new Map(occupations.map((o) => [o.id, o]));
-  /*
-    앱에서는 과정 신청(결제) 페이지로 보내지 않고 상담 신청으로 보낸다(앱스토어 결제 규정).
-    외부 페이지가 있는 과정의 링크를 모두 /consulting 으로 바꿔 두면 카드 · 상담받기 버튼이 그대로 상담으로 간다.
-  */
-  const inApp = await isAppRequest();
-  const courseUrl = (url: string) => (inApp ? "/consulting" : url);
-  const courseRecs = inApp
-    ? contentRecs.map((c) => (c.externalUrl ? { ...c, externalUrl: courseUrl(c.externalUrl) } : c))
-    : contentRecs;
-  // "준비하러 가기" 버튼·자격 요건 칩 링크용. 외부 페이지가 등록된 콘텐츠만 추린다.
-  const contentUrlById = Object.fromEntries(
-    publishedContents.filter((c) => c.externalUrl).map((c) => [c.id, courseUrl(c.externalUrl as string)]),
-  );
-  const externalCourses = publishedContents
-    .filter((c) => c.externalUrl)
-    .map((c) => ({ contentId: c.id, title: c.title, url: courseUrl(c.externalUrl as string) }));
-
   // extractedProfile을 CareerProfile 모양으로 감싸 매칭 건수(highMatchCount) 계산에 재사용한다.
   const now = new Date().toISOString();
   const profileSignal = {
@@ -83,6 +61,35 @@ export default async function AssessmentResultPage({
       ] as const),
     ),
   );
+
+  const inApp = await isAppRequest();
+  // 앱(웹뷰)은 확정안 결과(features/app-ui/app-assessment-result.tsx). 두 갈래 · 점수 · 공고 수는 웹과 같은 값. 앱은 직업 목록 · 콘텐츠를 쓰지 않아 그 조회 전에 돌려준다. 웹 · 모바일웹은 아래 그대로
+  if (inApp) {
+    return <AppAssessmentResult sessionId={sessionId} result={result} jobCounts={jobCounts} userName={user.name} />;
+  }
+
+  const [occupations, contentRecs, publishedContents] = await Promise.all([
+    getOccupationRepository().findAll(),
+    getContentRecommendationsForResult(result),
+    listContents({ status: "published" }),
+  ]);
+  const occupationsById = new Map(occupations.map((o) => [o.id, o]));
+  /*
+    앱에서는 과정 신청(결제) 페이지로 보내지 않고 상담 신청으로 보낸다(앱스토어 결제 규정).
+    외부 페이지가 있는 과정의 링크를 모두 /consulting 으로 바꿔 두면 카드 · 상담받기 버튼이 그대로 상담으로 간다.
+  */
+  const courseUrl = (url: string) => (inApp ? "/consulting" : url);
+  const courseRecs = inApp
+    ? contentRecs.map((c) => (c.externalUrl ? { ...c, externalUrl: courseUrl(c.externalUrl) } : c))
+    : contentRecs;
+  // "준비하러 가기" 버튼·자격 요건 칩 링크용. 외부 페이지가 등록된 콘텐츠만 추린다.
+  const contentUrlById = Object.fromEntries(
+    publishedContents.filter((c) => c.externalUrl).map((c) => [c.id, courseUrl(c.externalUrl as string)]),
+  );
+  const externalCourses = publishedContents
+    .filter((c) => c.externalUrl)
+    .map((c) => ({ contentId: c.id, title: c.title, url: courseUrl(c.externalUrl as string) }));
+
 
   return (
     // /draft3 색 구성 (globals.css .draft3-theme): 흰 머리(PageHead) 아래 회색 바탕에 흰 카드.

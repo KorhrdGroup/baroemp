@@ -12,6 +12,7 @@ import {
   type AppAssessTop,
   type AppJobsFilter,
 } from "@/lib/app-shell/app-jobs-view";
+import { APP_HERE_COOKIE, parseHereCookie, pickNearest, type GeoPoint } from "@/lib/app-shell/app-jobs-near";
 import { AI_TEST_ENGINE_VERSION } from "@/lib/assessment/ai-test";
 import { splitRecommendationTracks } from "@/features/assessment/recommendation-tracks";
 import { hasMatchSignal, toJobMatchSignal } from "@/lib/jobs/job-match-signal";
@@ -59,8 +60,10 @@ export interface AppJobRow {
   id: string;
   title: string;
   company: string;
-  /** 확정안은 집에서의 거리. 집 위치가 없어 앱 홈처럼 "경기 수원시"까지 */
+  /** 확정안은 집에서의 거리. 집 위치가 없어 앱 홈처럼 "경기 수원시"까지("가까운" 정렬이면 대신 km) */
   location: string;
+  /** "가까운" 정렬일 때만: 휴대폰 지금 위치에서의 거리(km). 카드 윗줄이 "여기서 약 0.9km"가 된다 */
+  km?: number;
   tags: string[];
   typeLabel?: string;
   amount: string;
@@ -77,6 +80,8 @@ export interface AppJobsViewer {
   anonymousId?: string;
   /** 회원 희망 지역. 지역을 고르지 않았을 때의 기본(웹 /jobs 와 같다) */
   defaultRegion: Region | null;
+  /** "가까운" 정렬의 기준: 화면이 쿠키(baro_app_here, app-jobs-near.ts)에 둔 휴대폰 위치. 없거나 틀리면 null */
+  here: GeoPoint | null;
 }
 
 export async function loadAppJobsViewer(): Promise<AppJobsViewer> {
@@ -86,6 +91,7 @@ export async function loadAppJobsViewer(): Promise<AppJobsViewer> {
     userId: user?.id ?? null,
     anonymousId: jar.get("baro_anonymous_id")?.value,
     defaultRegion: profile?.region ?? null,
+    here: parseHereCookie(jar.get(APP_HERE_COOKIE)?.value),
   };
 }
 
@@ -101,7 +107,8 @@ function toSearchParams(f: AppJobsFilter, page: number, pageSize: number): JobSe
     externalSource: f.direct ? EMPLOYER_SOURCE : undefined,
     salaryType: f.pay || undefined,
     salaryAtLeast: f.payMin,
-    sort: f.sort,
+    // "가까운"은 저장소 정렬이 아니다(loadAppNearJobs 가 따로 세운다). 저장소에는 기본 순서로 넘긴다
+    sort: f.sort === "near" ? "recommended" : f.sort,
     activeOnly: true,
     page,
     pageSize,
@@ -162,6 +169,38 @@ export async function loadAppJobs(f: AppJobsFilter, viewer: AppJobsViewer, pages
   return { rows: result.items.map(toAppJobRow), total: result.total };
 }
 
+/** "가까운" 정렬에서 반경 안 공고 수와 그 반경(목록 끝 말 · 더 보기 단추가 쓴다) */
+export interface AppNearInfo {
+  /** 반경 안(좌표가 있는) 맞는 공고 수 */
+  count: number;
+  radiusKm: number;
+}
+
+/**
+ * "가까운" 정렬(app-jobs-near.ts): 같은 조건에 위치 둘레 네모로 후보(id · 좌표)만 받아 하버사인 거리로 세우고,
+ * 앞에서부터 pages 쪽 만큼만 공고를 읽는다. 큰 카드 건수(total)는 다른 정렬과 같은 "조건에 맞는 전체"(좌표 없는 공고 포함).
+ */
+export async function loadAppNearJobs(
+  f: AppJobsFilter,
+  here: GeoPoint,
+  pages: number,
+): Promise<{ rows: AppJobRow[]; total: number; near: AppNearInfo }> {
+  const need = APP_JOBS_PAGE * Math.min(Math.max(1, Math.floor(pages)), APP_JOBS_MAX_PAGE);
+  const repo = getJobRepository();
+  const params = toSearchParams(f, 1, need);
+  const [pick, total] = await Promise.all([
+    pickNearest(here, need, (box, limit) => repo.searchPointsInBox(params, box, limit)),
+    countAppJobs(f),
+  ]);
+  const shown = pick.ranked.slice(0, need);
+  const byId = new Map((await repo.findByIds(shown.map((p) => p.id))).map((job) => [job.id, job]));
+  const rows = shown.flatMap((p) => {
+    const job = byId.get(p.id);
+    return job ? [{ ...toAppJobRow(job), km: p.km }] : [];
+  });
+  return { rows, total, near: { count: pick.ranked.length, radiusKm: pick.radiusKm } };
+}
+
 /** 조건 판 "공고 N건 보기"의 건수. 행은 한 줄만 받고 DB 가 센 값을 쓴다(회원 점수 정렬은 건수에 상관없어 건너뛴다) */
 export async function countAppJobs(f: AppJobsFilter): Promise<number> {
   const { total } = await getJobRepository().search({ ...toSearchParams(f, 1, 1), sort: "latest" });
@@ -170,15 +209,16 @@ export async function countAppJobs(f: AppJobsFilter): Promise<number> {
 
 /**
  * 일자리 목록의 직업진단 카드(확정안 AssessCard). 진단을 받은 적이 없으면 "none"(진단 받기), 받았으면 최근 결과의 맨 위 추천 직업
- * (결과 화면 "이제 이렇게 해 보세요"와 같은 기준: 지금 지원 가능한 직업 중 첫째, 없으면 첫 추천). 추천 직업이 없으면 null(카드 숨김).
+ * (결과 화면 "이제 이렇게 해 보세요"와 같은 기준: 지금 지원 가능한 직업 중 첫째, 없으면 첫 추천).
+ * 추천 직업이 없으면(공고를 걸 직업이 없음) 카드를 숨기지 않고 확정안처럼 늘 보인다 — 진단 전과 같은 말("어떤 일이 맞을지 모르겠다면 · 직업진단 받기", 12/9).
  * 받은 적이 있는지는 앱 홈 다음 할 일과 같은 기준(AI 맞춤 진단 포함). 손님은 이 기기의 비회원 진단.
  */
-export async function loadAppAssess(viewer: AppJobsViewer): Promise<AppAssessTop | "none" | null> {
+export async function loadAppAssess(viewer: AppJobsViewer): Promise<AppAssessTop | "none"> {
   const latest = latestOf(await viewerResults(viewer));
   if (!latest) return "none";
   const recs = latest.recommendations ?? [];
   const top = splitRecommendationTracks(recs).ready[0] ?? recs[0];
-  return appAssessTop(top, latest.sessionId);
+  return appAssessTop(top, latest.sessionId) ?? "none";
 }
 
 /** 직업진단에서 넘어온 6자리 직종 코드의 이름(묶음 이름이 아닐 때만 찾는다, 웹 /jobs 와 같은 방법) */

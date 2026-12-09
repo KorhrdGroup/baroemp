@@ -56,6 +56,7 @@ import { ResumePreview } from "./resume-preview";
 import { ReviewRail, type RailItem } from "./review-rail";
 import { MarketComparisonCard } from "@/features/career-gap/market-comparison-card";
 import { cn } from "@/lib/utils";
+import { shrinkPhoto } from "@/lib/resume/shrink-photo";
 import { formatPhoneInput } from "@/lib/utils/phone";
 import { TitleField } from "@/components/common/title-field";
 import { REGION_LABELS } from "@/lib/labels";
@@ -722,13 +723,23 @@ export function ResumeEditor({
     if (!file) return;
     setUploadingPhoto(true);
     try {
+      // 휴대폰 사진(2~5MB)은 서버 액션 한도(1MB)를 넘어 거절되므로 브라우저에서 증명사진 크기로 줄여 보낸다
+      let small: File;
+      try {
+        small = await shrinkPhoto(file);
+      } catch {
+        setSaveMessage("사진을 읽지 못했어요. JPG나 PNG 사진으로 다시 골라 주세요.");
+        return;
+      }
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", small);
       const { url } = await uploadResumePhotoAction(resume.id, fd);
       setForm((f) => ({ ...f, photoUrl: url }));
       setSaveMessage("사진을 올렸어요. 저장을 누르면 이력서에 반영됩니다.");
     } catch (err) {
-      setSaveMessage(err instanceof Error ? err.message : "사진 업로드 중 오류가 발생했습니다.");
+      // 운영에서는 서버 오류 글이 가려져 알 수 없는 문구가 되므로 늘 같은 안내를 띄운다
+      console.error(err);
+      setSaveMessage("사진을 올리지 못했어요. 잠시 뒤 다시 해 주세요.");
     } finally {
       setUploadingPhoto(false);
     }
@@ -808,7 +819,7 @@ export function ResumeEditor({
                       사진 빼기
                     </button>
                   ) : (
-                    <p className="text-center text-caption-1 leading-snug text-slate-600">JPG·PNG 5MB 이하</p>
+                    <p className="text-center text-caption-1 leading-snug text-slate-600">JPG·PNG 사진</p>
                   )}
                 </div>
 

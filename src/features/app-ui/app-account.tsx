@@ -73,7 +73,8 @@ export function AppAccount({
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-baro-field">
-      <AppScreenHeader label="마이" />
+      {/* 확정안 내 정보 머리는 "← 뒤로"(마이 · 설정 두 곳에서 온다) */}
+      <AppScreenHeader />
       <div className="flex-1 space-y-4 px-5 pb-6">
         <div className="px-1">
           <h1 className="text-title-1 font-bold tracking-[-0.02em] text-slate-900">내 정보</h1>
@@ -300,7 +301,8 @@ function WithdrawSheet({ onClose }: { onClose: () => void }) {
 export function AppAccountUnavailable() {
   return (
     <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
-      <AppScreenHeader label="마이" />
+      {/* 확정안 내 정보 머리는 "← 뒤로"(마이 · 설정 두 곳에서 온다) */}
+      <AppScreenHeader />
       <div className="px-5 pb-10">
         <h1 className="px-1 text-title-1 font-bold tracking-[-0.02em] text-slate-900">내 정보</h1>
         <p className="mt-4 rounded-card bg-white p-5 text-body-1 break-keep text-slate-700">내 정보를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>

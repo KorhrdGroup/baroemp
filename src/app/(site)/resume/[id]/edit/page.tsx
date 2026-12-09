@@ -8,6 +8,8 @@ import { getMyDirectApplication } from "@/services/employer/direct-application.s
 import { getResumeDetail } from "@/services/resume.service";
 import { buildResumeSectionOptions } from "@/lib/resume/completeness";
 import { ResumeEditor } from "@/features/resume/resume-editor";
+import { isAppRequest } from "@/lib/app-shell/is-app";
+import { AppResumeEdit } from "@/features/app-ui/app-resume-edit";
 
 export const metadata: Metadata = {
   title: "이력서 편집 | 한평생 바로취업",
@@ -39,6 +41,11 @@ export default async function ResumeEditPage({
       : null;
   const applied = applyJob ? await getMyDirectApplication(user.id, applyJob.id).catch(() => null) : null;
   const showApplyLink = Boolean(applyJob && (!applied || applied.status === "cancelled"));
+
+  // 앱(웹뷰)은 확정안 이력서 고치기(features/app-ui/app-resume-edit.tsx). 웹 · 모바일웹은 아래 편집기 그대로
+  if (await isAppRequest()) {
+    return <AppResumeEdit initialDetail={detail} applyJob={showApplyLink && applyJob ? { id: applyJob.id, companyName: applyJob.companyName } : null} />;
+  }
 
   const ordered = [...templates].sort((a, b) => a.orderIndex - b.orderIndex);
   const templateOptions = ordered.map((t) => ({

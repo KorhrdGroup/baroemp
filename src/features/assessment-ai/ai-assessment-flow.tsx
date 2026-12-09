@@ -1,21 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Check, ClipboardList, Coins } from "lucide-react";
 import { POINT_NAME } from "@/lib/points/labels";
-import {
-  QuestionRenderer,
-  createEmptyAnswerValue,
-  isAnswerValueFilled,
-  type AnswerValue,
-} from "@/features/assessment/question-renderer";
-import type { RawAnswerInput } from "@/features/assessment-engine/answer-normalizer";
-import type { AssessmentQuestion } from "@/types";
-import { completeAiAssessmentAction, generateAiFollowupsAction, type AiAssessmentSetup } from "./ai-assessment-actions";
+import { QuestionRenderer, isAnswerValueFilled } from "@/features/assessment/question-renderer";
+import type { AiAssessmentSetup } from "./ai-assessment-actions";
+import { useAiAssessment } from "./use-ai-assessment";
 
 /*
-  직업진단 화면(웹 · 앱 공통). 고정 5문항 → 답에 맞춘 후속 문항 → 마무리 2문항 → 결과 화면.
+  직업진단 화면(웹 · 모바일웹. 앱은 확정안 모양의 features/app-ui/app-assessment-flow.tsx 가 같은 훅 use-ai-assessment 로 그린다). 고정 5문항 → 답에 맞춘 후속 문항 → 마무리 2문항 → 결과 화면.
   문항 그리기는 기존 진단과 같은 QuestionRenderer 를 쓴다.
   지루하지 않게: 위에 세 단계 표시(기본 정보 · 맞춤 질문 · 마무리) + 진행률 % · 남은 시간 · 응원 문구,
   질문을 만드는 15~20초와 결과를 만드는 몇 초는 단계가 하나씩 체크되는 화면으로 보여 준다.
@@ -35,7 +28,7 @@ function cheer(step: number, total: number): string {
 }
 
 /** 기다리는 동안 단계가 하나씩 체크되고, 막대가 천천히 차는 화면. 실제 완료 전에는 95% 에서 멈춘다. */
-function WaitingScreen({ title, steps, expectSeconds, tips }: { title: string; steps: string[]; expectSeconds: number; tips: string[] }) {
+export function WaitingScreen({ title, steps, expectSeconds, tips }: { title: string; steps: string[]; expectSeconds: number; tips: string[] }) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const started = Date.now();
@@ -96,119 +89,19 @@ function WaitingScreen({ title, steps, expectSeconds, tips }: { title: string; s
   );
 }
 
-const GENERATING_TIPS = [
+export const GENERATING_TIPS = [
   "알고 계셨나요? 중장년 채용 기업의 절반 이상이 \"써 보니 괜찮다\"고 답했어요.",
   "답변하신 경험에 맞춰 다음 질문을 고르고 있어요.",
   "직업진단을 마치면 맞는 공고와 지원금도 함께 골라 드려요.",
 ];
-const SUBMITTING_TIPS = ["결과에는 잘 맞는 직업, 필요한 자격, 지금 지원할 수 있는 공고가 나와요."];
+export const SUBMITTING_TIPS = ["결과에는 잘 맞는 직업, 필요한 자격, 지금 지원할 수 있는 공고가 나와요."];
 
 const STAGES = ["기본 정보", "맞춤 질문", "마무리"];
 
-function toRaw(question: AssessmentQuestion, value: AnswerValue): RawAnswerInput {
-  switch (value.type) {
-    case "SINGLE":
-      return { questionId: question.id, optionId: value.optionId };
-    case "MULTI":
-      return {
-        questionId: question.id,
-        optionIds: value.optionIds,
-        rawValue: value.customTexts && value.customTexts.length > 0 ? { custom: value.customTexts } : undefined,
-      };
-    case "REGION":
-      return { questionId: question.id, rawValue: { sido: value.sido } };
-    case "SALARY_RANGE":
-      return { questionId: question.id, rawValue: { min: value.min, max: value.max } };
-    default:
-      return { questionId: question.id, rawValue: (value as { value?: unknown }).value };
-  }
-}
-
-type Phase = "fixed" | "generating" | "followup" | "submitting";
-
 export function AiAssessmentFlow({ setup }: { setup: AiAssessmentSetup }) {
-  const router = useRouter();
-  const [phase, setPhase] = useState<Phase>("fixed");
-  const [followups, setFollowups] = useState<AssessmentQuestion[]>([]);
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, AnswerValue>>({});
-  const [error, setError] = useState<string | null>(null);
-  // 마지막으로 맞춤 질문을 만든 고정 답(같으면 다시 만들지 않는다) · 결과 두 번 보내기 막기.
-  const generatedFor = useRef<string | null>(null);
-  const submitting = useRef(false);
-  // 평균 소요 시간 통계용: 첫 화면을 띄운 시각.
-  const [startedAt] = useState(() => Date.now());
-
-  const questions = phase === "fixed" || phase === "generating" ? setup.fixedQuestions : followups;
-  const question = questions[index];
-  const total = setup.fixedQuestions.length + (followups.length || setup.followupCount);
-  const step = (phase === "fixed" || phase === "generating" ? 0 : setup.fixedQuestions.length) + index + 1;
-  const value = question ? (answers[question.id] ?? createEmptyAnswerValue(question)) : undefined;
-  // 세 단계: 기본 정보(고정) · 맞춤 질문 · 마무리(필수 2문항, section "required").
-  const isClosing = question?.section === "required";
-  const firstClosingId = followups.find((q) => q.section === "required")?.id;
-  const stage = phase === "fixed" || phase === "generating" ? 0 : isClosing ? 2 : 1;
-
-  const rawOf = (list: AssessmentQuestion[]) =>
-    list.filter((q) => answers[q.id] && isAnswerValueFilled(answers[q.id])).map((q) => toRaw(q, answers[q.id]));
-
-  async function next() {
-    setError(null);
-    if (index < questions.length - 1) {
-      setIndex(index + 1);
-      return;
-    }
-    if (phase === "fixed") {
-      const fixedRaw = rawOf(setup.fixedQuestions);
-      const key = JSON.stringify(fixedRaw);
-      // 고정 답이 그대로면 이미 받은 맞춤 질문(과 답)을 다시 쓴다 — 다시 만들면 시간 · 비용이 들고 질문이 바뀐다.
-      if (generatedFor.current === key && followups.length > 0) {
-        setIndex(0);
-        setPhase("followup");
-        return;
-      }
-      setPhase("generating");
-      try {
-        const res = await generateAiFollowupsAction(fixedRaw);
-        // 새 질문은 id 가 예전과 같아도(ai-q1…) 다른 질문이라, 예전 맞춤 질문 답은 지운다.
-        setAnswers((a) => Object.fromEntries(Object.entries(a).filter(([id]) => !followups.some((q) => q.id === id))));
-        generatedFor.current = key;
-        setFollowups(res.questions);
-        setIndex(0);
-        setPhase("followup");
-      } catch {
-        setError("맞춤 질문을 만들지 못했어요. 다시 시도해 주세요.");
-        setPhase("fixed");
-      }
-      return;
-    }
-    if (submitting.current) return;
-    submitting.current = true;
-    setPhase("submitting");
-    try {
-      const { sessionId } = await completeAiAssessmentAction({
-        fixedAnswers: rawOf(setup.fixedQuestions),
-        followupQuestions: followups,
-        followupAnswers: rawOf(followups),
-        startedAt,
-      });
-      router.push(`/assessment/result/${sessionId}`);
-    } catch (err) {
-      submitting.current = false;
-      const message = err instanceof Error && err.message.includes("오늘은") ? err.message : "결과를 만들지 못했어요. 다시 시도해 주세요.";
-      setError(message);
-      setPhase("followup");
-    }
-  }
-
-  function back() {
-    setError(null);
-    if (index > 0) setIndex(index - 1);
-    else if (phase === "followup") {
-      setPhase("fixed");
-      setIndex(setup.fixedQuestions.length - 1);
-    }
-  }
+  // 진행 상태 · 다음 · 이전 · 결과 저장은 앱 화면과 같이 쓰는 훅(use-ai-assessment.ts)에 있다.
+  const { phase, index, questions, question, value, total, step, stage, isClosing, firstClosingId, error, setAnswer, next, back } =
+    useAiAssessment(setup);
 
   if (phase === "generating") {
     return (
@@ -291,7 +184,7 @@ export function AiAssessmentFlow({ setup }: { setup: AiAssessmentSetup }) {
       {question.description && <p className="mt-2 text-body-2 text-slate-600">{question.description}</p>}
 
       <div className="mt-6">
-        <QuestionRenderer question={question} value={value} onChange={(v) => setAnswers((a) => ({ ...a, [question.id]: v }))} />
+        <QuestionRenderer question={question} value={value} onChange={(v) => setAnswer(question.id, v)} />
       </div>
 
       {error && <p className="mt-4 text-body-3 font-medium text-red-600">{error}</p>}

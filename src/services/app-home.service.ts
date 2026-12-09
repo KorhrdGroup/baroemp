@@ -3,6 +3,15 @@ import { cache } from "react";
 import { findCareerProfileByUserId, getJobRepository, getSupportAssessmentSessionRepository } from "@/lib/repositories";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { addDaysToKey, attendanceDayOf, attendanceSinceKey, kstStartIso } from "@/lib/app-shell/kst-days";
+import {
+  ACTIVITY_EVENTS,
+  activitySinceIso,
+  activityTitle,
+  activityWhen,
+  countDedupedActivity,
+  dedupeRecentActivity,
+  type ActivityEventRow,
+} from "@/lib/app-shell/activity-view";
 import type { CareerProfile, Job, JobSearchFilter } from "@/types";
 
 /*
@@ -15,24 +24,6 @@ import type { CareerProfile, Job, JobSearchFilter } from "@/types";
 
 export const APP_HOME_STEP_IDS = ["profile", "assessment", "support", "resume", "review"] as const;
 export type AppHomeStepId = (typeof APP_HOME_STEP_IDS)[number];
-
-/** 구직활동으로 세는 기록. 보기 · 검색 · 필터처럼 누르기만 한 것은 뺀다. */
-const ACTIVITY_EVENTS = [
-  "job_bookmarked",
-  "job_apply_clicked",
-  "job_application_reported",
-  "support_search_completed",
-  "support_apply_clicked",
-  "assessment_completed",
-  "assessment_ai_completed",
-  "resume_created",
-  "resume_completed",
-  "resume_ai_reviewed",
-  "resume_review_requested",
-  "cover_letter_created",
-  "cover_letter_ai_reviewed",
-  "consultation_requested",
-];
 
 /** 이력서 첨삭 단계로 치는 기록 */
 const REVIEW_EVENTS = ["resume_ai_reviewed", "resume_review_requested", "resume_section_ai_rewritten"];
@@ -80,29 +71,58 @@ async function loadSteps(userId: string, profile: CareerProfile | null): Promise
   };
 }
 
-/** 같은 일로 치는 기록 묶음(이력서 만들기 · 완성은 한 번, 지원 누름 · 지원 표시는 한 번) */
-const ACTIVITY_GROUP: Record<string, string> = {
-  resume_created: "resume",
-  resume_completed: "resume",
-  job_apply_clicked: "apply",
-  job_application_reported: "apply",
-  assessment_completed: "assessment",
-  assessment_ai_completed: "assessment",
-};
+/** 최근 7일 구직활동 줄(본인 것). 묶기 · 세기는 activity-view 가 한다(홈 숫자와 목록 화면이 같은 기준) */
+async function readRecentActivity(userId: string): Promise<ActivityEventRow[]> {
+  const { data, error } = await admin()
+    .from("activity_events")
+    .select("event_type, entity_id, occurred_at")
+    .eq("user_id", userId)
+    .gte("occurred_at", activitySinceIso())
+    .in("event_type", ACTIVITY_EVENTS)
+    .order("occurred_at", { ascending: false })
+    .limit(500);
+  if (error) throw error;
+  return (data ?? []) as ActivityEventRow[];
+}
 
 /** 최근 7일 구직활동: (같은 일 묶음, 대상) 별로 한 번만 센다. 찜을 껐다 켜거나 같은 공고 지원을 여러 번 눌러도 1번 */
 async function countRecentActivity(userId: string): Promise<number> {
-  const since = new Date(Date.now() - 7 * DAY_MS).toISOString();
-  const { data, error } = await admin()
-    .from("activity_events")
-    .select("event_type, entity_id")
-    .eq("user_id", userId)
-    .gte("occurred_at", since)
-    .in("event_type", ACTIVITY_EVENTS)
-    .limit(500);
-  if (error) throw error;
-  const rows = (data ?? []) as { event_type: string; entity_id: string | null }[];
-  return new Set(rows.map((r) => `${ACTIVITY_GROUP[r.event_type] ?? r.event_type}:${r.entity_id ?? ""}`)).size;
+  return countDedupedActivity(await readRecentActivity(userId));
+}
+
+export interface RecentActivityItem {
+  id: string;
+  title: string;
+  /** 대상 이름(공고 제목 등). 못 찾으면 없음 */
+  detail?: string;
+  when: string;
+}
+
+/**
+ * 최근 7일 구직활동 목록(앱 /mypage/activity, 확정안 activity/page.tsx). 홈 숫자와 같은 줄 · 같은 묶기라 줄 수가 숫자와 같다.
+ * 공고 · 지원금 기록은 대상 이름을 한 번에 읽어 붙인다(읽기만, 지워진 공고는 이름 없이). 못 읽으면 던진다(화면이 안내를 띄운다)
+ */
+export async function listRecentActivity(userId: string): Promise<RecentActivityItem[]> {
+  const rows = dedupeRecentActivity(await readRecentActivity(userId));
+  const db = admin();
+  const idsOf = (types: string[]) => [...new Set(rows.filter((r) => types.includes(r.event_type) && r.entity_id).map((r) => r.entity_id as string))];
+  const jobIds = idsOf(["job_bookmarked", "job_apply_clicked", "job_application_reported"]);
+  const programIds = idsOf(["support_apply_clicked"]);
+  const [jobs, programs] = await Promise.all([
+    jobIds.length ? db.from("jobs").select("id, title").in("id", jobIds) : Promise.resolve({ data: [] }),
+    programIds.length ? db.from("support_programs").select("id, title").in("id", programIds) : Promise.resolve({ data: [] }),
+  ]);
+  const names = new Map<string, string>();
+  for (const r of [...((jobs.data ?? []) as { id: string; title: string }[]), ...((programs.data ?? []) as { id: string; title: string }[])]) {
+    if (r.title?.trim()) names.set(r.id, r.title.trim());
+  }
+  const now = Date.now();
+  return rows.map((r, k) => ({
+    id: `${k}-${r.event_type}-${r.entity_id ?? ""}`,
+    title: activityTitle(r.event_type),
+    detail: r.entity_id ? names.get(r.entity_id) : undefined,
+    when: activityWhen(r.occurred_at, now),
+  }));
 }
 
 export interface AttendanceState {

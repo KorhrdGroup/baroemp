@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
 import { adjustPoints } from "@/services/admin-points.service";
+import { cancelAtOffice, decidePointUse, forwardToOffice } from "@/services/point-use.service";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -50,4 +51,46 @@ export async function adjustPointsAction(input: {
     revalidatePath("/mypage");
   }
   return result;
+}
+
+/**
+ * 관리자 > 포인트 관리 > 사용 신청: 상담 뒤 "사용 처리" 또는 "취소(잠근 포인트 되돌림)"(12/9, DB 0115 admin_decide_point_use).
+ * - 함수 안에서 관리자인지 다시 확인하고, DB 도 처리자가 지금 관리자인지 한 번 더 본다.
+ * - 처리 전(requested)일 때만 바뀐다. 두 번 눌러도 같은 처리면 "이미 처리됨"으로 끝난다.
+ */
+export async function decidePointUseAction(input: {
+  requestId: string;
+  decision: "used" | "cancelled";
+}): Promise<{ ok: true; duplicate: boolean } | { ok: false; error: string }> {
+  const user = await getCurrentUser();
+  if (!user || !isAdminRole(user.role)) return { ok: false, error: "관리자만 할 수 있습니다. 관리자 계정으로 다시 로그인해 주세요." };
+  const { requestId, decision } = input ?? ({} as typeof input);
+  if (typeof requestId !== "string" || !UUID.test(requestId)) return { ok: false, error: "신청을 다시 골라주세요." };
+  if (decision !== "used" && decision !== "cancelled") return { ok: false, error: "사용 처리인지 취소인지 골라주세요." };
+
+  const result = await decidePointUse({ requestId, adminId: user.id, decision });
+  if (result.ok) {
+    revalidatePath("/admin/points");
+    revalidatePath("/mypage/points");
+    revalidatePath("/mypage");
+  }
+  return result;
+}
+
+/**
+ * 관리자 > 포인트 관리 > 사용 신청: 한평생 오피스로 다시 보내기(12/9).
+ * 신청 직후 보내기가 실패했을 때(설정 없음 · 오피스 응답 없음 등). 오피스는 같은 신청 번호를 한 번만 넣으므로 여러 번 눌러도 안전하다.
+ */
+export async function resendPointUseToOfficeAction(input: {
+  requestId: string;
+  /** send: 처리 전 신청 보내기 · cancel: 취소한 신청의 취소 알림 */
+  kind?: "send" | "cancel";
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await getCurrentUser();
+  if (!user || !isAdminRole(user.role)) return { ok: false, error: "관리자만 할 수 있습니다. 관리자 계정으로 다시 로그인해 주세요." };
+  const requestId = input?.requestId;
+  if (typeof requestId !== "string" || !UUID.test(requestId)) return { ok: false, error: "신청을 다시 골라주세요." };
+  const result = input.kind === "cancel" ? await cancelAtOffice(requestId) : await forwardToOffice(requestId);
+  revalidatePath("/admin/points");
+  return result.ok ? result : { ok: false, error: `오피스로 보내지 못했습니다(${result.error}).` };
 }
