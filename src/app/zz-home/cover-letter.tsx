@@ -3,7 +3,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Briefcase, Check, ChevronRight, HandHeart, Plus, Sparkles, ThumbsUp, User, X } from "lucide-react";
+import { Briefcase, Check, ChevronRight, HandHeart, Lightbulb, PenLine, Plus, Sparkles, ThumbsUp, User, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BackButton } from "./detail";
 import { SheetFrame } from "./motion";
@@ -90,7 +90,7 @@ const today = () => new Date().toLocaleDateString("ko-KR", { month: "2-digit", d
 export function NewRow({ href, top, title }: { href: string; top: string; title: string }) {
   return (
     <Link href={href} className="flex items-center gap-3 rounded-card bg-white px-5 py-4">
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-800">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-baro-blue">
         <Plus className="size-6" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
@@ -113,12 +113,28 @@ export function CoverLetterSection() {
       </h3>
       <ul className="space-y-3">
         <li className="rounded-card bg-white p-5">
-          <p className={cn("text-body-3 font-semibold", filled < letter.qs.length ? "text-baro-blue-600" : "text-slate-600")}>
-            {filled < letter.qs.length ? `${letter.qs.length - filled}문항만 더 채우면 완성` : "완성했어요"}
-          </p>
-          <p className="mt-1 text-body-1 font-semibold text-slate-900">{letter.title || "제목 없는 자기소개서"}</p>
-          <p className="mt-0.5 text-body-2 text-slate-600">{letter.edited ?? "12.06"} 고침</p>
-          <Link href="/zz-home/final/cover-letter/edit" className="mt-4 flex h-12 items-center justify-center rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
+          {/* 이력서 카드와 같은 모양(12/9). 자기소개서는 보라 그림, 문항 채운 만큼 막대 */}
+          <div className="flex items-start gap-3">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-violet-600">
+              <PenLine className="size-6" strokeWidth={2.2} aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className={cn("inline-flex rounded-full px-2 py-0.5 text-body-3 font-semibold", filled < letter.qs.length ? "bg-blue-50 text-baro-blue" : "bg-emerald-50 text-emerald-700")}>
+                {filled < letter.qs.length ? `${letter.qs.length - filled}문항만 더 채우면 완성` : "완성했어요"}
+              </span>
+              <span className="mt-1.5 block text-body-1 font-semibold text-slate-900">{letter.title || "제목 없는 자기소개서"}</span>
+              <span className="mt-0.5 block text-body-2 text-slate-600">{letter.edited ?? "12.06"} 고침</span>
+            </span>
+          </div>
+          <div className="mt-4 flex items-center gap-3">
+            <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+              <span className={cn("block h-full rounded-full", filled < letter.qs.length ? "bg-baro-blue" : "bg-emerald-500")} style={{ width: `${(filled / Math.max(letter.qs.length, 1)) * 100}%` }} />
+            </span>
+            <span className={cn("text-body-2 font-bold", filled < letter.qs.length ? "text-baro-blue" : "text-emerald-700")}>
+              {filled}/{letter.qs.length}문항
+            </span>
+          </div>
+          <Link href="/zz-home/final/cover-letter/edit" className={cn("mt-4 flex h-12 items-center justify-center rounded-xl text-body-1 font-semibold", filled < letter.qs.length ? "bg-baro-blue text-white" : "border border-slate-300 text-slate-900")}>
             이어서 쓰기
           </Link>
         </li>
@@ -151,6 +167,9 @@ export function ExperienceBank() {
         {exps.map((e) => (
           <li key={e.id}>
             <button type="button" onClick={() => setOpen(e)} className="flex min-h-16 w-full items-center gap-3 px-5 py-3.5 text-left">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-500">
+                <Lightbulb className="size-5" strokeWidth={2.2} aria-hidden />
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body-1 font-semibold text-slate-900">{e.title}</span>
                 <span className="block text-body-3 text-slate-600">

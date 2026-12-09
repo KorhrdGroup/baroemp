@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Eye, HandHeart, Sparkles, X } from "lucide-react";
+import { Briefcase, Check, ChevronDown, ClipboardList, Compass, Eye, FileCheck2, FileText, HandHeart, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CoverLetterSection, ExperienceBank, NewRow } from "./cover-letter";
 import { BackButton } from "./detail";
@@ -60,27 +60,34 @@ export function ResumeHome() {
           <ul className="space-y-3">
             {RESUMES.map((r) => (
               <li key={r.id} className="rounded-card bg-white p-5">
-                {/* 위 작은 글씨에 남은 것(쓰는 중이면 파랑, 막대의 % 와 겹치지 않게 남은 만큼), 아래 굵게 이름 */}
-                <p className="flex items-center gap-1.5 text-body-3 font-semibold">
-                  {r.main && <span className="rounded-md bg-slate-800 px-1.5 py-0.5 text-white">대표</span>}
-                  <span className={r.done < 100 ? "text-baro-blue-600" : "text-slate-600"}>{r.done < 100 ? `${100 - r.done}%만 더 채우면 완성` : "완성했어요"}</span>
-                </p>
-                <p className="mt-1 text-body-1 font-semibold text-slate-900">{r.title}</p>
-                <p className="mt-0.5 text-body-2 text-slate-600">
-                  {r.job} · {r.edited} 고침
-                </p>
-                <div className="mt-3 flex items-center gap-3">
-                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
-                    <span className="block h-full rounded-full bg-slate-800" style={{ width: `${r.done}%` }} />
+                {/* 진단 결과처럼 색(12/9): 왼쪽 색 그림 · 상태 딱지(쓰는 중 파랑, 완성 초록) · 같은 색 막대 */}
+                <div className="flex items-start gap-3">
+                  <span className={cn("flex size-12 shrink-0 items-center justify-center rounded-2xl", r.done < 100 ? "bg-blue-50 text-baro-blue" : "bg-emerald-50 text-emerald-600")}>
+                    {r.done < 100 ? <FileText className="size-6" strokeWidth={2.2} aria-hidden /> : <FileCheck2 className="size-6" strokeWidth={2.2} aria-hidden />}
                   </span>
-                  <span className="text-body-2 font-medium text-slate-700">{r.done}%</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-1.5 text-body-3 font-semibold">
+                      {r.main && <span className="rounded-full bg-baro-blue px-2 py-0.5 text-white">대표</span>}
+                      <span className={cn("rounded-full px-2 py-0.5", r.done < 100 ? "bg-blue-50 text-baro-blue" : "bg-emerald-50 text-emerald-700")}>{r.done < 100 ? `${100 - r.done}%만 더 채우면 완성` : "완성했어요"}</span>
+                    </span>
+                    <span className="mt-1.5 block text-body-1 font-semibold text-slate-900">{r.title}</span>
+                    <span className="mt-0.5 block text-body-2 text-slate-600">
+                      {r.job} · {r.edited} 고침
+                    </span>
+                  </span>
+                </div>
+                <div className="mt-4 flex items-center gap-3">
+                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                    <span className={cn("block h-full rounded-full", r.done < 100 ? "bg-baro-blue" : "bg-emerald-500")} style={{ width: `${r.done}%` }} />
+                  </span>
+                  <span className={cn("text-body-2 font-bold", r.done < 100 ? "text-baro-blue" : "text-emerald-700")}>{r.done}%</span>
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => setPreview(true)} className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-slate-100 text-body-1 font-medium text-slate-800">
                     <Eye className="size-5" aria-hidden />
                     미리보기
                   </button>
-                  <Link href="/zz-home/final/resume/edit" className="flex h-12 items-center justify-center rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
+                  <Link href="/zz-home/final/resume/edit" className={cn("flex h-12 items-center justify-center rounded-xl text-body-1 font-semibold", r.done < 100 ? "bg-baro-blue text-white" : "border border-slate-300 text-slate-900")}>
                     {r.done < 100 ? "이어서 쓰기" : "고치기"}
                   </Link>
                 </div>
