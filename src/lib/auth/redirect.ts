@@ -56,6 +56,12 @@ export function isAppUserAgent(userAgent: string | null | undefined): boolean {
   return Boolean(userAgent?.includes("BaroJobApp"));
 }
 
+/**
+ * 로그인한 회원이 마지막에 있던 공간("employer" | "seeker"). proxy 가 화면을 열 때마다 적어 두고,
+ * 다음 로그인 때 afterLoginPath 가 그 공간으로 보낸다(주소가 곧 모드 - /employer 아래면 사장님).
+ */
+export const LAST_SPACE_COOKIE = "baro_space";
+
 /** 로그인 뒤 되돌아가지 않는 곳: 로그인 · 가입 · 계정 찾기 화면과 로그인 처리 주소(다시 로그인으로 돌고 돌지 않게) */
 const NO_RETURN_PATH = /^\/(?:login|signup|find-id|find-password|auth|api)(?:[/?#]|$)/;
 
@@ -64,8 +70,9 @@ const NO_RETURN_PATH = /^\/(?:login|signup|find-id|find-password|auth|api)(?:[/?
  * 웹이거나 next 가 없으면 지금 규칙 그대로(웹 마이페이지 · 앱 홈 — 운영 결정 #112 · 250a4d5).
  * next 는 sanitizeNextPath 로 우리 사이트 안 주소만 받는다(바깥 주소 · //evil.com 등은 기본 자리로).
  */
-export function afterLoginPath(userAgent: string | null | undefined, next: string | null | undefined): string {
-  const landing = loginLandingPath(userAgent);
+export function afterLoginPath(userAgent: string | null | undefined, next: string | null | undefined, lastSpace?: string | null): string {
+  // 웹에서 마지막에 사장님 공간에 있던 회원은 기본 자리도 사장님 보드다(LAST_SPACE_COOKIE).
+  const landing = !isAppUserAgent(userAgent) && lastSpace === "employer" ? "/employer" : loginLandingPath(userAgent);
   if (!next) return landing;
   const safe = sanitizeNextPath(next, landing);
   // 웹은 마이페이지가 기본이지만, 사장님 보드로 가려다 로그인한 사장님은 보드로 돌려보낸다(구직자 마이페이지에서 입구를 다시 찾지 않게).

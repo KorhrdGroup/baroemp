@@ -73,3 +73,13 @@ test("사장님 보드 첫 화면만 로그인 없이 열고, 그 아래는 그�
   assert.equal(isProtectedPath("/employer/register"), true);
   assert.equal(isProtectedPath("/employer/jobs/new"), true);
 });
+
+test("마지막에 사장님 공간에 있던 회원은 웹 로그인 뒤 사장님 보드로(앱은 그대로 홈)", () => {
+  assert.equal(afterLoginPath(WEB, "", "employer"), "/employer");
+  assert.equal(afterLoginPath(WEB, "/jobs/123", "employer"), "/employer");
+  assert.equal(afterLoginPath(WEB, "/employer/jobs/new", "employer"), "/employer/jobs/new");
+  assert.equal(afterLoginPath(WEB, "/jobs/123", "seeker"), "/mypage");
+  assert.equal(afterLoginPath(WEB, "/jobs/123", "아무거나"), "/mypage");
+  assert.equal(afterLoginPath(APP, "", "employer"), "/");
+  assert.equal(afterLoginPath(WEB, "//evil.com", "employer"), "/employer");
+});

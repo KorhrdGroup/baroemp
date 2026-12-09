@@ -16,6 +16,7 @@ import {
   PrimaryButton,
 } from "./handoff-ui";
 import { signUpAction, type SignUpFormState } from "./auth-actions";
+import { isEmployerPath } from "@/lib/auth/redirect";
 import { checkEmailAvailableAction } from "./find-account-actions";
 import { validateSignup, type SignupValues } from "./signup-validation";
 
@@ -32,6 +33,8 @@ function openTermsPopup(path: string) {
 }
 
 export function SignupView({ next }: { next: string }) {
+  // 사장님 보드에서 가입하러 왔으면 구직자 안내 대신 사장님 보드 말로 맞이한다(가입 뒤 구직자 질문도 건너뛴다).
+  const forEmployer = isEmployerPath(next);
   const [state, formAction, pending] = useActionState(signUpAction, initialState);
 
   const [name, setName] = React.useState("");
@@ -82,13 +85,21 @@ export function SignupView({ next }: { next: string }) {
   return (
     <AuthShell>
       <PageTitle
-        title="회원가입"
+        title={forEmployer ? "사장님 보드 회원가입" : "회원가입"}
         desc={
-          <>
-            가입해두시면 회원님께 맞는 일자리와 안내를
-            <br />
-            놓치지 않게 무료로 챙겨드릴게요.
-          </>
+          forEmployer ? (
+            <>
+              가입하면 바로 사장님 인증으로 넘어가요.
+              <br />
+              구인 공고는 사업자 확인을 마친 뒤 올릴 수 있어요.
+            </>
+          ) : (
+            <>
+              가입해두시면 회원님께 맞는 일자리와 안내를
+              <br />
+              놓치지 않게 무료로 챙겨드릴게요.
+            </>
+          )
         }
       />
 

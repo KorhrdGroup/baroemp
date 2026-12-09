@@ -6,7 +6,7 @@ import { cookies, headers } from "next/headers";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getSmsProvider } from "@/lib/sms";
-import { afterLoginPath, isEmployerPath, loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
+import { afterLoginPath, isEmployerPath, LAST_SPACE_COOKIE, loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { validateSignup } from "./signup-validation";
 import { normalizePhone, phoneMatchCandidates } from "@/lib/utils/phone";
 import { logActivityEvent } from "@/lib/activity/event-logger";
@@ -217,7 +217,7 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
   // 로그인 성공 후에는 늘 내 상태가 모인 곳(웹은 마이페이지, 앱은 홈)으로 보낸다. next 로 원래 있던 화면에 되돌려 보내면
   // 회원이 자기 상태(진행 절차·프로필)를 못 보고 넘어가서, 아직 안 한 다음 할 일을 놓친다.
   // 다만 앱은 확정안대로 로그인 시트를 연 화면(next)에 그대로 남는다(afterLoginPath: 앱 + next 가 있을 때만, 우리 사이트 주소만).
-  const after = afterLoginPath((await headers()).get("user-agent"), String(formData.get("next") ?? ""));
+  const after = afterLoginPath((await headers()).get("user-agent"), String(formData.get("next") ?? ""), (await cookies()).get(LAST_SPACE_COOKIE)?.value);
 
   if (!identifier || !password) {
     return { error: "이메일(또는 휴대전화번호)과 비밀번호를 입력해주세요." };

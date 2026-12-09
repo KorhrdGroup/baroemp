@@ -17,6 +17,7 @@ import {
   SocialButtons,
 } from "./handoff-ui";
 import { signInAction, type AuthFormState } from "./auth-actions";
+import { isEmployerPath } from "@/lib/auth/redirect";
 
 const initialState: AuthFormState = {};
 
@@ -36,17 +37,27 @@ export function LoginView({
   const canSubmit = id.trim().length > 0 && pw.length > 0 && !pending;
 
   const signupHref = `/signup?next=${encodeURIComponent(next)}`;
+  // 사장님 보드에서 로그인하러 왔으면 구직자 안내 대신 사장님 보드 말로 맞이한다.
+  const forEmployer = isEmployerPath(next);
 
   return (
     <AuthShell>
       <PageTitle
-        title="로그인"
+        title={forEmployer ? "사장님 보드 로그인" : "로그인"}
         desc={
-          <>
-            회원님께 맞는 일자리와 안내를
-            <br />
-            챙겨드리는 회원 전용 무료 서비스예요.
-          </>
+          forEmployer ? (
+            <>
+              바로취업 계정 하나로 사장님 보드도 써요.
+              <br />
+              로그인하면 사장님 보드로 바로 돌아가요.
+            </>
+          ) : (
+            <>
+              회원님께 맞는 일자리와 안내를
+              <br />
+              챙겨드리는 회원 전용 무료 서비스예요.
+            </>
+          )
         }
       />
 

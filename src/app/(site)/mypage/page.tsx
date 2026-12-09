@@ -24,6 +24,8 @@ import { maskPhone } from "@/lib/utils/phone";
 import type { JobApplication } from "@/types";
 import { JobApplicationStatusControl } from "@/features/jobs/job-application-status-control";
 import { listMyDirectApplications } from "@/services/employer/direct-application.service";
+import { getBusinessByUser } from "@/services/employer/employer-business.service";
+import { EmployerMySummary } from "@/features/employer/employer-my-summary";
 import { countRecentJobsForAlert, getJobAlertSettings } from "@/services/job-alert.service";
 import { signOutAction } from "@/features/auth/auth-actions";
 import { isAppRequest } from "@/lib/app-shell/is-app";
@@ -247,6 +249,8 @@ export default async function MyPage() {
     // 바로취업(사장님 보드)으로 낸 지원. 사장님이 정한 진행 상태를 "지원한 공고" 줄에 붙인다.
     listMyDirectApplications(user.id).catch(() => []),
   ]);
+  // 사업자 등록을 마친 사장님이면 맨 위에 사장님 요약을, 아니면 아래에 사장님 보드 입구 배너를 둔다.
+  const employerBusiness = await getBusinessByUser(user.id).catch(() => null);
   /* "지원한 공고" 칸에 쓸 공고 제목 · 회사. 회원이 손으로 표시한 것이라 건수가 적어 한 건씩 불러온다. 공고가 지워졌으면 뺀다. */
   // 취소한 직접 지원은 단계 표시 대상이 아니다.
   const directByJob = new Map(directApps.filter((d) => d.status !== "cancelled").map((d) => [d.jobId, d]));
@@ -425,6 +429,8 @@ export default async function MyPage() {
           </span>
         </Link>
         )}
+
+        {employerBusiness && <EmployerMySummary userId={user.id} business={employerBusiness} delay={140} />}
 
         {/*
           진행 막대와 같은 다섯 단계를 같은 순서로. 다 한 줄은 파랑으로 채운 동그라미라 몇 개 했는지 바로 센다.
@@ -609,7 +615,8 @@ export default async function MyPage() {
           </ul>
         </section>
 
-        {/* 사장님 보드 입구: 앱 마이와 같은 어두운 배너라 구직자 메뉴와 섞이지 않고 눈에 띈다. */}
+        {/* 사장님 보드 입구: 앱 마이와 같은 어두운 배너라 구직자 메뉴와 섞이지 않고 눈에 띈다. 이미 사장님이면 맨 위 요약이 대신한다. */}
+        {!employerBusiness && (
         <Link
           href="/employer"
           className="mb-8 mt-8 flex items-center gap-4 rounded-card bg-slate-800 p-5 transition-colors duration-200 hover:bg-slate-700 sm:px-6"
@@ -623,6 +630,7 @@ export default async function MyPage() {
           </span>
           <ChevronRight aria-hidden className="size-5 shrink-0 text-slate-400" />
         </Link>
+        )}
 
         <section aria-labelledby="mypage-alert" className="mp-rise mt-11" style={{ ["--mp-d" as string]: "880ms" }}>
           <h2 id="mypage-alert" className="mb-3.5 text-title-3 font-bold text-slate-900">

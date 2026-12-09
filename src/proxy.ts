@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { captureAcquisitionTouch } from "@/lib/acquisition/acquisition-cookies";
-import { buildLoginRedirectUrl, isAdminPath, isAuthPath, isProtectedPath, loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
+import { buildLoginRedirectUrl, isAdminPath, isAuthPath, isEmployerPath, isProtectedPath, LAST_SPACE_COOKIE, loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { getSupabaseAnonKey, getSupabaseUrl, hasPublicSupabaseConfig } from "@/lib/supabase/env";
 
 /**
@@ -21,7 +21,7 @@ export async function proxy(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
 
-  const legacy = legacySupportRedirect(request);
+  const legacy = legacySupportRedirect(request) ?? bizShortRedirect(request);
   if (legacy) return legacy;
 
   if (!hasPublicSupabaseConfig()) {
@@ -77,8 +77,25 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(target, request.url));
   }
 
+  rememberSpace(request, response, Boolean(user));
   captureAcquisitionTouch(request, response);
   return response;
+}
+
+/**
+ * 로그인한 회원이 화면을 열 때 지금 공간(사장님 /employer 아래 · 그 밖은 구직자)을 쿠키에 적는다 - 다음 로그인 때 그 공간으로(afterLoginPath).
+ * 로그아웃 상태는 적지 않는다: 사장님 보드에서 로그아웃하면 홈으로 가는데, 그걸로 구직자로 바뀌면 안 된다.
+ * 미리 받기(prefetch) · 서버 동작(POST) · 로그인 화면 · api 는 실제로 옮겨 간 게 아니라 건너뛴다.
+ */
+function rememberSpace(request: NextRequest, response: NextResponse, signedIn: boolean) {
+  if (!signedIn || request.method !== "GET") return;
+  const h = request.headers;
+  if (h.get("next-router-prefetch") || h.get("purpose") === "prefetch" || h.get("sec-purpose")?.includes("prefetch")) return;
+  const { pathname } = request.nextUrl;
+  if (isAuthPath(pathname) || /^\/(?:api|auth|admin)(?:\/|$)/.test(pathname)) return;
+  const space = isEmployerPath(pathname) ? "employer" : "seeker";
+  if (request.cookies.get(LAST_SPACE_COOKIE)?.value === space) return;
+  response.cookies.set(LAST_SPACE_COOKIE, space, { path: "/", maxAge: 60 * 60 * 24 * 180, sameSite: "lax", httpOnly: true });
 }
 
 /**
@@ -94,6 +111,18 @@ function legacySupportRedirect(request: NextRequest) {
   const url = request.nextUrl.clone();
   url.pathname = `/benefits${pathname.slice("/support".length)}`;
   return NextResponse.redirect(url, 308);
+}
+
+/**
+ * 사장님께 보내는 짧은 주소(/biz, /biz/…)를 사장님 공간(/employer)으로 넘긴다(검색어 · UTM 그대로).
+ * 나중에 사장님 공간을 하위 도메인으로 옮기면 여기만 바꾸면 되도록 임시(307)로 둔다.
+ */
+function bizShortRedirect(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  if (pathname !== "/biz" && !pathname.startsWith("/biz/")) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = `/employer${pathname.slice("/biz".length)}`;
+  return NextResponse.redirect(url, 307);
 }
 
 export const config = {

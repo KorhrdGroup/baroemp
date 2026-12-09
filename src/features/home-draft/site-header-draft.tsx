@@ -142,6 +142,21 @@ export function SiteHeaderDraft({ user, look }: { user: SiteHeaderUser | null; l
               <ScreenScaleControl compact />
             </div>
           )}
+          {/*
+            직원을 구하는 사장님 입구(구인 사이트들의 "기업 서비스" 자리). 휴대폰은 메뉴 판 아래에 따로 있다.
+            회원은 마이페이지 · 로그아웃 두 단추라 1024px 에서 줄이 넘쳐 1280px 부터만 둔다(회원은 마이페이지에도 사장님 입구가 있다).
+          */}
+          <Link
+            href="/employer"
+            aria-current={isCurrentNav("/employer") ? "page" : undefined}
+            className={cn(
+              "hidden h-11 items-center px-3 text-body-2 font-semibold whitespace-nowrap",
+              user ? "xl:inline-flex" : "lg:inline-flex",
+              isCurrentNav("/employer") ? (d3 ? "text-baro-blue" : "text-brand-blue-600") : "text-slate-600 hover:text-slate-900",
+            )}
+          >
+            사장님 보드
+          </Link>
           {user ? (
             <>
               {/* 관리자 화면은 머리글에 두지 않는다. 관리자는 /admin 주소로 바로 들어간다. */}
