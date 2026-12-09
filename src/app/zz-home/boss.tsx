@@ -532,7 +532,7 @@ function ApplicantsTab({ job }: { job?: string }) {
                               이력서 보기
                             </button>
                             {/* 12/9: 사이트 사장님 보드처럼 지원자 번호를 보여 주고, 연락은 사장님 휴대폰으로. 앱에선 번호 복사만 */}
-                            <div className="mt-5 flex items-center justify-between gap-2 rounded-xl bg-white py-2 pr-2 pl-3.5">
+                            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white py-2 pr-2 pl-3.5">
                               <p className="flex min-w-0 items-center gap-1.5 text-body-2 font-semibold whitespace-nowrap text-slate-900">
                                 <Phone className="size-4 shrink-0 text-slate-500" aria-hidden />
                                 {cv.tel}
@@ -640,10 +640,10 @@ function ResumeSheet({ a, job, onClose }: { a: Applicant; job: BossJob; onClose:
             <p className="mb-3 px-1 text-body-2 break-keep text-slate-600">
               <b className="font-semibold text-slate-800">{job.title}</b> 공고에 {cv.applied} 지원했어요.
             </p>
-            <article className="rounded-lg bg-white px-6 py-8 shadow-[0_2px_12px_rgba(15,23,42,0.08)]">
+            <article className="rounded-lg bg-white px-5 py-8 shadow-[0_2px_12px_rgba(15,23,42,0.08)]">
               <p className="text-center text-title-3 font-bold tracking-[0.3em] text-slate-900">이력서</p>
-              <div className="mt-7 flex gap-4">
-                <span className="flex h-24 w-[4.5rem] shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 text-slate-400">
+              <div className="mt-7 flex gap-3.5">
+                <span className="flex h-22 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 text-slate-400">
                   <UserRound className="size-8" aria-hidden />
                   <span className="text-caption-1">사진</span>
                 </span>
@@ -655,9 +655,9 @@ function ResumeSheet({ a, job, onClose }: { a: Applicant; job: BossJob; onClose:
                       희망 <b className="font-semibold text-slate-900">{catLabel(job.cat)}</b>
                     </span>
                   </p>
-                  <dl className="mt-2 grid grid-cols-[3.5rem_1fr] gap-y-1 text-body-3">
+                  <dl className="mt-2 grid grid-cols-[3.25rem_1fr] gap-y-1 text-body-3">
                     <dt className="text-slate-500">휴대폰</dt>
-                    <dd className="text-slate-900">{cv.tel}</dd>
+                    <dd className="whitespace-nowrap text-slate-900">{cv.tel}</dd>
                     <dt className="text-slate-500">사는 곳</dt>
                     <dd className="text-slate-900">수원시 {a.town}</dd>
                     <dt className="text-slate-500">가능</dt>

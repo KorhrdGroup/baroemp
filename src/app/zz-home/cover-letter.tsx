@@ -165,7 +165,7 @@ export function ExperienceBank() {
                 <Lightbulb className="size-5" strokeWidth={2.2} aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-body-1 font-semibold text-slate-900">{e.title}</span>
+                <span className="block text-body-1 font-semibold break-keep text-slate-900">{e.title}</span>
                 <span className="block text-body-3 text-slate-600">
                   {/* 다 채운 경험은 날짜만, 덜 채웠으면 남은 칸만(12/9) */}
                   {filled(e) < 4 && <span className="font-semibold text-slate-800">{4 - filled(e)}칸 남음 · </span>}
@@ -563,7 +563,7 @@ export function CoverLetterEdit() {
         </div>
         {/* 문항은 번호 동그라미로 한 줄에(12/9). 채운 문항은 파란 체크, 지금 문항은 진한 테두리. 오른쪽에 채운 수 */}
         <div className="flex items-center gap-3 border-b border-border px-5 py-3">
-          <ol className="flex flex-1 flex-wrap gap-2">
+          <ol className="flex flex-1 flex-wrap gap-1.5">
             {letter.qs.map((id, k) => {
               const on = k === i;
               const done = Boolean(letter.answers[id]?.trim());
@@ -575,7 +575,7 @@ export function CoverLetterEdit() {
                     aria-label={`${k + 1}번 ${Q(id).short}${done ? " 채움" : ""}`}
                     onClick={() => go(k)}
                     className={cn(
-                      "flex size-10 items-center justify-center rounded-full text-body-2 font-semibold",
+                      "flex size-9 items-center justify-center rounded-full text-body-2 font-semibold",
                       done ? "bg-baro-blue text-white" : "bg-slate-100 text-slate-600",
                       on && "ring-2 ring-slate-800 ring-offset-2",
                     )}

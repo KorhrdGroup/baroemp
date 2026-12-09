@@ -79,8 +79,8 @@ export function ResumeHome() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-1.5 text-body-3 font-semibold">
-                      {r.main && <span className="rounded-full bg-baro-blue px-2 py-0.5 text-white">대표</span>}
-                      <span className={cn("rounded-full px-2 py-0.5", r.done < 100 ? "bg-slate-100 text-slate-700" : "bg-blue-50 text-baro-blue")}>{r.done < 100 ? `${100 - r.done}%만 더 채우면 완성` : "완성했어요"}</span>
+                      {r.main && <span className="rounded-full bg-baro-blue px-2 py-0.5 whitespace-nowrap text-white">대표</span>}
+                      <span className={cn("rounded-full px-2 py-0.5 whitespace-nowrap", r.done < 100 ? "bg-slate-100 text-slate-700" : "bg-blue-50 text-baro-blue")}>{r.done < 100 ? `${100 - r.done}%만 더 채우면 완성` : "완성했어요"}</span>
                     </span>
                     <span className="mt-1.5 block text-body-1 font-semibold text-slate-900">{r.title}</span>
                     <span className="mt-0.5 block text-body-2 text-slate-600">
