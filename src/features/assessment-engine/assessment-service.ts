@@ -24,6 +24,7 @@ import type {
 import { getActiveDefaultAssessment, loadAssessment, type LoadedAssessment } from "./question-loader";
 import { normalizeAnswer, type RawAnswerInput } from "./answer-normalizer";
 import { buildAssessmentResult, ENGINE_VERSION } from "./result-builder";
+import { ownedByLookup } from "./session-lookup";
 import { syncOneTimePoints } from "@/services/points.service";
 
 function toGrade(score: number): "A" | "B" | "C" | "D" {
@@ -60,7 +61,7 @@ export async function findResumableSession(params: {
   // 실제로 진행한(in_progress) 세션만 대상으로 한다.
   return (
     sessions
-      .filter((s) => s.status === "in_progress")
+      .filter((s) => s.status === "in_progress" && ownedByLookup(s, params))
       .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))[0] ?? null
   );
 }
@@ -84,7 +85,7 @@ export async function startAssessmentSession(
     );
     await Promise.all(
       previous
-        .filter((s) => s.status === "in_progress" || s.status === "started")
+        .filter((s) => (s.status === "in_progress" || s.status === "started") && ownedByLookup(s, params))
         .map((s) => sessionRepo.update(s.id, { status: "abandoned" })),
     );
   }

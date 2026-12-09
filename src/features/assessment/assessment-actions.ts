@@ -43,7 +43,8 @@ export async function startAssessmentSessionAction(params: { anonymousId?: strin
   const user = await getCurrentUser();
   const { session, assessment } = await startAssessmentSession({
     userId: user?.id,
-    anonymousId: params.anonymousId,
+    // 회원 진단에는 브라우저 번호를 남기지 않는다. 남기면 공용 PC 에서 다음 사람이 같은 번호로 보거나 가져갈 길이 생긴다.
+    anonymousId: user ? undefined : params.anonymousId,
   });
   return { sessionId: session.id, assessmentId: assessment.id };
 }

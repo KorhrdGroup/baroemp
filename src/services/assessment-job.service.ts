@@ -145,7 +145,11 @@ export async function getRecommendedJobsFromAssessment(
 ): Promise<AssessmentJobSections | null> {
   const repo = getAssessmentResultRepository();
   const results = params.userId ? await repo.findAll({ userId: params.userId }) : [];
-  const fallback = results.length === 0 && params.anonymousId ? await repo.findAll({ anonymousId: params.anonymousId }) : [];
+  // 브라우저 번호로는 비회원 결과만 — 공용 PC 에서 앞 회원의 결과가 보이지 않게(12/9 2차 리뷰)
+  const fallback =
+    results.length === 0 && params.anonymousId
+      ? (await repo.findAll({ anonymousId: params.anonymousId })).filter((r) => !r.userId)
+      : [];
   const all = results.length > 0 ? results : fallback;
   if (all.length === 0) return null;
 

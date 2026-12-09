@@ -132,7 +132,7 @@ function createMockAssessmentSessionRepository(): AssessmentSessionRepository {
     async linkAnonymousToUser(anonymousId, userId) {
       let count = 0;
       for (let i = 0; i < store.length; i++) {
-        if (store[i].anonymousId === anonymousId) {
+        if (store[i].anonymousId === anonymousId && !store[i].userId) {
           store[i] = { ...store[i], userId, anonymousId: undefined };
           count++;
         }
@@ -266,7 +266,7 @@ function createMockAssessmentResultRepository(): AssessmentResultRepository {
     async linkAnonymousToUser(anonymousId, userId) {
       let count = 0;
       for (let i = 0; i < store.length; i++) {
-        if (store[i].anonymousId === anonymousId) {
+        if (store[i].anonymousId === anonymousId && !store[i].userId) {
           store[i] = { ...store[i], userId, anonymousId: undefined };
           count++;
         }

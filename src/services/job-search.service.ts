@@ -83,7 +83,8 @@ export async function getRecommendedJobsForUser(userId: string | undefined, limi
  */
 export async function getAnonymousCareerSignal(anonymousId: string | undefined): Promise<CareerProfile | undefined> {
   if (!anonymousId) return undefined;
-  const results = await getAssessmentResultRepository().findAll({ anonymousId });
+  // 비회원 결과만 — 같은 브라우저를 쓴 회원의 진단 답(지역·자격)이 섞이지 않게(12/9 2차 리뷰)
+  const results = (await getAssessmentResultRepository().findAll({ anonymousId })).filter((r) => !r.userId);
   if (results.length === 0) return undefined;
   const latest = [...results].sort((a, b) => (a.completedAt < b.completedAt ? 1 : -1))[0];
   const now = new Date().toISOString();

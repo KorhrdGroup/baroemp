@@ -59,6 +59,8 @@ export interface NormalizedSupportProgram {
   targetAgeGroups?: AgeGroup[];
   targetAgeMin?: number;
   targetAgeMax?: number;
+  /** 매칭 엔진의 "지역 일치"에 쓰는 지역 목록. gov24 는 region_scope(광역 하나)에서 채운다(support-enrichment). */
+  targetRegions?: Region[];
   regionScope?: "national" | Region | (string & {});
   employmentStatusTargets?: EmploymentStatus[];
 

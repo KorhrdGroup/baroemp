@@ -33,8 +33,9 @@ function createMockJobInterestRepository(): JobInterestRepository {
       const idx = store.findIndex(
         (item) =>
           item.occupationId === input.occupationId &&
-          ((input.userId && item.userId === input.userId) ||
-            (input.anonymousId && item.anonymousId === input.anonymousId)),
+          (input.userId
+            ? item.userId === input.userId
+            : Boolean(input.anonymousId) && item.anonymousId === input.anonymousId && !item.userId),
       );
       const now = new Date().toISOString();
       if (idx >= 0) {
@@ -54,7 +55,7 @@ function createMockJobInterestRepository(): JobInterestRepository {
     async linkAnonymousToUser(anonymousId, userId) {
       let count = 0;
       for (let i = 0; i < store.length; i++) {
-        if (store[i].anonymousId === anonymousId) {
+        if (store[i].anonymousId === anonymousId && !store[i].userId) {
           store[i] = { ...store[i], userId, anonymousId: undefined };
           count++;
         }

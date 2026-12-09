@@ -1,5 +1,7 @@
 import type { CareerProfile, SupportProgram } from "@/types";
 import { quotePostgrestValue } from "@/lib/data/postgrest-paging";
+import { CAREER_RELEVANCE_THRESHOLD } from "./career-relevance";
+import { normalizeInterestTags } from "@/lib/matching/interest-tags";
 
 /**
  * 관리자 회원 상세의 "맞는 지원금" 후보 고르기.
@@ -7,6 +9,8 @@ import { quotePostgrestValue } from "@/lib/data/postgrest-paging";
  * 예전에는 support_programs 전체(1만여 건)를 findAll 로 읽었는데 PostgREST 가 1000건에서 잘라
  * 그 1000건 안에서만 골랐고, 마감된 지원금도 섞였다(12-09 점검).
  * 이제 DB 에서 "지금 신청할 수 있고 + 매칭 엔진이 점수를 줄 수 있는" 것만 가져온다.
+ * 12-09 3차: 웹 · 앱 사용자 화면과 같은 관련도 기준(CAREER_RELEVANCE_THRESHOLD)도 건다 — 보강으로 지역 · 나이 칸이
+ * 채워지자 체육시설 감면 · 장수축하물품처럼 취업과 무관한 혜택이 지역 + 나이만으로 상위에 올라왔다.
  * Mock 저장소는 같은 조건을 메모리에서 적용한다(isOpenForProfile · canScoreForProfile).
  */
 
@@ -32,13 +36,18 @@ export function canScoreForProfile(program: SupportProgram, criteria: SupportMat
     has(program.targetAgeGroups, criteria.ageGroup) ||
     has(program.targetRegions, criteria.region) ||
     overlaps(limited(criteria.desiredJobCategories), program.relatedJobCategories) ||
-    overlaps(limited(criteria.interestTags), program.tags)
+    // 태그는 '#' 유무를 빼고 비교한다(엔진과 같다).
+    overlaps(limited(normalizeInterestTags(criteria.interestTags)), normalizeInterestTags(program.tags))
   );
 }
 
-/** 지금 신청할 수 있는 개인 대상 지원금인지(게시 중 · 사용 중 · 마감 안 지남 · 기업 전용 아님 · 회원 지역 또는 전국). */
+/**
+ * 지금 신청할 수 있는 개인 대상 지원금인지
+ * (게시 중 · 사용 중 · 관련도 기준 이상 · 마감 안 지남 · 기업 전용 아님 · 회원 지역 또는 전국).
+ */
 export function isOpenForProfile(program: SupportProgram, criteria: SupportMatchCriteria, nowIso: string): boolean {
   if (program.status !== "published" || !program.isActive) return false;
+  if ((program.careerRelevanceScore ?? 0) < CAREER_RELEVANCE_THRESHOLD) return false;
   if (program.applicationEndAt && program.applicationEndAt < nowIso) return false;
   if (program.audience === "business") return false;
   if (
@@ -68,7 +77,11 @@ export function supportScoreOrFilter(criteria: SupportMatchCriteria): string | n
   for (const category of limited(criteria.desiredJobCategories)) {
     parts.push(jsonbContains("related_job_categories", category));
   }
-  for (const tag of limited(criteria.interestTags)) parts.push(jsonbContains("tags", tag));
+  // 회원 태그는 '#' 를 뗀 낱말로 묻고, 지원금 쪽에 '#' 붙은 꼴로 저장된 것도 걸리게 두 꼴 다 묻는다(데이터는 안 고친다).
+  for (const tag of limited(normalizeInterestTags(criteria.interestTags))) {
+    parts.push(jsonbContains("tags", tag));
+    parts.push(jsonbContains("tags", `#${tag}`));
+  }
   return parts.length > 0 ? parts.join(",") : null;
 }
 
