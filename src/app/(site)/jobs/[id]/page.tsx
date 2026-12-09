@@ -15,6 +15,13 @@ import { isAppRequest } from "@/lib/app-shell/is-app";
 import { EMPLOYER_SOURCE } from "@/lib/employer/constants";
 import { canApply } from "@/lib/employer/rules";
 import { getMyDirectApplication } from "@/services/employer/direct-application.service";
+import { daysLeft, deadlineLabel, shortLocation } from "@/features/jobs/job-card";
+import { AppJobDetail } from "@/features/app-ui/app-job-detail";
+import { readWorkDays } from "@/features/app-ui/app-home-rows";
+import { appJobCardTags } from "@/lib/app-shell/app-jobs-view";
+import { appJobDeadlineText, appJobHoursText, appJobSourceLabel, blankDash, type AppJobDetailData } from "@/lib/app-shell/job-detail-view";
+import { labelCareerRequirement, labelQualification, labelRegion, labelWorkType } from "@/lib/labels";
+import { splitSalary } from "@/lib/salary";
 
 export async function generateMetadata({
   params,
@@ -35,6 +42,8 @@ const HIDDEN_REASON_LABEL: Record<string, string> = {
 
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  // 앱은 확정안 모양의 상세(features/app-ui/app-job-detail.tsx). 손님도 시안대로 공고를 본다(찜 · 지원에서 로그인 시트). 웹은 아래 그대로(로그인 필요).
+  if (await isAppRequest()) return <AppDetail id={id} />;
   // 목록과 같은 이유로 로그인 필요. 로그인 후 이 화면으로 그대로 돌아온다.
   await requireUser(`/jobs/${id}`);
   const job = await getJobRepository().findById(id);
@@ -95,5 +104,81 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       directApply={isEmployerPost ? { canApply: canApply(job, new Date()), hidden: Boolean(job.hiddenReason), isOwner, myStatus: currentUser ? ((await getMyDirectApplication(currentUser.id, job.id).catch(() => null))?.status ?? null) : null } : null}
     />
     </div>
+  );
+}
+
+/** 숨긴 사장님 글을 볼 수 있는 사람: 주인 · 관리자 · 테스트 계정(웹 상세와 같은 기준) */
+async function canSeeHidden(user: Awaited<ReturnType<typeof getCurrentUser>>, isOwner: boolean): Promise<boolean> {
+  if (isOwner || (user && isAdminRole(user.role))) return true;
+  if (!user) return false;
+  const profile = await getProfileRepository().findById(user.id).catch(() => null);
+  return Boolean(profile?.isTestAccount);
+}
+
+/**
+ * 앱 상세(12/9 6차). 손님은 공고 공개 정보만 싣는다(찜 · 지원 기록은 읽지 않는다).
+ * 웹 상세의 "이 공고와 내 조건 비교" · "필요한 준비" · "이력서 만들기"는 확정안에 없어 앱에서는 뺐다.
+ */
+async function AppDetail({ id }: { id: string }) {
+  const [job, user] = await Promise.all([getJobRepository().findById(id), getCurrentUser()]);
+  if (!job) notFound();
+  const isOwner = Boolean(user?.id && job.ownerUserId && job.ownerUserId === user.id);
+  if (job.hiddenReason && !(await canSeeHidden(user, isOwner))) notFound();
+  const isEmployerPost = job.externalSource === EMPLOYER_SOURCE;
+
+  const [isBookmarked, applications, myDirect] = await Promise.all([
+    user ? isJobBookmarkedAction(job.id) : Promise.resolve(false),
+    user && !isEmployerPost ? getJobApplicationRepository().findAllByUser(user.id).catch(() => []) : Promise.resolve([]),
+    user && isEmployerPost ? getMyDirectApplication(user.id, job.id).catch(() => null) : Promise.resolve(null),
+  ]);
+
+  const salary = splitSalary(job);
+  const left = daysLeft(job);
+  const label = deadlineLabel(left);
+  const data: AppJobDetailData = {
+    id: job.id,
+    title: job.title,
+    company: job.companyName,
+    location: shortLocation(job),
+    tags: appJobCardTags({
+      workTypeLabel: job.workType ? labelWorkType(job.workType) : "",
+      jobCategory: job.jobCategory,
+      companyName: job.companyName,
+      beginner: job.isBeginnerFriendly,
+    }),
+    deadline: label,
+    urgent: left !== null && left >= 0 && left <= 7,
+    closed: (left !== null && left < 0) || !job.isActive,
+    pay: [salary.typeLabel, salary.amount].filter(Boolean).join(" "),
+    days: readWorkDays(job.workDays),
+    hours: appJobHoursText(job.workHours),
+    place: job.address ?? job.locationDetail ?? [labelRegion(job.region), job.regionSigungu].filter(Boolean).join(" "),
+    workType: blankDash(job.workType ? labelWorkType(job.workType) : ""),
+    career: blankDash(labelCareerRequirement(job.careerRequirement)),
+    education: blankDash(job.educationRequirement),
+    deadlineText: appJobDeadlineText(job.applyDeadline, label),
+    qualifications: job.preferredQualifications.map((code) => labelQualification(code)).join(" · "),
+    sourceLabel: appJobSourceLabel(job.externalSource),
+    description: job.description ?? "",
+    qualificationRequirements: job.qualificationRequirements ?? "",
+    requirements: isEmployerPost ? (job.requirements ?? "") : "",
+    externalSource: job.externalSource,
+    sourceUrl: job.sourceUrl,
+    // 사장님 담당자 이름은 웹처럼 회원에게만(앱 손님 · UA 만 바꾼 웹 손님에게 싣지 않는다, 12/9 리뷰)
+    contactName: isEmployerPost && user ? job.contactName : undefined,
+    hiddenLabel: job.hiddenReason ? (HIDDEN_REASON_LABEL[job.hiddenReason] ?? job.hiddenReason) : undefined,
+  };
+  return (
+    <AppJobDetail
+      job={data}
+      viewerId={user?.id ?? null}
+      isBookmarked={isBookmarked}
+      applied={applications.some((a) => a.jobId === job.id)}
+      directApply={
+        isEmployerPost
+          ? { canApply: canApply(job, new Date()), hidden: Boolean(job.hiddenReason), isOwner, myStatus: myDirect?.status ?? null }
+          : null
+      }
+    />
   );
 }

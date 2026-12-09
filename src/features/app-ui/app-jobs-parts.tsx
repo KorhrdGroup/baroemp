@@ -35,10 +35,13 @@ const WonCoin = createLucideIcon("won-coin", [
   ["path", { d: "M6.5 12h11", key: "bar" }],
 ]);
 
-/** 공고 카드(확정안 JobCard v="final"). 카드 자체는 누르지 않고 "자세히 보기"로 공고 상세(/jobs/[id])에 간다 */
+/**
+ * 공고 카드(확정안 JobCard v="final"). 카드 어디를 눌러도 공고 상세(/jobs/[id])로 간다(12/9 사용자 요청 — 확정안은 "자세히 보기"만).
+ * 제목 링크의 ::after 를 카드 전체에 펼치고, 찜하기 · 자세히 보기 단추는 그 위(relative z-10)에 둔다.
+ */
 export function AppJobCard({ job, saved, pop, onSave }: { job: AppJobRow; saved: boolean; pop: boolean; onSave: () => void }) {
   return (
-    <article className="rounded-card border border-border bg-white p-6">
+    <article className="relative rounded-card border border-border bg-white p-6 transition-colors has-[a:active]:bg-slate-50">
       <p className="text-body-2 whitespace-nowrap text-slate-600">
         <span className="flex min-w-0 gap-x-1">
           <span className="truncate">{job.company}</span>
@@ -49,7 +52,11 @@ export function AppJobCard({ job, saved, pop, onSave }: { job: AppJobRow; saved:
           )}
         </span>
       </p>
-      <h3 className="mt-1.5 line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{job.title}</h3>
+      <h3 className="mt-1.5 line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">
+        <Link href={`/jobs/${job.id}`} className="after:absolute after:inset-0 after:rounded-card">
+          {job.title}
+        </Link>
+      </h3>
       {job.tags.length > 0 && (
         <p className="mt-3 flex flex-wrap gap-1.5">
           {job.tags.map((t) => (
@@ -78,7 +85,7 @@ export function AppJobCard({ job, saved, pop, onSave }: { job: AppJobRow; saved:
           </li>
         )}
       </ul>
-      <div className="mt-5 grid grid-cols-[auto_1fr] gap-2">
+      <div className="pointer-events-none relative z-10 mt-5 grid grid-cols-[auto_1fr] gap-2 *:pointer-events-auto">
         {/* 찜하기(확정안 12/7: 찜은 웹사이트처럼 별). 손님이면 로그인 시트(useSavedJobs) */}
         <button
           type="button"
@@ -92,7 +99,7 @@ export function AppJobCard({ job, saved, pop, onSave }: { job: AppJobRow; saved:
           <Star className={cn("size-5", saved && "fill-baro-blue text-baro-blue", saved && pop && "ah-pop")} aria-hidden />
           {saved ? "찜 완료" : "찜하기"}
         </button>
-        <Link href={`/jobs/${job.id}`} className="flex h-13 items-center justify-center rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-900">
+        <Link href={`/jobs/${job.id}`} tabIndex={-1} aria-hidden className="flex h-13 items-center justify-center rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-900">
           자세히 보기
         </Link>
       </div>
