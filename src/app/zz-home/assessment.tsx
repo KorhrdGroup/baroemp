@@ -309,7 +309,7 @@ function Quiz({ start, onClose, onDone }: { start: Answers; onClose: () => void;
         <ul className="mt-8 w-full max-w-xs space-y-4">
           {ANALYZE.map((t, k) => (
             <li key={t} className={cn("flex items-center gap-3 text-body-1 break-keep transition-colors", k <= analyzing ? "font-semibold text-slate-900" : "text-slate-400")}>
-              <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full", k < analyzing ? "bg-slate-800 text-white" : "border border-slate-300")}>
+              <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full", k < analyzing ? "bg-baro-blue text-white" : "border border-slate-300")}>
                 {k < analyzing && <Check className="size-4" aria-hidden />}
               </span>
               {t}
@@ -319,7 +319,7 @@ function Quiz({ start, onClose, onDone }: { start: Answers; onClose: () => void;
       </div>
     );
 
-  const optionClass = (on: boolean) => cn("flex min-h-15 w-full items-center gap-3 rounded-xl border px-4 text-left text-body-1", on ? "border-slate-800 bg-white font-semibold text-slate-900" : "border-slate-300 font-medium text-slate-800");
+  const optionClass = (on: boolean) => cn("flex min-h-15 w-full items-center gap-3 rounded-xl border px-4 text-left text-body-1", on ? "border-baro-blue bg-blue-50 font-semibold text-baro-blue" : "border-slate-300 font-medium text-slate-800");
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-white" role="dialog" aria-modal="true" aria-label="직업진단">
       <div className="mx-auto w-full max-w-xl pt-[env(safe-area-inset-top)]">
@@ -338,7 +338,7 @@ function Quiz({ start, onClose, onDone }: { start: Answers; onClose: () => void;
             const done = k < q.group ? n : k === q.group ? nth : 0;
             return (
               <li key={g} className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
-                <span className="zz-bar block h-full rounded-full bg-slate-800" style={{ width: `${(done / n) * 100}%` }} />
+                <span className="zz-bar block h-full rounded-full bg-baro-blue" style={{ width: `${(done / n) * 100}%` }} />
               </li>
             );
           })}
@@ -357,7 +357,7 @@ function Quiz({ start, onClose, onDone }: { start: Answers; onClose: () => void;
               {q.options!.map((o) => (
                 <button key={o} type="button" aria-pressed={a === o} onClick={() => set(o)} className={optionClass(a === o)}>
                   <span className="flex-1 break-keep">{o}</span>
-                  {a === o && <Check className="size-5 shrink-0 text-slate-900" aria-hidden />}
+                  {a === o && <Check className="size-5 shrink-0 text-baro-blue" strokeWidth={2.8} aria-hidden />}
                 </button>
               ))}
             </div>
@@ -370,7 +370,7 @@ function Quiz({ start, onClose, onDone }: { start: Answers; onClose: () => void;
                 const toggle = () => set(o === q.none ? [o] : on ? list.filter((x) => x !== o) : [...list.filter((x) => x !== q.none), o]);
                 return (
                   <button key={o} type="button" aria-pressed={on} onClick={toggle} className={cn(optionClass(on), o === q.none && "mt-4")}>
-                    <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-md border", on ? "border-slate-800 bg-slate-800 text-white" : "border-slate-300")}>
+                    <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-md border", on ? "border-baro-blue bg-baro-blue text-white" : "border-slate-300")}>
                       {on && <Check className="size-4" aria-hidden />}
                     </span>
                     <span className="flex-1 break-keep">{o}</span>
@@ -381,17 +381,18 @@ function Quiz({ start, onClose, onDone }: { start: Answers; onClose: () => void;
           )}
           {q.kind === "scale" && (
             <>
-              <div className="grid grid-cols-5 gap-2">
-                {["1", "2", "3", "4", "5"].map((o) => (
-                  <button key={o} type="button" aria-pressed={a === o} onClick={() => set(o)} className={cn(optionClass(a === o), "justify-center px-0")}>
-                    {o}
+              {/* 12/9: 숫자만으로는 감이 덜 와서, 양 끝 뜻을 위에 크게 · 칸은 크게 · 고른 칸은 파랑 */}
+              <p className="flex justify-between gap-4 text-body-1 font-semibold break-keep text-slate-800">
+                <span>← {q.ends![0]}</span>
+                <span className="text-right">{q.ends![1]} →</span>
+              </p>
+              <div className="mt-3 grid grid-cols-5 gap-2">
+                {["1", "2", "3", "4", "5"].map((o, k) => (
+                  <button key={o} type="button" aria-pressed={a === o} aria-label={`${o}점${k === 0 ? ` ${q.ends![0]}` : k === 4 ? ` ${q.ends![1]}` : ""}`} onClick={() => set(o)} className={cn(optionClass(a === o), "min-h-16 justify-center px-0")}>
+                    <span className="text-title-3 leading-none">{o}</span>
                   </button>
                 ))}
               </div>
-              <p className="mt-2 flex justify-between gap-4 text-body-2 break-keep text-slate-700">
-                <span>1 · {q.ends![0]}</span>
-                <span className="text-right">5 · {q.ends![1]}</span>
-              </p>
             </>
           )}
         </div>

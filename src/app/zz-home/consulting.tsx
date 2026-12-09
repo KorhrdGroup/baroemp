@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { BadgeCheck, MapPin, MessageCircle, Phone, Video } from "lucide-react";
+import { BadgeCheck, Check, MapPin, MessageCircle, Phone, Video } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BackButton } from "./detail";
 import { Art } from "./duck";
@@ -131,8 +131,9 @@ export function Consulting({ isNew, about }: { isNew: boolean; about?: string })
                     type="button"
                     aria-pressed={on}
                     onClick={() => setTopics(on ? topics.filter((x) => x !== t) : [...topics, t])}
-                    className={cn("flex min-h-14 items-center justify-center rounded-xl border px-2 text-center text-body-1 break-keep", on ? "border-slate-800 font-semibold text-slate-900" : "border-slate-300 font-medium text-slate-800")}
+                    className={cn("flex min-h-14 items-center justify-center rounded-xl border px-2 text-center text-body-1 break-keep", on ? "border-baro-blue bg-blue-50 font-semibold text-baro-blue" : "border-slate-300 font-medium text-slate-800")}
                   >
+                    {on && <Check className="mr-1 size-4 shrink-0" strokeWidth={2.8} aria-hidden />}
                     {t}
                   </button>
                 );
@@ -146,7 +147,7 @@ export function Consulting({ isNew, about }: { isNew: boolean; about?: string })
               {CHANNELS.map(({ id, label: l, icon: Icon }) => {
                 const on = channel === id;
                 return (
-                  <button key={id} type="button" role="radio" aria-checked={on} onClick={() => setChannel(id)} className={cn("flex h-14 items-center justify-center gap-2 rounded-xl border text-body-1", on ? "border-slate-800 font-semibold text-slate-900" : "border-slate-300 font-medium text-slate-800")}>
+                  <button key={id} type="button" role="radio" aria-checked={on} onClick={() => setChannel(id)} className={cn("flex h-14 items-center justify-center gap-2 rounded-xl border text-body-1", on ? "border-baro-blue bg-blue-50 font-semibold text-baro-blue" : "border-slate-300 font-medium text-slate-800")}>
                     <Icon className="size-5" aria-hidden />
                     {l}
                   </button>

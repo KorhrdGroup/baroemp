@@ -104,7 +104,7 @@ export function Onboarding({ jobs, fromMy }: { jobs: Row[]; fromMy: boolean }) {
     );
   }
 
-  const choice = (on: boolean) => cn("flex items-center gap-3 rounded-xl border-2 px-4 text-left text-body-1", on ? "border-slate-800 bg-white font-semibold text-slate-900" : "border-transparent bg-baro-field font-medium text-slate-800");
+  const choice = (on: boolean) => cn("flex items-center gap-3 rounded-xl border-2 px-4 text-left text-body-1", on ? "border-baro-blue bg-blue-50 font-semibold text-baro-blue" : "border-transparent bg-baro-field font-medium text-slate-800");
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-white">
@@ -129,7 +129,7 @@ export function Onboarding({ jobs, fromMy }: { jobs: Row[]; fromMy: boolean }) {
         </div>
         <div className="flex gap-1 px-5">
           {asked.map((s, k) => (
-            <span key={s} className={cn("h-1.5 flex-1 rounded-full transition-colors", k <= i ? "bg-slate-800" : "bg-slate-200")} />
+            <span key={s} className={cn("h-1.5 flex-1 rounded-full transition-colors", k <= i ? "bg-baro-blue" : "bg-slate-200")} />
           ))}
         </div>
       </header>
@@ -149,7 +149,7 @@ export function Onboarding({ jobs, fromMy }: { jobs: Row[]; fromMy: boolean }) {
                   <button key={x.value} type="button" role="radio" aria-checked={on} onClick={() => write(SCALE_KEY, x.value)} className={cn(choice(on), "w-full flex-col items-start gap-1 py-5")}>
                     <span className="flex w-full items-center justify-between text-body-2 font-semibold text-slate-700">
                       {x.label}
-                      {on && <Check className="size-5 text-slate-900" strokeWidth={2.6} aria-hidden />}
+                      {on && <Check className="size-5 text-baro-blue" strokeWidth={2.6} aria-hidden />}
                     </span>
                     <span className={cn(x.sample, "font-semibold text-slate-900")}>집 근처 요양보호사 공고</span>
                   </button>

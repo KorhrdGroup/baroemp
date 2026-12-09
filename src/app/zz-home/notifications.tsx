@@ -19,6 +19,8 @@ import { CHECK_IN, read, subscribe, useCheckedIn, write } from "./toast";
   - 누르면 읽음(진한 점 · 굵은 제목이 빠진다). 읽은 것은 sessionStorage(zz-noti-read). 홈 종에는 안 읽은 게 있으면 점
 */
 type Kind = "job" | "point" | "prep";
+/** 종류별 그림 색(12/9): 공고 파랑 · 교육포인트 주황 · 취업 준비 초록 */
+const TONE: Record<Kind, string> = { job: "bg-blue-50 text-baro-blue", point: "bg-amber-50 text-amber-600", prep: "bg-emerald-50 text-emerald-600" };
 type Noti = { id: string; kind: Kind; icon: typeof Briefcase; title: string; body: string; time: string; day: "오늘" | "어제" | "이번 주"; href: string };
 
 const READ_KEY = "zz-noti-read";
@@ -148,7 +150,7 @@ export function Notifications({ jobs }: { jobs: Row[] }) {
                 return (
                   <li key={x.id}>
                     <Link href={x.href} onClick={() => markRead([x.id])} className="flex items-start gap-3.5 px-5 py-4">
-                      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
+                      <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-full", TONE[x.kind])}>
                         <x.icon className="size-5" aria-hidden />
                       </span>
                       <span className="min-w-0 flex-1">
