@@ -401,6 +401,17 @@ function MenuPanel({
               })}
             </ul>
           </nav>
+          {/* 직원을 구하는 사장님 입구. 구직자 메뉴와 섞이지 않게 아래에 따로 둔다. */}
+          <Link
+            href="/employer"
+            onClick={onClose}
+            className="mt-3 flex h-14 items-center justify-between rounded-xl bg-slate-50 px-4 text-body-2 font-semibold text-slate-700"
+          >
+            <span>
+              직원을 구하시나요? <span className="text-baro-blue-600">사장님 보드</span>
+            </span>
+            <ChevronRight aria-hidden className="size-5 text-slate-400" />
+          </Link>
           {user && (
             <form action={signOutAction} className="mt-3 border-t border-slate-100 pt-3">
               <button type="submit" className="flex h-12 w-full cursor-pointer items-center text-body-2 font-medium text-slate-600">

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, BadgeCheck, ChevronRight, FilePlus2, MessageSquareText, PhoneCall, Send, type LucideIcon } from "lucide-react";
-import { requireUser } from "@/lib/auth/session";
+import { ArrowRight, BadgeCheck, ChevronRight, MessageSquareText } from "lucide-react";
+import { getCurrentUser } from "@/lib/auth/session";
 import { getBusinessByUser } from "@/services/employer/employer-business.service";
 import { listEmployerJobs, type EmployerJobListItem } from "@/services/employer/employer-job.service";
 import { formatBusinessNumber } from "@/lib/employer/business-number";
@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils";
 import { daysLeft, deadlineLabel, shortLocation } from "@/features/jobs/job-card";
 import { EmployerJobRowActions } from "@/features/employer/employer-job-row-actions";
 import { EmployerHead } from "@/features/employer/employer-head";
+import { EmployerHowItWorks } from "@/features/employer/employer-how-it-works";
+import { EmployerIntro } from "@/features/employer/employer-intro";
 import type { Job } from "@/types";
 
 export const metadata = { title: "사장님 보드 | 한평생 바로취업" };
@@ -25,15 +27,10 @@ function categoryLabel(job: Job): string {
   return JOB_CATEGORY_GROUPS.find((g) => g.prefixes[0] === job.jobCategory)?.label ?? "기타";
 }
 
-/** 처음 온 사장님께 흐름을 세 걸음으로 보여 준다(공고가 하나도 없을 때만). */
-const HOW_IT_WORKS: { icon: LucideIcon; title: string; body: string }[] = [
-  { icon: FilePlus2, title: "공고 올리기", body: "하는 일 · 급여 · 근무 시간을 적으면 일자리 찾기에 \"사장님 직접\"으로 바로 올라가요." },
-  { icon: Send, title: "이력서로 지원 받기", body: "구직자가 이력서를 골라 바로 지원해요. 새 지원자가 오면 문자로 알려 드려요." },
-  { icon: PhoneCall, title: "연락하고 결과 알리기", body: "이력서를 보고 전화한 뒤 연락함 · 합격 · 불합격을 눌러 주면 지원자에게도 보여요." },
-];
-
 export default async function EmployerBoardPage() {
-  const user = await requireUser("/employer");
+  // 로그인 전에는 사장님 보드 소개(로그인하면 이 주소로 돌아온다). 아래 화면들은 그대로 로그인을 요구한다.
+  const user = await getCurrentUser();
+  if (!user) return <EmployerIntro />;
   const business = await getBusinessByUser(user.id);
   if (!business) redirect("/employer/register");
   const items = await listEmployerJobs(user.id);
@@ -125,23 +122,7 @@ export default async function EmployerBoardPage() {
 
       <div className="mx-auto max-w-5xl px-4.5 pt-10 pb-24 lg:px-8">
         {items.length === 0 ? (
-          <section aria-labelledby="employer-how" className="mp-rise" style={{ ["--mp-d" as string]: "160ms" }}>
-            <h2 id="employer-how" className="text-title-3 font-bold text-slate-900">
-              이렇게 쓰면 돼요
-            </h2>
-            <ol className="mt-3.5 grid gap-3 sm:grid-cols-3">
-              {HOW_IT_WORKS.map(({ icon: Icon, title, body }, i) => (
-                <li key={title} className="rounded-card bg-white p-6">
-                  <span className="flex size-11 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
-                    <Icon aria-hidden className="size-5" />
-                  </span>
-                  <p className="mt-5 text-body-3 font-semibold text-baro-blue-600">{i + 1}단계</p>
-                  <p className="mt-0.5 text-body-1 font-bold text-slate-900">{title}</p>
-                  <p className="mt-1.5 text-body-2 font-medium break-keep text-slate-600">{body}</p>
-                </li>
-              ))}
-            </ol>
-          </section>
+          <EmployerHowItWorks title="이렇게 쓰면 돼요" delay={160} />
         ) : (
           <>
             <JobSection id="employer-open" title="게시 중" items={open} now={now} delay={160} empty="게시 중인 공고가 없어요." />

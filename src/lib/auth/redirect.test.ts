@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afterLoginPath, newMemberLandingPath } from "./redirect";
+import { afterLoginPath, isProtectedPath, newMemberLandingPath } from "./redirect";
 
 const APP = "Mozilla/5.0 (iPhone) AppleWebKit BaroJobApp/1.4";
 const WEB = "Mozilla/5.0 (iPhone) AppleWebKit Safari";
@@ -49,4 +49,27 @@ test("앱: 돌아가는 주소로 로그인 화면을 우회하지 못한다", (
     assert.equal(afterLoginPath(APP, next), "/");
   }
   assert.equal(afterLoginPath(APP, "/jobs/../mypage"), "/jobs/../mypage");
+});
+
+test("사장님 보드: 웹도 로그인 뒤 보드로 돌아간다(다른 화면은 지금처럼 마이페이지)", () => {
+  assert.equal(afterLoginPath(WEB, "/employer"), "/employer");
+  assert.equal(afterLoginPath(WEB, "/employer/register"), "/employer/register");
+  assert.equal(afterLoginPath(WEB, "/employer/jobs/1/applicants?a=2"), "/employer/jobs/1/applicants?a=2");
+  assert.equal(afterLoginPath(APP, "/employer"), "/employer");
+  // 이름만 비슷하거나 우회한 주소는 사장님 보드로 치지 않는다
+  assert.equal(afterLoginPath(WEB, "/employers"), "/mypage");
+  assert.equal(afterLoginPath(WEB, "//evil.com/employer"), "/mypage");
+  assert.equal(afterLoginPath(WEB, "/employer/../login"), "/mypage");
+});
+
+test("사장님 보드로 가려다 가입하면 구직자 온보딩 없이 바로 보드로", () => {
+  assert.equal(newMemberLandingPath(WEB, "/employer"), "/employer");
+  assert.equal(newMemberLandingPath(APP, "/employer/register"), "/employer/register");
+  assert.equal(newMemberLandingPath(WEB, "/jobs/1"), "/onboarding/profile?welcome=1&consent=1&next=%2Fjobs%2F1");
+});
+
+test("사장님 보드 첫 화면만 로그인 없이 열고, 그 아래는 그대로 막는다", () => {
+  assert.equal(isProtectedPath("/employer"), false);
+  assert.equal(isProtectedPath("/employer/register"), true);
+  assert.equal(isProtectedPath("/employer/jobs/new"), true);
 });

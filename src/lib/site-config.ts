@@ -41,6 +41,8 @@ export const footerServiceLinks: NavItem[] = [
   { label: "지원금찾기", href: "/benefits" },
   { label: "이력서·자소서 첨삭", href: "/resume" },
   // { label: "취업컨설팅", href: "/consulting" },
+  // 직원을 구하는 사장님 입구(로그인 전에는 사장님 보드 소개가 열린다).
+  { label: "사장님 보드", href: "/employer" },
 ];
 
 export const footerCompanyLinks: NavItem[] = [

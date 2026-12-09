@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { registerBusinessAction, type RegisterState } from "./employer-actions";
 
-export function BusinessRegisterForm() {
+export function BusinessRegisterForm({ autoFocus = false }: { autoFocus?: boolean }) {
   const [state, action, pending] = useActionState<RegisterState, FormData>(registerBusinessAction, {});
   const v = state.values;
   return (
@@ -17,7 +17,7 @@ export function BusinessRegisterForm() {
       <div className="mt-6 space-y-5">
         <div className="space-y-2">
           <Label htmlFor="businessNumber">사업자등록번호</Label>
-          <Input id="businessNumber" name="businessNumber" inputMode="numeric" defaultValue={v?.businessNumber} placeholder="000-00-00000" required maxLength={12} />
+          <Input id="businessNumber" name="businessNumber" autoFocus={autoFocus} inputMode="numeric" defaultValue={v?.businessNumber} placeholder="000-00-00000" required maxLength={12} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="businessName">상호(가게 · 회사 이름)</Label>

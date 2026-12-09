@@ -6,7 +6,7 @@ import { cookies, headers } from "next/headers";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getSmsProvider } from "@/lib/sms";
-import { afterLoginPath, loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
+import { afterLoginPath, isEmployerPath, loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { validateSignup } from "./signup-validation";
 import { normalizePhone, phoneMatchCandidates } from "@/lib/utils/phone";
 import { logActivityEvent } from "@/lib/activity/event-logger";
@@ -111,7 +111,8 @@ export async function signUpAction(_prev: SignUpFormState, formData: FormData): 
   // 가입 직후에는 취업 프로필 입력을 한 번 보여주고, 저장하거나 건너뛰면 원래 목적지로 보낸다.
   // 이메일 인증이 필요한 경우에도 인증 링크가 이 경로로 돌아오도록 emailRedirectTo에 함께 넣는다.
   // welcome=1: 가입 직후로 들어온 표시. 나중에 마이페이지에서 이어서 할 때는 붙지 않는다.
-  const afterSignUp = `/onboarding/profile?welcome=1&next=${encodeURIComponent(next)}`;
+  // 사장님 보드로 가려다 가입한 분은 구직자 프로필 질문 없이 바로 사장님 보드로(사장님 인증부터).
+  const afterSignUp = isEmployerPath(next) ? next : `/onboarding/profile?welcome=1&next=${encodeURIComponent(next)}`;
 
   const supabase = await createServerSupabaseClient();
   if (!supabase) {

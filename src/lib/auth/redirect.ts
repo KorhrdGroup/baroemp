@@ -66,9 +66,18 @@ const NO_RETURN_PATH = /^\/(?:login|signup|find-id|find-password|auth|api)(?:[/?
  */
 export function afterLoginPath(userAgent: string | null | undefined, next: string | null | undefined): string {
   const landing = loginLandingPath(userAgent);
-  if (!isAppUserAgent(userAgent) || !next) return landing;
+  if (!next) return landing;
   const safe = sanitizeNextPath(next, landing);
+  // 웹은 마이페이지가 기본이지만, 사장님 보드로 가려다 로그인한 사장님은 보드로 돌려보낸다(구직자 마이페이지에서 입구를 다시 찾지 않게).
+  if (!isAppUserAgent(userAgent) && !isEmployerPath(safe)) return landing;
   return NO_RETURN_PATH.test(safe) || NO_RETURN_PATH.test(normalizedPath(safe)) ? landing : safe;
+}
+
+/** 사장님 보드 주소(/employer 와 그 아래)인지. 로그인 · 가입 뒤 웹에서도 그대로 돌아가고, 구직자 온보딩을 건너뛴다. */
+export function isEmployerPath(path: string | null | undefined): boolean {
+  if (!path) return false;
+  const p = normalizedPath(path);
+  return p === "/employer" || p.startsWith("/employer/");
 }
 
 /** 브라우저가 실제로 갈 경로("/./login" · "/jobs/../login" · "/%6Cogin" → "/login"). 깨진 % 가 섞여도 풀 수 있는 %XX 만 푼다 */
@@ -97,6 +106,8 @@ function normalizedPath(path: string): string {
  * next = 온보딩을 마친 뒤 갈 곳(afterLoginPath 로 고른 값). 없으면 로그인 뒤 가는 곳.
  */
 export function newMemberLandingPath(userAgent: string | null | undefined, next?: string): string {
+  // 사장님 보드로 가려다 가입한 분께는 구직자 취업 프로필 질문을 건너뛰고 바로 사장님 인증으로 보낸다.
+  if (next && isEmployerPath(next)) return next;
   const landing = loginLandingPath(userAgent);
   const after = next && next !== landing ? encodeURIComponent(next) : landing;
   return `/onboarding/profile?welcome=1&consent=1&next=${after}`;
@@ -124,8 +135,9 @@ export const AUTH_ROUTE_PATHS = ["/login", "/signup", "/find-id", "/find-passwor
  * /jobs 는 목록 첫 화면까지 열어 둔다 - 어떤 공고가 있는지 못 보면 가입할 이유도 생기지 않는다.
  * 공고 상세(/jobs/{id})와 두 번째 쪽부터는 페이지에서 다시 로그인을 요구한다.
  * 일자리 지도(/jobs/map)도 목록 첫 화면처럼 둘러보는 곳이라 열어 둔다(지도에서 공고를 열면 상세가 로그인을 요구한다).
+ * 사장님 보드 첫 화면(/employer)은 로그인 전에는 사장님 보드 소개를 보여 준다(공고 쓰기 · 지원자 등 아래 주소는 그대로 막는다).
  */
-const PUBLIC_LANDING_PATHS: readonly string[] = ["/assessment", "/benefits", "/jobs", "/jobs/map"];
+const PUBLIC_LANDING_PATHS: readonly string[] = ["/assessment", "/benefits", "/jobs", "/jobs/map", "/employer"];
 
 export function isProtectedPath(pathname: string): boolean {
   if (PUBLIC_LANDING_PATHS.includes(pathname)) return false;

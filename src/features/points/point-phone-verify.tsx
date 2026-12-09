@@ -18,9 +18,12 @@ export function PointPhoneVerify({
   pending,
   defaultPhone = "",
   purpose = "points",
+  onVerified,
 }: {
   pending: number;
   defaultPhone?: string;
+  /** 인증되면 부른다. 주면 화면을 새로 불러오지 않는다(사업자 등록처럼 같은 화면에서 다음 칸으로 넘어갈 때). */
+  onVerified?: () => void;
   /** employer: 사장님 보드 사업자 등록 전 인증(포인트 안내 없이 인증만 보여 준다). 인증 기록은 같은 곳(point_phones)에 남는다. */
   purpose?: "points" | "employer";
 }) {
@@ -59,7 +62,8 @@ export function PointPhoneVerify({
           // 같은 번호로 이미 가입 혜택을 받은 경우(탈퇴 후 재가입).
           setMessage({ tone: "info", text: `인증됐어요. 이 번호로는 이미 시작 혜택을 받아서 이번엔 적립된 ${POINT_NAME_SUBJ} 없어요.` });
         }
-        router.refresh();
+        if (onVerified) onVerified();
+        else router.refresh();
       } else {
         setMessage({ tone: "error", text: res.error ?? "인증에 실패했어요." });
       }

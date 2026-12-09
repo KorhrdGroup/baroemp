@@ -609,15 +609,19 @@ export default async function MyPage() {
           </ul>
         </section>
 
+        {/* 사장님 보드 입구: 앱 마이와 같은 어두운 배너라 구직자 메뉴와 섞이지 않고 눈에 띈다. */}
         <Link
           href="/employer"
-          className="mb-8 mt-8 flex items-center justify-between rounded-card bg-white px-5 py-4 hover:bg-slate-50"
+          className="mb-8 mt-8 flex items-center gap-4 rounded-card bg-slate-800 p-5 transition-colors duration-200 hover:bg-slate-700 sm:px-6"
         >
-          <span>
-            <span className="block text-body-1 font-bold text-slate-900">사장님 보드</span>
-            <span className="block text-body-3 text-slate-600">직원을 구하세요? 사업자 확인 후 바로 공고를 올려요</span>
+          <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white/10 text-white">
+            <Briefcase className="size-6" />
           </span>
-          <span aria-hidden className="text-slate-400">›</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-body-2 font-medium break-keep text-slate-300">직원을 구하시나요? 사업자 확인 후 바로 공고를 올려요</span>
+            <span className="mt-0.5 block text-title-3 font-semibold break-keep text-white">사장님 보드로 가기</span>
+          </span>
+          <ChevronRight aria-hidden className="size-5 shrink-0 text-slate-400" />
         </Link>
 
         <section aria-labelledby="mypage-alert" className="mp-rise mt-11" style={{ ["--mp-d" as string]: "880ms" }}>
