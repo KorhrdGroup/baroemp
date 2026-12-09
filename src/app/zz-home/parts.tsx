@@ -272,7 +272,7 @@ export function JobCard({ job, v = "b" }: { job: Row; v?: string }) {
 }
 
 /** 저장 단추(글자 있는 것). 시안용 찜: 처음 저장하면 포인트 알림. 실제 찜 저장은 하지 않는다. star = 확정안(12/7: 찜은 웹사이트처럼 별로 통일) */
-function SaveButton({ jobId, star = false }: { jobId: string; star?: boolean }) {
+export function SaveButton({ jobId, star = false }: { jobId: string; star?: boolean }) {
   const Icon = star ? Star : Heart;
   const on = useSaved(jobId);
   return (

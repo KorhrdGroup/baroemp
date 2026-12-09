@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Building2, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Coins, FileText, MapPin, Send } from "lucide-react";
+import { BadgeCheck, CalendarDays, Check, ChevronLeft, Clock, Coins, FileText, MapPin, Send, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BossJob } from "./boss";
 import { CATEGORIES } from "./categories";
@@ -11,8 +11,9 @@ import { FinalDuck } from "./duck";
 import { Fold } from "./fold";
 import { askLogin } from "./guest";
 import { SheetFrame } from "./motion";
+import { SaveButton } from "./parts";
 import { RESUMES } from "./resume";
-import { read, subscribe, write } from "./toast";
+import { read, subscribe, toggleSave, useSaved, write } from "./toast";
 
 /*
   사장님 직접 공고에 "바로 지원하기"(12/9). 사이트 /jobs/ID/apply 와 같은 흐름을 앱 모양으로:
@@ -65,6 +66,16 @@ const dateLabel = (v: string) => {
   return m ? `${Number(m[2])}월 ${Number(m[3])}일까지` : "채용 시 마감";
 };
 
+/** 사업자 인증 표시(12/9): 사장님 모드에서 사업자등록번호를 확인한 업체만 공고를 올릴 수 있다 */
+function Verified() {
+  return (
+    <span className="inline-flex items-center gap-0.5 font-semibold text-baro-blue">
+      <BadgeCheck className="size-4" aria-hidden />
+      인증
+    </span>
+  );
+}
+
 export function DirectJob({ v, id }: { v: string; id: string }) {
   const jobs = useStored<BossJob[]>(JOBS_KEY, "[]");
   const biz = useStored<{ name: string } | null>(BIZ_KEY, "null");
@@ -72,6 +83,7 @@ export function DirectJob({ v, id }: { v: string; id: string }) {
   const job = jobs.find((j) => j.id === id) ?? DEMO;
   const company = biz?.name ?? "행복돌봄센터";
   const mine = applicants.find((a) => a.id === `${job.id}-me`);
+  const saved = useSaved(`direct-${job.id}`);
   const [applying, setApplying] = useState(false);
   const [canceling, setCanceling] = useState(false);
 
@@ -90,8 +102,10 @@ export function DirectJob({ v, id }: { v: string; id: string }) {
       </header>
       <div className="space-y-4 px-5 pt-2 pb-8">
         <section className={card}>
-          <p className="text-body-2 text-slate-600">
-            {company} · <span className="font-medium text-slate-800">{job.place.split(" ").slice(1, 2).join(" ") || "수원시"}</span>
+          <p className="flex flex-wrap items-center gap-x-1 text-body-2 text-slate-600">
+            {company}
+            <Verified />
+            <span>· <span className="font-medium text-slate-800">{job.place.split(" ").slice(1, 2).join(" ") || "수원시"}</span></span>
           </p>
           <h1 className="mt-1.5 text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">{job.title}</h1>
           <p className="mt-3 flex flex-wrap gap-1.5">
@@ -108,15 +122,6 @@ export function DirectJob({ v, id }: { v: string; id: string }) {
         </section>
 
         {/* 바로 지원 공고라는 걸 먼저 알린다: 사장님이 우리 앱에 직접 올려, 이력서가 사장님께 바로 간다 */}
-        <section className="flex items-start gap-3 rounded-card bg-white p-5">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-baro-blue">
-            <Building2 className="size-5" aria-hidden />
-          </span>
-          <p className="min-w-0 text-body-2 break-keep text-slate-700">
-            <b className="block text-body-1 font-semibold text-slate-900">사장님이 직접 올린 공고예요</b>
-            다른 사이트로 가지 않고, 여기서 고른 이력서가 {company} 사장님께 바로 가요.
-          </p>
-        </section>
 
         <section className={card}>
           <h2 className="text-title-3 font-semibold text-slate-900">근무 조건</h2>
@@ -182,14 +187,26 @@ export function DirectJob({ v, id }: { v: string; id: string }) {
               </div>
             )
           ) : (
-            <button
-              type="button"
-              onClick={() => !askLogin("apply") && setApplying(true)}
-              className="flex h-14 w-full items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white"
-            >
-              <Send className="size-5" aria-hidden />
-              바로 지원하기
-            </button>
+            // 다른 공고 상세(확정안)와 같은 찜하기(별) + 지원 단추 줄(12/9)
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={saved}
+                onClick={() => toggleSave(`direct-${job.id}`)}
+                className={cn("flex h-14 shrink-0 items-center gap-1.5 rounded-xl border px-4 text-body-1 font-medium text-slate-800", saved ? "border-slate-800" : "border-slate-300")}
+              >
+                <Star className={cn("size-5", saved && "zz-pop fill-baro-blue text-baro-blue")} aria-hidden />
+                {saved ? "찜 완료" : "찜하기"}
+              </button>
+              <button
+                type="button"
+                onClick={() => !askLogin("apply") && setApplying(true)}
+                className="flex h-14 flex-1 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white"
+              >
+                <Send className="size-5" aria-hidden />
+                바로 지원하기
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -378,14 +395,13 @@ export function DirectCard({ v }: { v: string }) {
           </li>
         )}
       </ul>
-      <p className="mt-4 flex items-center gap-2 rounded-xl bg-blue-50/70 px-3.5 py-2.5 text-body-2 break-keep text-slate-700">
-        <Building2 className="size-4 shrink-0 text-baro-blue" aria-hidden />
-        사장님이 직접 올린 공고라 여기서 바로 지원해요
-      </p>
-      <Link href={`/zz-home/${v}/jobs/direct-${job.id}`} className="mt-3 flex h-13 items-center justify-center gap-1 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
-        자세히 보고 바로 지원하기
-        <ChevronRight className="size-5" aria-hidden />
-      </Link>
+      {/* 다른 공고 카드와 같은 두 단추(12/9) */}
+      <div className="mt-5 grid grid-cols-[auto_1fr] gap-2">
+        <SaveButton jobId={`direct-${job.id}`} star={v === "final"} />
+        <Link href={`/zz-home/${v}/jobs/direct-${job.id}`} className="flex h-13 items-center justify-center rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-900">
+          자세히 보기
+        </Link>
+      </div>
     </article>
   );
 }
