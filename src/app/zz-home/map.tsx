@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Briefcase, CookingPot, HandHeart, Home, LocateFixed, type LucideIcon, Minus, Monitor, Plus, ShieldCheck, SprayCan, Stethoscope, Truck } from "lucide-react";
+import { Briefcase, CookingPot, HandHeart, Home, LocateFixed, type LucideIcon, Map as MapIcon, Minus, Monitor, Plus, ShieldCheck, SprayCan, Stethoscope, Truck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { HOME, nearFirst, type Row } from "./data";
 import { isGuest } from "./guest";
@@ -468,8 +468,12 @@ export function MapScreen({
     };
   }, []);
 
-  const snaps = { peek: 136, half: Math.round(H * 0.46), full: Math.max(H - topH - 8, 240) };
+  // 확정안(C, 12/9): 끝까지 올리면 판이 위 막대 바로 밑까지 꽉 차 지도를 다 가린다(목록 보기). 위 막대 뒤는 흰 바탕, 아래에 "지도" 단추.
+  // A · B 비교 시안은 그대로(위 막대 밑 8px 띄우고 지도가 살짝 비친다)
+  const fills = look === "c";
+  const snaps = { peek: 136, half: Math.round(H * 0.46), full: Math.max(fills ? H - topH : H - topH - 8, 240) };
   const sheetH = dragH ?? snaps[snap];
+  const filled = fills && snap === "full" && dragH === null;
   // 핀을 고르면 위 막대와 판 사이 가운데로 옮긴다. 판 위에 뜨는 단추(fab, C "목록": 높이 48 + 아래 12)가 있으면 그 위까지만(12/3, 집 옆 핀이 단추에 가려서).
   const fabH = fab ? 60 : 0;
   const focusY = H ? (topH + (H - sheetH - fabH)) / 2 / H : 0.5;
@@ -549,12 +553,18 @@ export function MapScreen({
         look={look}
         className="absolute inset-0"
       />
+      {fills && <div aria-hidden className={cn("pointer-events-none absolute inset-x-0 top-0 z-10 bg-white transition-opacity duration-200", filled ? "opacity-100" : "opacity-0")} style={{ height: topH }} />}
       <div ref={topRef} className="pointer-events-none absolute inset-x-0 top-0 z-20 pt-[env(safe-area-inset-top)]">
         {top}
       </div>
       <section
         aria-label="지도 안 공고"
-        className={cn("absolute inset-x-0 bottom-0 z-30 flex flex-col rounded-t-[20px] bg-white shadow-[0_-6px_20px_rgba(0,0,0,0.12)]", dragH === null && "transition-[height] duration-200", sheetClassName)}
+        className={cn(
+          "absolute inset-x-0 bottom-0 z-30 flex flex-col bg-white",
+          filled ? "rounded-none" : "rounded-t-[20px] shadow-[0_-6px_20px_rgba(0,0,0,0.12)]",
+          dragH === null && "transition-[height,border-radius] duration-200",
+          sheetClassName,
+        )}
         style={{ height: sheetH }}
       >
         {/* 판 위에 붙어 뜨는 줄: 지도 출처 · 시안 단추 · 크게/작게 · 우리 집으로 */}
@@ -578,7 +588,7 @@ export function MapScreen({
         </div>
         <div onPointerDown={onDown} className="shrink-0 cursor-grab touch-none">
           <button type="button" aria-label={snap === "full" ? "목록 판 내리기" : "목록 판 올리기"} onClick={tapHandle} className="flex h-6 w-full items-end justify-center">
-            <span aria-hidden className="h-1.5 w-10 rounded-full bg-slate-300" />
+            <span aria-hidden className={cn("h-1.5 w-10 rounded-full bg-slate-300", filled && "invisible")} />
           </button>
           <div className="flex min-h-12 items-center justify-between gap-3 px-5">
             <h2 className="text-body-1 font-semibold text-slate-900" aria-live="polite">
@@ -591,7 +601,7 @@ export function MapScreen({
             )}
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4">
+        <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", filled ? "pb-24" : "pb-4")}>
           {!picks.length && sheetTop}
           {rows.length === 0 ? (
             empty
@@ -608,6 +618,14 @@ export function MapScreen({
             </div>
           )}
         </div>
+        {filled && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
+            <button type="button" onClick={() => setSnap("half")} className="pointer-events-auto flex h-12 items-center gap-1.5 rounded-full bg-slate-800 px-5 text-body-1 font-semibold text-white shadow-lg">
+              <MapIcon className="size-5" aria-hidden />
+              지도
+            </button>
+          </div>
+        )}
       </section>
     </div>
   );
