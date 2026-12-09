@@ -44,6 +44,19 @@ export interface JobRepository extends CrudRepository<Job, JobInput, JobSearchFi
   searchPointsInBox(filter: JobSearchFilter, box: JobGeoBox, limit: number): Promise<{ points: JobGeoPoint[]; total: number }>;
   /** id 로 여러 공고. 차례는 보장하지 않는다(부르는 쪽이 세운다). 없는 id 는 빠진다 */
   findByIds(ids: string[]): Promise<Job[]>;
+  /**
+   * 시장 통계·경력 갭 표본(services/market-requirement.service.ts). 직종 하나에서
+   * 게시 중 공고를 최신순으로 먼저, 모자라면 postedSince 이후 마감 공고로 채워 최대 limit 건.
+   * 통계·매칭에 쓰는 열만 읽는다(raw_payload 같은 큰 열은 비어 있다). limit 는 1~1000.
+   */
+  findMarketSample(params: { jobCategory: string; postedSince: string; limit: number }): Promise<Job[]>;
+  /**
+   * 직종 하나의 게시 중 공고를 id 순으로 한 쪽씩(직업 분류 재계산 배치용). afterId 다음부터 limit 건.
+   * 분류에 쓰는 열(제목 · 회사 · 본문 · 분류 결과)만 읽는다. limit 는 1~1000.
+   */
+  findActivePageByCategory(params: { jobCategory: string; afterId?: string; limit: number }): Promise<Job[]>;
+  /** 이 직종 공고 아무거나 1건(마감 포함). 없으면 null. 검색 관심 신호처럼 직종만 필요할 때 통째로 읽지 않게 */
+  findOneByCategory(jobCategory: string): Promise<Job | null>;
   findByExternalId(externalSource: string, externalId: string): Promise<Job | null>;
   upsertExternal(input: JobInput & { externalSource: string; externalId: string }): Promise<{ job: Job; isNew: boolean }>;
   /**
@@ -53,8 +66,16 @@ export interface JobRepository extends CrudRepository<Job, JobInput, JobSearchFi
   upsertExternalMany(
     inputs: (JobInput & { externalSource: string; externalId: string })[],
   ): Promise<{ newCount: number; updatedCount: number; errorCount: number }>;
-  /** externalSource 기준으로, fetchedAt이 이 시각보다 이전인(=이번 sync에서 다시 보이지 않은) 공고를 비활성화한다. */
-  deactivateStale(externalSource: string, fetchedBefore: string): Promise<number>;
+  /**
+   * externalSource 기준으로, fetchedAt이 이 시각보다 이전인(=이번 sync에서 다시 보이지 않은) 공고를 비활성화한다.
+   * Supabase 구현은 나눠서 끄고 deadlineAt(ms)을 넘기면 멈춘다(finished=false) — 남은 공고는 다음 sync 가 이어서 끈다.
+   * 도중에 실패하면 그때까지 끈 건수를 실은 오류를 던진다(job-stale-deactivation deactivatedBeforeError 로 읽는다).
+   */
+  deactivateStale(
+    externalSource: string,
+    fetchedBefore: string,
+    options?: { deadlineAt?: number },
+  ): Promise<{ deactivated: number; finished: boolean }>;
 }
 
 function matchesFilter(job: Job, filter: JobSearchFilter): boolean {
@@ -118,6 +139,33 @@ function sortJobs(jobs: Job[], sort: JobSearchFilter["sort"]): Job[] {
     default:
       return list.sort((a, b) => (b.midlifeRecommendationScore ?? 0) - (a.midlifeRecommendationScore ?? 0));
   }
+}
+
+/** 최신순 — Supabase 쪽 order(posted_at desc nulls last, created_at desc) 와 같게. */
+function compareLatestFirst(a: Job, b: Job): number {
+  if (a.postedAt !== b.postedAt) {
+    if (!a.postedAt) return 1;
+    if (!b.postedAt) return -1;
+    return a.postedAt < b.postedAt ? 1 : -1;
+  }
+  return a.createdAt === b.createdAt ? 0 : a.createdAt < b.createdAt ? 1 : -1;
+}
+
+/**
+ * findMarketSample 의 고르는 규칙(mock 구현 · 단위 테스트용). Supabase 구현과 같은 규칙:
+ * 게시 중(isActive · published) 공고를 최신순으로 먼저, 모자라면 postedSince 이후(게시일 없으면 등록일) 마감 공고를 최신순으로 채운다.
+ */
+export function selectMarketSample(jobs: Job[], params: { jobCategory: string; postedSince: string; limit: number }): Job[] {
+  const limit = Math.max(1, Math.min(1000, Math.floor(params.limit)));
+  const inCategory = jobs.filter((job) => job.jobCategory === params.jobCategory);
+  const active = inCategory.filter((job) => job.isActive && job.status === "published").sort(compareLatestFirst).slice(0, limit);
+  if (active.length >= limit) return active;
+  const since = new Date(params.postedSince).getTime();
+  const recentClosed = inCategory
+    .filter((job) => !job.isActive && new Date(job.postedAt ?? job.createdAt).getTime() >= since)
+    .sort(compareLatestFirst)
+    .slice(0, limit - active.length);
+  return [...active, ...recentClosed];
 }
 
 function buildJobEntity(input: JobInput, id: string): Job {
@@ -220,6 +268,19 @@ function createMockJobRepository(): JobRepository {
       const want = new Set(ids);
       return items.filter((item) => want.has(item.id));
     },
+    async findMarketSample(params) {
+      return selectMarketSample(items, params);
+    },
+    async findActivePageByCategory({ jobCategory, afterId, limit }) {
+      return items
+        .filter((item) => item.jobCategory === jobCategory && item.isActive && item.status === "published")
+        .filter((item) => !afterId || item.id > afterId)
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+        .slice(0, Math.max(1, Math.min(1000, limit)));
+    },
+    async findOneByCategory(jobCategory) {
+      return items.find((item) => item.jobCategory === jobCategory) ?? null;
+    },
     async findByExternalId(externalSource, externalId) {
       return items.find((item) => item.externalSource === externalSource && item.externalId === externalId) ?? null;
     },
@@ -261,7 +322,7 @@ function createMockJobRepository(): JobRepository {
         }
         return item;
       });
-      return count;
+      return { deactivated: count, finished: true };
     },
   };
 }

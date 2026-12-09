@@ -3,7 +3,10 @@ import { normalizedJobToJobInput } from "@/features/jobs/providers/to-job-input"
 import { SSIS_WELFARE_SOURCE, SsisWelfareJobProvider } from "@/features/jobs/providers/ssis-welfare-provider";
 import type { NormalizedJob } from "@/features/jobs/providers/types";
 import { getJobRepository, getJobSyncRunRepository } from "@/lib/repositories";
+import { deactivatedBeforeError } from "@/lib/repositories/supabase/job-stale-deactivation";
+import { deactivateStageNote, deactivationFailureMessage } from "@/lib/sync/sync-failure";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { alertSyncFailure } from "@/services/sync-failure-alert.service";
 import type { JobSyncSummary } from "@/types";
 
 /*
@@ -113,6 +116,7 @@ export async function syncWelfareJobs(
     : await syncRunRepo.create({ provider: SSIS_WELFARE_SOURCE, startedAt, status: "running", triggeredBy: options.triggeredBy });
   const jobRepo = getJobRepository();
   const summary = { ...base };
+  let deactivating = false;
 
   try {
     // 1. 전량 받기
@@ -167,7 +171,15 @@ export async function syncWelfareJobs(
     }
 
     // 4. 끝까지 받았을 때만, 이번에 안 넣은 예전 공고를 끈다(이 출처만).
-    if (summary.reachedEnd) summary.deactivatedCount = await jobRepo.deactivateStale(SSIS_WELFARE_SOURCE, startedAt);
+    // 끄기까지 간 실행은 표시를 남긴다 — 하루 마감 0건인 날도 대시보드가 "끝까지 마침"으로 본다(data-sync-health.service).
+    let stageNote: string | undefined;
+    if (summary.reachedEnd) {
+      deactivating = true;
+      const result = await jobRepo.deactivateStale(SSIS_WELFARE_SOURCE, startedAt);
+      deactivating = false;
+      summary.deactivatedCount = result.deactivated;
+      stageNote = deactivateStageNote(result.finished);
+    }
 
     summary.completedAt = new Date().toISOString();
     await syncRunRepo.update(run.id, {
@@ -179,23 +191,32 @@ export async function syncWelfareJobs(
       duplicateCount: summary.duplicateCount,
       deactivatedCount: summary.deactivatedCount,
       errorCount: summary.errorCount,
+      ...(stageNote ? { errorMessage: stageNote } : {}),
     });
     return summary;
   } catch (err) {
-    const errorMessage = err instanceof Error ? err.message : String(err);
+    // 끄기 도중 실패면 앞 묶음에서 이미 끈 건수를 기록에 남긴다(job-sync.service 와 같게).
+    const partialDeactivated = deactivating ? deactivatedBeforeError(err) : 0;
+    const errorMessage = deactivationFailureMessage(err instanceof Error ? err.message : String(err), partialDeactivated);
+    summary.deactivatedCount = partialDeactivated;
     summary.completedAt = new Date().toISOString();
     if (options.dryRun) return { ...summary, errorCount: summary.errorCount + 1, errorMessage };
-    await syncRunRepo.update(run.id, {
-      completedAt: summary.completedAt,
-      status: "failed",
-      fetchedCount: summary.fetchedCount,
-      newCount: summary.newCount,
-      updatedCount: summary.updatedCount,
-      duplicateCount: summary.duplicateCount,
-      deactivatedCount: 0,
-      errorCount: summary.errorCount + 1,
-      errorMessage,
-    });
+    try {
+      await syncRunRepo.update(run.id, {
+        completedAt: summary.completedAt,
+        status: "failed",
+        fetchedCount: summary.fetchedCount,
+        newCount: summary.newCount,
+        updatedCount: summary.updatedCount,
+        duplicateCount: summary.duplicateCount,
+        deactivatedCount: partialDeactivated,
+        errorCount: summary.errorCount + 1,
+        errorMessage,
+      });
+    } finally {
+      // job_sync_runs 에만 남으면 아무도 못 본다 — 운영자 문자(같은 이유는 3일에 한 번).
+      await alertSyncFailure(SSIS_WELFARE_SOURCE, errorMessage);
+    }
     return { ...summary, errorCount: summary.errorCount + 1, errorMessage };
   }
 }

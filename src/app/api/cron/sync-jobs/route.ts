@@ -1,5 +1,7 @@
 import { after } from "next/server";
 import { syncJobsFromProvider } from "@/services/job-sync.service";
+import { callNextChunk } from "@/lib/sync/next-chunk";
+import { alertSyncFailure } from "@/services/sync-failure-alert.service";
 
 /**
  * Vercel Cron이 매일 새벽(03:00 KST) 호출하는 채용공고 전량 동기화 엔드포인트 (vercel.json crons).
@@ -55,11 +57,12 @@ export async function GET(request: Request) {
       const next = new URL(url.pathname + url.search, process.env.NEXT_PUBLIC_SITE_URL ?? url.origin);
       next.searchParams.set("startPage", String(startPage + CHUNK_PAGES));
       next.searchParams.set("staleBefore", staleBefore);
-      // 다음 청크 호출 - 상대편도 즉시 202를 반환하므로 이 대기는 짧다.
-      // 리다이렉트를 따라가면 로그인 페이지의 200 을 성공으로 오인하므로 따라가지 않고 상태를 본다.
-      const res = await fetch(next, { headers: { authorization: `Bearer ${secret}` }, redirect: "manual" });
-      if (res.status !== 202) {
-        console.error(`[cron/sync-jobs] 다음 청크(${next.origin}, startPage=${startPage + CHUNK_PAGES}) 호출 실패: HTTP ${res.status}`);
+      // 다음 청크 호출 - 상대편도 즉시 202를 반환하므로 이 대기는 짧다(202 아니거나 실패면 문구, lib/sync/next-chunk.ts).
+      // 다음 청크가 안 불리면 사이클이 거기서 끊겨(끝난 공고 끄기까지 못 감) job_sync_runs 엔 실패가 안 남는다 — 문자로 알린다.
+      const failure = await callNextChunk(next, secret, `startPage=${startPage + CHUNK_PAGES}`);
+      if (failure) {
+        console.error(`[cron/sync-jobs] ${failure}`);
+        await alertSyncFailure(summary.provider, failure);
       }
     }
   });

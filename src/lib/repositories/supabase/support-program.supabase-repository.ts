@@ -3,6 +3,14 @@ import type { SupportProgramRepository } from "../support-program-repository";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { throwDataSourceError } from "@/lib/data/errors";
 import { isUuid, unwrapList, unwrapMaybe } from "./query-helpers";
+import { fetchAllPages } from "@/lib/data/postgrest-paging";
+import { supportNotEndedOrFilter, supportRegionOrFilter, supportScoreOrFilter } from "@/lib/support/match-candidates";
+
+/** 회원 상세 매칭 후보에 필요한 열만(raw_payload · 본문 같은 큰 열은 읽지 않는다). */
+const MATCH_CANDIDATE_COLUMNS =
+  "id,title,organization,status,is_active,audience,region_scope,application_end_at,target_age_groups,target_regions,related_job_categories,tags,created_at,updated_at";
+/** 후보 상한. 조건이 넓어도 회원 상세 한 번에 이 이상은 읽지 않는다(최신 등록순). */
+const MATCH_CANDIDATE_MAX_ROWS = 3000;
 
 function mapRow(row: Record<string, unknown>): SupportProgram {
   return {
@@ -246,6 +254,31 @@ export function createSupabaseSupportProgramRepository(): SupportProgramReposito
         .single();
       if (error || !data) throwDataSourceError("SupportProgramRepository.upsertExternal.insert", error ?? new Error("no data returned"));
       return { program: mapRow(data as Record<string, unknown>), isNew: true };
+    },
+    async findMatchCandidates(criteria) {
+      const scoreOr = supportScoreOrFilter(criteria);
+      // 매칭 엔진이 점수를 줄 수 있는 조건이 하나도 없으면 후보도 없다 — DB 에 묻지 않는다.
+      if (!scoreOr) return [];
+      const regionOr = supportRegionOrFilter(criteria);
+      const notEndedOr = supportNotEndedOrFilter(new Date().toISOString());
+      const rows = await fetchAllPages<Record<string, unknown>>(
+        "SupportProgramRepository.findMatchCandidates",
+        (from, to) => {
+          // or 를 여러 번 걸면 PostgREST 가 서로 AND 로 묶는다.
+          let query = client
+            .from("support_programs")
+            .select(MATCH_CANDIDATE_COLUMNS)
+            .eq("status", "published")
+            .eq("is_active", true)
+            .or("audience.is.null,audience.neq.business")
+            .or(notEndedOr)
+            .or(scoreOr);
+          if (regionOr) query = query.or(regionOr);
+          return query.order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to);
+        },
+        { maxRows: MATCH_CANDIDATE_MAX_ROWS },
+      );
+      return rows.map(mapRow);
     },
     async deactivateStale(externalSource, fetchedBefore) {
       const { data, error } = await client

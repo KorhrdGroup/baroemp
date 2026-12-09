@@ -256,13 +256,15 @@ export async function getUserCrmDetail(
   if (!profile) return null;
 
   const careerProfile = (await findCareerProfileByUserId(userId)) ?? undefined;
-  const leads = await getLeadRepository().findAll();
-  const lead = leads.find((l) => l.userId === userId);
+  // 이 회원 리드만 읽는다. 전체를 읽어 찾으면 PostgREST 1000행 밖의 회원은 리드가 없는 것처럼 보인다(12-09 점검).
+  const [lead] = await getLeadRepository().findAll({ userId });
 
   const contents = attachRecommendationRulesToAll(await listContents({ status: "published" }));
   // 전체 jobs findAll(6만+건)은 statement timeout을 유발한다 - 매칭에 쓸 후보군 500건만 가져온다.
   const jobs = careerProfile ? await getCandidateJobsForUser(userId) : [];
-  const supports = await getSupportProgramRepository().findAll();
+  // 맞는 지원금 후보는 DB 에서 좁혀 온다(게시 중 · 마감 안 지남 · 개인 대상 · 회원 지역/전국 · 맞출 조건이 하나라도 겹침).
+  // 예전에는 전체 1만여 건 findAll 이 1000건에서 잘려 그 안에서만 골랐고 마감된 것도 섞였다(12-09 점검).
+  const supports = careerProfile ? await getSupportProgramRepository().findMatchCandidates(careerProfile) : [];
   // 상담 이력 조회가 실패해도 회원 상세의 나머지는 보이게 한다.
   let consultationsError = false;
   const consultations = await getConsultationRepository()

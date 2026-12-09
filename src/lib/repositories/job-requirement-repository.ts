@@ -12,7 +12,10 @@ import { createSupabaseJobRequirementRepository } from "./supabase/job-requireme
  */
 export interface JobRequirementRepository extends CrudRepository<JobRequirement, JobRequirementInput, JobRequirementFilter> {
   findByJobIds(jobIds: string[]): Promise<JobRequirement[]>;
-  /** 특정 Job의 기존 Requirement를 전부 지우고 새로 추출한 목록으로 교체한다 (재분류/재추출용). */
+  /**
+   * 특정 Job의 Requirement를 새로 추출한 목록으로 맞춘다 (재분류/재추출용).
+   * Supabase 구현은 (job_id, requirement_id) upsert + 이번 목록에 없는 것만 삭제 — 같은 공고를 동시에 다시 써도 충돌하지 않는다.
+   */
   replaceForJob(jobId: string, items: JobRequirementInput[]): Promise<JobRequirement[]>;
 }
 

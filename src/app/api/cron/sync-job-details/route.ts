@@ -1,5 +1,7 @@
 import { after } from "next/server";
 import { countPendingJobDetails, syncJobDetails } from "@/services/job-detail-sync.service";
+import { callNextChunk } from "@/lib/sync/next-chunk";
+import { alertSyncFailure } from "@/services/sync-failure-alert.service";
 
 /**
  * 고용24 상세(callTp=D) 동기화 엔드포인트.
@@ -47,15 +49,19 @@ export async function GET(request: Request) {
         // *.vercel.app 주소는 Vercel 인증에 막혀 자기 호출이 닿지 않는다 - sync-jobs/route.ts 참고.
         const next = new URL(url.pathname + url.search, process.env.NEXT_PUBLIC_SITE_URL ?? url.origin);
         next.searchParams.set("chain", String(chain + 1));
-        const res = await fetch(next, { headers: { authorization: `Bearer ${secret}` }, redirect: "manual" });
-        if (res.status !== 202) {
-          console.error(`[cron/sync-job-details] 다음 배치(${next.origin}, chain=${chain + 1}) 호출 실패: HTTP ${res.status}`);
+        // 다음 배치가 안 불리면 그날 상세 동기화가 거기서 끊긴다(기록 표가 없어 아무도 모름) — 문자로 알린다.
+        const failure = await callNextChunk(next, secret, `chain=${chain + 1}`);
+        if (failure) {
+          console.error(`[cron/sync-job-details] ${failure}`);
+          await alertSyncFailure("work24_detail", failure);
         }
       } else {
         console.log(`[cron/sync-job-details] 완료. 남은 건수=${await countPendingJobDetails()}`);
       }
     } catch (error) {
       console.error("[cron/sync-job-details] 배치 실패", error);
+      // 상세 동기화는 실행 기록 표가 없어 로그에만 남았다 — 운영자 문자(같은 이유는 3일에 한 번).
+      await alertSyncFailure("work24_detail", error instanceof Error ? error.message : String(error));
     }
   });
 

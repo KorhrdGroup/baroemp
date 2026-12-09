@@ -13,7 +13,14 @@ import { computeUserRequirementStatuses } from "./user-requirement-status.servic
 import { listResumesForUser } from "./resume.service";
 import { listCoverLettersForUser, getCoverLetterDetail } from "./cover-letter.service";
 import { textMentionsRequirement } from "@/lib/career-gap/requirement-normalizer";
-import { ELIGIBLE_JOB_MATCH_THRESHOLD, MIN_SAMPLE_SIZE_FOR_CONFIDENT_DISPLAY, MULTI_CONDITION_SIMULATION_TOP_N, round1 } from "@/lib/career-gap/config";
+import {
+  CAREER_GAP_SAMPLED_ANALYSIS_VERSION,
+  ELIGIBLE_JOB_MATCH_THRESHOLD,
+  MARKET_SAMPLE_MAX_JOBS,
+  MIN_SAMPLE_SIZE_FOR_CONFIDENT_DISPLAY,
+  MULTI_CONDITION_SIMULATION_TOP_N,
+  round1,
+} from "@/lib/career-gap/config";
 import { logActivityEvent } from "@/lib/activity/event-logger";
 import { isUsingMockJobProvider } from "@/features/jobs/providers";
 import { recalculateLeadScore } from "./lead-score.service";
@@ -234,18 +241,21 @@ export async function runCareerGapAnalysis(params: RunCareerGapAnalysisParams): 
     metadata: { occupationId, destinationId: employmentDestinationId },
   });
 
-  const [occupation, destination, targetJob, snapshot, requirements, profile, resumes] = await Promise.all([
+  // 범위 공고는 한 번만 읽는다. 지원 가능 공고 계산에 쓰고, 시장 통계 캐시가 없어 새로 계산할 때도 같은 것을 넘긴다
+  // (예전엔 통계 계산과 여기서 직종 공고를 두 번 통째로 읽었다).
+  const scopeJobsPromise = getRelevantJobsForScope({ occupationId, destinationId: employmentDestinationId });
+  const [occupation, destination, targetJob, snapshot, requirements, profile, resumes, scopeJobs] = await Promise.all([
     getOccupationRepository().findById(occupationId),
     employmentDestinationId ? getEmploymentDestinationRepository().findById(employmentDestinationId) : Promise.resolve(null),
     targetJobId ? getJobRepository().findById(targetJobId) : Promise.resolve(null),
-    getOrComputeMarketSnapshot({ occupationId, destinationId: employmentDestinationId }),
+    getOrComputeMarketSnapshot({ occupationId, destinationId: employmentDestinationId, scopeJobs: scopeJobsPromise }),
     getCareerRequirementRepository().findAll({ status: "active" }),
     findCareerProfileByUserId(userId),
     listResumesForUser(userId),
+    scopeJobsPromise,
   ]);
 
   const requirementById = new Map(requirements.map((r) => [r.id, r]));
-  const scopeJobs = await getRelevantJobsForScope({ occupationId, destinationId: employmentDestinationId });
   const baselineEligibleCount = countEligibleJobs(profile ?? undefined, scopeJobs);
 
   const statusMap = await computeUserRequirementStatuses(userId, requirements);
@@ -429,6 +439,8 @@ export async function runCareerGapAnalysis(params: RunCareerGapAnalysisParams): 
       confidence: snapshot.confidence,
       readinessScore,
       currentEligibleJobCount: baselineEligibleCount,
+      // 지원 가능 공고 수를 최근 공고 표본(최대 1,000건)에서 셌다는 표시 — 관리자 CRM 이 문구를 고른다.
+      analysisVersion: CAREER_GAP_SAMPLED_ANALYSIS_VERSION,
     },
     itemInputs,
   );
@@ -467,6 +479,8 @@ export async function runCareerGapAnalysis(params: RunCareerGapAnalysisParams): 
     isDataSufficient,
     isMockData: snapshot.isMockData,
     currentEligibleJobCount: baselineEligibleCount,
+    // 지원 가능 공고 수(현재 · 충족 가정)를 센 공고 수. 시장 통계 표본(marketSampleSize)은 캐시라 이것과 다를 수 있다.
+    eligibleSampleSize: scopeJobs.length,
     wellPreparedItems: finalItemViews.filter((i) => i.userStatus === "SATISFIED"),
     improvementItems: finalItemViews.filter((i) => i.userStatus !== "SATISFIED" && i.marketMentionRate > 0).sort((a, b) => b.priorityScore - a.priorityScore),
     topPriorityItem: finalItemViews.find((i) => i.requirementId === topPriorityItem?.requirementId),
@@ -507,6 +521,8 @@ export async function listCareerGapSummariesForUser(userId: string, limit = 5): 
       readinessScore: analysis.readinessScore,
       topGapName: topGap ? requirementById.get(topGap.requirementId)?.name : undefined,
       currentEligibleJobCount: analysis.currentEligibleJobCount,
+      eligibleSampleCap:
+        analysis.analysisVersion >= CAREER_GAP_SAMPLED_ANALYSIS_VERSION ? MARKET_SAMPLE_MAX_JOBS : undefined,
       createdAt: analysis.createdAt,
     });
   }

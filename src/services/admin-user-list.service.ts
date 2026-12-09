@@ -2,11 +2,11 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { throwDataSourceError } from "@/lib/data/errors";
 import { isSupabaseMode } from "@/lib/data/mode";
 import { mockAdminUsers } from "@/mocks/users.mock";
-import { getLeadRepository } from "@/lib/repositories";
 import { labelAgeGroup, labelEmploymentStatus, labelRegion, EMPLOYMENT_STATUS_LABELS, REGION_LABELS } from "@/lib/labels";
 import type { AdminUserListItem, AgeGroup, EmploymentStatus, LeadGrade, Region } from "@/types";
 import { NOT_AI_TEST_RESULT } from "@/lib/assessment/ai-test";
 import { kstDate } from "@/lib/utils/kst-time";
+import { fetchAllPages, ilikeAnyFilter, readPageWithTotal } from "@/lib/data/postgrest-paging";
 
 export interface AdminUserListFilter {
   page?: number;
@@ -41,6 +41,37 @@ export interface AdminUserListResult {
 
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
+/**
+ * 거르기로 남은 회원 id 를 `.in('id', …)` 로 요청 주소에 그대로 싣는 상한.
+ * uuid 하나가 37자라 수백 개를 넘으면 주소가 너무 길어 요청이 거절된다. 넘으면 다른 길(아래 pageOfRestricted)로 간다.
+ */
+const IN_LIST_LIMIT = 200;
+/** 이름 · 이메일 · 전화번호 검색 열 */
+const KEYWORD_COLUMNS = ["name", "email", "phone"];
+
+/**
+ * 거르기 결과가 IN_LIST_LIMIT 를 넘을 때: 기본 조건(테스트 숨김 · 검색어 · 동의)으로 고른 회원을
+ * 가입 최신순으로 받아 두고, 그중 거르기에 남은 회원만 추려 이번 쪽(page)의 id 와 전체 수를 낸다.
+ */
+export function pageOfRestricted(
+  candidates: { id: string }[],
+  restrictedIds: string[],
+  offset: number,
+  pageSize: number,
+): { ids: string[]; total: number } {
+  const allowed = new Set(restrictedIds);
+  const matched = candidates.filter((c) => allowed.has(c.id));
+  return { ids: matched.slice(offset, offset + pageSize).map((c) => c.id), total: matched.length };
+}
+
+/** user_id 한 열만 1000행씩 끝까지 읽어 중복 없이 돌려준다(거르기용). */
+async function readUserIds(
+  context: string,
+  fetchPage: (from: number, to: number) => PromiseLike<{ data: { user_id: string | null }[] | null; error: unknown }>,
+): Promise<string[]> {
+  const rows = await fetchAllPages(context, fetchPage);
+  return [...new Set(rows.map((r) => r.user_id).filter((id): id is string => Boolean(id)).map(String))];
+}
 
 function intersectIdSets(sets: string[][]): string[] | null {
   if (sets.length === 0) return null;
@@ -67,8 +98,8 @@ function intersectIdSets(sets: string[][]): string[] | null {
  */
 function hiddenTestQuery(client: NonNullable<ReturnType<typeof createAdminSupabaseClient>>, keyword?: string) {
   let q = client.from("profiles").select("id", { count: "exact", head: true }).or("role.neq.USER,is_test.eq.true");
-  const kw = keyword?.trim().replace(/[%,]/g, "");
-  if (kw) q = q.or(`name.ilike.%${kw}%,email.ilike.%${kw}%,phone.ilike.%${kw}%`);
+  const keywordOr = ilikeAnyFilter(KEYWORD_COLUMNS, keyword);
+  if (keywordOr) q = q.or(keywordOr);
   return q;
 }
 
@@ -87,12 +118,14 @@ export async function listAdminUsersPaged(filter: AdminUserListFilter = {}): Pro
 
   const restrictionQueries: Promise<string[]>[] = [];
 
+  // 거르기용 id 목록은 모두 1000행씩 끝까지 읽는다(예전에는 1000행에서 잘려 그 밖의 회원이 거르기에서 빠졌다, 12-09 점검).
   if (filter.leadGrade) {
+    const grade = filter.leadGrade;
+    // 리드 저장소 findAll 은 이름 · 지역까지 붙이느라 무겁고 1000행에서 잘린다. 여기는 user_id 만 있으면 된다.
     restrictionQueries.push(
-      (async () => {
-        const leads = await getLeadRepository().findAll({ grade: filter.leadGrade });
-        return leads.map((l) => l.userId);
-      })(),
+      readUserIds("listAdminUsersPaged.leadGrade", (from, to) =>
+        client.from("leads").select("user_id").eq("grade", grade).order("user_id").range(from, to),
+      ),
     );
   }
   if (filter.salesPriority) {
@@ -106,43 +139,45 @@ export async function listAdminUsersPaged(filter: AdminUserListFilter = {}): Pro
     );
   }
   if (filter.employmentStatus) {
+    const status = filter.employmentStatus;
     restrictionQueries.push(
-      (async () => {
-        const res = await client.from("career_profiles").select("user_id").eq("employment_status", filter.employmentStatus);
-        if (res.error) throwDataSourceError("listAdminUsersPaged.employmentStatus", res.error);
-        return (res.data ?? []).map((r) => String((r as { user_id: string }).user_id));
-      })(),
+      readUserIds("listAdminUsersPaged.employmentStatus", (from, to) =>
+        client.from("career_profiles").select("user_id").eq("employment_status", status).order("user_id").range(from, to),
+      ),
     );
   }
   if (filter.region) {
+    const region = filter.region;
     restrictionQueries.push(
-      (async () => {
-        const res = await client.from("career_profiles").select("user_id").eq("preferred_region", filter.region);
-        if (res.error) throwDataSourceError("listAdminUsersPaged.region", res.error);
-        return (res.data ?? []).map((r) => String((r as { user_id: string }).user_id));
-      })(),
+      readUserIds("listAdminUsersPaged.region", (from, to) =>
+        client.from("career_profiles").select("user_id").eq("preferred_region", region).order("user_id").range(from, to),
+      ),
     );
   }
   if (filter.assessmentCompleted) {
     restrictionQueries.push(
-      (async () => {
-        const res = await client.from("assessment_results").select("user_id").not("user_id", "is", null).or(NOT_AI_TEST_RESULT);
-        if (res.error) throwDataSourceError("listAdminUsersPaged.assessmentCompleted", res.error);
-        return [...new Set((res.data ?? []).map((r) => String((r as { user_id: string }).user_id)))];
-      })(),
+      readUserIds("listAdminUsersPaged.assessmentCompleted", (from, to) =>
+        client
+          .from("assessment_results")
+          .select("user_id")
+          .not("user_id", "is", null)
+          .or(NOT_AI_TEST_RESULT)
+          .order("id")
+          .range(from, to),
+      ),
     );
   }
   if (filter.supportCompleted) {
     restrictionQueries.push(
-      (async () => {
-        const res = await client
+      readUserIds("listAdminUsersPaged.supportCompleted", (from, to) =>
+        client
           .from("support_assessment_sessions")
           .select("user_id")
           .eq("status", "completed")
-          .not("user_id", "is", null);
-        if (res.error) throwDataSourceError("listAdminUsersPaged.supportCompleted", res.error);
-        return [...new Set((res.data ?? []).map((r) => String((r as { user_id: string }).user_id)))];
-      })(),
+          .not("user_id", "is", null)
+          .order("id")
+          .range(from, to),
+      ),
     );
   }
 
@@ -153,36 +188,72 @@ export async function listAdminUsersPaged(filter: AdminUserListFilter = {}): Pro
     return { items: [], total: 0, page, pageSize };
   }
 
-  let query = client
-    .from("profiles")
-    .select("id,name,email,phone,marketing_consent,created_at,last_active_at,role,is_test", { count: "exact" })
-    .order("created_at", { ascending: false });
-
-  // 테스트 · 직원 · 관리자 계정은 기본으로 숨긴다(지우지는 않음). "테스트 계정 보기"를 켜면 함께 보인다.
-  if (!filter.includeTest) query = query.eq("role", "USER").eq("is_test", false);
-
-  if (filter.keyword?.trim()) {
-    const kw = filter.keyword.trim().replace(/[%,]/g, "");
-    if (kw) query = query.or(`name.ilike.%${kw}%,email.ilike.%${kw}%,phone.ilike.%${kw}%`);
-  }
-  if (filter.marketingConsent !== undefined) {
-    query = query.eq("marketing_consent", filter.marketingConsent);
-  }
-  if (restrictedIds !== null) {
-    query = query.in("id", restrictedIds);
-  }
-
+  const PROFILE_COLUMNS = "id,name,email,phone,marketing_consent,created_at,last_active_at,role,is_test";
+  const keywordOr = ilikeAnyFilter(KEYWORD_COLUMNS, filter.keyword);
   const offset = (page - 1) * pageSize;
-  const [{ data, error, count }, hiddenRes] = await Promise.all([
-    query.range(offset, offset + pageSize - 1),
-    filter.includeTest
-      ? Promise.resolve({ count: undefined, error: null })
-      : hiddenTestQuery(client, filter.keyword),
-  ]);
-  if (error) throwDataSourceError("listAdminUsersPaged.profiles", error);
+  // 숨긴 계정 수는 목록과 같이 묻는다(PostgREST 빌더는 await 해야 출발하므로 Promise.resolve 로 바로 보낸다).
+  const hiddenPromise = filter.includeTest
+    ? Promise.resolve({ count: undefined, error: null })
+    : Promise.resolve(hiddenTestQuery(client, filter.keyword));
+
+  let data: Record<string, unknown>[];
+  let total: number;
+  if (restrictedIds !== null && restrictedIds.length > IN_LIST_LIMIT) {
+    // 거르기에 남은 회원이 많으면 .in 주소가 너무 길어진다 → 기본 조건 회원 id 를 최신순으로 받아 메모리에서 추린다.
+    const candidates = await fetchAllPages<{ id: string }>("listAdminUsersPaged.candidates", (from, to) => {
+      let q = client.from("profiles").select("id");
+      if (!filter.includeTest) q = q.eq("role", "USER").eq("is_test", false);
+      if (keywordOr) q = q.or(keywordOr);
+      if (filter.marketingConsent !== undefined) q = q.eq("marketing_consent", filter.marketingConsent);
+      return q.order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to);
+    });
+    const picked = pageOfRestricted(candidates, restrictedIds, offset, pageSize);
+    total = picked.total;
+    if (picked.ids.length === 0) {
+      data = [];
+    } else {
+      const res = await client.from("profiles").select(PROFILE_COLUMNS).in("id", picked.ids);
+      if (res.error) throwDataSourceError("listAdminUsersPaged.profiles", res.error);
+      const byId = new Map(((res.data ?? []) as Record<string, unknown>[]).map((r) => [String(r.id), r]));
+      data = picked.ids.map((id) => byId.get(id)).filter((r): r is Record<string, unknown> => Boolean(r));
+    }
+  } else {
+    // 같은 조건을 목록 · (범위 밖 쪽일 때) 세기에 똑같이 건다.
+    // (빌더 타입을 제네릭으로 넘기면 tsc 가 "타입이 너무 깊다"(TS2589)며 멈춰서 여기서만 형을 바꿔 끼운다 — supabase-event-logger 와 같은 방식)
+    type FilterBuilder = {
+      eq(column: string, value: unknown): FilterBuilder;
+      or(filter: string): FilterBuilder;
+      in(column: string, values: string[]): FilterBuilder;
+    };
+    function withFilters<T>(builder: T): T {
+      let q = builder as unknown as FilterBuilder;
+      // 테스트 · 직원 · 관리자 계정은 기본으로 숨긴다(지우지는 않음). "테스트 계정 보기"를 켜면 함께 보인다.
+      if (!filter.includeTest) q = q.eq("role", "USER").eq("is_test", false);
+      // 검색어 속 괄호 · 쉼표 · 점 · 따옴표가 or 문법을 깨지 않게 감싸서 넣는다(예전에는 "(주)" 검색이 오류).
+      if (keywordOr) q = q.or(keywordOr);
+      if (filter.marketingConsent !== undefined) q = q.eq("marketing_consent", filter.marketingConsent);
+      if (restrictedIds !== null) q = q.in("id", restrictedIds);
+      return q as unknown as T;
+    }
+
+    // 가입 시각이 같은 회원끼리 쪽마다 순서가 바뀌어 빠지거나 겹치지 않게 id 로 한 번 더 정렬한다(위 candidates 경로와 같은 순서).
+    // 마지막 쪽 뒤(처리 · 거르기로 수가 줄었는데 예전 쪽 번호)는 416 오류 대신 빈 쪽 + 전체 수로 돌려준다.
+    const pageRes = await readPageWithTotal<Record<string, unknown>>(
+      "listAdminUsersPaged.profiles",
+      () =>
+        withFilters(client.from("profiles").select(PROFILE_COLUMNS, { count: "exact" }))
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
+          .range(offset, offset + pageSize - 1),
+      () => withFilters(client.from("profiles").select("id", { count: "exact", head: true })),
+    );
+    data = pageRes.rows;
+    total = pageRes.total;
+  }
+  const hiddenRes = await hiddenPromise;
   if (hiddenRes.error) throwDataSourceError("listAdminUsersPaged.hiddenTest", hiddenRes.error);
 
-  const rows = (data ?? []) as Record<string, unknown>[];
+  const rows = data;
   const ids = rows.map((r) => String(r.id));
 
   const [careerResult, leadsResult, acquisitionResult] = await Promise.all([
@@ -237,7 +308,7 @@ export async function listAdminUsersPaged(filter: AdminUserListFilter = {}): Pro
     };
   });
 
-  return { items, total: count ?? items.length, page, pageSize, hiddenTest: hiddenRes.count ?? undefined };
+  return { items, total, page, pageSize, hiddenTest: hiddenRes.count ?? undefined };
 }
 
 /**

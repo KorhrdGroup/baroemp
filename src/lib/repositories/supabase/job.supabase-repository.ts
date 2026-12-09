@@ -3,6 +3,7 @@ import type { JobRepository } from "../job-repository";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { throwDataSourceError } from "@/lib/data/errors";
 import { unwrapList, unwrapMaybe } from "./query-helpers";
+import { deactivateStaleInBatches, type StaleJobStore } from "./job-stale-deactivation";
 
 function mapRow(row: Record<string, unknown>): Job {
   return {
@@ -399,6 +400,8 @@ export function createSupabaseJobRepository(): JobRepository | null {
       const results = await Promise.all(chunks.map((chunk) => client.from("jobs").select("*").in("id", chunk)));
       return results.flatMap((result) => (unwrapList("JobRepository.findByIds", result) as Record<string, unknown>[]).map((row) => mapRow(row)));
     },
+    // 시장 통계 표본 · 분류 배치 · 직종 1건 조회 — 정의는 파일 끝(createJobAnalysisQueries)
+    ...createJobAnalysisQueries(client),
     async findByExternalId(externalSource, externalId) {
       const result = await client
         .from("jobs")
@@ -486,16 +489,143 @@ export function createSupabaseJobRepository(): JobRepository | null {
       }
       return { newCount, updatedCount, errorCount };
     },
-    async deactivateStale(externalSource, fetchedBefore) {
-      const { data, error } = await client
+    async deactivateStale(externalSource, fetchedBefore, options) {
+      // UPDATE 한 번으로 다 끄면 대상이 수만 건일 때 DB 제한 시간(8초)에 걸린다 — 나눠서 끈다(job-stale-deactivation.ts).
+      const store: StaleJobStore = {
+        async listStale({ externalSource: source, before, from, limit }) {
+          // is_active=true 조건은 빼면 안 된다 — 게시 중 공고만 담은 부분 색인 idx_jobs_external_fetched_active(0116,
+          // WHERE is_active)를 타게 하는 조건이다. 색인이 없으면 (external_source, fetched_at) 색인으로 예전처럼 돈다.
+          let query = client
+            .from("jobs")
+            .select("id, fetched_at")
+            .eq("external_source", source)
+            .eq("is_active", true)
+            .lt("fetched_at", before);
+          if (from) query = query.gte("fetched_at", from);
+          const result = await query.order("fetched_at", { ascending: true }).limit(limit);
+          if (result.error) throwDataSourceError("JobRepository.deactivateStale.list", result.error);
+          return ((result.data ?? []) as { id: string; fetched_at: string }[]).map((r) => ({
+            id: String(r.id),
+            fetchedAt: String(r.fetched_at),
+          }));
+        },
+        async deactivate({ ids, before, closedAt }) {
+          const { data, error } = await client
+            .from("jobs")
+            .update({ is_active: false, closed_at: closedAt })
+            .in("id", ids)
+            .eq("is_active", true)
+            .lt("fetched_at", before)
+            .select("id");
+          if (error) throwDataSourceError("JobRepository.deactivateStale", error);
+          return (data ?? []).length;
+        },
+      };
+      const result = await deactivateStaleInBatches(store, externalSource, fetchedBefore, {
+        deadlineAt: options?.deadlineAt,
+      });
+      if (!result.finished) {
+        console.warn(
+          `[JobRepository.deactivateStale] ${externalSource}: 시간 상한에서 멈춤(${result.deactivated}건 끔). 남은 공고는 다음 동기화가 이어서 끈다.`,
+        );
+      }
+      return result;
+    },
+  };
+}
+
+/*
+  시장 통계 · 경력 갭 · 직업 분류가 읽는 열. 공고 전체(select *)에는 raw_payload 같은 큰 열이 있어
+  직종 하나만 통째로 읽어도 수십 MB 가 된다. 요구조건 추출(lib/career-gap/requirement-normalizer) ·
+  지원 가능 판정(services/job-match.service evaluateJobFit) · 화면 목록(제목 · 회사)이 쓰는 열만 둔다.
+  mapRow 가 기본값을 채우므로 is_active · status · region · created_at 은 빼면 안 된다(빠지면 활성 · 서울로 읽힌다).
+*/
+const MARKET_SAMPLE_COLUMNS = [
+  "id",
+  "title",
+  "company_name",
+  "description",
+  "requirements",
+  "qualification_requirements",
+  "education_requirement",
+  "tags",
+  "preferred_qualifications",
+  "preferential_codes",
+  "occupation_code",
+  "job_category",
+  "employment_destination_id",
+  "region",
+  "work_type",
+  "salary_type",
+  "salary_min",
+  "salary_max",
+  "is_beginner_friendly",
+  "career_requirement",
+  "status",
+  "is_active",
+  "posted_at",
+  "created_at",
+  "updated_at",
+].join(",");
+
+/* 직업 분류(classifyJob)는 제목 · 회사 · 본문만 본다. */
+const CLASSIFY_COLUMNS = "id,title,company_name,description,job_category,employment_destination_id,region,status,is_active,posted_at,created_at,updated_at";
+
+function clampPageLimit(limit: number): number {
+  return Math.max(1, Math.min(1000, Math.floor(limit) || 1));
+}
+
+/**
+ * 직종 하나를 통째로 읽지 않는 조회들(findAll 대신). 감사(2026-12-09 #5): 경력 갭이 직종 공고를 마감 포함
+ * 1000건씩 전부 모아(요양보호사 4.5만 건) 분석 1번에 2번 읽었고, 검색 기록 서버 함수는 1건을 쓰려고 직종 전체를 읽었다.
+ */
+function createJobAnalysisQueries(client: NonNullable<ReturnType<typeof createAdminSupabaseClient>>) {
+  return {
+    async findMarketSample({ jobCategory, postedSince, limit }: { jobCategory: string; postedSince: string; limit: number }): Promise<Job[]> {
+      const max = clampPageLimit(limit);
+      /* 게시 중 공고 최신순. is_active · published 조건이 idx_jobs_active_latest(부분 색인)를 타게 해 큰 직종도 수십 ms. */
+      const activeResult = await client
         .from("jobs")
-        .update({ is_active: false, closed_at: new Date().toISOString() })
-        .eq("external_source", externalSource)
+        .select(MARKET_SAMPLE_COLUMNS)
+        .eq("job_category", jobCategory)
         .eq("is_active", true)
-        .lt("fetched_at", fetchedBefore)
-        .select("id");
-      if (error) throwDataSourceError("JobRepository.deactivateStale", error);
-      return (data ?? []).length;
+        .eq("status", "published")
+        .order("posted_at", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
+        .limit(max);
+      const active = unwrapList("JobRepository.findMarketSample(active)", activeResult) as unknown as Record<string, unknown>[];
+      if (active.length >= max) return active.map((row) => mapRow(row));
+
+      /* 게시 중 공고가 모자란 작은 직종은 기간 안 마감 공고로 채운다(예전 범위: 활성 + 최근 N일). 게시일이 없으면 등록일로 본다. */
+      const closedResult = await client
+        .from("jobs")
+        .select(MARKET_SAMPLE_COLUMNS)
+        .eq("job_category", jobCategory)
+        .eq("is_active", false)
+        .or(`posted_at.gte.${postedSince},and(posted_at.is.null,created_at.gte.${postedSince})`)
+        .order("posted_at", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
+        .limit(max - active.length);
+      const closed = unwrapList("JobRepository.findMarketSample(closed)", closedResult) as unknown as Record<string, unknown>[];
+      return [...active, ...closed].map((row) => mapRow(row));
+    },
+    async findActivePageByCategory({ jobCategory, afterId, limit }: { jobCategory: string; afterId?: string; limit: number }): Promise<Job[]> {
+      let query = client
+        .from("jobs")
+        .select(CLASSIFY_COLUMNS)
+        .eq("job_category", jobCategory)
+        .eq("is_active", true)
+        .eq("status", "published");
+      if (afterId) query = query.gt("id", afterId);
+      const result = await query.order("id", { ascending: true }).limit(clampPageLimit(limit));
+      const rows = unwrapList("JobRepository.findActivePageByCategory", result) as unknown as Record<string, unknown>[];
+      return rows.map((row) => mapRow(row));
+    },
+    async findOneByCategory(jobCategory: string): Promise<Job | null> {
+      /* 정렬 없이 1건 — 직종 색인(idx_jobs_category_region)에서 바로 끝난다. 없는 직종도 색인만 보고 끝난다. */
+      const result = await client.from("jobs").select("*").eq("job_category", jobCategory).limit(1).maybeSingle();
+      const row = unwrapMaybe("JobRepository.findOneByCategory", result);
+      return row ? mapRow(row as Record<string, unknown>) : null;
     },
   };
 }

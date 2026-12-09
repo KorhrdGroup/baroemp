@@ -3,6 +3,7 @@ import type { AssessmentResultFilter, AssessmentResultRepository } from "../asse
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { NOT_AI_TEST_RESULT } from "@/lib/assessment/ai-test";
 import { throwDataSourceError } from "@/lib/data/errors";
+import { fetchAllPages } from "@/lib/data/postgrest-paging";
 import { unwrapList, unwrapMaybe } from "./query-helpers";
 
 function mapRow(row: Record<string, unknown>): AssessmentResult {
@@ -35,14 +36,24 @@ export function createSupabaseAssessmentResultRepository(): AssessmentResultRepo
 
   return {
     async findAll(filter?: AssessmentResultFilter) {
-      let query = client.from("assessment_results").select("*").order("completed_at", { ascending: false });
-      if (filter?.userId) query = query.eq("user_id", filter.userId);
-      if (filter?.anonymousId) query = query.eq("anonymous_id", filter.anonymousId);
-      if (filter?.assessmentId) query = query.eq("assessment_id", filter.assessmentId);
-      if (filter?.sessionId) query = query.eq("session_id", filter.sessionId);
-      // AI 맞춤 진단(내부 테스트) 결과는 기본으로 뺀다(예전 행은 engine_version 이 비어 있을 수 있어 null 도 남긴다).
-      if (!filter?.includeAiTest) query = query.or(NOT_AI_TEST_RESULT);
-      const result = await query;
+      const build = () => {
+        let query = client.from("assessment_results").select("*").order("completed_at", { ascending: false });
+        if (filter?.userId) query = query.eq("user_id", filter.userId);
+        if (filter?.anonymousId) query = query.eq("anonymous_id", filter.anonymousId);
+        if (filter?.assessmentId) query = query.eq("assessment_id", filter.assessmentId);
+        if (filter?.sessionId) query = query.eq("session_id", filter.sessionId);
+        // AI 맞춤 진단(내부 테스트) 결과는 기본으로 뺀다(예전 행은 engine_version 이 비어 있을 수 있어 null 도 남긴다).
+        if (!filter?.includeAiTest) query = query.or(NOT_AI_TEST_RESULT);
+        return query;
+      };
+      if (filter?.allRows) {
+        // 나눠 읽는 동안 순서가 흔들리지 않게 id 로 한 번 더 정렬한다.
+        const rows = await fetchAllPages<Record<string, unknown>>("AssessmentResultRepository.findAll", (from, to) =>
+          build().order("id", { ascending: true }).range(from, to),
+        );
+        return rows.map(mapRow);
+      }
+      const result = await build();
       const rows = unwrapList("AssessmentResultRepository.findAll", result);
       return rows.map((row) => mapRow(row as Record<string, unknown>));
     },

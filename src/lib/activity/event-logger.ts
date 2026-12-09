@@ -1,6 +1,7 @@
 import type { ActivityEvent, ActivityEventInput } from "@/types";
 import { resolveRepository } from "@/lib/data/resolve-repository";
 import { createSupabaseActivityEventLogger } from "./supabase-event-logger";
+import { matchesActivityEventQuery, type ActivityEventQuery } from "./event-query";
 
 /**
  * Activity Event Logger 인터페이스.
@@ -14,8 +15,18 @@ import { createSupabaseActivityEventLogger } from "./supabase-event-logger";
  */
 export interface ActivityEventLogger {
   log(input: ActivityEventInput): Promise<ActivityEvent>;
+  /** 최근 이벤트 몇 건(화면의 "최근 활동"용). PostgREST 가 1000행에서 자르므로 집계에 쓰지 않는다 — 집계는 countEvents/findEvents. */
   getRecentEvents(limit?: number): Promise<ActivityEvent[]>;
+  /** 종류 · 기간으로 좁힌 이벤트 수(DB count, 행 수 제한 없음). */
+  countEvents(query: ActivityEventQuery): Promise<number>;
+  /** 종류 · 기간으로 좁힌 이벤트 전부(최신순, 1000행씩 나눠 끝까지 읽음 — query.maxRows 까지). */
+  findEvents(query: ActivityEventQuery): Promise<ActivityEvent[]>;
   getEventsByUser(userId: string): Promise<ActivityEvent[]>;
+  /**
+   * 통계에서 뺄 회원 id(직원 · 관리자 role ≠ USER, 테스트 계정 is_test — 0104). excludeNonMembers 와 같은 목록이다.
+   * 이벤트가 아닌 표(진단 결과 · 리드 등)로 같은 카드를 셀 때 같은 기준으로 빼려고 쓴다.
+   */
+  listExcludedUserIds(): Promise<string[]>;
   /** 비회원(anonymous_id)으로 쌓인 과거 이벤트를 회원(userId)으로 재귀속시킨다. */
   linkAnonymousToUser?(anonymousId: string, userId: string): Promise<number>;
 }
@@ -59,8 +70,22 @@ class MemoryActivityEventLogger implements ActivityEventLogger {
     return this.events.slice(0, limit);
   }
 
+  async countEvents(query: ActivityEventQuery): Promise<number> {
+    return this.events.filter((event) => matchesActivityEventQuery(event, query)).length;
+  }
+
+  async findEvents(query: ActivityEventQuery): Promise<ActivityEvent[]> {
+    const rows = this.events.filter((event) => matchesActivityEventQuery(event, query));
+    return query.maxRows ? rows.slice(0, query.maxRows) : rows;
+  }
+
   async getEventsByUser(userId: string): Promise<ActivityEvent[]> {
     return this.events.filter((event) => event.userId === userId);
+  }
+
+  async listExcludedUserIds(): Promise<string[]> {
+    // Mock 데이터에는 직원 · 테스트 구분이 없다(countEvents · findEvents 도 빼지 않는다).
+    return [];
   }
 
   async linkAnonymousToUser(anonymousId: string, userId: string): Promise<number> {
@@ -101,7 +126,10 @@ export function getActivityEventLogger(): ActivityEventLogger {
 export const activityEventLogger: ActivityEventLogger = {
   log: (input) => getActivityEventLogger().log(input),
   getRecentEvents: (limit) => getActivityEventLogger().getRecentEvents(limit),
+  countEvents: (query) => getActivityEventLogger().countEvents(query),
+  findEvents: (query) => getActivityEventLogger().findEvents(query),
   getEventsByUser: (userId) => getActivityEventLogger().getEventsByUser(userId),
+  listExcludedUserIds: () => getActivityEventLogger().listExcludedUserIds(),
   linkAnonymousToUser: (anonymousId, userId) => {
     const impl = getActivityEventLogger().linkAnonymousToUser;
     return impl ? impl(anonymousId, userId) : Promise.resolve(0);

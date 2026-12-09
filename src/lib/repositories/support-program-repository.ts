@@ -1,5 +1,6 @@
 import type { CrudRepository } from "./types";
 import type { SupportProgram, SupportProgramInput, SupportSearchFilter, SupportSearchResult } from "@/types";
+import { canScoreForProfile, isOpenForProfile, type SupportMatchCriteria } from "@/lib/support/match-candidates";
 import { mockSupportPrograms } from "@/mocks/support-programs.mock";
 import { resolveRepository } from "@/lib/data/resolve-repository";
 import { createSupabaseSupportProgramRepository } from "./supabase/support-program.supabase-repository";
@@ -20,6 +21,11 @@ export interface SupportProgramRepository extends CrudRepository<SupportProgram,
     input: SupportProgramInput & { externalSource: string; externalId: string },
   ): Promise<{ program: SupportProgram; isNew: boolean }>;
   deactivateStale(externalSource: string, fetchedBefore: string): Promise<number>;
+  /**
+   * 회원 상세 "맞는 지원금" 후보. 전체(1만여 건)를 읽지 않고 DB 에서 좁혀 가져온다:
+   * isOpenForProfile + canScoreForProfile 을 만족하는 것만. 매칭에 필요한 열만 채워진 가벼운 행이다.
+   */
+  findMatchCandidates(criteria: SupportMatchCriteria): Promise<SupportProgram[]>;
 }
 
 function matchesFilter(program: SupportProgram, filter: SupportSearchFilter): boolean {
@@ -154,6 +160,10 @@ function createMockSupportProgramRepository(): SupportProgramRepository {
       const created = buildEntity(input, `support-ext-${Date.now()}-${seq}`);
       items = [created, ...items];
       return { program: created, isNew: true };
+    },
+    async findMatchCandidates(criteria) {
+      const now = new Date().toISOString();
+      return items.filter((item) => isOpenForProfile(item, criteria, now) && canScoreForProfile(item, criteria));
     },
     async deactivateStale(externalSource, fetchedBefore) {
       let count = 0;

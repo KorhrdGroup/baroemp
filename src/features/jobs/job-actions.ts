@@ -7,7 +7,8 @@ import { getJobBookmarkRepository, getJobRepository } from "@/lib/repositories";
 import { recalculateLeadScore } from "@/services/lead-score.service";
 import { recordJobInterestSignal } from "@/services/job-interest.service";
 import { getAllJobCurations, getJobCuration, getPublicJobCuration } from "@/services/job-curation.service";
-import type { Job, JobSearchFilter, JobCurationTab, JobCurationResult } from "@/types";
+import { sanitizeJobSearchInput } from "./job-search-tracking";
+import type { Job, JobCurationTab, JobCurationResult } from "@/types";
 
 /** 활동 로그용 userId/anonymousId를 결정한다. 클라이언트가 넘긴 userId는 신뢰하지 않고 항상 세션을 우선한다. */
 async function resolveActorIds(anonymousId?: string): Promise<{ userId?: string; anonymousId?: string }> {
@@ -37,22 +38,26 @@ export interface TrackJobSearchInput {
   resultCount: number;
 }
 
-/** 채용공고 검색 실행 시 기록 (JOB_SEARCHED). 직종 필터가 있으면 Career Interest에도 소량 반영한다. */
+/**
+ * 채용공고 검색 실행 시 기록 (JOB_SEARCHED). 직종 필터가 있으면 Career Interest에도 소량 반영한다.
+ * 비회원도 부르는 서버 함수라 입력을 먼저 다듬고(sanitizeJobSearchInput), 관심 신호는 직종만 쓰므로 공고 1건만 확인한다
+ * (예전엔 그 직종 공고를 마감 포함 통째로 읽어 첫 건만 썼다).
+ */
 export async function trackJobSearchAction(input: TrackJobSearchInput): Promise<void> {
-  const actor = await resolveActorIds(input.anonymousId);
+  const clean = sanitizeJobSearchInput(input);
+  const actor = await resolveActorIds(clean.anonymousId);
   await logActivityEvent({
     userId: actor.userId,
     anonymousId: actor.anonymousId,
     eventType: "job_search_performed",
     entityType: "job",
-    metadata: { searchKeyword: input.keyword, filter: input.filter, resultCount: input.resultCount },
+    metadata: { searchKeyword: clean.keyword, filter: clean.filter, resultCount: clean.resultCount },
   });
 
-  const jobCategory = input.filter?.jobCategory as string | undefined;
-  if (jobCategory && (actor.userId || actor.anonymousId)) {
-    const jobs = await getJobRepository().findAll({ jobCategory, activeOnly: false } satisfies JobSearchFilter);
-    if (jobs[0]) {
-      await recordJobInterestSignal({ userId: actor.userId, anonymousId: actor.anonymousId, job: jobs[0], signal: "JOB_SEARCHED" });
+  if (clean.jobCategory && (actor.userId || actor.anonymousId)) {
+    const job = await getJobRepository().findOneByCategory(clean.jobCategory);
+    if (job) {
+      await recordJobInterestSignal({ userId: actor.userId, anonymousId: actor.anonymousId, job, signal: "JOB_SEARCHED" });
     }
   }
 }

@@ -127,6 +127,7 @@ function toComparisonView(result: CareerGapResultView): ResumeMarketComparisonVi
     analysisId: result.analysisId,
     occupationName: result.occupationName,
     marketSampleSize: result.marketSampleSize,
+    eligibleSampleSize: result.eligibleSampleSize,
     items,
   };
 }

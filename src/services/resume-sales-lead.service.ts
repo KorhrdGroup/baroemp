@@ -1,6 +1,7 @@
 import { activityEventLogger } from "@/lib/activity/event-logger";
 import { getResumeRepository } from "@/lib/repositories";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { fetchAllPages } from "@/lib/data/postgrest-paging";
 import type { ActivityEvent } from "@/types";
 
 /** 영업 담당자가 바로 연락할 수 있도록, 사람 + 근거 + 시점만 담는다. 이력서 원문은 절대 담지 않는다. */
@@ -53,6 +54,51 @@ async function loadMemberProfiles(ids: string[]): Promise<Map<string, MemberProf
   return out;
 }
 
+/** 영업 대상 판단에 쓰는 이력서 필드만. */
+type SalesResume = {
+  userId: string;
+  isPrimary: boolean;
+  title: string;
+  desiredJobTitle?: string;
+  completeness: number;
+  updatedAt: string;
+};
+
+/**
+ * 이력서 전부(필요한 열만). 저장소 findAll 은 PostgREST 1000행에서 잘리므로 서버 키가 있으면 직접 나눠 읽는다.
+ * 서버 키가 없으면(로컬 mock) 저장소를 그대로 쓴다.
+ */
+async function loadResumesForSales(): Promise<SalesResume[]> {
+  const client = createAdminSupabaseClient();
+  if (!client) return getResumeRepository().findAll({});
+  const rows = await fetchAllPages<{
+    user_id: string;
+    is_primary: boolean | null;
+    title: string | null;
+    desired_job_title: string | null;
+    completeness: number | null;
+    updated_at: string;
+  }>("resumeSalesLeads.resumes", (from, to) =>
+    client
+      .from("resumes")
+      .select("id,user_id,is_primary,title,desired_job_title,completeness,updated_at")
+      .order("updated_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+  return rows.map((r) => ({
+    userId: String(r.user_id),
+    isPrimary: Boolean(r.is_primary),
+    title: String(r.title ?? ""),
+    desiredJobTitle: r.desired_job_title ?? undefined,
+    completeness: Number(r.completeness ?? 0),
+    updatedAt: String(r.updated_at),
+  }));
+}
+
+/** ①② 근거가 되는 이벤트 종류. 이것만 DB 에서 골라 끝까지 읽는다. */
+const SALES_EVENT_TYPES = ["resume_ai_reviewed", "cover_letter_ai_reviewed", "resume_exported"];
+
 /** 이 점수 미만이면 첨삭 도움이 필요하다고 본다. */
 const LOW_SCORE_THRESHOLD = 70;
 /** 완성도가 이 값 미만이면 "작성하다 멈춤"으로 본다. */
@@ -74,12 +120,14 @@ function toNumber(value: unknown): number | undefined {
  * ③ 쓰다 만 사람(이탈 직전)
  */
 export async function getResumeSalesLeads(): Promise<ResumeSalesLeads> {
+  // 예전에는 최근 이벤트 3000건을 올려 걸렀는데 PostgREST 가 1000행에서 잘라, 그 밖의 점수 · 내보내기 기록은
+  // 영업 대상에서 조용히 빠졌다(12-09 점검). 이제 필요한 종류의 회원 기록만 기간 제한 없이 끝까지 읽는다.
   const [events, resumes] = await Promise.all([
-    activityEventLogger.getRecentEvents(3000),
-    getResumeRepository().findAll({}),
+    activityEventLogger.findEvents({ eventTypes: SALES_EVENT_TYPES, membersOnly: true }),
+    loadResumesForSales(),
   ]);
 
-  const resumesByUser = new Map<string, (typeof resumes)[number][]>();
+  const resumesByUser = new Map<string, SalesResume[]>();
   for (const r of resumes) {
     const list = resumesByUser.get(r.userId) ?? [];
     list.push(r);

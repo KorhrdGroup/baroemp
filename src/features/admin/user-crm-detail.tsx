@@ -28,6 +28,7 @@ import { TestAccountToggle } from "./test-account-toggle";
 import { formatPhone } from "@/lib/utils/phone";
 import { UserActivityTimeline } from "./user-activity-timeline";
 import { kstDate, kstDateTime } from "@/lib/utils/kst-time";
+import { crmEligibleJobText } from "@/lib/career-gap/eligible-sample-text";
 import { labelActivityEvent } from "@/lib/activity/event-labels";
 import { MemberNotes } from "./member-notes";
 import type { MemberAssessmentAnswers, MemberNote } from "@/services/member-extras.service";
@@ -803,7 +804,8 @@ export function UserCrmDetailView({
                   <span className="text-body-1 font-bold text-brand-blue-600">{summary.readinessScore}점</span>
                 </div>
                 <p className="mt-1 text-slate-500">
-                  가장 부족한 조건 · {summary.topGapName ?? "-"} · 현재 지원가능공고 {summary.currentEligibleJobCount}건 · 분석일{" "}
+                  가장 부족한 조건 · {summary.topGapName ?? "-"} ·{" "}
+                  {crmEligibleJobText(summary.currentEligibleJobCount, summary.eligibleSampleCap)} · 분석일{" "}
                   {kstDate(summary.createdAt)}
                 </p>
               </div>
