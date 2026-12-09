@@ -9,6 +9,7 @@ import { AppLoginSheetHost } from "@/features/app-ui/app-login-sheet";
 import { isSocialProviderConfigured } from "@/lib/auth/social-oauth";
 import { AppPointsToast } from "@/features/app-ui/app-points-toast";
 import { AppTextScaleHost } from "@/features/app-ui/app-text-scale";
+import { AppPullRefresh } from "@/features/app-ui/app-pull-refresh";
 import { UiEventTracker } from "@/features/activity/ui-event-tracker";
 import { PointsCheckIn } from "@/features/points/points-checkin";
 import { PointsToast } from "@/features/points/points-toast";
@@ -37,6 +38,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       ) : (
         <SiteHeaderDraft look="draft3" user={user ? { name: user.name, email: user.email, role: user.role } : null} />
       )}
+      {/* 앱 위로 당겨서 새로고침(토스처럼 위쪽 줄 아래가 벌어지며 빙글이). 웹에는 두지 않는다 */}
+      {inApp && <AppPullRefresh />}
       {/* 세션이 끊기거나 다른 탭에서 바뀌어도 헤더가 서버 상태 그대로 남지 않게 한다. */}
       <SessionSync serverHasUser={Boolean(user)} />
       {user && <BookmarkMergeOnLogin />}
