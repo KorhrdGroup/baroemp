@@ -19,8 +19,8 @@ import { useAiConsent } from "@/features/ai-consent/ai-consent-dialog";
   - 한 번에 한 문항: 번호 · 짧은 이름, 문항 원문, 답 칸, 글자 수
     빈 문항은 큰 "내 경험으로 AI 초안 만들기", 쓴 뒤에는 작은 "AI 초안 다시 만들기" · "AI로 다듬기"
     AI 초안은 연한 파란 상자에 닫기 · 적용, 다듬기는 잘함 · 보완 줄
-  - 이 문항에 쓸 내 경험(알약, 이 문항과 안 맞는 것은 뺀다) → 다음 문항
-  - 아래 붙은 줄: 미리보기(화면 전체 판, 아래 PDF로 저장) · 저장하기(고친 게 없으면 "저장했어요", 눌리지 않음)
+  - 이 문항에 쓸 내 경험(알약, 이 문항과 안 맞는 것은 뺀다)
+  - 아래 붙은 줄: 미리보기(화면 전체 판, 아래 PDF로 저장) · 저장하고 다음 문항(고친 게 없으면 "다음 문항"), 마지막 문항은 저장하고 마치기 → 이력서 탭(12/10)
   저장 · AI 초안 · AI 다듬기는 웹 편집기와 같은 액션(saveCoverLetterAction · generateCoverLetterDraftAiAction · reviewCoverLetterSectionAiAction, 본인 것만).
   AI 는 웹처럼 먼저 저장한 뒤 부른다. 재료 경험은 작성 시작 때 고른 것(없으면 경험뱅크 전체), 다 빼면 초안 단추가 눌리지 않는다.
   확정안에 없는 웹 기능(문항 바꾸기 · 더하기 · 지우기 · 순서 바꾸기, 다듬기 뒤 비슷한 지원자 비교, 경험뱅크 관리 링크)은 앱에서 뺐다 — 웹 편집에서 한다.
@@ -54,6 +54,8 @@ export function AppCoverLetterEdit({
   const [busy, setBusy] = useState<"draft" | "review" | null>(null);
   const [useExp, setUseExp] = useState<Record<number, string[]>>({});
   const [preview, setPreview] = useState(false);
+  // 마치기를 눌렀는데 비어 있는 문항 번호(0부터). 있으면 알림 팝업
+  const [blank, setBlank] = useState<number[] | null>(null);
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
   // 앱 인쇄창(새 앱 빌드)으로 찍을 인쇄 전용 사본(웹 편집기 currentPreviewDetail 과 같이 지금 적은 제목 · 문항)
   const [printCopy, setPrintCopy] = useState<CoverLetterDetail | null>(null);
@@ -88,11 +90,36 @@ export function AppCoverLetterEdit({
     setSavedJson(JSON.stringify(coverSavePayload(saved.coverLetter.id, saved.coverLetter.title, ordered)));
     return saved;
   };
-  const onSave = () => {
+  /* 아래 큰 단추가 다음 할 일을 이끈다(12/10 피드백: "다음 문항"이 회색이라 안 보이고, 저장만 하고 멈춰 있었다).
+     마지막 문항 전에는 "저장하고 다음 문항"(고친 게 없으면 "다음 문항"), 마지막 문항에서는 "저장하고 마치기"(고친 게 없으면 "마치기") */
+  const last = i >= sections.length - 1;
+  const onNext = () => {
     setMessage(null);
+    if (!dirty) return go(i + 1);
     startSave(async () => {
       try {
         await save();
+        go(i + 1);
+      } catch (err) {
+        console.error(err);
+        setMessage({ text: "저장하지 못했어요. 잠시 뒤 다시 해 주세요.", bad: true });
+      }
+    });
+  };
+  // 마지막 문항의 "마치기": 고친 게 있으면 저장하고 이력서 탭으로 나간다. 목록이 새 내용으로 보이게 새로 읽는다
+  // 빈 문항이 남았으면 나가기 전에 어디가 비었는지 알리고, 쓰러 갈지 그대로 마칠지 고르게 한다
+  const leave = () => {
+    router.push("/resume");
+    router.refresh();
+  };
+  const onFinish = () => {
+    setMessage(null);
+    const empty = sections.flatMap((x, k) => (x.content?.trim() ? [] : [k]));
+    startSave(async () => {
+      try {
+        if (dirty) await save();
+        if (empty.length) setBlank(empty);
+        else leave();
       } catch (err) {
         // 운영에서는 서버 오류 글이 영어 안내로 바뀌어 보이므로 늘 같은 한국어 안내를 띄운다
         console.error(err);
@@ -341,12 +368,6 @@ export function AppCoverLetterEdit({
               )}
             </section>
 
-            {i < sections.length - 1 && (
-              <button type="button" onClick={() => go(i + 1)} className="mt-8 flex h-12 w-full items-center justify-center gap-1 rounded-xl bg-slate-100 text-body-1 font-medium text-slate-800 [html[data-ah-big]_&]:mt-6">
-                다음 문항
-                <ChevronRight className="size-5" aria-hidden />
-              </button>
-            )}
           </div>
         ) : (
           // 확정안에 없는 빈 모양: 문항이 하나도 없는 자기소개서(웹 편집에서 문항을 지운 경우)
@@ -367,19 +388,58 @@ export function AppCoverLetterEdit({
             <button type="button" onClick={() => setPreview(true)} className="h-13 rounded-xl border border-slate-300 px-5 text-body-1 font-medium text-slate-800">
               미리보기
             </button>
-            <button
-              type="button"
-              disabled={!dirty || working}
-              aria-busy={saving}
-              onClick={onSave}
-              className="flex h-13 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
-            >
-              {!dirty && !saving && <Check className="size-5" aria-hidden />}
-              {saving ? "저장하는 중…" : dirty ? "저장하기" : "저장했어요"}
-            </button>
+            {last ? (
+              <button
+                type="button"
+                disabled={working}
+                aria-busy={saving}
+                onClick={onFinish}
+                className="flex h-13 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
+              >
+                {!saving && <Check className="size-5" aria-hidden />}
+                {saving ? "저장하는 중…" : dirty ? "저장하고 마치기" : "마치기"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={working}
+                aria-busy={saving}
+                onClick={onNext}
+                className="flex h-13 items-center justify-center gap-1 rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
+              >
+                {saving ? "저장하는 중…" : dirty ? "저장하고 다음 문항" : "다음 문항"}
+                {!saving && <ChevronRight className="size-5" aria-hidden />}
+              </button>
+            )}
           </div>
         </div>
 
+        {blank && (
+          <div role="dialog" aria-modal="true" aria-labelledby="blank-title" className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 px-6">
+            <div className="w-full max-w-sm rounded-card bg-white p-6 text-center">
+              <h2 id="blank-title" className="text-title-3 font-bold text-slate-900">아직 빈 문항이 있어요</h2>
+              <p className="mt-2 text-body-2 break-keep text-slate-700">
+                <span className="font-semibold text-slate-900">{blank.map((k) => `${k + 1}번`).join(" · ")}</span> 문항이 비어 있어요.
+                <br />
+                지금까지 쓴 내용은 저장했어요.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  const k = blank[0];
+                  setBlank(null);
+                  go(k);
+                }}
+                className="mt-6 flex h-13 w-full items-center justify-center rounded-xl bg-baro-blue px-3 text-body-1 font-semibold text-white"
+              >
+                빈 문항 쓰러 가기
+              </button>
+              <button type="button" onClick={leave} className="mt-2 flex h-12 w-full items-center justify-center rounded-xl text-body-1 font-medium text-slate-700">
+                나중에 쓸게요
+              </button>
+            </div>
+          </div>
+        )}
         {preview && (
           <AppSheet page label="미리보기" onClose={() => setPreview(false)}>
             {(close) => (
