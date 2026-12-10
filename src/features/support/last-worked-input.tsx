@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 
 /*
   쉰 기간 덧질문(지원금 찾기 "일을 쉰 기간이 있나요?" → 있어요, 웹 · 앱 공용).
@@ -10,8 +11,20 @@ import { useState } from "react";
 */
 const YEARS_BACK = 50;
 
+/* 브라우저 기본 화살표는 칸 오른쪽 끝에 바짝 붙고 모양도 기기마다 달라, 지우고(appearance-none) 같은 자리에 우리 화살표를 그린다. */
 const SELECT_CLASS =
-  "h-13 w-full rounded-xl border border-slate-300 bg-white px-3 text-body-1 font-semibold text-slate-900 focus:border-slate-500 focus:outline-none";
+  "h-13 w-full appearance-none rounded-xl border border-slate-300 bg-white pr-10 pl-4 text-body-1 font-semibold text-slate-900 focus:border-slate-500 focus:outline-none";
+
+function SelectBox({ children, ...props }: React.ComponentProps<"select">) {
+  return (
+    <span className="relative block">
+      <select {...props} className={SELECT_CLASS}>
+        {children}
+      </select>
+      <ChevronDown aria-hidden className="pointer-events-none absolute top-1/2 right-3.5 size-5 -translate-y-1/2 text-slate-500" />
+    </span>
+  );
+}
 
 /** 개월 수 → "10년 2개월" */
 function spanText(months: number): string {
@@ -56,11 +69,10 @@ export function LastWorkedInput({
     <div className="text-left">
       <p className="text-body-2 font-medium text-slate-700">마지막으로 일한 때 (선택)</p>
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <select
+        <SelectBox
           aria-label="마지막으로 일한 연도"
           value={picked.year ?? ""}
           onChange={(e) => update({ ...picked, year: e.target.value ? Number(e.target.value) : undefined })}
-          className={SELECT_CLASS}
         >
           <option value="">연도</option>
           {years.map((y) => (
@@ -68,12 +80,11 @@ export function LastWorkedInput({
               {y}년
             </option>
           ))}
-        </select>
-        <select
+        </SelectBox>
+        <SelectBox
           aria-label="마지막으로 일한 월"
           value={picked.month ?? ""}
           onChange={(e) => update({ ...picked, month: e.target.value ? Number(e.target.value) : undefined })}
-          className={SELECT_CLASS}
         >
           <option value="">월</option>
           {Array.from({ length: 12 }, (_, k) => k + 1).map((m) => (
@@ -81,7 +92,7 @@ export function LastWorkedInput({
               {m}월
             </option>
           ))}
-        </select>
+        </SelectBox>
       </div>
       <p className="mt-2 text-body-3 break-keep text-slate-600">
         {months && months > 0 ? `약 ${spanText(months)} 쉬신 것으로 계산할게요.` : "대략이어도 괜찮아요. 월은 몰라도 돼요."}
