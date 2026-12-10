@@ -376,12 +376,15 @@ export function AppPointsUse({
 function UseDone({ request }: { request: Done }) {
   const place = findUsePlace(request.place);
   if (!place) return null;
-  /* 12/10 문구(요청 그대로): 자격증은 제목 아래에 "이력서에 적을 수 있는 정식 등록 자격증" 안내, 진행 순서 세 줄.
+  /* 12/10 문구(요청 그대로): 제목 아래 회색 상자에 자격증 · 학위의 효력 안내, 진행 순서 세 줄(쓰는 곳마다 다르다).
      포인트 화면에서는 "상담사" 대신 "담당자"라고 쓴다 */
   const cert = place.id === "cert";
+  const note = cert
+    ? "추후 발급 받게 될 자격증은 한국직업능력연구원 정식 등록 자격증으로 이력서 기재가 가능합니다."
+    : "학점은행제도를 통한 학위는 교육부 장관 명의로 발급되며, 대학교 학위와 동등한 효력을 갖습니다.";
   const how = cert
     ? ["포인트 인증한 휴대폰 번호로 담당자가 연락 드려요", "취업 희망 분야와 자격증 종류를 결정해요", `수강 후 발급비에서 ${n(request.amount)}원이 할인돼요`]
-    : ["포인트 인증한 휴대폰 번호로 담당자가 연락 드려요", `상담하면서 ${place.label}를 안내받아요`, `낼 돈에서 ${n(request.amount)}원이 빠져요`];
+    : ["포인트 인증한 휴대폰 번호로 담당자가 연락 드려요", "최종학력 및 취업분야에 맞춰 과정을 안내 받아요", `과정 수강료에서 ${n(request.amount)}원이 할인돼요`];
   return (
     <div className="ah-tight mx-auto flex min-h-dvh max-w-xl flex-col bg-white px-5 pt-10">
       <AppArt name="headset" priority className="ah-grow size-24" />
@@ -390,18 +393,7 @@ function UseDone({ request }: { request: Done }) {
         <br />
         할인을 신청했어요
       </h1>
-      {cert ? (
-        <p className="mt-4 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">
-          추후 발급 받게 될 자격증은 한국직업능력연구원 정식 등록 자격증으로 이력서 기재가 가능합니다.
-        </p>
-      ) : (
-        <>
-          <p className="mt-3 text-body-1 break-keep text-slate-700">
-            교육포인트 {n(request.amount)}P를 {place.label}에 쓰기로 했어요.
-          </p>
-          <p className="mt-4 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">{MUST_TALK[place.id].short}.</p>
-        </>
-      )}
+      <p className="mt-4 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">{note}</p>
       <AppPointRequestCard request={{ ...request, status: "requested" }} className="mt-5" />
       <h2 className="mt-6 text-body-1 font-semibold text-slate-900">이렇게 진행돼요</h2>
       <ol className="mt-3 space-y-2.5">
