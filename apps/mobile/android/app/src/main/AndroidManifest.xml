@@ -23,6 +23,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 앱 링크: 알림톡 · 문자 버튼의 barojob://jobs/123 같은 주소로 앱을 열고 그 화면을 띄운다(MainActivity.openDeepLink) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="barojob" />
+            </intent-filter>
         </activity>
 
         <!-- 카카오 로그인: 카카오 계정 화면(브라우저)에서 로그인한 뒤 앱으로 돌아오는 주소. kakao{네이티브 앱 키}://oauth -->
