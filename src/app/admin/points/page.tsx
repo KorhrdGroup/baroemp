@@ -177,7 +177,12 @@ function UseRequests({
         </TableCell>
         <TableCell className="whitespace-nowrap">
           {place?.label ?? r.place}
-          {r.certName && <span className="block font-semibold text-slate-800">{r.certName}</span>}
+          {r.certNames.length > 0 && (
+            <span className="block max-w-60 font-semibold break-keep whitespace-normal text-slate-800">
+              {r.certNames.join(", ")}
+              {r.certNames.length > 1 && <span className="ml-1 font-normal text-slate-500">({r.certNames.length}개)</span>}
+            </span>
+          )}
           <span className="block text-label-2 text-slate-400">{place?.org}</span>
         </TableCell>
         <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">{formatPoints(r.amount)}</TableCell>
@@ -192,7 +197,7 @@ function UseRequests({
             {ADMIN_POINT_USE_STATUS_LABELS[r.status]}
           </span>
           {/* 자격증은 고른 자격증이 있는 신청만 오피스로 간다(12/10 전 신청은 이름이 없어 관리자 상담 줄로만 처리) */}
-          {(r.place === "credit" || (r.place === "cert" && r.certName)) && (
+          {(r.place === "credit" || (r.place === "cert" && r.certNames.length > 0)) && (
             <PointUseOfficeStatus requestId={r.id} status={r.status} sentAt={r.officeSentAt} cancelSentAt={r.officeCancelSentAt} error={r.officeError} />
           )}
           {!open && r.decidedAt && (

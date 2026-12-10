@@ -1,3 +1,4 @@
+import { MAX_CERT_PICK } from "./use-places";
 /**
  * 교육포인트 「자격증 발급비」로 고를 수 있는 자격증 — 한직훈(한평생직업훈련) 자격증 목록 82개 (2026-12-10 사용자가 준 목록 그대로).
  * 회원이 고른 이름이 오피스 민간자격증 → 학점연계 신청의 「신청 자격증」에 들어간다(오피스는 "1급"·띄어쓰기를 무시하고 한직훈 과정과 맞춘다).
@@ -97,4 +98,21 @@ export function searchCerts(query: string, groups: readonly CertGroup[] = CERT_G
   return groups
     .map((g) => ({ label: g.label, certs: g.certs.filter((c) => c.replace(/\s+/g, "").toLowerCase().includes(q)) }))
     .filter((g) => g.certs.length > 0);
+}
+
+// 한 번 신청에 고를 수 있는 자격증 수는 use-places.ts(오류 문구와 함께 두려고) — 여기서도 그대로 내보낸다
+export { MAX_CERT_PICK };
+
+/**
+ * 서버가 받는 자격증 목록 검사 — 1~10개, 모두 목록에 있는 이름, 겹치면 하나로(고른 순서 유지). 틀리면 null.
+ */
+export function normalizeCertNames(v: unknown): string[] | null {
+  if (!Array.isArray(v)) return null;
+  const out: string[] = [];
+  for (const raw of v) {
+    if (!isCertName(raw)) return null;
+    const name = raw.trim();
+    if (!out.includes(name)) out.push(name);
+  }
+  return out.length >= 1 && out.length <= MAX_CERT_PICK ? out : null;
 }

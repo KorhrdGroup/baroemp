@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ChevronLeft, Search } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, Search, X } from "lucide-react";
 import { requestPointUseAction } from "@/features/points/point-use-actions";
 import {
   consentRows,
@@ -19,7 +19,7 @@ import {
   type PointUseErrorCode,
   type UsePlaceId,
 } from "@/lib/points/use-places";
-import { CERT_GROUPS, searchCerts } from "@/lib/points/cert-list";
+import { CERT_GROUPS, MAX_CERT_PICK, searchCerts } from "@/lib/points/cert-list";
 import { cn } from "@/lib/utils";
 import { AppArt } from "./app-art";
 import { MyCoin } from "./app-my-parts";
@@ -29,7 +29,8 @@ import { AppPointRequestCard, UseAmountTags } from "./app-point-use-parts";
   앱 교육포인트 쓰기(확정안 draft/app-home points-use.tsx, 12/9 1단계). (site)/mypage/points/use/page.tsx 가 앱 요청일 때만 그린다.
   쓰는 곳 고르기 → 얼마나 쓸지(쓰는 곳마다 정해진 금액) → 상담이 꼭 필요한 이유 → 제3자 제공 동의(체크 전엔 신청 단추가 꺼진 채 누르면 알림)
   → 신청 → 다 쓴 화면. ?start=cert|credit(시안 ?place= 도)이면 그 곳을 고른 채 시작(학점은행제는 금액, 자격증은 자격증 고르기부터).
-  자격증 발급비는 쓰는 곳 다음에 "어느 자격증?"(한직훈 자격증 82개, cert-list.ts)을 고른다(12/10 사용자) — 고른 자격증이 오피스 학점연계 신청에 들어간다.
+  자격증 발급비는 쓰는 곳 다음에 "어느 자격증?"(한직훈 자격증 82개, cert-list.ts)을 최대 10개 고른다(12/10 사용자) — 고른 자격증이 모두
+  오피스 학점연계 신청 1건에 들어간다. 포인트는 자격증 수와 상관없이 고른 금액 한 번만 쓴다.
   시안과 다른 것:
   - sessionStorage 대신 서버 액션(requestPointUseAction) → DB 함수가 포인트를 잠그고 관리자 상담 신청에 넣는다(DB 0115).
   - 잔액은 운영 값. 쓸 수 없는 곳은 고를 수 없게: 학점은행제 스위치(POINT_USE_CREDIT_OFF)면 "준비 중". 같은 곳에 처리 전 신청이 있어도
@@ -40,7 +41,7 @@ import { AppPointRequestCard, UseAmountTags } from "./app-point-use-parts";
 
 const n = (v: number) => v.toLocaleString("ko-KR");
 
-type Done = { place: UsePlaceId; amount: number; createdAt: string; certName: string | null };
+type Done = { place: UsePlaceId; amount: number; createdAt: string; certNames: string[] };
 
 export function AppPointsUse({
   balance,
@@ -65,7 +66,8 @@ export function AppPointsUse({
   const [pick, setPick] = useState<UsePlaceId | null>(startOk ?? null);
   // 자격증 발급비는 금액 전에 자격증을 고른다
   const [step, setStep] = useState<"place" | "cert" | "amount">(startOk === "cert" ? "cert" : startOk ? "amount" : "place");
-  const [certName, setCertName] = useState<string | null>(null);
+  /** 고른 자격증(고른 순서, 최대 MAX_CERT_PICK 개) */
+  const [certNames, setCertNames] = useState<string[]>([]);
   /** 쓰는 곳 고르기를 한 번이라도 거쳤는지 — 금액 화면 "뒤로"를 쓰는 곳 고르기로 보낼지(거쳤음), 앞 화면으로 나갈지(?start 로 바로 옴) */
   const [sawPlace, setSawPlace] = useState(!startOk);
   const [certQuery, setCertQuery] = useState("");
@@ -83,6 +85,13 @@ export function AppPointsUse({
     const t = setTimeout(() => setNudge(null), 1800);
     return () => clearTimeout(t);
   }, [nudge]);
+  /** 10개를 넘겨 누른 횟수(말풍선 key) — 위 nudge 와 같은 방식으로 1.8초 뒤 지운다 */
+  const [certFull, setCertFull] = useState<number | null>(null);
+  useEffect(() => {
+    if (certFull === null) return;
+    const t = setTimeout(() => setCertFull(null), 1800);
+    return () => clearTimeout(t);
+  }, [certFull]);
   const remind = () => {
     setNudge((v) => (v ?? 0) + 1);
     document.getElementById("ah-consent-box")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -102,6 +111,7 @@ export function AppPointsUse({
       return;
     }
     if (step === "cert" || (step === "amount" && sawPlace)) {
+      setCertFull(null);
       setSawPlace(true);
       setStep("place");
       setError(null);
@@ -124,13 +134,13 @@ export function AppPointsUse({
   // blocked = 꺼져 있어도 누를 수 있게 두고(aria-disabled) 누르면 부른다. 동의 전 신청 단추가 "왜 안 눌리지?"가 되지 않게(시안 12/8)
   const bar = (label: string, onClick: () => void, disabled = false, blocked?: () => void) => (
     <div className="sticky bottom-0 z-30 bg-baro-field px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-      {nudge !== null && (
+      {(nudge !== null || certFull !== null) && (
         <span
-          key={nudge}
+          key={certFull !== null ? `c${certFull}` : nudge}
           role="status"
           className="ah-bubble absolute bottom-full left-1/2 mb-1 origin-bottom -translate-x-1/2 rounded-full bg-slate-800 px-4 py-2 text-body-2 font-semibold whitespace-nowrap text-white shadow-md"
         >
-          개인정보 제공에 동의해 주세요
+          {certFull !== null ? `최대 ${MAX_CERT_PICK}개까지 고를 수 있어요` : "개인정보 제공에 동의해 주세요"}
           <span className="absolute top-full left-1/2 -mt-[3px] size-2 -translate-x-1/2 rotate-45 bg-slate-800" />
         </span>
       )}
@@ -203,7 +213,7 @@ export function AppPointsUse({
                     setAmount(defaultAmount(p.id, balance));
                     setAgree(false);
                     setError(null);
-                    if (p.id !== "cert") setCertName(null);
+                    if (p.id !== "cert") setCertNames([]);
                   }}
                   className={cn(
                     "flex w-full items-center gap-4 rounded-card border-2 bg-white p-5 text-left [html[data-ah-big]_&]:flex-wrap [html[data-ah-big]_&]:gap-y-2",
@@ -247,7 +257,7 @@ export function AppPointsUse({
     );
 
   // 자격증 발급비: 어느 자격증에 쓸지(찾기 · 분류 칩 · 목록). 고른 자격증이 오피스 학점연계 신청의 「신청 자격증」이 된다
-  if (step === "cert" || (place.id === "cert" && !certName)) {
+  if (step === "cert" || (place.id === "cert" && certNames.length === 0)) {
     const found = searchCerts(certQuery);
     const shown = certGroup && !certQuery.trim() ? found.filter((g) => g.label === certGroup) : found;
     return (
@@ -255,7 +265,7 @@ export function AppPointsUse({
         {header}
         <div className="flex-1 space-y-4 px-5 pb-6">
           <h1 className="px-1 pt-2 text-title-1 font-bold tracking-[-0.02em] break-keep text-slate-900">어느 자격증에 쓸까요?</h1>
-          <p className="-mt-2 px-1 text-body-2 break-keep text-slate-600">한평생직업훈련 자격증 중에서 골라 주세요. 상담 때 바꿀 수도 있어요.</p>
+          <p className="-mt-2 px-1 text-body-2 break-keep text-slate-600">한평생직업훈련 자격증 중에서 최대 {MAX_CERT_PICK}개까지 골라 주세요. 상담 때 바꿀 수도 있어요.</p>
           <label className="flex h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 focus-within:border-slate-800">
             <Search className="size-5 shrink-0 text-slate-500" aria-hidden />
             <input
@@ -267,6 +277,22 @@ export function AppPointsUse({
               className="h-full min-w-0 flex-1 bg-transparent text-body-1 text-slate-900 outline-none placeholder:text-slate-400"
             />
           </label>
+          {certNames.length > 0 && (
+            <div role="group" aria-label="고른 자격증" className="flex flex-wrap gap-2">
+              {certNames.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCertNames((v) => v.filter((x) => x !== c))}
+                  aria-label={`${c} 빼기`}
+                  className="flex h-9 items-center gap-1 rounded-full bg-slate-800 pr-2.5 pl-3.5 text-body-2 font-semibold text-white"
+                >
+                  {c}
+                  <X className="size-4" strokeWidth={2.5} aria-hidden />
+                </button>
+              ))}
+            </div>
+          )}
           {!certQuery.trim() && (
             <div role="group" aria-label="분류" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
               {[null, ...CERT_GROUPS.map((g) => g.label)].map((label) => {
@@ -291,21 +317,23 @@ export function AppPointsUse({
           {shown.length === 0 ? (
             <p className="rounded-card bg-white p-5 text-body-1 break-keep text-slate-700">찾는 자격증이 없어요. 다른 이름으로 찾아보세요.</p>
           ) : (
-            <div role="radiogroup" aria-label="자격증" className="space-y-4">
+            <div role="group" aria-label={`자격증 (최대 ${MAX_CERT_PICK}개)`} className="space-y-4">
               {shown.map((g) => (
                 <section key={g.label} className="overflow-hidden rounded-card bg-white">
                   <h2 className="px-5 pt-4 pb-1 text-body-2 font-semibold text-slate-600">{g.label}</h2>
                   {g.certs.map((c) => {
-                    const on = certName === c;
+                    const on = certNames.includes(c);
                     return (
                       <button
                         key={c}
                         type="button"
-                        role="radio"
+                        role="checkbox"
                         aria-checked={on}
                         onClick={() => {
-                          setCertName(c);
                           setError(null);
+                          if (on) setCertNames((v) => v.filter((x) => x !== c));
+                          else if (certNames.length >= MAX_CERT_PICK) setCertFull((v) => (v ?? 0) + 1);
+                          else setCertNames((v) => [...v, c]);
                         }}
                         className="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left"
                       >
@@ -326,7 +354,10 @@ export function AppPointsUse({
             </div>
           )}
         </div>
-        {bar(certName ? `${certName} 고르기` : "자격증을 골라 주세요", () => setStep("amount"), !certName)}
+        {bar(certNames.length ? `${certNames.length}개 고르기` : "자격증을 골라 주세요", () => {
+          setCertFull(null);
+          setStep("amount");
+        }, certNames.length === 0)}
       </div>
     );
   }
@@ -339,7 +370,7 @@ export function AppPointsUse({
     setError(null);
     startTransition(async () => {
       try {
-        const res = await requestPointUseAction({ place: place.id, amount, consent: agree, certName: place.id === "cert" ? (certName ?? undefined) : undefined });
+        const res = await requestPointUseAction({ place: place.id, amount, consent: agree, certNames: place.id === "cert" ? certNames : undefined });
         if (!res.ok) {
           setError(res.code);
           // 잔액 · 신청 중 여부가 바뀌었을 수 있다 → 화면 값을 새로 받는다
@@ -348,7 +379,7 @@ export function AppPointsUse({
           if (res.code === "cert_required") setStep("cert");
           return;
         }
-        setDone({ place: place.id, amount, createdAt: new Date().toISOString(), certName: place.id === "cert" ? certName : null });
+        setDone({ place: place.id, amount, createdAt: new Date().toISOString(), certNames: place.id === "cert" ? certNames : [] });
         window.scrollTo({ top: 0 });
         router.refresh();
       } catch {
@@ -370,7 +401,9 @@ export function AppPointsUse({
             <AppArt name={place.art} className="size-12 shrink-0" />
             <span className="min-w-0 flex-1 [html[data-ah-big]_&]:order-last [html[data-ah-big]_&]:basis-full">
               <span className="block text-body-1 font-semibold break-keep text-slate-900">{place.label}</span>
-              {place.id === "cert" && certName && <span className="mt-0.5 block text-body-1 font-semibold break-keep text-baro-blue">{certName}</span>}
+              {place.id === "cert" && certNames.length > 0 && (
+                <span className="mt-0.5 block text-body-1 font-semibold break-keep text-baro-blue">{certNames.join(", ")}</span>
+              )}
               <span className="mt-0.5 block text-body-2 break-keep text-slate-600">{place.org}에서 써요</span>
             </span>
             <button
