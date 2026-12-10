@@ -150,53 +150,78 @@ export function AppAssessmentResult({
         {later.length > 0 && (
           <section>
             <h2 className="px-1 text-title-3 font-semibold text-slate-900">준비하면 열리는 직업</h2>
-            <p className="mt-0.5 px-1 text-body-2 text-slate-700">자격을 따면 도전할 수 있어요.</p>
+            <p className="mt-0.5 px-1 text-body-2 text-slate-700">성향은 이미 잘 맞아요. 자격만 따면 지원할 수 있어요.</p>
+            {/* 12/10 피드백: 위 "지금 바로 지원할 수 있는 직업" 카드와 같은 짜임(그림 · 이름 · 알약 · 큰 숫자 · 막대 · 옅은 칸 · 단추)으로 맞추고,
+                "나랑 잘 맞네, 한번 따 볼까" 싶게 성향 적합도를 크게, 따야 할 자격을 한눈에 보이게 한다 */}
             <ul className="mt-3 space-y-3">
-              {later.map((r) => (
+              {later.map((r, k) => (
                 <li key={r.occupationId} id={`occupation-${r.occupationId}`} className="scroll-mt-16 rounded-card bg-white p-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-body-1 font-semibold break-keep text-slate-900">{r.name}</span>
-                    <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-body-3 font-semibold text-amber-700">자격 취득 시 가능</span>
+                  <div className="flex items-center gap-3">
+                    <span className="relative flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
+                      <MapCategoryIcon id={r.code ?? null} className="size-8" />
+                      <span className="absolute -top-1.5 -left-1.5 flex size-6 items-center justify-center rounded-full bg-amber-400 text-white ring-2 ring-white">
+                        <GraduationCap className="size-3.5" strokeWidth={2.6} aria-hidden />
+                      </span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-body-1 font-semibold break-keep text-slate-900">{r.name}</span>
+                      <span className="mt-1 inline-flex rounded-full bg-amber-50 px-2.5 py-0.5 text-body-3 font-semibold text-amber-700">자격 따면 지원 가능</span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-title-2 leading-none font-extrabold text-baro-blue">{r.fit}</span>
+                      <span className="mt-1 block text-caption-1 font-medium text-slate-600">성향 적합도</span>
+                    </span>
                   </div>
-                  <p className="mt-1 text-body-2 break-keep text-slate-700">
-                    성향 적합도 <span className="font-semibold text-slate-900">{r.fit}%</span>
-                    {r.missing.length > 0 && (
-                      <>
-                        {" "}
-                        · 필요한 자격{" "}
-                        {/* 큰 글씨(확정안 12/8): 자격 이름이 가운데서 갈라지지 않게 이름마다 한 덩어리 */}
-                        <span className="font-semibold text-slate-900">
-                          {r.missing.map((m, k) => (
-                            <span key={`${k}-${m}`}>
-                              {k > 0 && ", "}
-                              <span className="[html[data-ah-big]_&]:whitespace-nowrap">{m}</span>
-                            </span>
-                          ))}
-                        </span>
-                      </>
-                    )}
-                  </p>
-                  {r.course && (
-                    <div className="mt-3 flex items-center gap-3 rounded-xl bg-emerald-50/70 px-4 py-3">
-                      <GraduationCap className="size-6 shrink-0 text-emerald-600" aria-hidden />
-                      <span className="min-w-0 flex-1 text-body-2 font-semibold break-keep text-slate-900">{r.course.title}</span>
+                  <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
+                    <span className="ah-bar block h-full rounded-full bg-baro-blue" style={{ width: `${Math.max(0, Math.min(100, r.fit))}%` }} />
+                  </div>
+                  {(r.missing.length > 0 || r.course) && (
+                    <div className="mt-4 rounded-xl bg-amber-50/70 px-4 py-3">
+                      {r.missing.length > 0 && (
+                        <>
+                          <p className="flex items-center gap-1.5 text-body-2 font-semibold text-slate-900">
+                            <GraduationCap className="size-4 shrink-0 text-amber-600" aria-hidden />이 자격만 따면 돼요
+                          </p>
+                          <ul className="mt-2 flex flex-wrap gap-1.5">
+                            {r.missing.map((m, i) => (
+                              <li key={`${i}-${m}`} className="rounded-lg bg-white px-2.5 py-1 text-body-2 font-semibold break-keep text-slate-900">
+                                {m}
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                      {r.course && (
+                        <p className={cn("flex items-start gap-2 text-body-2 break-keep text-slate-800", r.missing.length > 0 && "mt-2.5")}>
+                          <Check className="mt-1 size-4 shrink-0 text-amber-600" strokeWidth={2.8} aria-hidden />
+                          <span>
+                            추천 과정 <span className="font-semibold text-slate-900">{r.course.title}</span>
+                          </span>
+                        </p>
+                      )}
                     </div>
                   )}
-                  {r.course ? (
-                    <TrackedLink
-                      {...track}
-                      kind="content"
-                      targetId={r.course.contentId}
-                      href={r.consultHref}
-                      className="mt-4 flex h-12 items-center justify-center rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900"
-                    >
-                      준비하러 가기
-                    </TrackedLink>
-                  ) : (
-                    <Link href={r.consultHref} className="mt-4 flex h-12 items-center justify-center rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
-                      준비하러 가기
-                    </Link>
-                  )}
+                  {(() => {
+                    const cls = cn(
+                      "mt-4 flex h-12 items-center justify-center gap-1 rounded-xl text-body-1 font-semibold",
+                      k === 0 ? "bg-baro-blue text-white" : "bg-slate-100 text-slate-900",
+                    );
+                    const inner = (
+                      <>
+                        준비하러 가기
+                        <ChevronRight className="size-5" aria-hidden />
+                      </>
+                    );
+                    return r.course ? (
+                      <TrackedLink {...track} kind="content" targetId={r.course.contentId} href={r.consultHref} className={cls}>
+                        {inner}
+                      </TrackedLink>
+                    ) : (
+                      <Link href={r.consultHref} className={cls}>
+                        {inner}
+                      </Link>
+                    );
+                  })()}
                 </li>
               ))}
             </ul>

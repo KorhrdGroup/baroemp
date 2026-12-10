@@ -68,7 +68,8 @@ const rawSupportPrograms: SupportProgram[] = [
     eligibilityRaw: "만 15세 이상 구직자 및 재직자(공무원, 사립학교 교직원 등 일부 제외).",
     applicationPeriod: "상시",
     applicationMethod: "HRD-Net 온라인 신청",
-    requiredDocuments: ["신분증"],
+    // 띄어쓰기 없는 긴 원문 예(실제 공공데이터 모양) — 화면이 옆으로 밀리지 않는지 미리보기에서 보려고 둔다
+    requiredDocuments: ["신분증", "[온라인 신청 경로: 고용24 개인>취업지원>취업역량강화>중장년내일센터>전직지원서비스 신청]"],
     contact: "국번없이 1350",
     tags: ["훈련비", "자격증", "온라인강의"],
     relatedJobCategories: ["care_worker", "social_worker", "office_admin"],

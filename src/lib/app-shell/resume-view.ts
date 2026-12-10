@@ -1,5 +1,5 @@
 import type { AIResumeReviewResult, ResumeDetail, ResumeDetailSaveInput, ResumeSectionCode } from "@/types";
-import { resolveShownSections } from "@/lib/resume/shown-sections";
+import { DEFAULT_SECTION_ORDER, resolveShownSections } from "@/lib/resume/shown-sections";
 
 /*
   앱 이력서 탭(확정안 resume.tsx · cover-letter.tsx, 12/9 10차)이 쓰는 순수 계산. 화면 코드는 features/app-ui/app-resume*.tsx.
@@ -129,10 +129,35 @@ export function fixCurrentText(detail: Pick<ResumeDetail, "resume" | "experience
 /** 앱 고치기 화면이 칸을 그리는 구역. 봉사 · 수상(PROJECT · ACTIVITY)은 그리지 않는다(적힌 것은 저장 때 그대로 보낸다) */
 export const APP_EDIT_SECTIONS: ResumeSectionCode[] = ["BASIC_INFO", "SUMMARY", "EXPERIENCE", "EDUCATION", "QUALIFICATION", "TRAINING", "SKILLS"];
 
-/** 이 이력서가 담은 구역 중 앱이 그리는 것, 이력서 순서대로(미리보기 · 인쇄와 같은 순서). 기본정보는 늘 맨 위 */
+/**
+ * 이 이력서가 담은 구역 중 앱이 그리는 것, 이력서 순서대로. 기본정보는 늘 맨 위.
+ * 한 줄 소개만 맨 아래로 내린다(12/10 피드백): "내 경력으로 문장 만들기"가 경력 · 자격 · 스킬을 읽어 쓰는데
+ * 그 칸들보다 위에 있어, 아무것도 적기 전에 누르게 됐다. 적는 순서만 바꾼 것이고 미리보기 · 인쇄 순서는 그대로다
+ */
 export function appEditSections(sectionCodes?: ResumeSectionCode[] | null, templateSections?: ResumeSectionCode[] | null): ResumeSectionCode[] {
   const shown = resolveShownSections(sectionCodes, templateSections).filter((c) => APP_EDIT_SECTIONS.includes(c) && c !== "BASIC_INFO");
-  return ["BASIC_INFO", ...new Set(shown)];
+  const order = [...new Set(shown)];
+  return ["BASIC_INFO", ...order.filter((c) => c !== "SUMMARY"), ...order.filter((c) => c === "SUMMARY")];
+}
+
+/** 항목 빼기: 이 이력서가 지금 싣는 항목(고른 것이 없으면 양식의 항목)에서 하나를 뺀 목록. 적어 둔 내용은 지우지 않는다 */
+export function withoutSection(code: ResumeSectionCode, sectionCodes?: ResumeSectionCode[] | null, templateSections?: ResumeSectionCode[] | null): ResumeSectionCode[] {
+  return resolveShownSections(sectionCodes, templateSections).filter((c) => c !== code);
+}
+
+/** 뺀 항목 다시 담기: 기본 순서에서 제 뒤에 오는 항목 앞에 넣는다(없으면 맨 뒤). 이미 있으면 그대로 */
+export function withSection(code: ResumeSectionCode, sectionCodes?: ResumeSectionCode[] | null, templateSections?: ResumeSectionCode[] | null): ResumeSectionCode[] {
+  const shown = resolveShownSections(sectionCodes, templateSections);
+  if (shown.includes(code)) return shown;
+  const rank = (c: ResumeSectionCode) => DEFAULT_SECTION_ORDER.indexOf(c);
+  const at = shown.findIndex((c) => rank(c) > rank(code));
+  return at < 0 ? [...shown, code] : [...shown.slice(0, at), code, ...shown.slice(at)];
+}
+
+/** 앱이 그릴 수 있는데 지금 빠져 있는 항목(다시 담기 단추) */
+export function removedSections(sectionCodes?: ResumeSectionCode[] | null, templateSections?: ResumeSectionCode[] | null): ResumeSectionCode[] {
+  const shown = resolveShownSections(sectionCodes, templateSections);
+  return APP_EDIT_SECTIONS.filter((c) => c !== "BASIC_INFO" && !shown.includes(c));
 }
 
 /** 입사 · 취득 연월은 달까지만 받는다. DB date(YYYY-MM-DD)를 month 칸에 맞게 자른다 */
@@ -217,6 +242,8 @@ export function toSaveInput(input: ResumeDetail): AppResumeSaveInput {
       email: r.email ?? "",
       phone: r.phone ?? "",
       hasNoWorkExperience: r.hasNoWorkExperience ?? false,
+      // 담은 항목: 앱 고치기에서 항목을 빼고 다시 담는다(12/10). 손대지 않았으면 읽은 값 그대로
+      sectionCodes: r.sectionCodes ?? [],
       // 증명사진: 앱 고치기에서도 넣고 뺀다(웹 편집기와 같은 칸, "" = 빼기)
       photoUrl: r.photoUrl ?? "",
     },

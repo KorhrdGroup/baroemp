@@ -132,6 +132,8 @@ export interface AssessLaterItem {
   fit: number;
   /** 아직 없는 필수 자격 이름 */
   missing: string[];
+  /** 직종 그림에 쓸 워크넷 코드(지금 지원할 수 있는 직업 카드와 같은 그림) */
+  code?: string;
   course?: { contentId: string; title: string };
   consultHref: string;
 }
@@ -165,6 +167,7 @@ export function appAssessResult(
         name: r.occupationName,
         fit: r.dimensionFitScore,
         missing,
+        code: r.jobCategoryCode,
         course: c ? { contentId: c.contentId, title: c.contentTitle } : undefined,
         consultHref: consultAboutHref(missing[0] ?? r.occupationName),
       };

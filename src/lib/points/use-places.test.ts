@@ -63,7 +63,7 @@ test("문구: 상담이 꼭 필요한 이유는 붙임 띄어쓰기로 묶는다
   assert.ok(MUST_TALK.credit.full.startsWith("학점은행제는"));
   assert.deepEqual(consentRows("credit")[0], ["받는 곳", "한평생원격교육원"]);
   assert.deepEqual(consentRows("cert")[0], ["받는 곳", "한평생직업훈련"]);
-  assert.equal(pointUseStatusNote("requested"), "상담사가 연락 드려요");
+  assert.equal(pointUseStatusNote("requested"), "담당자가 연락 드려요");
 });
 
 test("상담 신청 머리: [바로취업_포인트]", () => {

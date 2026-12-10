@@ -24,8 +24,8 @@ import {
 import { getJobCuration } from "@/services/job-curation.service";
 import { getBlockedBusinessIds } from "@/services/employer/blocked-business.service";
 import { withoutBlockedBusinesses } from "@/lib/employer/blocked";
-import { getPointsBadge } from "@/services/points.service";
-import { isCreditUseOff } from "@/services/point-use.service";
+import { getPointsBadge, getPointAmounts, getWelcomePointAmount } from "@/services/points.service";
+import { POINT_NAME } from "@/lib/points/labels";
 import type { CareerProfile, Job, JobCurationResult } from "@/types";
 import { ActivityStrip, AttendCard, HomeJobTabs, type HomeJobRow, type HomeJobTab } from "./app-home-parts";
 import { CardDuck, duckByDone } from "./app-home-duck";
@@ -33,7 +33,8 @@ import { jobTags, readWorkDays, readWorkHours, workTimeText } from "./app-home-r
 import { AppArt, type AppArtName } from "./app-art";
 import { countAppJobs } from "./app-jobs-data";
 import { AppLoginLink } from "./app-login-sheet";
-import { APP_STEPS, APP_STEPS_ALL_DONE, appStepHref } from "./app-steps";
+import { APP_STEPS, APP_STEPS_ALL_DONE, appProfileHref, appStepHref } from "./app-steps";
+import { MyCoin } from "./app-my-parts";
 
 /*
   앱 전용 홈 — 확정안(draft/app-home 의 /zz-home/final, 12/7). 모바일웹 홈은 Draft3Home 그대로.
@@ -147,10 +148,12 @@ async function GuestSections() {
       moreLabel: "요양보호사 공고 더 보기",
     },
   ];
+  // 12/10 피드백: 첫 화면에는 "교육포인트 받기" 하나만 둔다(지원금 찾기 카드와 둘이 뜨면 눈이 갈린다). 금액을 못 읽으면(포인트를 껐거나 조회 실패) 전처럼 지원금 카드
+  const welcome = (await pointsVisible()) ? await getWelcomePointAmount() : null;
   return (
     <>
-      <div className="px-5 pt-1 pb-4">
-        <GuestStart />
+      <div className="space-y-4 px-5 pt-1 pb-4">
+        {welcome !== null ? <PointsLead mode="guest" amount={welcome} /> : <GuestStart />}
       </div>
       <HomeJobTabs title="조건별로 둘러보기" tabs={tabs} signedIn={false} />
       <div className="px-5 pb-4">
@@ -195,6 +198,75 @@ function GuestStart() {
         </span>
         <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
       </Link>
+    </section>
+  );
+}
+
+/*
+  교육포인트 강조 카드(12/10 피드백). 홈 맨 위에 둔다.
+  - guest: 가입하면 받는 포인트 → 가입(로그인 시트)
+  - verify: 회원인데 휴대폰 인증 전 → 인증 카드가 있는 내 교육포인트
+  - next: 첫 포인트를 받은 뒤 → 희망 조건을 안 적었으면 적기, 적었으면 지원금 찾기. 둘 다 했으면 카드를 두지 않는다(MemberPointsLead)
+  금액은 관리자가 바꿀 수 있어 규칙에서 읽은 값을 그대로 쓴다.
+*/
+export function PointsLead(
+  props:
+    | { mode: "guest" | "verify"; amount: number }
+    | { mode: "next"; balance: number; title: string; cta: string; href: string },
+) {
+  const n = (v: number) => v.toLocaleString("ko-KR");
+  const button = "mt-4 flex h-14 w-full items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white active:bg-baro-blue-600";
+  const head =
+    props.mode === "next"
+      ? { eyebrow: `${POINT_NAME} ${n(props.balance)}P를 받았어요`, title: props.title, sub: "" }
+      : props.mode === "guest"
+        ? {
+            eyebrow: "가입 선물",
+            title: `${POINT_NAME} ${n(props.amount)}P\n받아 가세요`,
+            sub: "가입하고 휴대폰 인증만 하면 바로 드려요. 자격증 발급비에 쓸 수 있어요.",
+          }
+        : {
+            eyebrow: "아직 안 받으셨어요",
+            title: `${POINT_NAME} ${n(props.amount)}P\n받아 가세요`,
+            sub: "휴대폰 인증만 하면 바로 드려요. 1분이면 끝나요.",
+          };
+  return (
+    <section className="@container rounded-card bg-white p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-body-2 font-semibold text-baro-blue-600">{head.eyebrow}</p>
+          <h2 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep whitespace-pre-line text-slate-900">{head.title}</h2>
+          {head.sub && <p className="mt-1.5 text-body-2 break-keep text-slate-700">{head.sub}</p>}
+        </div>
+        <MyCoin className="mt-1 size-14 text-title-3 @max-[16em]:hidden" />
+      </div>
+      {props.mode === "next" ? (
+        <Link href={props.href} className={button}>
+          {props.cta}
+          <ArrowRight className="size-5" aria-hidden />
+        </Link>
+      ) : props.mode === "guest" ? (
+        <AppLoginLink href="/signup" className={button}>
+          가입하고 {n(props.amount)}P 받기
+          <ArrowRight className="size-5" aria-hidden />
+        </AppLoginLink>
+      ) : (
+        <Link href="/mypage/points" className={button}>
+          {n(props.amount)}P 받기
+          <ArrowRight className="size-5" aria-hidden />
+        </Link>
+      )}
+      {/* 로그인 전 홈은 지원금 카드를 빼고 이 카드만 둔다 → 직업진단으로 가는 줄은 여기에 남긴다(로그인 없이 해 볼 수 있는 것) */}
+      {props.mode === "guest" && (
+        <Link href="/assessment" className="mt-4 flex items-center gap-3 border-t border-slate-100 pt-4">
+          <AppArt name="assess" className="size-11 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-body-1 font-semibold text-slate-900">나에게 맞는 일이 궁금하다면</span>
+            <span className="block text-body-2 text-slate-600">직업진단 받기 · 약 3~5분</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
+        </Link>
+      )}
     </section>
   );
 }
@@ -278,6 +350,10 @@ function MemberSections({ userId, name }: { userId: string; name: string }) {
   return (
     <>
       <section className="space-y-4 px-5 pt-1 pb-4">
+        {/* 교육포인트 강조 카드. 있을 수도 없을 수도 있어 자리를 미리 잡지 않는다 */}
+        <Suspense fallback={null}>
+          <MemberPointsLead userId={userId} />
+        </Suspense>
         <Suspense fallback={<CardSkeleton className="h-[22rem]" />}>
           <MemberTodayPick userId={userId} name={name} />
         </Suspense>
@@ -331,7 +407,10 @@ async function MemberTodayPick({ userId, name }: { userId: string; name: string 
   const canMatch = Boolean(profile?.region || (profile?.desiredJobCategories ?? []).length);
   // 세기는 오래 걸릴 수 있다(지역만 있으면 그 지역 공고 전체) — 1.5초 안에 못 세면 숫자 없이 카드를 먼저 그린다(홈 맨 위 카드가 늦지 않게)
   const counted = canMatch ? withinMs(countMatched(filter), 1500) : Promise.resolve(null);
-  const [matched, total] = await Promise.all([matchedPromise, counted]);
+  const [matched, total, lead] = await Promise.all([matchedPromise, counted, getPointsLead(userId)]);
+  // 희망 조건을 안 적은 사람의 이 카드는 "희망 지역 · 직종 고르기" 안내뿐이다. 위에 교육포인트 카드(받기 · 내 정보 입력하기)가 있으면
+  // 큰 안내가 둘이 되어 눈이 갈린다 → 포인트 카드만 둔다(12/10). 희망 조건을 적어 맞춤 공고가 나오는 사람에게는 그대로 보여 준다.
+  if ((lead?.kind === "verify" || lead?.kind === "profile") && !profileFilled(profile)) return null;
   return (
     <TodayPick
       name={name}
@@ -343,12 +422,65 @@ async function MemberTodayPick({ userId, name }: { userId: string; name: string 
   );
 }
 
+/** 강조 카드와 다음 할 일 카드가 같은 조회를 두 번 하지 않게 한 요청 안에서 한 번만 읽는다 */
+const getMember = cache((userId: string, withPoints: boolean) => loadAppHomeMember(userId, withPoints));
+const getBadge = cache((userId: string) => getPointsBadge(userId));
+
+/**
+ * 홈 맨 위 교육포인트 강조 카드가 무엇을 보여 줄지(한 요청 안에서 한 번만 정한다).
+ * verify = 휴대폰 인증 전, profile = 첫 포인트를 받았고 희망 조건을 아직 안 적음, support = 희망 조건은 적었고 지원금 찾기를 아직 안 함.
+ */
+type PointsLeadKind =
+  | { kind: "verify"; amount: number }
+  | { kind: "profile" | "support"; balance: number }
+  | null;
+const getPointsLead = cache(async (userId: string): Promise<PointsLeadKind> => {
+  if (!(await pointsVisible())) return null;
+  const [badge, data] = await Promise.all([getBadge(userId), getMember(userId, true)]);
+  if (!badge) return null;
+  if (!badge.verified) {
+    const amount = await getWelcomePointAmount();
+    return amount === null ? null : { kind: "verify", amount };
+  }
+  // 받은 포인트가 없으면(다 썼거나 재가입이라 축하 포인트가 없던 경우) "받았어요" 카드는 어색해 두지 않는다
+  if (badge.balance <= 0) return null;
+  if (!data.steps.profile) return { kind: "profile", balance: badge.balance };
+  if (!data.steps.support) return { kind: "support", balance: badge.balance };
+  return null;
+});
+
+async function MemberPointsLead({ userId }: { userId: string }) {
+  const [lead, profile] = await Promise.all([getPointsLead(userId), getAppHomeProfile(userId)]);
+  if (!lead) return null;
+  if (lead.kind === "verify") return <PointsLead mode="verify" amount={lead.amount} />;
+  if (lead.kind === "profile") {
+    return (
+      <PointsLead
+        mode="next"
+        balance={lead.balance}
+        title="내 정보를 적으면 맞는 공고를 골라 드려요"
+        cta="내 정보 입력하기"
+        href={appProfileHref(profileFilled(profile))}
+      />
+    );
+  }
+  return <PointsLead mode="next" balance={lead.balance} title="받을 수 있는 지원금도 확인해 보세요" cta="지원금 확인하기" href="/benefits" />;
+}
+
+/** 다음 할 일 단계 가운데 끝내면 교육포인트를 주는 것(point_rules 의 reason). 지원금 찾기 · 첨삭은 포인트가 없다 */
+const STEP_POINT_REASON: Partial<Record<(typeof APP_HOME_STEP_IDS)[number], "profile" | "assessment" | "resume">> = {
+  profile: "profile",
+  assessment: "assessment",
+  resume: "resume",
+};
+
 async function MemberProgress({ userId }: { userId: string }) {
   const showPoints = await pointsVisible();
-  const [data, badge, profile] = await Promise.all([
-    loadAppHomeMember(userId, showPoints),
-    showPoints ? getPointsBadge(userId) : Promise.resolve(null),
+  const [data, badge, profile, amounts] = await Promise.all([
+    getMember(userId, showPoints),
+    showPoints ? getBadge(userId) : Promise.resolve(null),
     getAppHomeProfile(userId),
+    showPoints ? getPointAmounts() : Promise.resolve(null),
   ]);
   const doneCount = APP_HOME_STEP_IDS.filter((id) => data.steps[id]).length;
   const nextId = APP_HOME_STEP_IDS.find((id) => !data.steps[id]);
@@ -356,6 +488,10 @@ async function MemberProgress({ userId }: { userId: string }) {
   const next = nextId ? { ...APP_STEPS[nextId], href: appStepHref(nextId, profileFilled(profile)) } : APP_STEPS_ALL_DONE;
   const total = APP_HOME_STEP_IDS.length;
   const attendance = data.attendance;
+  // 12/10 피드백: 안 해도 다 볼 수 있어 굳이 할 이유가 없다 → 이 단계를 끝내면 받는 교육포인트를 적는다(포인트를 주는 단계만).
+  // 휴대폰 인증 전에 끝낸 일도 인증하면 그때 한꺼번에 쌓인다(syncOneTimePoints) — 인증 전이면 그렇게 적는다
+  const reason = nextId ? STEP_POINT_REASON[nextId] : undefined;
+  const reward = badge && reason ? (amounts?.[reason] ?? null) : null;
 
   return (
     <>
@@ -383,12 +519,18 @@ async function MemberProgress({ userId }: { userId: string }) {
             <span className="min-w-0 flex-1">
               <span className="block text-body-1 font-semibold break-keep text-slate-900">{next.label}</span>
               <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">{next.why}</span>
+              {reward !== null && (
+                <span className="mt-2.5 flex items-center gap-1.5 text-body-2 font-semibold break-keep text-baro-blue-600">
+                  <MyCoin className="size-5 text-[0.6875rem]" />
+                  {badge?.verified ? "끝내면" : "끝내고 인증하면"} {reward.toLocaleString("ko-KR")}P
+                </span>
+              )}
             </span>
             <CardDuck stage={duckByDone(doneCount)} />
           </Link>
         </div>
         {/* key: 새 잔액을 받으면 새로 그려 화면에서 더해 둔 값을 지운다 */}
-        <ActivityStrip key={badge?.balance ?? -1} activity={data.recentActivity} points={badge ? badge.balance : null} creditOff={isCreditUseOff()} />
+        <ActivityStrip key={badge?.balance ?? -1} activity={data.recentActivity} points={badge ? badge.balance : null} />
       </div>
 
       <ServiceGrid />

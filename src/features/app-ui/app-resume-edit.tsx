@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, Eye, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Region, ResumeDetail, ResumeEducation, ResumeExperience, ResumeQualification, ResumeSkill, ResumeTraining } from "@/types";
+import type { Region, ResumeDetail, ResumeSectionCode, ResumeEducation, ResumeExperience, ResumeQualification, ResumeSkill, ResumeTraining } from "@/types";
 import { REGION_LABELS } from "@/lib/labels";
 import { formatPhoneInput } from "@/lib/utils/phone";
+import { SKILL_PICKS } from "@/lib/resume/skill-picks";
 import { calculateResumeCompleteness, isSectionFilled, resumeSectionLabel } from "@/lib/resume/completeness";
-import { appEditSections, dropEmptyNewRows, toMonth, toSaveInput } from "@/lib/app-shell/resume-view";
-import { generateCareerSummaryAiAction, rewriteResumeSectionAiAction, saveResumeAction, uploadResumePhotoAction } from "@/features/resume/resume-actions";
+import { appEditSections, dropEmptyNewRows, removedSections, toMonth, toSaveInput, withSection, withoutSection } from "@/lib/app-shell/resume-view";
+import { generateCareerSummaryAiAction, rewriteResumeSectionAiAction, saveResumeAction, sendResumeToMyEmailAction, uploadResumePhotoAction } from "@/features/resume/resume-actions";
 import { shrinkPhoto } from "@/lib/resume/shrink-photo";
 import { AppResumePrintCopy, AppResumePreviewSheet } from "./app-resume-preview";
 import { APP_PDF_WORKING, saveAppPdf } from "./app-pdf";
@@ -36,7 +37,7 @@ const MUST = new Set(["BASIC_INFO", "EXPERIENCE"]);
 let seq = 0;
 const newId = (p: string) => `new-${p}-${++seq}`;
 
-export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: ResumeDetail; applyJob?: { id: string; companyName: string } | null }) {
+export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDetail: ResumeDetail; applyJob?: { id: string; companyName: string } | null; canMail?: boolean }) {
   const router = useRouter();
   const [detail, setDetail] = useState(initialDetail);
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(toSaveInput(initialDetail)));
@@ -50,11 +51,14 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
   const photoInput = useRef<HTMLInputElement>(null);
   const locked = saving || preSaving;
   const [aiTarget, setAiTarget] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [message, setMessage] = useState<{ text: string; bad?: boolean; warn?: boolean; go?: string } | null>(null);
   const [preview, setPreview] = useState(false);
   // 앱 인쇄창(새 앱 빌드)으로 찍을 인쇄 전용 사본. 지금 적은 값(웹 편집기 인쇄와 같다)
   const [printCopy, setPrintCopy] = useState<ResumeDetail | null>(null);
   const [skillText, setSkillText] = useState("");
+  // 내 메일로 보내기: 보내는 중 · 다 보낸 뒤 팝업(받는 주소)
+  const [mailing, setMailing] = useState(false);
+  const [mailed, setMailed] = useState<string | null>(null);
 
   const r = detail.resume;
   const dirty = JSON.stringify(toSaveInput(detail)) !== savedJson;
@@ -89,18 +93,59 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
     setMessage(null);
     startSave(async () => {
       try {
+        const was = r.completeness ?? 0;
         const saved = await save();
-        setMessage({
-          text: applyJob
-            ? `저장했어요 · 완성도 ${saved.resume.completeness}%. 이제 ${applyJob.companyName}에 지원할 수 있어요.`
-            : `저장했어요 · 완성도 ${saved.resume.completeness}%`,
-        });
+        /*
+          저장한 뒤 무엇이 남았는지 알려 준다(12/10 피드백: 다 썼다고 생각하고 눌렀는데 아무 일도 없어 보였다).
+          - 빈 곳이 남았으면: 어디가 비었는지 + 그곳으로 가는 단추
+          - 이번 저장으로 100%가 됐으면: 누르지 않아도 미리보기를 연다
+        */
+        const left = calculateResumeCompleteness(saved).missing;
+        const applyNote = applyJob ? ` 이제 ${applyJob.companyName}에 지원할 수 있어요.` : "";
+        if (left.length > 0) {
+          const names = left.slice(0, 3).map((m) => sectionLabel(String(m.section))).join(" · ");
+          setMessage({
+            text: `저장했어요 · 완성도 ${saved.resume.completeness}%. 아직 ${names}${left.length > 3 ? ` 등 ${left.length}곳` : ""}이 비어 있어요.${applyNote}`,
+            go: String(left[0].section),
+            warn: true,
+          });
+        } else {
+          setMessage({ text: `저장했어요 · 이력서를 다 채웠어요!${applyNote}` });
+          if (was < 100) setPreview(true);
+        }
       } catch (err) {
         // 운영에서는 서버 오류 글이 영어 안내로 바뀌어 보이므로 늘 같은 한국어 안내를 띄운다
         console.error(err);
         setMessage({ text: "저장하지 못했어요. 잠시 뒤 다시 해 주세요.", bad: true });
       }
     });
+  };
+
+  // 내 메일로 보내기: 서버가 저장된 이력서를 보내므로 고친 것이 있으면 먼저 저장한다. 끝나면 성공 팝업 → 다음 할 일로
+  const onMail = async () => {
+    setMessage(null);
+    setMailing(true);
+    try {
+      if (dirty) await save();
+      const res = await sendResumeToMyEmailAction(r.id);
+      if (res.ok) {
+        setPreview(false);
+        setMailed(res.email);
+      } else {
+        setPreview(false);
+        setMessage(
+          res.reason === "no-email"
+            ? { text: "받을 이메일이 없어요. 기본정보에 이메일을 적어 주세요.", go: "BASIC_INFO", warn: true }
+            : { text: "지금은 메일로 보낼 수 없어요. 잠시 뒤 다시 해 주세요.", bad: true },
+        );
+      }
+    } catch (err) {
+      console.error(err);
+      setPreview(false);
+      setMessage({ text: "메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요.", bad: true });
+    } finally {
+      setMailing(false);
+    }
   };
 
   // 증명사진 올리기: 휴대폰 사진(2~5MB)은 서버 액션 한도(1MB)를 넘으므로 줄여 보낸다. 올린 뒤 저장하기를 눌러야 이력서에 남는다(웹과 같다)
@@ -201,24 +246,49 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
   const area = "mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3 text-body-1 text-slate-900 placeholder:text-slate-400";
   const label = "block text-body-2 font-medium text-slate-700";
 
+  /* 앱에서는 "보유 스킬"을 "할 수 있는 일"로 부른다(12/10 피드백: 중장년에게 스킬은 낯선 말). 웹 · PDF 이름은 그대로 */
+  const sectionLabel = (key: string) => (key === "SKILLS" ? "할 수 있는 일" : resumeSectionLabel(key));
+  /* 항목 빼기 · 다시 담기(12/10 피드백: 처음에 골랐지만 막상 쓸 것이 없는 항목). 필수(기본정보 · 경력)는 뺄 수 없다.
+     뺀 항목은 이력서에 나오지 않고 완성도에도 세지 않는다(웹 "항목 고르기"와 같다). 적어 둔 내용은 지우지 않아 다시 담으면 돌아온다. 저장하기를 눌러야 남는다 */
+  const tplSections = detail.template?.sections;
+  const dropSection = (key: string) => {
+    setResume({ sectionCodes: withoutSection(key as ResumeSectionCode, r.sectionCodes, tplSections) });
+    setMessage({ text: `${sectionLabel(key)} 항목을 이력서에서 뺐어요. 맨 아래에서 다시 담을 수 있어요.` });
+  };
+  const addSection = (key: string) => {
+    setResume({ sectionCodes: withSection(key as ResumeSectionCode, r.sectionCodes, tplSections) });
+    setMessage(null);
+    setTimeout(() => go(key), 80);
+  };
+  const dropped = removedSections(r.sectionCodes, tplSections);
   const card = (key: string, children: React.ReactNode) => {
     const filled = isSectionFilled(key, counted);
     return (
       // 큰 글씨: 머리의 "남은 곳" 알약이 한 줄에 덜 들어가 머리가 길어진다 — 구역으로 내려갈 때 제목이 머리 밑에 숨지 않게 더 띄운다
       <section key={key} id={`sec-${key}`} className="scroll-mt-40 bg-white px-5 py-7 [html[data-ah-big]_&]:scroll-mt-48 [html[data-ah-big]_&]:py-6">
         <h2 className="flex items-center gap-1.5 text-title-3 font-semibold text-slate-900">
-          {resumeSectionLabel(key)}
+          {sectionLabel(key)}
           {MUST.has(key) && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-body-3 font-semibold text-rose-600">필수</span>}
-          <span className={cn("ml-auto flex shrink-0 items-center gap-1 text-body-3 font-semibold", filled ? "text-baro-blue" : "text-slate-500")}>
-            {filled ? (
-              <>
-                <Check className="size-4" strokeWidth={2.8} aria-hidden />
-                채움
-              </>
-            ) : (
-              "비어 있어요"
-            )}
-          </span>
+          {/* 채움은 제목 옆 라벨로(12/10: 오른쪽 "이 항목 안 쓰기" 옆에 있으면 헷갈린다). 필수인데 비어 있으면 오른쪽에 "비어 있어요" */}
+          {filled && (
+            <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-blue-50 px-2 py-0.5 text-body-3 font-semibold text-baro-blue">
+              <Check className="size-3.5" strokeWidth={3} aria-hidden />
+              채움
+            </span>
+          )}
+          <span className="ml-auto shrink-0 text-body-3 font-semibold text-slate-500">{!filled && MUST.has(key) ? "비어 있어요" : null}</span>
+          {/* 항목 빼기: 뺄 수 있는 항목은 제목 줄 오른쪽에(비어 있으면 "비어 있어요" 자리). 필수는 뺄 수 없다 */}
+          {!MUST.has(key) && (
+            <button
+              type="button"
+              aria-label={`${sectionLabel(key)} 항목 안 쓰기`}
+              onClick={() => dropSection(key)}
+              className="-my-1 flex h-9 shrink-0 items-center gap-0.5 rounded-full bg-slate-100 pr-3 pl-2 text-body-3 font-medium text-slate-700"
+            >
+              <X className="size-4" aria-hidden />
+              이 항목 안 쓰기
+            </button>
+          )}
         </h2>
         <div className="mt-5 space-y-4">{children}</div>
       </section>
@@ -325,7 +395,7 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
           </label>
           <label className={label}>
             희망근무지역
-            <select value={r.desiredRegion ?? ""} onChange={(e) => setResume({ desiredRegion: e.target.value })} className={field}>
+            <select value={r.desiredRegion ?? ""} onChange={(e) => setResume({ desiredRegion: e.target.value })} className={cn(field, "ah-select")}>
               <option value="">고르지 않음</option>
               {(Object.keys(REGION_LABELS) as Region[]).map((k) => (
                 <option key={k} value={k}>
@@ -348,8 +418,15 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
             placeholder="예) 사무 · 고객응대 경력 8년, 사회복지 분야로 직무를 바꾸려는 지원자"
             className="w-full rounded-xl border border-slate-300 px-4 py-3 text-body-1 text-slate-900 placeholder:text-slate-400"
           />
-          {/* AI 는 경력 · 자격 · 스킬을 읽어 문장을 만든다. 셋 다 없으면 만들 것이 없다 */}
-          {detail.experiences.length + detail.qualifications.length + detail.skills.length > 0 && aiButton("내 경력으로 문장 만들기", "intro", makeIntro)}
+          {/* AI 는 위에 적은 경력을 읽어 문장을 만든다. 경력이 비어 있으면 쓸 것이 없어 사과문이 돌아오므로(12/10) 단추 대신 안내를 보인다 */}
+          {detail.experiences.some((c) => (c.companyName ?? "").trim() || (c.responsibilities ?? "").trim()) ? (
+            <>
+              <p className="text-body-2 break-keep text-slate-700">위에 적은 경력으로 AI가 소개 문장을 만들어 드려요.</p>
+              {aiButton("내 경력으로 문장 만들기", "intro", makeIntro)}
+            </>
+          ) : (
+            <p className="rounded-xl bg-baro-field px-4 py-3 text-body-2 break-keep text-slate-700">위 경력을 먼저 적으면, 그 내용으로 AI가 소개 문장을 만들어 드려요. 직접 적으셔도 돼요.</p>
+          )}
         </>,
       ),
     EXPERIENCE: () =>
@@ -366,14 +443,14 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
               <fieldset>
                 <legend className={label}>다닌 기간</legend>
                 <div className="mt-1.5 grid grid-cols-2 gap-2">
-                  <input type="month" aria-label={`경력 ${i + 1} 시작 연월`} value={toMonth(c.startDate)} onChange={(e) => patchRow("experiences", c.id, { startDate: e.target.value })} className={cn(field, "mt-0")} />
+                  <input type="month" aria-label={`경력 ${i + 1} 시작 연월`} value={toMonth(c.startDate)} onChange={(e) => patchRow("experiences", c.id, { startDate: e.target.value })} className={cn(field, "mt-0 min-w-0")} />
                   <input
                     type="month"
                     aria-label={`경력 ${i + 1} 끝 연월`}
                     disabled={c.isCurrent}
                     value={c.isCurrent ? "" : toMonth(c.endDate)}
                     onChange={(e) => patchRow("experiences", c.id, { endDate: e.target.value })}
-                    className={cn(field, "mt-0 disabled:bg-baro-field")}
+                    className={cn(field, "mt-0 min-w-0 disabled:bg-baro-field")}
                   />
                 </div>
                 <label className="mt-2 flex h-10 items-center gap-2 text-body-2 font-medium text-slate-700">
@@ -410,7 +487,7 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
               {rowHead(`학력 ${i + 1}`, () => removeRow("educations", ed.id))}
               <label className={label}>
                 학교 구분
-                <select value={ed.educationType ?? ""} onChange={(e) => patchRow("educations", ed.id, { educationType: e.target.value || undefined })} className={field}>
+                <select value={ed.educationType ?? ""} onChange={(e) => patchRow("educations", ed.id, { educationType: e.target.value || undefined })} className={cn(field, "ah-select")}>
                   <option value="">고르지 않음</option>
                   {/* 웹에서 고른 검정고시 등 목록 밖 값도 그대로 보이게 */}
                   {[...EDUCATION_TYPES, ...(ed.educationType && !EDUCATION_TYPES.includes(ed.educationType) ? [ed.educationType] : [])].map((t) => (
@@ -428,7 +505,7 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
               <div className="grid grid-cols-2 gap-2 [html[data-ah-big]_&]:grid-cols-1 [html[data-ah-big]_&]:gap-4">
                 <label className={label}>
                   졸업 상태
-                  <select value={ed.graduationStatus ?? ""} onChange={(e) => patchRow("educations", ed.id, { graduationStatus: e.target.value || undefined })} className={field}>
+                  <select value={ed.graduationStatus ?? ""} onChange={(e) => patchRow("educations", ed.id, { graduationStatus: e.target.value || undefined })} className={cn(field, "ah-select")}>
                     <option value="">고르지 않음</option>
                     {GRADUATION_STATUSES.map((s) => (
                       <option key={s} value={s}>
@@ -437,7 +514,7 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
                     ))}
                   </select>
                 </label>
-                <label className={label}>
+                <label className={cn(label, "min-w-0")}>
                   졸업 연월
                   <input type="month" value={toMonth(ed.graduationDate)} onChange={(e) => patchRow("educations", ed.id, { graduationDate: e.target.value })} className={field} />
                 </label>
@@ -491,9 +568,33 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
       card(
         "SKILLS",
         <>
-          {detail.skills.length > 0 && (
+          {/* 적지 않고 눌러서 고른다(12/10 피드백). 누르면 담기고 다시 누르면 빠진다. 목록에 없는 일은 아래 칸에 직접 */}
+          <div>
+            <p className="text-body-2 font-medium text-slate-700">해 본 일, 할 수 있는 일을 모두 눌러 주세요</p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {SKILL_PICKS.map((name) => {
+                const held = detail.skills.find((x) => x.name === name);
+                return (
+                  <li key={name}>
+                    <button
+                      type="button"
+                      aria-pressed={!!held}
+                      onClick={() => (held ? removeRow("skills", held.id) : addRow("skills", { id: newId("skill"), resumeId: r.id, name, orderIndex: detail.skills.length } satisfies ResumeSkill))}
+                      className={cn(
+                        "flex h-11 items-center rounded-full border px-4 text-body-2 font-medium",
+                        held ? "border-baro-blue bg-blue-50 text-baro-blue" : "border-slate-300 bg-white text-slate-800",
+                      )}
+                    >
+                      {name}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          {detail.skills.some((s) => !SKILL_PICKS.includes(s.name)) && (
             <ul className="flex flex-wrap gap-2">
-              {detail.skills.map((s) => (
+              {detail.skills.filter((s) => !SKILL_PICKS.includes(s.name)).map((s) => (
                 <li key={s.id} className="flex items-center gap-0.5 rounded-full bg-slate-100 py-1 pr-1 pl-3 text-body-2 font-medium text-slate-800">
                   {s.name}
                   <button type="button" aria-label={`${s.name} 빼기`} onClick={() => removeRow("skills", s.id)} className="flex size-7 items-center justify-center rounded-full text-slate-500">
@@ -513,12 +614,12 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
                   addSkill();
                 }
               }}
-              placeholder="예: 운전, 한글, 요리"
-              aria-label="더할 스킬"
+              placeholder="목록에 없으면 직접 적기"
+              aria-label="할 수 있는 일 직접 적기"
               className="h-13 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-4 text-body-1 text-slate-900 placeholder:text-slate-400"
             />
             <button type="button" onClick={addSkill} disabled={!skillText.trim()} className="h-13 shrink-0 rounded-xl bg-slate-800 px-5 text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500">
-              더하기
+              추가
             </button>
           </div>
         </>,
@@ -559,7 +660,7 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
               <span className="text-body-3 text-slate-600">남은 곳</span>
               {missing.map((m) => (
                 <button key={m.section} type="button" onClick={() => go(String(m.section))} className="rounded-full bg-slate-100 px-2.5 py-1 text-body-3 font-semibold text-slate-800">
-                  {m.label}
+                  {sectionLabel(String(m.section))}
                 </button>
               ))}
             </div>
@@ -591,6 +692,22 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
           />
         </div>
         {sections.map((k) => cards[k as string]?.())}
+        {dropped.length > 0 && (
+          <section className="bg-white px-5 py-6">
+            <h2 className="text-body-1 font-semibold text-slate-900">뺀 항목</h2>
+            <p className="mt-1 text-body-2 break-keep text-slate-700">누르면 다시 담겨요. 적어 둔 내용은 그대로 있어요.</p>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {dropped.map((k) => (
+                <li key={k as string}>
+                  <button type="button" onClick={() => addSection(k as string)} className="flex h-11 items-center gap-1 rounded-full border border-dashed border-slate-400 px-4 text-body-2 font-medium text-slate-800">
+                    <Plus className="size-4" aria-hidden />
+                    {sectionLabel(k as string)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </fieldset>
 
       {/* 아래 고정 줄 높이만큼 비운다. 알림 문구가 있으면 그만큼 더(마지막 칸이 가리지 않게).
@@ -599,9 +716,26 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
       {/* 미리보기 · 저장. 고친 게 없으면 "저장했어요"(눌리지 않음), 고치면 파란 "저장하기". ah-detail: 포인트 알림이 이 줄 위로 */}
       <div className="ah-detail fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white pb-[env(safe-area-inset-bottom)]">
         {message && (
-          <p role={message.bad ? "alert" : "status"} className={cn("mx-auto max-w-xl px-5 pt-2.5 text-body-3 font-medium break-keep", message.bad ? "text-baro-danger" : "text-slate-600")}>
-            {message.text}
-          </p>
+          <div className="mx-auto max-w-xl px-5 pt-2.5">
+            {/* 빈 곳 안내는 눈에 띄게(옅은 노란 칸 + 그곳으로 가는 단추). 그 밖의 알림은 전처럼 작은 글 */}
+            <div className={cn("flex items-center gap-3", message.warn && "rounded-xl bg-amber-50 px-3.5 py-2.5")}>
+              <p role={message.bad ? "alert" : "status"} className={cn("min-w-0 flex-1 text-body-3 font-medium break-keep", message.bad ? "text-baro-danger" : message.warn ? "text-slate-900" : "text-slate-600")}>
+                {message.text}
+              </p>
+              {message.go && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    go(message.go!);
+                    setMessage(null);
+                  }}
+                  className="flex h-10 shrink-0 items-center rounded-lg bg-slate-900 px-3 text-body-3 font-semibold text-white"
+                >
+                  채우러 가기
+                </button>
+              )}
+            </div>
+          </div>
         )}
         <div className="mx-auto grid max-w-xl grid-cols-[auto_1fr] gap-2 px-5 py-3">
           <button type="button" onClick={() => setPreview(true)} className="flex h-14 items-center gap-1.5 rounded-xl border border-slate-300 px-5 text-body-1 font-medium text-slate-800">
@@ -630,12 +764,39 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
           )}
         </div>
       </div>
+      {/* 메일 전송 성공 팝업: 확인하고 다음 할 일(지원하러 가기 · 맞는 일자리 보기)로 넘어간다 */}
+      {mailed && (
+        <div role="dialog" aria-modal="true" aria-labelledby="mailed-title" className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 px-6">
+          <div className="w-full max-w-sm rounded-card bg-white p-6 text-center">
+            <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-blue-50 text-baro-blue">
+              <Check className="size-7" strokeWidth={2.8} aria-hidden />
+            </span>
+            <h2 id="mailed-title" className="mt-4 text-title-3 font-bold text-slate-900">메일로 보냈어요</h2>
+            <p className="mt-2 text-body-2 break-keep text-slate-700">
+              <span className="font-semibold wrap-anywhere text-slate-900">{mailed}</span>
+              <br />
+              메일함에서 이력서를 확인해 보세요.
+            </p>
+            <Link
+              href={applyJob ? `/jobs/${applyJob.id}/apply?resume=${r.id}` : "/jobs"}
+              className="mt-6 flex h-13 items-center justify-center rounded-xl bg-baro-blue px-3 text-body-1 font-semibold text-white"
+            >
+              {applyJob ? "이 이력서로 지원하러 가기" : "맞는 일자리 보러 가기"}
+            </Link>
+            <button type="button" onClick={() => setMailed(null)} className="mt-2 flex h-12 w-full items-center justify-center rounded-xl text-body-1 font-medium text-slate-700">
+              닫기
+            </button>
+          </div>
+        </div>
+      )}
       {preview && (
         <AppResumePreviewSheet
           resumeId={r.id}
           title={r.title}
           detail={detail}
           onClose={() => setPreview(false)}
+          onMail={canMail ? onMail : undefined}
+          mailing={mailing}
           onEdit={(section) => section && setTimeout(() => go(section), 300)}
           // 앱 웹뷰는 window.print 를 받지 않는다 — 새 앱 빌드는 앱 인쇄창(지금 값), 옛 빌드는 휴대폰 브라우저(저장된 값, app-pdf.ts)
           onPrint={(d) => {

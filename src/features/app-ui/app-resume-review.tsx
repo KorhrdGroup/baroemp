@@ -202,10 +202,19 @@ export function ReviewSheet({ open, onClose }: { open: ReviewOpen; onClose: () =
   const [, startApply] = useTransition();
   const { score, projected, left, mustLeft } = reviewScore(open.review.score, fixes, fixed);
 
-  const done = (id: string) => {
+  // "직접 고쳤어요"로 끝낸 것은 되돌릴 수 있다(12/10 피드백: 실수로 눌러도 다시 열 수 없었다). AI 문장을 적용한 것은 이미 저장돼 되돌리지 않는다
+  const [manual, setManual] = useState<string[]>([]);
+  const done = (id: string, byHand = false) => {
     const next = [...fixed, id];
     setFixed(next);
-    setActive(fixes.find((f) => !next.includes(f.id))?.id ?? null);
+    // 직접 고쳤다고 한 칸은 펼친 채로 둔다 — 그 자리에서 "아직 안 고쳤어요"로 되돌릴 수 있다는 것이 보이게. AI 문장을 적용한 칸만 다음 칸으로 넘어간다
+    if (byHand) setManual((m) => [...m, id]);
+    else setActive(fixes.find((f) => !next.includes(f.id))?.id ?? null);
+  };
+  const undo = (id: string) => {
+    setFixed((x) => x.filter((v) => v !== id));
+    setManual((m) => m.filter((v) => v !== id));
+    setActive(id);
   };
   // 적용하기: 지금 이력서를 다시 읽어 그 칸에 AI 문장을 넣고 저장한다(목록에서는 열린 편집 화면이 없다)
   const apply = (f: ReviewFix) => {
@@ -239,128 +248,154 @@ export function ReviewSheet({ open, onClose }: { open: ReviewOpen; onClose: () =
               <X className="size-6" aria-hidden />
             </button>
           </div>
-          <div className="mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pb-6">
-            {/* 점수: 지금 점수는 진한 파랑, 다 고치면 오를 만큼은 연한 파랑으로 막대에 같이. 안내는 한 줄 */}
-            <p className="text-body-3 text-slate-600">
-              {open.agentName} 기준 · {open.title || "제목 없는 이력서"}
-            </p>
-            <p className="mt-2 flex items-baseline gap-1">
-              <span className="text-[44px] leading-none font-bold tracking-[-0.03em] text-baro-blue tabular-nums">{score}</span>
-              <span className="text-title-3 font-semibold text-slate-600">/ 100점</span>
-            </p>
-            <div className="relative mt-4 h-2.5 overflow-hidden rounded-full bg-slate-100">
-              <span className="absolute inset-y-0 left-0 rounded-full bg-blue-200" style={{ width: `${projected}%` }} />
-              <span className="absolute inset-y-0 left-0 rounded-full bg-baro-blue transition-[width] duration-500" style={{ width: `${score}%` }} />
-            </div>
-            <p className="mt-2.5 text-body-2 break-keep text-slate-700">
-              {left ? (
-                <>
-                  다 고치면 <b className="font-semibold text-baro-blue">{projected}점</b>까지 올라요
-                </>
-              ) : fixes.length ? (
-                "고칠 곳을 모두 고쳤어요"
-              ) : (
-                "크게 고칠 곳이 없어요"
-              )}
-            </p>
-
-            {/* 잘한 점을 먼저, 펼쳐서. 고칠 곳보다 위 */}
-            {open.review.strengths.length > 0 && (
-              <section className="mt-6 rounded-xl bg-emerald-50 px-4 py-3.5">
-                <h3 className="flex items-center gap-1.5 text-body-1 font-semibold text-slate-900">
-                  <ThumbsUp className="size-5 shrink-0 text-emerald-600" aria-hidden />
-                  잘하신 부분
-                </h3>
-                <ul className="mt-2 space-y-1.5">
-                  {open.review.strengths.map((g) => (
-                    <li key={g} className="flex items-start gap-2 text-body-2 break-keep text-slate-800">
-                      <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" strokeWidth={2.8} aria-hidden />
-                      {g}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            {fixes.length > 0 && (
-              <>
-                {/* 큰 글씨: 오른쪽 안내가 좁아 접히므로 제목 아래 한 줄로 */}
-                <h3 className="mt-7 flex items-baseline justify-between gap-2 text-body-1 font-semibold text-slate-900 [html[data-ah-big]_&]:mt-5 [html[data-ah-big]_&]:flex-wrap [html[data-ah-big]_&]:gap-y-0.5">
-                  고칠 곳 {left}개
-                  <span className="text-body-3 font-medium text-slate-600 [html[data-ah-big]_&]:basis-full">{mustLeft ? "필수부터 고치면 가장 크게 올라요" : "점수 영향 순"}</span>
-                </h3>
-                {error && (
-                  <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-body-2 font-medium text-baro-danger">
-                    {error}
+          {/* 12/10 피드백: 이 화면만 꾸밈이 없었다 → 다른 앱 화면처럼 옅은 회색 바탕에 흰 카드(점수 · 잘하신 부분 · 고칠 곳), 파란 주 단추 */}
+          <div className="w-full flex-1 overflow-y-auto bg-baro-field">
+            <div className="mx-auto w-full max-w-xl space-y-3 px-4 pt-3 pb-6">
+              {/* 점수: 지금 점수는 진한 파랑, 다 고치면 오를 만큼은 연한 파랑으로 막대에 같이. 안내는 한 줄 */}
+              <section className="rounded-card bg-white p-5">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-baro-blue">
+                    <Sparkles className="size-6" aria-hidden />
+                  </span>
+                  <p className="min-w-0 flex-1">
+                    <span className="block text-body-3 font-semibold text-baro-blue">{open.agentName} 기준</span>
+                    <span className="block truncate text-body-1 font-semibold text-slate-900">{open.title || "제목 없는 이력서"}</span>
                   </p>
-                )}
-                <ul className="mt-3 space-y-2">
-                  {fixes.map((f) => {
-                    const isDone = fixed.includes(f.id);
-                    const isOpen = active === f.id && !isDone;
-                    const current = now ? fixCurrentText(now, f) : "";
-                    return (
-                      <li key={f.id} className={cn("rounded-xl border", isOpen ? "border-slate-800" : "border-slate-200")}>
-                        <button type="button" aria-expanded={isOpen} disabled={isDone} onClick={() => setActive(isOpen ? null : f.id)} className="flex min-h-15 w-full items-center gap-2 px-4 text-left">
-                          <span className={cn("flex-1 text-body-1 break-keep", isDone ? "font-medium text-slate-500" : "font-semibold text-slate-900")}>{f.title}</span>
-                          {f.must && !isDone && <span className="shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-body-3 font-semibold text-rose-600">필수</span>}
-                          <span className={cn("w-12 shrink-0 text-right text-body-2 font-semibold", isDone ? "text-slate-500" : "text-baro-blue")}>{isDone ? "완료" : `+${f.gain}`}</span>
-                          {!isDone && <ChevronDown className={cn("size-5 shrink-0 text-slate-500 transition-transform", isOpen && "rotate-180")} aria-hidden />}
-                        </button>
-                        {isOpen && (
-                          <div className="px-4 pb-4">
-                            <p className="text-body-2 break-keep text-slate-700">{f.hint}</p>
-                            {current && (
-                              <p className="mt-2 rounded-lg bg-baro-field px-3 py-2.5 text-body-2 break-keep text-slate-600">
-                                <span className="block text-body-3 font-medium text-slate-500">지금</span>
-                                {current}
-                              </p>
-                            )}
-                            {f.ai && (
-                              <p className="mt-2 rounded-lg bg-baro-blue-50 px-3 py-2.5 text-body-2 break-keep text-slate-900">
-                                <span className="flex items-center gap-1 text-body-3 font-semibold text-baro-blue">
-                                  <Sparkles className="size-4" aria-hidden />
-                                  AI가 이렇게 고쳐 드릴게요
-                                </span>
-                                {f.ai}
-                              </p>
-                            )}
-                            <div className="mt-3 grid grid-cols-2 gap-2">
-                              <button type="button" disabled={applying !== null} onClick={() => done(f.id)} className="h-12 rounded-xl border border-slate-300 text-body-2 font-medium text-slate-800">
-                                직접 고쳤어요
-                              </button>
-                              {f.ai ? (
-                                <button
-                                  type="button"
-                                  disabled={applying !== null}
-                                  aria-busy={applying === f.id}
-                                  onClick={() => apply(f)}
-                                  className="h-12 rounded-xl bg-baro-blue text-body-2 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
-                                >
-                                  {applying === f.id ? "적용하는 중…" : "적용하기"}
-                                </button>
-                              ) : (
-                                <Link
-                                  href={`/resume/${open.resumeId}/edit?go=${f.section}`}
-                                  className="flex h-12 items-center justify-center rounded-xl border border-slate-800 text-body-2 font-semibold text-slate-900"
-                                >
-                                  고치러 가기
-                                </Link>
-                              )}
-                            </div>
-                          </div>
-                        )}
+                  <p className="shrink-0 text-right">
+                    <span className="block text-[40px] leading-none font-extrabold tracking-[-0.03em] text-baro-blue tabular-nums">{score}</span>
+                    <span className="mt-1 block text-caption-1 font-medium text-slate-600">/ 100점</span>
+                  </p>
+                </div>
+                <div className="relative mt-4 h-2.5 overflow-hidden rounded-full bg-slate-100">
+                  <span className="absolute inset-y-0 left-0 rounded-full bg-blue-200" style={{ width: `${projected}%` }} />
+                  <span className="absolute inset-y-0 left-0 rounded-full bg-baro-blue transition-[width] duration-500" style={{ width: `${score}%` }} />
+                </div>
+                <p className="mt-3 text-body-2 break-keep text-slate-700">
+                  {left ? (
+                    <>
+                      다 고치면 <b className="font-semibold text-baro-blue">{projected}점</b>까지 올라요
+                    </>
+                  ) : fixes.length ? (
+                    "고칠 곳을 모두 고쳤어요"
+                  ) : (
+                    "크게 고칠 곳이 없어요"
+                  )}
+                </p>
+              </section>
+
+              {/* 잘한 점을 먼저. 고칠 곳보다 위 */}
+              {open.review.strengths.length > 0 && (
+                <section className="rounded-card bg-white p-5">
+                  <h3 className="flex items-center gap-1.5 text-title-3 font-semibold text-slate-900">
+                    <ThumbsUp className="size-5 shrink-0 text-emerald-600" aria-hidden />
+                    잘하신 부분
+                  </h3>
+                  <ul className="mt-3 space-y-2 rounded-xl bg-emerald-50/70 px-4 py-3">
+                    {open.review.strengths.map((g) => (
+                      <li key={g} className="flex items-start gap-2 text-body-2 break-keep text-slate-800">
+                        <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" strokeWidth={2.8} aria-hidden />
+                        {g}
                       </li>
-                    );
-                  })}
-                </ul>
-              </>
-            )}
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {fixes.length > 0 && (
+                <section>
+                  {/* 큰 글씨: 오른쪽 안내가 좁아 접히므로 제목 아래 한 줄로 */}
+                  <h3 className="mt-2 flex items-baseline justify-between gap-2 px-1 text-title-3 font-semibold text-slate-900 [html[data-ah-big]_&]:flex-wrap [html[data-ah-big]_&]:gap-y-0.5">
+                    고칠 곳 {left}개
+                    <span className="text-body-3 font-medium text-slate-600 [html[data-ah-big]_&]:basis-full">{mustLeft ? "필수부터 고치면 가장 크게 올라요" : "점수 영향 순"}</span>
+                  </h3>
+                  {error && (
+                    <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-body-2 font-medium text-baro-danger">
+                      {error}
+                    </p>
+                  )}
+                  <ul className="mt-3 space-y-2.5">
+                    {fixes.map((f, i) => {
+                      const isDone = fixed.includes(f.id);
+                      const canUndo = isDone && manual.includes(f.id);
+                      const isOpen = active === f.id && (!isDone || canUndo);
+                      const current = now ? fixCurrentText(now, f) : "";
+                      return (
+                        <li key={f.id} className={cn("rounded-card bg-white", isOpen && "ring-2 ring-baro-blue")}>
+                          {/* 끝낸 줄: 직접 고쳤다고 한 것은 다시 눌러 열고 되돌릴 수 있다. AI 문장을 적용한 것은 눌리지 않는다 */}
+                          <button type="button" aria-expanded={isOpen} disabled={isDone && !canUndo} onClick={() => setActive(isOpen ? null : f.id)} className="flex min-h-16 w-full items-center gap-3 px-4 text-left">
+                            <span
+                              className={cn(
+                                "flex size-8 shrink-0 items-center justify-center rounded-full text-body-3 font-bold",
+                                isDone ? "bg-emerald-50 text-emerald-600" : f.must ? "bg-rose-50 text-rose-600" : "bg-blue-50 text-baro-blue",
+                              )}
+                            >
+                              {isDone ? <Check className="size-4" strokeWidth={3} aria-hidden /> : i + 1}
+                            </span>
+                            <span className={cn("flex-1 text-body-1 break-keep", isDone ? "font-medium text-slate-500" : "font-semibold text-slate-900")}>{f.title}</span>
+                            {f.must && !isDone && <span className="shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-body-3 font-semibold text-rose-600">필수</span>}
+                            <span className={cn("shrink-0 text-right text-body-2 font-semibold", isDone ? "text-emerald-600" : "text-baro-blue")}>{isDone ? "완료" : `+${f.gain}`}</span>
+                            {(!isDone || canUndo) && <ChevronDown className={cn("size-5 shrink-0 text-slate-500 transition-transform", isOpen && "rotate-180")} aria-hidden />}
+                          </button>
+                          {isOpen && (
+                            <div className="px-4 pb-4">
+                              <p className="text-body-2 break-keep text-slate-700">{f.hint}</p>
+                              {current && (
+                                <p className="mt-2 rounded-xl bg-baro-field px-3.5 py-3 text-body-2 break-keep text-slate-600">
+                                  <span className="block text-body-3 font-medium text-slate-500">지금</span>
+                                  {current}
+                                </p>
+                              )}
+                              {f.ai && (
+                                <p className="mt-2 rounded-xl bg-blue-50/70 px-3.5 py-3 text-body-2 break-keep text-slate-900">
+                                  <span className="flex items-center gap-1 text-body-3 font-semibold text-baro-blue">
+                                    <Sparkles className="size-4" aria-hidden />
+                                    AI가 이렇게 고쳐 드릴게요
+                                  </span>
+                                  {f.ai}
+                                </p>
+                              )}
+                              <div className="mt-3 grid grid-cols-2 gap-2">
+                                {canUndo ? (
+                                  <button type="button" disabled={applying !== null} onClick={() => undo(f.id)} className="h-12 rounded-xl bg-slate-100 text-body-2 font-semibold text-slate-900">
+                                    아직 안 고쳤어요
+                                  </button>
+                                ) : (
+                                  <button type="button" disabled={applying !== null} onClick={() => done(f.id, true)} className="h-12 rounded-xl bg-slate-100 text-body-2 font-semibold text-slate-900">
+                                    직접 고쳤어요
+                                  </button>
+                                )}
+                                {f.ai ? (
+                                  <button
+                                    type="button"
+                                    disabled={applying !== null}
+                                    aria-busy={applying === f.id}
+                                    onClick={() => apply(f)}
+                                    className="h-12 rounded-xl bg-baro-blue text-body-2 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
+                                  >
+                                    {applying === f.id ? "적용하는 중…" : "적용하기"}
+                                  </button>
+                                ) : (
+                                  <Link href={`/resume/${open.resumeId}/edit?go=${f.section}`} className="flex h-12 items-center justify-center rounded-xl bg-baro-blue text-body-2 font-semibold text-white">
+                                    고치러 가기
+                                  </Link>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              )}
+            </div>
           </div>
-          <div className="mx-auto w-full max-w-xl shrink-0 px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-            <button type="button" onClick={close} disabled={applying !== null} className="h-14 w-full rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900">
-              다 봤어요
-            </button>
+          <div className="w-full shrink-0 bg-white shadow-[0_-1px_0_rgba(15,23,42,0.06)]">
+            <div className="mx-auto w-full max-w-xl px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              <button type="button" onClick={close} disabled={applying !== null} className="h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500">
+                다 봤어요
+              </button>
+            </div>
           </div>
         </>
       )}

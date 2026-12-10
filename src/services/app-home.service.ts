@@ -13,6 +13,7 @@ import {
   type ActivityEventRow,
 } from "@/lib/app-shell/activity-view";
 import type { CareerProfile, Job, JobSearchFilter } from "@/types";
+import { mockAttendance, mockPointsOn } from "@/mocks/points.mock";
 
 /*
   앱 홈(확정안, 12/7) 회원 데이터. 화면은 features/app-ui/app-home.tsx.
@@ -140,6 +141,8 @@ export interface AttendanceState {
 const STREAK_LOOKBACK = 400;
 
 async function loadAttendance(userId: string): Promise<AttendanceState> {
+  // 로컬 미리보기(Mock Mode): 포인트 DB 가 없어 가짜 값으로 화면만 보여 준다(mocks/points.mock.ts). 운영에서는 타지 않는다
+  if (mockPointsOn()) return mockAttendance();
   const db = admin();
   const [ledger, rules, phone] = await Promise.all([
     db

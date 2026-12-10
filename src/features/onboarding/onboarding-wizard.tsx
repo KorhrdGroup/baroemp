@@ -1,9 +1,10 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 
 import { useState } from "react";
-import { ArrowLeft, Check, CheckCircle2, Loader2 } from "lucide-react";
+import Image from "next/image";
+import { ArrowLeft, Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -73,7 +74,7 @@ const STEPS: StepConfig[] = [
     id: "heldQualifications",
     group: "target",
     title: "보유하고 있는 자격증이 있다면 선택해주세요",
-    description: "선택사항이에요. 해당하는 항목이 없다면 그대로 넘어가주세요.",
+    description: "선택사항이에요. 없으면 그대로 넘어가주세요.",
   },
   {
     id: "contact",
@@ -102,11 +103,14 @@ function ChipButton({
   selected,
   onClick,
   indicator = "none",
+  compact = false,
   children,
 }: {
   selected: boolean;
   onClick: () => void;
   indicator?: "none" | "radio" | "check";
+  /** 선택지가 많은 문항(직종 · 자격증)을 두 칸으로 놓을 때: 높이 · 여백 · 글자를 한 단계 줄여 한 화면에 다 들어오게 한다. */
+  compact?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -115,7 +119,8 @@ function ChipButton({
       onClick={onClick}
       className={cn(
         /* 표시(동그라미 · 네모)가 있으면 글자를 그 옆에 붙여 왼쪽부터 읽힌다. 가운데 글자에 왼쪽 끝 표시는 줄이 안 맞아 보였다. */
-        "flex min-h-14 items-center gap-3 rounded-xl border bg-white px-4 py-3.5 text-body-2 font-medium",
+        "flex items-center rounded-xl border bg-white font-medium break-keep",
+        compact ? "min-h-12 gap-2 px-3 py-2 text-body-3 leading-snug" : "min-h-14 gap-3 px-4 py-3.5 text-body-2",
         indicator === "none" ? "justify-center text-center" : "justify-start text-left",
         selected
           ? "border-brand-blue-600 bg-brand-blue-50 text-baro-blue-600"
@@ -165,8 +170,37 @@ const REGION_ORDER = [
   "gyeonggi", "gangwon", "chungbuk", "chungnam", "jeonbuk", "jeonnam", "gyeongbuk", "gyeongnam", "jeju",
 ] as const;
 
+/* 띄어쓰기 없는 긴 자격 이름은 두 칸 배치에서 넘친다. 보이는 글자에만 끊을 자리(폭 없는 공백)를 넣는다. 저장하는 이름은 그대로다. */
+const QUALIFICATION_DISPLAY: Record<string, string> = {
+  장애영유아보육교사: "장애영유아\u200b보육교사",
+};
+
 const TEXT_INPUT_CLASS =
   "h-14 w-full rounded-xl border border-slate-300 bg-white px-4 text-body-1 font-medium text-slate-800 placeholder:text-slate-500 focus:border-brand-blue-400 focus:outline-none";
+
+/* 환영 화면 색종이 조각(오리 그림 칸 208px 기준 자리, px). 색은 오리 모자 · 가방의 파랑과 부리의 노랑. */
+const CONFETTI_BLUE = "#2F6BFF";
+const CONFETTI_SKY = "#9CC2FF";
+const CONFETTI_YELLOW = "#FFC533";
+const WELCOME_CONFETTI: { top: number; left?: number; right?: number; w: number; h: number; rotate?: number; color: string }[] = [
+  { top: -10, left: 44, w: 8, h: 18, rotate: -28, color: CONFETTI_BLUE },
+  { top: 10, left: 4, w: 11, h: 11, color: CONFETTI_YELLOW },
+  { top: 44, left: -20, w: 16, h: 7, rotate: 32, color: CONFETTI_SKY },
+  { top: 86, left: -26, w: 7, h: 7, color: CONFETTI_BLUE },
+  { top: -12, right: 52, w: 9, h: 9, color: CONFETTI_SKY },
+  { top: 6, right: 10, w: 8, h: 18, rotate: 34, color: CONFETTI_YELLOW },
+  { top: 48, right: -22, w: 9, h: 9, color: CONFETTI_BLUE },
+  { top: 92, right: -24, w: 15, h: 7, rotate: -30, color: CONFETTI_SKY },
+];
+
+/*
+  가입하기 전에 가려던 곳(next)의 이름. 앱 홈에서 "지원금 찾기"를 눌러 가입한 사람은 지원금을 찾으러 온 것이라,
+  가입 직후 기본 정보 질문이 먼저 나오면 "이것도 해야 하나" 싶다. 환영 화면에서 그곳으로 바로 가는 길을 이름으로 보여준다.
+*/
+const WELCOME_DESTINATIONS: [RegExp, string][] = [
+  [/^\/benefits(?:[/?]|$)/, "지원금 찾기"],
+  [/^\/assessment(?:[/?]|$)/, "직업진단"],
+];
 
 export function OnboardingWizard({
   careerProfile,
@@ -180,7 +214,7 @@ export function OnboardingWizard({
 }: {
   careerProfile: CareerProfile | null;
   next: string;
-  /** 가입 직후 진입인지. 마이페이지에서 이어서 할 때는 축하 문구를 빼고 이어하기로 말한다. */
+  /** 가입 직후 진입인지. 그때만 질문 앞에 환영 화면을 보여준다. 마이페이지에서 이어서 할 때는 바로 질문으로 간다. */
   justSignedUp?: boolean;
   /** 가입 때 연락처를 비워둔 사용자에게만 묻는다. */
   needsPhone: boolean;
@@ -198,6 +232,14 @@ export function OnboardingWizard({
   const steps = askContact ? STEPS : STEPS.filter((s) => s.id !== "contact");
   const groups = GROUPS.filter((g) => steps.some((s) => s.group === g.key));
 
+  /*
+    가입 직후에는 질문에 앞서 환영 화면 한 장을 먼저 보여준다. 가입이 끝났다는 것, 왜 묻는지, 넘어가도 된다는 것을
+    첫 질문 위 카드로 알렸더니 문항에 묻혀 읽히지 않았고 선택지도 아래로 밀렸다.
+    마이페이지에서 이어 할 때는 이미 회원이라 바로 질문으로 들어간다.
+  */
+  const router = useRouter();
+  const [showWelcome, setShowWelcome] = useState(justSignedUp);
+  const destination = WELCOME_DESTINATIONS.find(([re]) => re.test(next))?.[1];
   const [stepIndex, setStepIndex] = useState(0);
   const [answers, setAnswers] = useState<Answers>({
     employmentStatus: careerProfile?.employmentStatus,
@@ -254,6 +296,16 @@ export function OnboardingWizard({
 
   function handlePrev() {
     setError(null);
+    /*
+      첫 질문에서 뒤로: 가입 직후면 환영 화면으로, 마이페이지에서 이어 하던 사람은 왔던 화면으로 돌아간다.
+      앱은 이 화면에서 위쪽 줄(← 내 정보 입력)을 그리지 않아(app-top-bar.tsx SELF_HEADED) 이 화살표가 유일한 뒤로가기다.
+    */
+    if (stepIndex === 0) {
+      if (justSignedUp) setShowWelcome(true);
+      else if (window.history.length > 1) router.back();
+      else router.push(next);
+      return;
+    }
     setStepIndex((i) => Math.max(i - 1, 0));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -305,10 +357,113 @@ export function OnboardingWizard({
     }
   }
 
+  if (showWelcome) {
+    return (
+      <div data-wizard="true" className="draft3-theme flex min-h-[calc(100vh-4rem)] flex-col bg-white pb-48">
+        {/*
+          앱 첫 실행 온보딩(features/app-shell/app-launch.tsx)과 같은 틀: 둥근 그림 + 제목 + 설명 + 큰 버튼.
+          그림은 앱 홈의 3D 오리(public/app-home, 공고 완료 화면 app-boss-done.tsx 와 같은 오리)가 손을 흔들며 맞는다.
+        */}
+        <div className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center px-6 text-center">
+          <div aria-hidden className="relative size-52">
+            <span className="absolute inset-0 rounded-full bg-baro-blue-50" />
+            <span className="absolute bottom-[26px] left-1/2 h-3 w-24 -translate-x-1/2 rounded-[50%] bg-[#1B2B4B]/10 blur-[3px]" />
+            <span className="ah-grow absolute inset-x-0 bottom-3 mx-auto block size-44">
+              <Image
+                src="/app-home/duck3d-4.png"
+                alt=""
+                width={384}
+                height={384}
+                priority
+                className="ah-bob absolute inset-0 size-full origin-bottom"
+              />
+            </span>
+            {/* 오리 둘레에 흩날리는 색종이. 귀퉁이에 폭죽 그림 하나를 붙였더니 스티커처럼 따로 놀아, 조각을 양쪽에 고루 뿌린다. */}
+            {WELCOME_CONFETTI.map((c, i) => (
+              <span
+                key={i}
+                className="ah-grow absolute"
+                style={{
+                  top: c.top,
+                  left: c.left,
+                  right: c.right,
+                  width: c.w,
+                  height: c.h,
+                  rotate: `${c.rotate ?? 0}deg`,
+                  borderRadius: 999,
+                  backgroundColor: c.color,
+                  animationDelay: `${250 + i * 60}ms`,
+                  animationFillMode: "backwards",
+                }}
+              />
+            ))}
+          </div>
+          <p className="mt-7 text-body-2 font-semibold text-baro-blue">환영해요</p>
+          <h2 className="mt-1.5 text-[1.625rem] leading-[1.4] font-extrabold tracking-[-0.02em] break-keep text-slate-900">
+            가입이 완료되었어요
+          </h2>
+          <p className="mt-3 max-w-[18rem] text-body-1 leading-[1.6] font-medium break-keep text-slate-600">
+            {destination
+              ? `기본 정보는 나중에 적어도 괜찮아요. 바로 ${destination}로 가실 수 있어요.`
+              : "몇 가지만 알려주시면 딱 맞는 정보를 찾아드려요."}
+          </p>
+          {/* 답하면 무엇을 받는지 한눈에. 문장 속에 묻혀 있던 두 가지를 꺼내 보여준다. */}
+          <ul className="mt-6 grid w-full max-w-[20rem] grid-cols-2 gap-2.5">
+            {[
+              { icon: "/app-home/ic3d-briefcase.png", label: "맞춤 채용공고" },
+              { icon: "/app-home/ic3d-pouch.png", label: "받을 수 있는 지원금" },
+            ].map((item) => (
+              <li key={item.label} className="flex flex-col items-center gap-2 rounded-2xl bg-slate-50 px-3 py-4">
+                <Image src={item.icon} alt="" width={256} height={256} className="size-11" />
+                <span className="text-body-3 font-semibold break-keep text-slate-700">{item.label}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="fixed inset-x-0 bottom-0 z-40 bg-white pb-[env(safe-area-inset-bottom)]">
+          <div className="mx-auto max-w-xl px-4 pb-6">
+            <Button
+              onClick={() => {
+                setShowWelcome(false);
+                window.scrollTo({ top: 0 });
+              }}
+              disabled={submitting}
+              className="h-14 w-full rounded-xl bg-atomic-blue-600 text-body-1 font-semibold text-white"
+            >
+              {destination ? "기본 정보 먼저 적기" : "시작하기"}
+            </Button>
+            {/* 가려던 곳이 있으면 "나중에 하기"를 글자 단추가 아니라 같은 크기의 버튼으로: 두 길이 같은 무게로 보여야 한다. */}
+            <button
+              type="button"
+              onClick={handleSkip}
+              disabled={submitting}
+              className={cn(
+                "flex w-full items-center justify-center rounded-xl disabled:opacity-40",
+                destination
+                  ? "mt-2.5 h-14 border border-slate-300 bg-white text-body-1 font-semibold text-slate-800"
+                  : "mt-2 h-12 text-body-2 font-medium text-slate-600",
+              )}
+            >
+              {submitting ? (
+                <Loader2 className="size-5 animate-spin" />
+              ) : destination ? (
+                `나중에 하고 ${destination}로 가기`
+              ) : (
+                "나중에 하기"
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     // data-wizard: 한 번에 하나만 묻는 화면이라 globals.css에서 푸터를 숨긴다.
     <div data-wizard="true" className="draft3-theme min-h-[calc(100vh-4rem)] bg-white pb-32">
-      <div className="sticky top-16 z-30">
+      {/* 웹은 위 머리글(4rem) 아래에 붙고, 앱은 위쪽 줄이 없어 상태바 바로 아래에 붙는다. */}
+      <div className="sticky top-16 z-30 in-[.ah-app]:top-[env(safe-area-inset-top)]">
         <div className="flex gap-1.5 bg-white px-4 pt-3">
           {progressGroups.map((g, i) => (
             <div key={g.key} className="h-1.5 flex-1 overflow-hidden rounded-full bg-atomic-mono-200">
@@ -328,8 +483,8 @@ export function OnboardingWizard({
           <button
             type="button"
             onClick={handlePrev}
-            disabled={stepIndex === 0 || submitting}
-            aria-label="이전 단계"
+            disabled={submitting}
+            aria-label={stepIndex === 0 ? "뒤로" : "이전 단계"}
             className="-ml-2 flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-600 disabled:pointer-events-none disabled:opacity-30"
           >
             <ArrowLeft className="size-5" />
@@ -352,23 +507,7 @@ export function OnboardingWizard({
         </div>
       </div>
 
-      <div className="mx-auto mt-8 max-w-xl px-4">
-        {/*
-          가입 버튼을 누르자마자 질문이 시작되므로, 첫 화면에서만 여기가 어디이고 왜 묻는지
-          알려준다. 한 줄 텍스트로 두면 곧바로 이어지는 문항에 묻혀 읽히지 않아 카드로 감싼다.
-        */}
-        {stepIndex === 0 && (
-          <div className="mb-7 rounded-xl bg-baro-blue-50 px-4 py-3.5 text-center">
-            <p className="flex items-center justify-center gap-1.5 text-body-3 font-semibold text-brand-blue-700">
-              <CheckCircle2 className="size-4 shrink-0" />
-              {justSignedUp ? "가입이 완료되었어요" : "취업 프로필 채우기"}
-            </p>
-            <p className="mt-1.5 text-body-3 font-medium break-keep text-slate-600">
-              <span className="inline-block">몇 가지만 알려주시면 맞춤 채용공고와 받을 수 있는 지원금을 찾아드려요.</span>{" "}
-              <span className="inline-block">지금 넘어가셔도 괜찮아요.</span>
-            </p>
-          </div>
-        )}
+      <div className="mx-auto mt-5 max-w-xl px-4">
         {/* 한 단계뿐인 분류에서 "1/1"은 알려주는 게 없다. */}
         {groupSteps.length > 1 && (
           <p className="text-center text-body-2 font-semibold text-slate-900">
@@ -388,7 +527,7 @@ export function OnboardingWizard({
           <p className="mt-3 text-center text-body-2-reading font-medium break-keep text-slate-600">{step.description}</p>
         )}
 
-        <div className="mt-10">
+        <div className="mt-6">
           <StepBody answers={answers} step={step} needsPhone={needsPhone} needsEmail={needsEmail} needsMarketingConsent={needsMarketingConsent} onChange={update} />
         </div>
 
@@ -396,7 +535,7 @@ export function OnboardingWizard({
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-white via-white to-transparent pt-6 pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto max-w-xl px-4 pb-8">
+        <div className="mx-auto max-w-xl px-4 pb-5">
           <Button
             onClick={handleNext}
             disabled={submitting}
@@ -536,12 +675,13 @@ function StepBody({
 
     case "desiredJobCategories":
       return (
-        <div className="flex flex-col gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {JOB_CATEGORY_OPTIONS.map((opt) => {
             const selected = answers.desiredJobCategories.includes(opt.code);
             return (
               <ChipButton
                 key={opt.code}
+                compact
                 indicator="check"
                 selected={selected}
                 onClick={() =>
@@ -561,12 +701,14 @@ function StepBody({
 
     case "heldQualifications":
       return (
-        <div className="flex flex-col gap-2">
+        /* 13개를 한 줄씩 놓으면 절반이 "다음" 버튼 아래로 밀린다. 두 칸으로 놓아 한 화면에서 훑어보게 한다. */
+        <div className="grid grid-cols-2 gap-2">
           {QUALIFICATION_OPTIONS.map((name) => {
             const selected = answers.heldQualifications.includes(name);
             return (
               <ChipButton
                 key={name}
+                compact
                 indicator="check"
                 selected={selected}
                 onClick={() =>
@@ -577,13 +719,13 @@ function StepBody({
                   })
                 }
               >
-                {name}
+                {QUALIFICATION_DISPLAY[name] ?? name}
               </ChipButton>
             );
           })}
           {/* 목록에 없는 자격은 목록 아래 칸에 직접 적는다. 적은 것도 같은 배열에 들어간다. */}
           <CustomQualificationInput
-            className="mt-2"
+            className="col-span-2 mt-1"
             values={answers.heldQualifications.filter((n) => !QUALIFICATION_OPTIONS.includes(n))}
             reserved={QUALIFICATION_OPTIONS}
             onChange={(custom) =>
