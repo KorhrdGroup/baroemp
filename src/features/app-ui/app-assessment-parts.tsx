@@ -40,10 +40,11 @@ export function scaleEnds(question: AssessmentQuestion): { min: string; max: str
   return question.answerType === "SCALE" ? parseScaleEndpointLabels(question.description) : null;
 }
 
+// 고른 선택지도 글자 굵기는 그대로 둔다(색 · 테두리 · 바탕 · 체크로 구분). 굵어지면 글자 폭이 늘어 줄바꿈이 달라지고 선택지가 움직인다(12/10 실기기 피드백)
 const optionClass = (on: boolean) =>
   cn(
-    "flex min-h-15 w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-body-1",
-    on ? "border-baro-blue bg-blue-50 font-semibold text-baro-blue" : "border-slate-300 font-medium text-slate-800",
+    "flex min-h-15 w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-body-1 font-medium",
+    on ? "border-baro-blue bg-blue-50 text-baro-blue" : "border-slate-300 text-slate-800",
   );
 
 export function AppQuestionInput({ question, value, onChange }: { question: AssessmentQuestion; value: AnswerValue; onChange: (v: AnswerValue) => void }) {
@@ -58,7 +59,8 @@ export function AppQuestionInput({ question, value, onChange }: { question: Asse
           return (
             <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => onChange({ type: "SINGLE", optionId: o.id })} className={optionClass(on)}>
               <span className="flex-1 break-keep">{o.optionText}</span>
-              {on && <Check className="size-5 shrink-0 text-baro-blue" strokeWidth={2.8} aria-hidden />}
+              {/* 체크 자리는 고르기 전에도 비워 둔다 — 고르는 순간 글 칸이 좁아져 줄바꿈이 바뀌지 않게 */}
+              <Check className={cn("size-5 shrink-0 text-baro-blue", !on && "invisible")} strokeWidth={2.8} aria-hidden />
             </button>
           );
         })}

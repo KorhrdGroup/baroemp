@@ -426,10 +426,11 @@ export function AppSupportQuiz({
       </div>
     );
 
+  // 고른 선택지도 글자 굵기는 그대로(테두리 · 색 · 체크로 구분) — 굵어지면 줄바꿈이 달라져 선택지가 움직인다(직업진단과 같게, 12/10)
   const optionClass = (on: boolean) =>
     cn(
-      "flex min-h-15 w-full items-center gap-3 rounded-xl border px-4 text-left text-body-1",
-      on ? "border-slate-800 bg-white font-semibold text-slate-900" : "border-slate-300 font-medium text-slate-800",
+      "flex min-h-15 w-full items-center gap-3 rounded-xl border px-4 text-left text-body-1 font-medium",
+      on ? "border-slate-800 bg-white text-slate-900" : "border-slate-300 text-slate-800",
     );
 
   const traits = answers.householdTraits ?? [];
@@ -502,7 +503,8 @@ export function AppSupportQuiz({
                   <div key={o.key}>
                     <button type="button" aria-pressed={on} onClick={() => set(o.patch)} className={optionClass(on)}>
                       <span className="flex-1 break-keep">{o.label}</span>
-                      {on && <Check className="size-5 text-slate-900" aria-hidden />}
+                      {/* 체크 자리는 고르기 전에도 비워 둔다(고를 때 줄바꿈이 바뀌지 않게) */}
+                      <Check className={cn("size-5 shrink-0 text-slate-900", !on && "invisible")} aria-hidden />
                     </button>
                     {/* 웹에 있는 덧질문: 재직 중이면 직종(선택) */}
                     {q.id === "employmentStatus" && o.key === "employed" && on && (
