@@ -1,3 +1,4 @@
+import { suggestSkillPicks } from "@/lib/resume/skill-picks";
 import type {
   Resume,
   ResumeDetail,
@@ -85,7 +86,18 @@ async function buildPrefill(userId: string, targetJobId?: string) {
     desiredJobTitle: job?.title ?? desiredJobName,
     targetOccupationId: undefined as string | undefined,
     qualifications: heldQualifications.map((q, i) => ({ name: q.name, orderIndex: i })),
-    skills: heldSkills.map((s, i) => ({ name: s.name, orderIndex: i })),
+    /*
+      저장해 둔 "내 스킬"이 없으면(처음 만드는 사람은 늘 없다) 앞에서 이미 답한 것으로 미리 골라 둔다(12/10 피드백):
+      운전 가능 · 희망 직종 · 보유 자격 → "할 수 있는 일" 버튼 이름. 짐작이라 이력서에서 눌러 뺄 수 있다
+    */
+    skills: (heldSkills.length > 0
+      ? heldSkills.map((s) => s.name)
+      : suggestSkillPicks({
+          canDrive: careerProfile?.canDrive,
+          jobNames: [desiredJobName, ...(careerProfile?.desiredJobCategories ?? []).map(labelJobCategory)],
+          qualificationNames: heldQualifications.map((q) => q.name),
+        })
+    ).map((name, i) => ({ name, orderIndex: i })),
   };
 }
 

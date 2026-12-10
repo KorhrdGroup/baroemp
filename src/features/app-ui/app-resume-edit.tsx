@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import type { Region, ResumeDetail, ResumeEducation, ResumeExperience, ResumeQualification, ResumeSkill, ResumeTraining } from "@/types";
 import { REGION_LABELS } from "@/lib/labels";
 import { formatPhoneInput } from "@/lib/utils/phone";
+import { SKILL_PICKS } from "@/lib/resume/skill-picks";
 import { calculateResumeCompleteness, isSectionFilled, resumeSectionLabel } from "@/lib/resume/completeness";
 import { appEditSections, dropEmptyNewRows, toMonth, toSaveInput } from "@/lib/app-shell/resume-view";
 import { generateCareerSummaryAiAction, rewriteResumeSectionAiAction, saveResumeAction, uploadResumePhotoAction } from "@/features/resume/resume-actions";
@@ -31,8 +32,6 @@ import { useAiConsent } from "@/features/ai-consent/ai-consent-dialog";
 const EDUCATION_TYPES = ["고등학교", "전문대학(2·3년)", "대학교(4년)", "대학원(석사)", "대학원(박사)"];
 const GRADUATION_STATUSES = ["졸업", "졸업예정", "재학중", "휴학", "중퇴", "수료"];
 /** 필수 딱지(확정안: 기본정보 · 경력) */
-/** 할 수 있는 일: 눌러서 고르는 목록(12/10 초안). 중장년 구직자가 자주 하는 일 위주 — 목록은 기획에서 다듬는다 */
-const SKILL_PICKS = ["고객 응대", "사무 · 문서 작성", "컴퓨터 활용", "전화 상담", "판매 · 계산", "물류 · 포장", "운전 · 배송", "청소 · 미화", "조리 · 주방", "돌봄 · 간병", "시설 관리", "경비 · 안내"];
 const MUST = new Set(["BASIC_INFO", "EXPERIENCE"]);
 
 let seq = 0;
@@ -553,7 +552,7 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
               className="h-13 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-4 text-body-1 text-slate-900 placeholder:text-slate-400"
             />
             <button type="button" onClick={addSkill} disabled={!skillText.trim()} className="h-13 shrink-0 rounded-xl bg-slate-800 px-5 text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500">
-              더하기
+              추가
             </button>
           </div>
         </>,
