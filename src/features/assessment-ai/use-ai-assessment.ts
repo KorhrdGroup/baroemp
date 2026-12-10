@@ -6,6 +6,8 @@ import { createEmptyAnswerValue, isAnswerValueFilled, type AnswerValue } from "@
 import type { RawAnswerInput } from "@/features/assessment-engine/answer-normalizer";
 import type { AssessmentQuestion } from "@/types";
 import { completeAiAssessmentAction, generateAiFollowupsAction, type AiAssessmentSetup } from "./ai-assessment-actions";
+import { isAiConsentRequired } from "@/lib/ai/ai-consent";
+import { useAiConsent } from "@/features/ai-consent/ai-consent-dialog";
 
 /*
   직업진단 진행(고정 5문항 → 답에 맞춘 후속 문항 → 마무리 2문항 → 결과)의 상태와 동작.
@@ -34,9 +36,13 @@ function toRaw(question: AssessmentQuestion, value: AnswerValue): RawAnswerInput
 
 export type AiAssessmentPhase = "fixed" | "generating" | "followup" | "submitting";
 
-/** initialAnswers: 미리 골라 둘 답(앱 시작 화면 "지금까지 해 온 일" 빠른 고르기). 웹은 넘기지 않는다 */
-export function useAiAssessment(setup: AiAssessmentSetup, initialAnswers?: Record<string, AnswerValue>) {
+/**
+ * initialAnswers: 미리 골라 둘 답(앱 시작 화면 "지금까지 해 온 일" 빠른 고르기). 웹은 넘기지 않는다
+ * ui: 외부 AI 전송 동의 창 모양(웹 모달 · 앱 바텀시트). 화면은 돌려주는 consentDialog 를 그려 둔다.
+ */
+export function useAiAssessment(setup: AiAssessmentSetup, initialAnswers?: Record<string, AnswerValue>, ui: "web" | "app" = "web") {
   const router = useRouter();
+  const consent = useAiConsent(ui);
   const [phase, setPhase] = useState<AiAssessmentPhase>("fixed");
   const [followups, setFollowups] = useState<AssessmentQuestion[]>([]);
   const [index, setIndex] = useState(0);
@@ -84,7 +90,21 @@ export function useAiAssessment(setup: AiAssessmentSetup, initialAnswers?: Recor
       }
       setPhase("generating");
       try {
-        const res = await generateAiFollowupsAction(fixedRaw);
+        let res = await generateAiFollowupsAction(fixedRaw);
+        if (isAiConsentRequired(res)) {
+          // 맞춤 질문은 답을 외부 AI 로 보낸다 — 처음이면 동의를 묻는다(기다리는 화면 대신 지금 문항 위에 창을 띄운다).
+          // 취소하면 AI 없이 기본 질문으로 이어 간다(진단은 그대로 할 수 있다).
+          setPhase("fixed");
+          const agreed = await consent.ask();
+          setPhase("generating");
+          res = await generateAiFollowupsAction(fixedRaw, { skipAi: !agreed });
+          if (isAiConsentRequired(res)) res = await generateAiFollowupsAction(fixedRaw, { skipAi: true });
+        }
+        if (isAiConsentRequired(res)) {
+          // skipAi 로 다시 불러 여기 오지 않는다(타입 좁히기)
+          setPhase("fixed");
+          return;
+        }
         if ("error" in res) {
           setError(res.error);
           setPhase("fixed");
@@ -153,5 +173,7 @@ export function useAiAssessment(setup: AiAssessmentSetup, initialAnswers?: Recor
     setAnswer,
     next,
     back,
+    /** 외부 AI 전송 동의 창(필요할 때만 그려진다) */
+    consentDialog: consent.dialog,
   };
 }

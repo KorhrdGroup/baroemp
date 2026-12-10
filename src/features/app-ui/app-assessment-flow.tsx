@@ -27,7 +27,11 @@ export function AppAssessmentFlow({ setup, prefill }: { setup: AiAssessmentSetup
     () => (prefill ? { [prefill.questionId]: { type: "SINGLE", optionId: prefill.optionId } } : undefined),
     [prefill],
   );
-  const { phase, followups, index, question, value, isClosing, firstClosingId, isLastInPhase, error, setAnswer, next, back } = useAiAssessment(setup, initialAnswers);
+  const { phase, followups, index, question, value, isClosing, firstClosingId, isLastInPhase, error, setAnswer, next, back, consentDialog } = useAiAssessment(
+    setup,
+    initialAnswers,
+    "app",
+  );
   const inFollowup = phase === "followup" || phase === "submitting";
   const view = assessStageView({ fixedCount: setup.fixedQuestions.length, followups, followupCount: setup.followupCount, inFollowup, index });
   const canBack = index > 0 || phase === "followup";
@@ -112,6 +116,7 @@ export function AppAssessmentFlow({ setup, prefill }: { setup: AiAssessmentSetup
           {isLastInPhase && phase === "followup" ? "결과 확인하기" : "다음"}
         </button>
       </div>
+      {consentDialog}
     </div>
   );
 }

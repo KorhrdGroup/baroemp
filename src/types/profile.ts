@@ -15,6 +15,11 @@ export interface Profile {
   marketingConsent: boolean;
   marketingConsentAt?: ISODateString;
   privacyConsentAt?: ISODateString;
+  /**
+   * 외부 AI(Anthropic Claude, 미국)로 이력서 · 자기소개서 · 진단 답변을 보내는 데 동의한 시각(profiles.ai_consent_at).
+   * 없으면 미동의 — AI 기능을 처음 쓸 때 묻는다. 철회하면 비운다.
+   */
+  aiConsentAt?: ISODateString;
   /** 테스트 계정 표시(profiles.is_test). 통계 · 영업 리드 · 업셀링 숫자에서 빠진다. */
   isTestAccount?: boolean;
   createdAt: ISODateString;

@@ -38,6 +38,8 @@ import {
   tailorResumeToJobWithAI,
 } from "@/services/ai-resume.service";
 import { getResumeMarketComparison } from "@/services/resume-market-comparison.service";
+import type { AiConsentRequired } from "@/lib/ai/ai-consent";
+import { checkAiConsent } from "@/features/ai-consent/ai-consent.server";
 
 /**
  * 이 Resume가 현재 로그인 사용자 소유인지 검증한다.
@@ -138,8 +140,14 @@ export async function deleteResumeAction(resumeId: string): Promise<void> {
   revalidatePath("/mypage");
 }
 
-export async function reviewResumeAiAction(resumeId: string): Promise<AIResumeReviewResult> {
-  await requireOwnResume(resumeId);
+/*
+  아래 AI 액션 넷은 이력서 내용을 외부 AI(Anthropic Claude, 미국)로 보낸다. 본인 것인지 확인한 뒤, 보내기 전에 동의를 확인하고
+  없으면 보내지 않고 AI_CONSENT_REQUIRED 를 값으로 돌려준다(화면이 동의 창을 띄운다, src/lib/ai/ai-consent.ts).
+*/
+export async function reviewResumeAiAction(resumeId: string): Promise<AIResumeReviewResult | AiConsentRequired> {
+  const resume = await requireOwnResume(resumeId);
+  const gate = await checkAiConsent(resume.userId);
+  if (gate) return gate;
   return reviewResumeWithAI(resumeId);
 }
 
@@ -153,18 +161,24 @@ export async function rewriteResumeSectionAiAction(input: {
   sectionLabel: string;
   originalText: string;
   roleContext?: string;
-}): Promise<AISectionRewriteResult> {
-  await requireOwnResume(input.resumeId);
+}): Promise<AISectionRewriteResult | AiConsentRequired> {
+  const resume = await requireOwnResume(input.resumeId);
+  const gate = await checkAiConsent(resume.userId);
+  if (gate) return gate;
   return rewriteResumeSectionWithAI(input);
 }
 
-export async function generateCareerSummaryAiAction(resumeId: string): Promise<AICareerSummaryResult> {
-  await requireOwnResume(resumeId);
+export async function generateCareerSummaryAiAction(resumeId: string): Promise<AICareerSummaryResult | AiConsentRequired> {
+  const resume = await requireOwnResume(resumeId);
+  const gate = await checkAiConsent(resume.userId);
+  if (gate) return gate;
   return generateCareerSummaryWithAI(resumeId);
 }
 
-export async function tailorResumeToJobAiAction(resumeId: string, jobId: string): Promise<AITailorToJobResult> {
-  await requireOwnResume(resumeId);
+export async function tailorResumeToJobAiAction(resumeId: string, jobId: string): Promise<AITailorToJobResult | AiConsentRequired> {
+  const resume = await requireOwnResume(resumeId);
+  const gate = await checkAiConsent(resume.userId);
+  if (gate) return gate;
   return tailorResumeToJobWithAI(resumeId, jobId);
 }
 

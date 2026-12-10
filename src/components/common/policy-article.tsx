@@ -27,9 +27,10 @@ export function PolicyArticle({
   );
 }
 
-export function Article({ heading, children }: { heading: string; children: ReactNode }) {
+/** id: 다른 화면이 조항으로 바로 보낼 때(예: AI 동의 창 "자세히 보기" → /privacy#ai-overseas-transfer). 위 고정 머리에 가리지 않게 띄운다. */
+export function Article({ heading, id, children }: { heading: string; id?: string; children: ReactNode }) {
   return (
-    <section>
+    <section id={id} className={id ? "scroll-mt-24" : undefined}>
       <h2>{heading}</h2>
       {children}
     </section>

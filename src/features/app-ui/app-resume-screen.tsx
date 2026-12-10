@@ -14,6 +14,7 @@ import { CoverLetterSection, ExperienceBank, NewRow, type AppCoverLetterRow } fr
 import { AppResumePrintCopy, AppResumePreviewSheet } from "./app-resume-preview";
 import { APP_PDF_WORKING, saveAppPdf } from "./app-pdf";
 import { AgentSheet, ResumePickSheet, ReviewSheet, type AppAgent, type AppResumeItem, type ReviewOpen } from "./app-resume-review";
+import { useAiConsent } from "@/features/ai-consent/ai-consent-dialog";
 
 /*
   앱 이력서 탭 화면(확정안 resume.tsx ResumeHome · ResumeMenu, 12/9 c821884 · 17a2ee6 · 05cbe78). 데이터는 app-resume.tsx 가 모아 준다.
@@ -79,14 +80,22 @@ export function AppResumeScreen({
     });
   };
 
-  const startReview = async (resumeId: string, agentId: string | undefined) => {
+  // AI 점검을 처음 누르면 외부 AI 전송 동의 시트(점검 창 위에 뜬다)
+  const consent = useAiConsent("app");
+  /** 점검. 동의 창에서 취소하면 false — 점검 창은 그대로 둔다 */
+  const startReview = async (resumeId: string, agentId: string | undefined): Promise<boolean> => {
     const r = list.find((x) => x.id === resumeId);
     if (agentId && agentId !== r?.templateId) await changeResumeTemplateAction(resumeId, agentId);
-    const review = await reviewResumeAiAction(resumeId);
+    const review = await consent.withAiConsent(() => reviewResumeAiAction(resumeId));
+    if (!review) {
+      if (agentId && agentId !== r?.templateId) router.refresh(); // 기준은 이미 바꿨다
+      return false;
+    }
     const detail = await getMyResumeDetailAction(resumeId).catch(() => null);
     const agent = agents.find((a) => a.id === (agentId ?? detail?.resume.templateId));
     setResult({ resumeId, title: r?.title ?? "", agentName: agent ? agentShort(agent).name : "AI", review, detail });
     if (agentId && agentId !== r?.templateId) router.refresh(); // 바뀐 기준을 목록에도
+    return true;
   };
 
   return (
@@ -205,6 +214,7 @@ export function AppResumeScreen({
       )}
       {pickResume && <ResumePickSheet resumes={list} value={checking?.id} onClose={() => setPickResume(false)} onPick={setCheckId} />}
       {result && <ReviewSheet open={result} onClose={() => setResult(null)} />}
+      {consent.dialog}
       {preview && (
         <AppResumePreviewSheet
           resumeId={preview.id}

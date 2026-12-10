@@ -17,6 +17,7 @@ function mapRow(row: Record<string, unknown>): Profile {
     marketingConsent: Boolean(row.marketing_consent),
     marketingConsentAt: (row.marketing_consent_at as string | null) ?? undefined,
     privacyConsentAt: (row.privacy_consent_at as string | null) ?? undefined,
+    aiConsentAt: (row.ai_consent_at as string | null) ?? undefined,
     isTestAccount: Boolean(row.is_test),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
@@ -43,6 +44,8 @@ export function createSupabaseProfileRepository(): ProfileRepository | null {
         payload.marketing_consent = patch.marketingConsent;
         payload.marketing_consent_at = patch.marketingConsentAt ?? null;
       }
+      // null = 철회(비움). undefined 면 건드리지 않는다.
+      if (patch.aiConsentAt !== undefined) payload.ai_consent_at = patch.aiConsentAt;
       if (Object.keys(payload).length === 0) return this.findById(userId);
 
       const result = await client.from("profiles").update(payload).eq("id", userId).select("*").maybeSingle();

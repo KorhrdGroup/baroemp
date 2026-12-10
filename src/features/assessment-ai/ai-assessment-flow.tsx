@@ -100,7 +100,7 @@ const STAGES = ["기본 정보", "맞춤 질문", "마무리"];
 
 export function AiAssessmentFlow({ setup }: { setup: AiAssessmentSetup }) {
   // 진행 상태 · 다음 · 이전 · 결과 저장은 앱 화면과 같이 쓰는 훅(use-ai-assessment.ts)에 있다.
-  const { phase, index, questions, question, value, total, step, stage, isClosing, firstClosingId, error, setAnswer, next, back } =
+  const { phase, index, questions, question, value, total, step, stage, isClosing, firstClosingId, error, setAnswer, next, back, consentDialog } =
     useAiAssessment(setup);
 
   if (phase === "generating") {
@@ -206,6 +206,7 @@ export function AiAssessmentFlow({ setup }: { setup: AiAssessmentSetup }) {
           </button>
         </div>
       </div>
+      {consentDialog}
     </div>
   );
 }

@@ -56,6 +56,7 @@ import { ResumePreview } from "./resume-preview";
 import { ReviewRail, type RailItem } from "./review-rail";
 import { MarketComparisonCard } from "@/features/career-gap/market-comparison-card";
 import { cn } from "@/lib/utils";
+import { useAiConsent } from "@/features/ai-consent/ai-consent-dialog";
 import { shrinkPhoto } from "@/lib/resume/shrink-photo";
 import { formatPhoneInput } from "@/lib/utils/phone";
 import { TitleField } from "@/components/common/title-field";
@@ -444,6 +445,8 @@ export function ResumeEditor({
   const [isGeneratingSummary, startGenerateSummary] = useTransition();
   const [rewriteTarget, setRewriteTarget] = useState<{ key: string; field: "responsibilities" | "achievements"; text: string } | null>(null);
   const [isRewriting, startRewrite] = useTransition();
+  // AI 단추를 처음 누르면 외부 AI 전송 동의 창(취소하면 null → 아무 일 없이 멈춘다)
+  const ai = useAiConsent("web");
   /** 지금 다듬는 중인 칸. 스피너는 누른 버튼에만 보여주고 나머지는 비활성화만 한다. */
   const [rewritePending, setRewritePending] = useState<{ key: string; field: string } | null>(null);
 
@@ -601,7 +604,8 @@ export function ResumeEditor({
     startReview(async () => {
       try {
         await handleSave();
-        const result = await reviewResumeAiAction(resume.id);
+        const result = await ai.withAiConsent(() => reviewResumeAiAction(resume.id));
+        if (!result) return;
         setReviewResult(result);
         // 개선점을 팝업 레일 항목으로 바꾼다. AI가 준 짧은 제목·예상 점수를 쓰고,
         // 없으면(Mock 등) 심각도로 기본값을 채운다. PROJECT·ACTIVITY는 한 카드(EXTRA)로 묶인다.
@@ -648,7 +652,8 @@ export function ResumeEditor({
     startGenerateSummary(async () => {
       try {
         await handleSave();
-        const result = await generateCareerSummaryAiAction(resume.id);
+        const result = await ai.withAiConsent(() => generateCareerSummaryAiAction(resume.id));
+        if (!result) return;
         setSummarySuggestion(result.summary);
       } catch {
         setSaveMessage("AI 요약 생성 중 오류가 발생했습니다.");
@@ -665,13 +670,16 @@ export function ResumeEditor({
       try {
         await handleSave();
         const exp = experiences.find((e) => e._key === key);
-        const result = await rewriteResumeSectionAiAction({
-          resumeId: resume.id,
-          sectionLabel: `${exp?.companyName ?? ""} ${field === "responsibilities" ? "담당업무" : "성과"}`,
-          originalText: text,
-          // 직무 맥락을 알아야 통상 업무로 살을 붙일 수 있다.
-          roleContext: [exp?.companyName, exp?.position].filter(Boolean).join(" "),
-        });
+        const result = await ai.withAiConsent(() =>
+          rewriteResumeSectionAiAction({
+            resumeId: resume.id,
+            sectionLabel: `${exp?.companyName ?? ""} ${field === "responsibilities" ? "담당업무" : "성과"}`,
+            originalText: text,
+            // 직무 맥락을 알아야 통상 업무로 살을 붙일 수 있다.
+            roleContext: [exp?.companyName, exp?.position].filter(Boolean).join(" "),
+          }),
+        );
+        if (!result) return;
         setRewriteTarget({ key, field, text: result.rewrittenText });
       } catch {
         setSaveMessage("AI 다듬기 중 오류가 발생했습니다.");
@@ -2048,6 +2056,7 @@ export function ResumeEditor({
       <div className="hidden print:block">
         <ResumePreview detail={currentPreviewDetail()} />
       </div>
+      {ai.dialog}
     </>
   );
 }

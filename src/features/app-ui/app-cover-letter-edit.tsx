@@ -11,6 +11,7 @@ import { generateCoverLetterDraftAiAction, reviewCoverLetterSectionAiAction, sav
 import { AppSheet } from "./app-sheet";
 import { CoverLetterPreview } from "@/features/cover-letter/cover-letter-preview";
 import { APP_PDF_WORKING, saveAppPdf } from "./app-pdf";
+import { useAiConsent } from "@/features/ai-consent/ai-consent-dialog";
 
 /*
   앱 자기소개서 고치기(확정안 cover-letter.tsx CoverLetterEdit, 12/9 59a672e). (site)/cover-letter/[id]/edit/page.tsx 가 앱 요청일 때만 그린다. 웹 편집기는 그대로.
@@ -58,6 +59,8 @@ export function AppCoverLetterEdit({
   const [printCopy, setPrintCopy] = useState<CoverLetterDetail | null>(null);
   const [saving, startSave] = useTransition();
   const [, startAi] = useTransition();
+  // AI 단추를 처음 누르면 외부 AI 전송 동의 시트(취소하면 null → 아무 일 없이 멈춘다)
+  const consent = useAiConsent("app");
 
   const id = detail.coverLetter.id;
   const payload = coverSavePayload(id, title, sections);
@@ -107,15 +110,18 @@ export function AppCoverLetterEdit({
     startAi(async () => {
       try {
         if (dirty) await save();
-        const res = await generateCoverLetterDraftAiAction({
-          coverLetterId: id,
-          question: cur.question,
-          questionType: cur.questionType,
-          characterLimit: cur.characterLimit,
-          candidateExperiences: pool
-            .filter((e) => mine.includes(e.id))
-            .map((e) => ({ title: e.title, situation: e.situation, task: e.task, action: e.action, result: e.result })),
-        });
+        const res = await consent.withAiConsent(() =>
+          generateCoverLetterDraftAiAction({
+            coverLetterId: id,
+            question: cur.question,
+            questionType: cur.questionType,
+            characterLimit: cur.characterLimit,
+            candidateExperiences: pool
+              .filter((e) => mine.includes(e.id))
+              .map((e) => ({ title: e.title, situation: e.situation, task: e.task, action: e.action, result: e.result })),
+          }),
+        );
+        if (!res) return;
         setAi({ k, kind: "draft", text: res.draft, prompts: res.missingInformationPrompts });
       } catch {
         setMessage({ text: "AI 초안을 만들지 못했어요. 잠시 뒤 다시 해 주세요.", bad: true });
@@ -133,7 +139,8 @@ export function AppCoverLetterEdit({
     startAi(async () => {
       try {
         if (dirty) await save();
-        const res = await reviewCoverLetterSectionAiAction({ coverLetterId: id, question: cur.question, content: text });
+        const res = await consent.withAiConsent(() => reviewCoverLetterSectionAiAction({ coverLetterId: id, question: cur.question, content: text }));
+        if (!res) return;
         setAi({ k, kind: "review", items: reviewLines(res) });
       } catch {
         setMessage({ text: "AI로 다듬지 못했어요. 잠시 뒤 다시 해 주세요.", bad: true });
@@ -421,6 +428,7 @@ export function AppCoverLetterEdit({
           <CoverLetterPreview detail={printCopy} applicantName={applicantName} />
         </div>
       )}
+      {consent.dialog}
     </>
   );
 }

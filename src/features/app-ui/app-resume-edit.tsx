@@ -14,6 +14,7 @@ import { generateCareerSummaryAiAction, rewriteResumeSectionAiAction, saveResume
 import { shrinkPhoto } from "@/lib/resume/shrink-photo";
 import { AppResumePrintCopy, AppResumePreviewSheet } from "./app-resume-preview";
 import { APP_PDF_WORKING, saveAppPdf } from "./app-pdf";
+import { useAiConsent } from "@/features/ai-consent/ai-consent-dialog";
 
 /*
   앱 이력서 고치기(확정안 resume.tsx ResumeEdit, 12/9 3e76011). (site)/resume/[id]/edit/page.tsx 가 앱 요청일 때만 그린다. 웹 편집기는 그대로.
@@ -41,6 +42,8 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(toSaveInput(initialDetail)));
   const [saving, startSave] = useTransition();
   const [ai, startAi] = useTransition();
+  // AI 단추를 처음 누르면 외부 AI 전송 동의 시트(취소하면 null → 아무 일 없이 멈춘다)
+  const consent = useAiConsent("app");
   // AI 문장 만들기 앞의 저장도 "저장하는 중"으로 친다(그 동안 입력을 막고 머리 상태도 같게)
   const [preSaving, setPreSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -136,7 +139,8 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
             setPreSaving(false);
           }
         }
-        const res = await generateCareerSummaryAiAction(r.id);
+        const res = await consent.withAiConsent(() => generateCareerSummaryAiAction(r.id));
+        if (!res) return;
         setResume({ summary: res.summary });
         setMessage({ text: "AI가 문장을 만들었어요. 확인하고 저장해 주세요." });
       } catch {
@@ -146,18 +150,35 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
       }
     });
   };
+  // 담당업무 다듬기: 다른 AI 단추(웹 다듬기 · 앱 자소서 다듬기)와 같게 먼저 저장한다 — 동의 창 등으로 화면을 떠나도 적은 내용이 남게.
+  // 저장하면 줄 번호(id)가 새로 매겨지므로, 저장 뒤에는 같은 자리(빈 새 줄을 뺀 순서)의 줄에 결과를 넣는다.
   const polish = (e: ResumeExperience) => {
     setMessage(null);
     setAiTarget(e.id);
     startAi(async () => {
       try {
-        const res = await rewriteResumeSectionAiAction({
-          resumeId: r.id,
-          sectionLabel: `${e.companyName ?? ""} 담당업무`,
-          originalText: e.responsibilities ?? "",
-          roleContext: [e.companyName, e.position].filter(Boolean).join(" "),
-        });
-        patchRow("experiences", e.id, { responsibilities: res.rewrittenText });
+        let targetId = e.id;
+        if (dirty) {
+          const at = dropEmptyNewRows(detail).experiences.findIndex((x) => x.id === e.id);
+          setPreSaving(true);
+          try {
+            const saved = await save();
+            targetId = saved.experiences[at]?.id ?? e.id;
+            setAiTarget(targetId);
+          } finally {
+            setPreSaving(false);
+          }
+        }
+        const res = await consent.withAiConsent(() =>
+          rewriteResumeSectionAiAction({
+            resumeId: r.id,
+            sectionLabel: `${e.companyName ?? ""} 담당업무`,
+            originalText: e.responsibilities ?? "",
+            roleContext: [e.companyName, e.position].filter(Boolean).join(" "),
+          }),
+        );
+        if (!res) return;
+        patchRow("experiences", targetId, { responsibilities: res.rewrittenText });
         setMessage({ text: "AI가 다듬었어요. 확인하고 저장해 주세요." });
       } catch {
         setMessage({ text: "다듬지 못했어요. 잠시 뒤 다시 해 주세요.", bad: true });
@@ -612,6 +633,7 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
     </div>
       {/* 인쇄 전용 사본은 화면 상자 밖에 — 상자를 print:hidden 으로 빼야 긴 화면 길이만큼 빈 장이 붙지 않는다(자소서 고치기와 같은 구조, 12/9 리뷰) */}
       <AppResumePrintCopy detail={printCopy} />
+      {consent.dialog}
     </>
   );
 }
