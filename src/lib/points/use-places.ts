@@ -167,6 +167,7 @@ export type PointUseErrorCode =
   | "consent_required"
   | "not_member"
   | "credit_closed"
+  | "cert_required"
   | "hidden"
   | "login_required"
   | "unknown";
@@ -181,6 +182,7 @@ export const POINT_USE_ERROR_MESSAGES: Record<PointUseErrorCode, string> = {
   consent_required: "개인정보 제3자 제공에 동의해야 신청할 수 있어요.",
   not_member: "회원 정보를 찾지 못했어요. 다시 로그인해 주세요.",
   credit_closed: "학점은행제 수강료에 쓰는 기능은 준비 중이에요.",
+  cert_required: "어느 자격증에 쓸지 골라 주세요.",
   hidden: "지금은 교육포인트를 쓸 수 없어요.",
   login_required: "로그인한 뒤 신청할 수 있어요.",
   unknown: "신청하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
@@ -194,6 +196,7 @@ const DB_CODES: Record<string, PointUseErrorCode> = {
   point_use_invalid_place: "invalid_place",
   point_use_consent_required: "consent_required",
   point_use_not_member: "not_member",
+  point_use_cert_required: "cert_required",
 };
 
 /** DB 오류 글에서 코드를 찾는다. 같은 쓰는 곳 처리 전 신청을 막는 unique 위반(23505)도 "이미 신청 중"으로. */
