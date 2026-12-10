@@ -3,6 +3,7 @@ import "server-only";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { EMPLOYER_SOURCE, REPORT_REASONS, type ReportReason } from "@/lib/employer/constants";
 import { shouldAutoHide } from "@/lib/employer/rules";
+import { notifyOpsAfterResponse } from "@/services/ops-alert.service";
 
 function admin() {
   const c = createAdminSupabaseClient();
@@ -49,5 +50,11 @@ export async function reportJob(
     if (updateError) throw updateError;
     hidden = (updated?.length ?? 0) > 0;
   }
+  // 신고는 24시간 안에 확인한다(약관 · 애플 1.2) → 운영자에게 바로 알린다. 같은 공고는 6시간에 한 번만.
+  // 알림은 응답 뒤(after)에 신고 저장과 따로 간다(실패해도 신고는 접수됨, notifyOps 는 오류를 던지지 않는다).
+  notifyOpsAfterResponse(
+    `job-report:${jobId}`,
+    `[바로취업] 사장님 공고 신고 접수(${REPORT_REASONS[reason]}) · 처리 안 된 신고 ${count ?? 0}건${hidden ? " · 자동 숨김됨" : ""} — 관리자 › 사장님 공고에서 24시간 안에 확인해 주세요.`,
+  );
   return { ok: true, hidden };
 }

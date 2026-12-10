@@ -5,6 +5,8 @@ import { getRecommendedJobsFromAssessment } from "./assessment-job.service";
 import { toJobCategoryPatterns } from "@/lib/jobs/job-category-groups";
 import { compareUserToJobsRequirements, type JobRequirementComparisonItem } from "./job-requirement-comparison.service";
 import { readinessFromComparison } from "@/features/jobs/job-readiness";
+import { withoutBlockedBusinesses } from "@/lib/employer/blocked";
+import { getBlockedBusinessIds } from "@/services/employer/blocked-business.service";
 
 const TAB_LIMIT = 8;
 const CANDIDATE_LIMIT = 500;
@@ -22,7 +24,8 @@ const commonTabCache = new Map<string, { at: number; items: JobCurationItem[] }>
  * 개인화 탭은 절대 전체 jobs를 스캔하지 않는다 - getCandidateJobsForUser로 후보군 500건 제한.
  */
 export async function getJobCuration(userId: string, tab: JobCurationTab): Promise<JobCurationResult> {
-  const withBadges = async (result: JobCurationResult) => (await attachReadiness(userId, [result]))[0];
+  const withBadges = async (result: JobCurationResult) =>
+    (await attachReadiness(userId, await dropBlocked(userId, [result])))[0];
   try {
     switch (tab) {
       case "new":
@@ -78,6 +81,20 @@ export async function getPublicJobCuration(tab: "new" | "closing_soon"): Promise
  * 그래서 캐시에서 꺼낸 뒤 여기서 입힌다. 여러 탭에 같은 공고가 겹치므로
  * 전체를 한 번에 비교해 요건 사전·회원 스냅샷 조회를 한 벌로 끝낸다.
  */
+/**
+ * 회원이 차단한 사장님의 공고를 탭에서 뺀다(설계 4-2). 공통 탭(신규 · 마감 임박)은 모두가 같은 캐시를 쓰므로 캐시에서 꺼낸 뒤 여기서 뺀다.
+ * 다 빠져 비면 EMPTY 로 바꾼다(그 밖의 상태 — NEEDS_PROFILE 등 — 는 그대로).
+ */
+async function dropBlocked(userId: string, results: JobCurationResult[]): Promise<JobCurationResult[]> {
+  const blocked = await getBlockedBusinessIds(userId);
+  if (blocked.size === 0) return results;
+  return results.map((result) => {
+    const kept = result.items.filter((i) => withoutBlockedBusinesses([i.job], blocked).length > 0);
+    if (kept.length === result.items.length) return result;
+    return { ...result, items: kept, ...(kept.length === 0 && result.state === "READY" ? { state: "EMPTY" as const } : {}) };
+  });
+}
+
 async function attachReadiness(userId: string, results: JobCurationResult[]): Promise<JobCurationResult[]> {
   const jobs = [...new Map(results.flatMap((r) => r.items).map((i) => [i.job.id, i.job])).values()];
   if (jobs.length === 0) return results;
@@ -103,14 +120,14 @@ export async function getAllJobCurations(userId: string): Promise<JobCurationRes
       getReadyToApplyTab(userId, ctx),
       getUnlockableTab(userId, ctx),
     ]);
-    return attachReadiness(userId, [
+    return attachReadiness(userId, await dropBlocked(userId, [
       { tab: "new", ...newTab },
       { tab: "closing_soon", ...closingSoon },
       { tab: "matched", ...matched },
       { tab: "assessment_matched", ...assessmentMatched },
       { tab: "ready_to_apply", ...readyToApply },
       { tab: "unlockable", ...unlockable },
-    ]);
+    ]));
   } catch (error) {
     console.error("[job-curation] 전체 탭 계산 실패", error);
     return [];
@@ -136,9 +153,10 @@ export async function getCandidateJobsForUser(userId: string, limit = CANDIDATE_
   }
   if (filters.length === 0) return [];
 
-  const results = await Promise.all(filters.map((f) => repo.search(f)));
+  const [results, blocked] = await Promise.all([Promise.all(filters.map((f) => repo.search(f))), getBlockedBusinessIds(userId)]);
   const byId = new Map<string, Job>();
-  for (const r of results) for (const job of r.items) byId.set(job.id, job);
+  // 회원이 차단한 사장님의 공고는 후보에서 뺀다(맞춤 추천 · 오늘의 추천이 이 후보를 쓴다).
+  for (const r of results) for (const job of withoutBlockedBusinesses(r.items, blocked)) byId.set(job.id, job);
 
   return [...byId.values()]
     .sort((a, b) => ((a.postedAt ?? a.createdAt) < (b.postedAt ?? b.createdAt) ? 1 : -1))

@@ -33,14 +33,15 @@ type PostcodeCtor = new (o: {
 /**
  * 화면 위에 겹친 층에 위젯을 넣어(embed) 연다. 새 창(.open())은 앱(웹뷰)에서 막히거나
  * 바깥 브라우저로 튕길 수 있어 웹 · 앱 모두 같은 방식으로 띄운다.
+ * title: 창 머리 제목(기본 "근무지 주소 검색" — 업체 정보에서는 "업체 주소 검색").
  */
-export function openPostcode(onPicked: (pick: PostcodePick) => void) {
+export function openPostcode(onPicked: (pick: PostcodePick) => void, title = "근무지 주소 검색") {
   const w = window as unknown as { daum?: { Postcode: PostcodeCtor } };
   const launch = () => {
     const layer = document.createElement("div");
     layer.setAttribute("role", "dialog");
     layer.setAttribute("aria-modal", "true");
-    layer.setAttribute("aria-label", "주소 검색");
+    layer.setAttribute("aria-label", title);
     layer.style.cssText =
       "position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,.45);display:flex;align-items:flex-end;justify-content:center;";
     const panel = document.createElement("div");
@@ -48,7 +49,7 @@ export function openPostcode(onPicked: (pick: PostcodePick) => void) {
       "width:100%;max-width:520px;height:min(640px,88dvh);background:#fff;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden;padding-bottom:env(safe-area-inset-bottom);";
     const head = document.createElement("div");
     head.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #e2e8f0;font-weight:700;font-size:16px;color:#0f172a;";
-    head.textContent = "근무지 주소 검색";
+    head.textContent = title;
     const close = document.createElement("button");
     close.type = "button";
     close.textContent = "닫기";

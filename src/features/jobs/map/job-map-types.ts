@@ -29,6 +29,19 @@ export interface JobMapJob {
   lng: number | null;
   /** 지도 가운데에서 거리(m). 목록에서만 온다. */
   distanceM: number | null;
+  /** 사장님 직접 공고의 사업자 id. 화면이 회원이 차단한 사장님의 공고를 뺄 때 쓴다(공용 정보라 응답 캐시에 둬도 된다). */
+  employerBusinessId?: string | null;
+}
+
+/** 회원이 차단한 사업자의 공고 · 그 공고 하나뿐인 핀을 뺀다. 여러 공고가 묶인 핀은 건수를 그대로 둔다(DB 가 센 수). */
+export function dropBlockedMapJobs<T extends { employerBusinessId?: string | null }>(jobs: T[], blocked: ReadonlySet<string>): T[] {
+  if (blocked.size === 0) return jobs;
+  return jobs.filter((j) => !j.employerBusinessId || !blocked.has(j.employerBusinessId));
+}
+
+export function dropBlockedMapGroups(groups: JobMapGroup[], blocked: ReadonlySet<string>): JobMapGroup[] {
+  if (blocked.size === 0) return groups;
+  return groups.filter((g) => !(g.count === 1 && g.job?.employerBusinessId && blocked.has(g.job.employerBusinessId)));
 }
 
 export interface JobMapGroup {

@@ -242,6 +242,26 @@ async function runDailyJobAlertsLocked(
     for (const p of data ?? []) profiles.set(String(p.id), { name: (p.name as string | null) ?? null, phone: (p.phone as string | null) ?? null });
   }
 
+  // 회원이 차단한 사장님(user_blocked_businesses, 0120)의 공고는 보내지 않는다. 표 전체를 나눠 읽어 메모리에서 회원을 맞춘다.
+  const blockedRows = await readAllJobAlertRows<{ user_id: string; business_id: string }>("job-alert.blocked", (from, to) =>
+    admin
+      .from("user_blocked_businesses")
+      .select("user_id, business_id")
+      .order("user_id", { ascending: true })
+      .order("business_id", { ascending: true })
+      .range(from, to),
+  ).catch((e: Error) => {
+    // 못 읽어도 알림 전체를 멈추지는 않는다(차단 거르기만 빠짐 — 로그로 남긴다).
+    console.error("[job-alert] 차단한 사장님 목록 읽기 실패", e.message);
+    return [] as { user_id: string; business_id: string }[];
+  });
+  const blockedBusinessesByUser = new Map<string, Set<string>>();
+  for (const r of blockedRows) {
+    const set = blockedBusinessesByUser.get(r.user_id) ?? new Set<string>();
+    set.add(r.business_id);
+    blockedBusinessesByUser.set(r.user_id, set);
+  }
+
   const since = new Date(Date.now() - NEW_JOB_WINDOW_HOURS * 3600 * 1000).toISOString();
   const postedSince = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
   // 지역별로 한 번만 조회해 회원들끼리 나눠 쓴다. 조회 실패는 캐시하지 않고 던진다(그 회원은 "공고 조회 실패").
@@ -252,7 +272,7 @@ async function runDailyJobAlertsLocked(
     // "all"(전국)이면 지역 조건 없이 최신 공고를 본다.
     let q = admin!
       .from("jobs")
-      .select("id, title, company_name, region, region_sigungu, job_category, apply_deadline, created_at")
+      .select("id, title, company_name, region, region_sigungu, job_category, apply_deadline, created_at, employer_business_id")
       .eq("is_active", true);
     if (region !== "all") q = q.eq("region", region);
     const { data, error } = await q
@@ -279,6 +299,7 @@ async function runDailyJobAlertsLocked(
       profiles,
       deliveredJobsByUser,
       handledToday,
+      blockedBusinessesByUser,
       today,
       normalizePhone: (raw) => normalizePhone(raw ?? undefined) ?? null,
       jobsFor,

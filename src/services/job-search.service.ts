@@ -2,7 +2,9 @@ import { findCareerProfileByUserId, getAssessmentResultRepository, getJobReposit
 import { evaluateJobFit, type JobMatchDetail } from "./job-match.service";
 import { getCandidateJobsForUser } from "./job-curation.service";
 import { hasMatchSignal, toJobMatchSignal } from "@/lib/jobs/job-match-signal";
-import type { CareerProfile, Job, JobSearchFilter, JobSearchResult } from "@/types";
+import type { CareerProfile, Job, JobSearchFilter } from "@/types";
+import { withoutBlockedBusinesses } from "@/lib/employer/blocked";
+import { getBlockedBusinessIds } from "@/services/employer/blocked-business.service";
 
 export interface JobWithMatch extends Job {
   match?: JobMatchDetail | null;
@@ -45,17 +47,19 @@ export async function searchJobs(params: JobSearchParams): Promise<JobSearchView
   const wantsRanked = params.sort === "recommended" || !params.sort;
   const signal = profile ? toJobMatchSignal(profile) : null;
   /* 온보딩을 건너뛰어 조건이 하나도 없는 프로필은 점수가 전부 0이다. 7만 건을 세울 이유가 없다. */
-  const result: JobSearchResult =
-    wantsRanked && signal && hasMatchSignal(signal)
-      ? await repo.searchRanked(params, signal)
-      : await repo.search(params);
+  const [result, blocked] = await Promise.all([
+    wantsRanked && signal && hasMatchSignal(signal) ? repo.searchRanked(params, signal) : repo.search(params),
+    getBlockedBusinessIds(params.userId),
+  ]);
+  // 회원이 차단한 사장님의 공고는 뺀다(설계 4-2). 쪽 크기 · 건수는 뺀 만큼 줄어든다(사장님 공고는 적어 차이가 작다).
+  const visible = withoutBlockedBusinesses(result.items, blocked);
 
-  const items: JobWithMatch[] = result.items.map((job) => ({
+  const items: JobWithMatch[] = visible.map((job) => ({
     ...job,
     match: profile ? evaluateJobFit(profile, job) : null,
   }));
 
-  return { items, total: result.total, page: result.page, pageSize: result.pageSize };
+  return { items, total: Math.max(0, result.total - (result.items.length - visible.length)), page: result.page, pageSize: result.pageSize };
 }
 
 /**

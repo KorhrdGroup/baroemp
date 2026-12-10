@@ -77,8 +77,8 @@ export function MyPointsAmount({ balance }: { balance: number }) {
   return <>{(balance + added).toLocaleString("ko-KR")}P</>;
 }
 
-/** 켜짐 · 꺼짐 모양만(확정안 Switch). 누르는 일은 감싼 단추가 맡는다 */
-function SwitchTrack({ on }: { on: boolean }) {
+/** 켜짐 · 꺼짐 모양만(확정안 Switch). 누르는 일은 감싼 단추가 맡는다. 사장님 더보기 알림 설정(app-boss-more)도 쓴다 */
+export function SwitchTrack({ on }: { on: boolean }) {
   return (
     <span aria-hidden className={cn("relative inline-flex h-7 w-12 shrink-0 rounded-full transition-colors", on ? "bg-baro-blue" : "bg-slate-300")}>
       <span className={cn("absolute top-0.5 size-6 rounded-full bg-white shadow transition-transform", on ? "translate-x-5.5" : "translate-x-0.5")} />
@@ -270,14 +270,21 @@ export function MyLogoutRow() {
   );
 }
 
-function LogoutSheet({ onClose }: { onClose: () => void }) {
+/** 로그아웃 확인 시트. 사장님 더보기(app-boss-more)도 자기 줄 모양으로 연다 */
+export function LogoutSheet({
+  onClose,
+  note = "찜한 공고와 교육포인트는 그대로 남아 있어요. 다시 로그인하면 이어서 볼 수 있어요.",
+}: {
+  onClose: () => void;
+  note?: string;
+}) {
   const [busy, setBusy] = useState(false);
   return (
     <AppSheet label="로그아웃" onClose={onClose} locked={busy} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       {(close) => (
         <>
           <h2 className="text-title-3 font-semibold text-slate-900">로그아웃할까요?</h2>
-          <p className="mt-1.5 text-body-2 break-keep text-slate-700">찜한 공고와 교육포인트는 그대로 남아 있어요. 다시 로그인하면 이어서 볼 수 있어요.</p>
+          <p className="mt-1.5 text-body-2 break-keep text-slate-700">{note}</p>
           <form action={signOutAction} onSubmit={() => setBusy(true)} className="mt-6 grid grid-cols-2 gap-2">
             <button type="button" onClick={close} disabled={busy} className="h-14 rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-800">
               취소

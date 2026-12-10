@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { getProfileRepository } from "@/lib/repositories/profile-repository";
 import { AccountForm } from "@/features/profile/account-form";
@@ -76,6 +78,17 @@ export default async function MyPageAccountPage({ searchParams }: { searchParams
 
           {/* 외부 AI 전송 동의 상태 · 철회(애플 심사 5.1.2(i)). 동의는 AI 단추를 처음 누를 때 받는다. */}
           <AiConsentSettingCard initialConsentAt={profile.aiConsentAt ?? null} />
+
+          {/* 구직자가 "이 사장님 공고 안 보기"로 차단한 사장님 관리(설계 4-2 · 정책 14) */}
+          <Link href="/mypage/blocked" className="flex items-center gap-4 rounded-card bg-white p-6 sm:px-8">
+            <span className="min-w-0 flex-1">
+              <span className="block text-body-1 font-semibold text-slate-900">차단한 사장님</span>
+              <span className="mt-0.5 block text-body-2 font-medium break-keep text-slate-600">
+                공고를 안 보기로 한 사장님을 보고 차단을 풀 수 있어요.
+              </span>
+            </span>
+            <ChevronRight aria-hidden className="size-5 shrink-0 text-slate-400" />
+          </Link>
 
           {/* 되돌릴 수 없는 일이라 카드 밖 오른쪽 아래에 작게 떨어뜨려 둔다. */}
           <div className="flex justify-end pt-2">

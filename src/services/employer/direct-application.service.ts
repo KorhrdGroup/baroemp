@@ -3,9 +3,10 @@ import "server-only";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getJobApplicationRepository, getJobRepository, getResumeDetailRepository, getResumeRepository, getResumeTemplateRepository } from "@/lib/repositories";
 import { buildResumeSnapshot, type EmployerResumeSnapshot } from "@/lib/employer/resume-snapshot";
-import { canApply, snapshotPurgeAfter } from "@/lib/employer/rules";
+import { canApply, canChangeApplicantStatus, snapshotPurgeAfter } from "@/lib/employer/rules";
 import { DIRECT_APPLY_CONSENT_VERSION } from "@/lib/employer/constants";
 import { getBusinessByUser } from "./employer-business.service";
+import { isBusinessBlockedByUser } from "./blocked-business.service";
 
 export type DirectApplicationStatus = "submitted" | "viewed" | "contacted" | "hired" | "rejected" | "cancelled";
 
@@ -66,12 +67,14 @@ export async function submitDirectApplication(
   jobId: string,
   resumeId: string,
   consented: boolean,
-): Promise<{ ok: true } | { ok: false; reason: "no_consent" | "closed" | "own_job" | "no_resume" | "already" }> {
+): Promise<{ ok: true } | { ok: false; reason: "no_consent" | "closed" | "own_job" | "blocked" | "no_resume" | "already" }> {
   if (!consented) return { ok: false, reason: "no_consent" };
   const job = await getJobRepository().findById(jobId).catch(() => null);
   const now = new Date();
   if (!job || !canApply(job, now)) return { ok: false, reason: "closed" };
   if (job.ownerUserId === userId) return { ok: false, reason: "own_job" };
+  // 차단한 사장님 공고는 화면에서 지원 단추를 숨기지만, 옛 화면 · 직접 요청도 서버에서 막는다.
+  if (job.employerBusinessId && (await isBusinessBlockedByUser(userId, job.employerBusinessId))) return { ok: false, reason: "blocked" };
   const existing = await getMyDirectApplication(userId, jobId);
   if (existing && existing.status !== "cancelled") return { ok: false, reason: "already" };
   const resume = await getResumeRepository().findById(resumeId).catch(() => null);
@@ -177,22 +180,27 @@ export async function openApplicant(ownerId: string, applicationId: string): Pro
   return app;
 }
 
-export const EMPLOYER_SETTABLE_STATUSES = ["contacted", "hired", "rejected"] as const;
+/** 사장님이 고를 수 있는 상태. 열람(viewed)은 "연락함"을 다시 눌러 되돌릴 때만 쓴다(정책 5). */
+export const EMPLOYER_SETTABLE_STATUSES = ["viewed", "contacted", "hired", "rejected"] as const;
+export type EmployerSettableStatus = (typeof EMPLOYER_SETTABLE_STATUSES)[number];
 
 export async function setApplicationStatus(
   ownerId: string,
   applicationId: string,
-  status: "contacted" | "hired" | "rejected",
+  status: EmployerSettableStatus,
 ): Promise<boolean> {
   // 부르는 쪽이 검사하지 않아도 사장님이 바꿀 수 있는 상태만 받는다.
   if (!(EMPLOYER_SETTABLE_STATUSES as readonly string[]).includes(status)) return false;
   const app = await ownedApplication(ownerId, applicationId);
   if (!app) return false;
+  // 정책 5: 합격 · 불합격 뒤에는 못 바꾸고, 연락함 → 열람만 되돌릴 수 있다.
+  if (!canChangeApplicantStatus(app.status, status)) return false;
   const { data, error } = await admin()
     .from("direct_applications")
     .update({ status, status_changed_at: new Date().toISOString(), employer_viewed_at: app.employerViewedAt ?? new Date().toISOString() })
     .eq("id", app.id)
-    .neq("status", "cancelled")
+    // 읽은 뒤 다른 창에서 합격 · 취소가 먼저 됐으면 덮어쓰지 않는다.
+    .eq("status", app.status)
     .select("id");
   if (error) throw error;
   if ((data ?? []).length === 0) return false;

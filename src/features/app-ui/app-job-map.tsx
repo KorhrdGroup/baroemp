@@ -27,7 +27,7 @@ import {
 } from "@/lib/app-shell/app-job-map-view";
 import type { Region } from "@/types";
 import { loadKakaoMaps, type KakaoCustomOverlay, type KakaoMap, type KakaoMaps } from "@/features/jobs/map/kakao-maps";
-import { cellSize, pinPay, type JobMapGroup } from "@/features/jobs/map/job-map-types";
+import { cellSize, dropBlockedMapGroups, dropBlockedMapJobs, pinPay, type JobMapGroup } from "@/features/jobs/map/job-map-types";
 import { MyLocationDot } from "@/features/jobs/map/job-map-pins";
 import type { JobMapInitial } from "@/features/jobs/map/job-map-screen";
 import { useSavedJobs } from "./app-home-parts";
@@ -111,7 +111,16 @@ const inBox = (b: LatLngBox, lat: number, lng: number) => lat >= b.south && lat 
 
 /** 판 공고 줄 읽기(GET /api/jobs/map/app). 조건은 지도 데이터가 거르는 것만 보낸다 */
 async function fetchMapJobs(
-  q: { f: AppMapFilter; box: LatLngBox; center: { lat: number; lng: number }; limit: number; offset?: number; digits?: number },
+  q: {
+    f: AppMapFilter;
+    box: LatLngBox;
+    center: { lat: number; lng: number };
+    limit: number;
+    offset?: number;
+    digits?: number;
+    /** 회원이 차단한 사업자 — 받은 줄에서 뺀다(응답은 공용 캐시라 서버가 회원별로 거르지 않는다) */
+    blocked: ReadonlySet<string>;
+  },
   signal: AbortSignal,
 ): Promise<{ jobs: AppMapJob[]; total: number }> {
   const p = new URLSearchParams();
@@ -122,7 +131,9 @@ async function fetchMapJobs(
   if (q.offset) p.set("offset", String(q.offset));
   const res = await fetch(`/api/jobs/map/app?${p}`, { signal });
   if (!res.ok) throw new Error(`지도 공고 ${res.status}`);
-  return (await res.json()) as { jobs: AppMapJob[]; total: number };
+  const data = (await res.json()) as { jobs: AppMapJob[]; total: number };
+  const jobs = dropBlockedMapJobs(data.jobs, q.blocked);
+  return jobs === data.jobs ? data : { jobs, total: Math.max(0, data.total - (data.jobs.length - jobs.length)) };
 }
 
 /** 주소에 적힌 마지막 지도 자리(공고를 보고 뒤로 와 Next 가 처음 값으로 다시 그려도 그 자리에서 연다). 웹 지도와 같은 범위 검사 */
@@ -147,9 +158,22 @@ export interface AppJobMapProps {
   codeName?: string;
   viewerId: string | null;
   savedIds: string[];
+  /** 회원이 "이 사장님 공고 안 보기"로 차단한 사업자 id(설계 4-2). 손님은 빈 배열 */
+  blockedBusinessIds?: string[];
 }
 
-export function AppJobMap({ initial, townView, filter: initialFilter, defaultRegion, fromList, codeName, viewerId, savedIds }: AppJobMapProps) {
+export function AppJobMap({
+  initial,
+  townView,
+  filter: initialFilter,
+  defaultRegion,
+  fromList,
+  codeName,
+  viewerId,
+  savedIds,
+  blockedBusinessIds,
+}: AppJobMapProps) {
+  const [blocked] = useState<ReadonlySet<string>>(() => new Set(blockedBusinessIds ?? []));
   const router = useRouter();
   const root = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
@@ -322,7 +346,7 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
       try {
         if (needsScreenFilter(fRef.current)) {
           // 화면 거르기: 보이는 네모 안 공고를 보이는 곳 가운데에서 가까운 순으로 받아 화면에서 거르고 묶는다
-          const res = await fetchMapJobs({ f: fRef.current, box: view.box, center: boxCenter(visible), limit: SCREEN_LIMIT }, ac.signal);
+          const res = await fetchMapJobs({ blocked, f: fRef.current, box: view.box, center: boxCenter(visible), limit: SCREEN_LIMIT }, ac.signal);
           if (ac.signal.aborted) return;
           setScreenRows({ ...res, at: view });
           setGroups(null);
@@ -342,7 +366,7 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
           // 서버가 실제로 쓴 칸(크기 · 자른 네모)을 적어 둔다 — 묶음을 누르면 그 칸 경계 그대로 공고를 받는다
           const [west, south, east, north] = sentBox.map(Number);
           const within = clampMapBox({ west, south, east, north });
-          setGroups({ groups: data.groups ?? [], cell: { size: within ? serverCellSpan(within, Number(sentCell)) : Number(sentCell), within } });
+          setGroups({ groups: dropBlockedMapGroups(data.groups ?? [], blocked), cell: { size: within ? serverCellSpan(within, Number(sentCell)) : Number(sentCell), within } });
           setScreenRows(null);
         }
         setFetchError(null);
@@ -365,7 +389,7 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
     moreAc.current?.abort();
     if (!visible || screenMode) return;
     const ac = new AbortController();
-    fetchMapJobs({ f: fRef.current, box: visible, center: boxCenter(visible), limit: PAGE }, ac.signal)
+    fetchMapJobs({ blocked, f: fRef.current, box: visible, center: boxCenter(visible), limit: PAGE }, ac.signal)
       .then((res) => {
         if (!ac.signal.aborted) setList({ ...res, key: listKey, end: res.jobs.length === 0 });
       })
@@ -386,7 +410,7 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
     const ac = new AbortController();
     moreAc.current = ac;
     setMoreBusy(true);
-    fetchMapJobs({ f: fRef.current, box: visible, center: boxCenter(visible), limit: PAGE, offset: list.jobs.length }, ac.signal)
+    fetchMapJobs({ blocked, f: fRef.current, box: visible, center: boxCenter(visible), limit: PAGE, offset: list.jobs.length }, ac.signal)
       .then((res) =>
         setList((prev) => {
           if (!prev || prev.key !== key) return prev;
@@ -507,7 +531,7 @@ export function AppJobMap({ initial, townView, filter: initialFilter, defaultReg
       : { west: pin.lng - 0.00005, east: pin.lng + 0.00005, south: pin.lat - 0.00005, north: pin.lat + 0.00005 };
     const ac = new AbortController();
     selAc.current = ac;
-    fetchMapJobs({ f: fRef.current, box, center: { lat: pin.lat, lng: pin.lng }, limit: Math.min(Math.max(pin.count, 5), SCREEN_LIMIT), digits: 7 }, ac.signal)
+    fetchMapJobs({ blocked, f: fRef.current, box, center: { lat: pin.lat, lng: pin.lng }, limit: Math.min(Math.max(pin.count, 5), SCREEN_LIMIT), digits: 7 }, ac.signal)
       .then((res) => {
         const jobs = pin.job ? res.jobs.filter((j) => j.id === pin.job!.id) : res.jobs;
         setSel((s) => (s?.key === pin.key ? { ...s, jobs, more: !pin.job && res.total > jobs.length } : s));

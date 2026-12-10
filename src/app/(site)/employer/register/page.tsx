@@ -8,6 +8,12 @@ import { PointPhoneVerify } from "@/features/points/point-phone-verify";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { formatPhone } from "@/lib/utils/phone";
 import { cn } from "@/lib/utils";
+import { isAppRequest } from "@/lib/app-shell/is-app";
+import { sanitizeNextPath } from "@/lib/auth/redirect";
+import { registerBusinessAction } from "@/features/employer/employer-actions";
+import { reverifyBusinessAction } from "@/features/employer/employer-app-actions";
+import { AppBossBiz } from "@/features/app-ui/app-boss-biz";
+import { bossBizView } from "@/features/app-ui/app-boss-data";
 
 export const metadata = { title: "사업자 등록 | 사장님 보드" };
 
@@ -19,17 +25,34 @@ const BENEFITS = [
   { icon: MessageSquareText, title: "새 지원은 문자로 알려 드려요", body: "인증한 휴대폰으로 보내 드려요." },
 ];
 
-export default async function EmployerRegisterPage() {
+/** 인증 전이면 회원 정보의 번호를 미리 채워 둔다(교육포인트 화면과 같은 방식). */
+async function profilePhone(userId: string): Promise<string> {
+  const { data } = (await createAdminSupabaseClient()?.from("profiles").select("phone").eq("id", userId).maybeSingle()) ?? { data: null };
+  const phone = (data as { phone: string | null } | null)?.phone;
+  return phone ? formatPhone(phone) : "";
+}
+
+export default async function EmployerRegisterPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const user = await requireUser("/employer/register");
+  if (await isAppRequest()) {
+    // 앱 사업자 확인(확정안 BizCheck, 12/10): 확인 전 · 후를 한 화면에서. next 는 사장님 화면 안(/employer/...)만 받는다
+    const raw = (await searchParams).next;
+    const safe = sanitizeNextPath(typeof raw === "string" ? raw : "", "");
+    const next = safe.startsWith("/employer/") ? safe : undefined;
+    const [business, verified] = await Promise.all([getBusinessByUser(user.id), isPhoneVerified(user.id)]);
+    const view = bossBizView(business, verified, next);
+    return (
+      <AppBossBiz
+        view={view}
+        verifySlot={view.step === "verify" ? <PointPhoneVerify pending={0} defaultPhone={await profilePhone(user.id)} purpose="employer" /> : undefined}
+        registerAction={registerBusinessAction}
+        reverifyAction={reverifyBusinessAction}
+      />
+    );
+  }
   if (await getBusinessByUser(user.id)) redirect("/employer");
   const verified = await isPhoneVerified(user.id);
-  // 인증 전이면 회원 정보의 번호를 미리 채워 둔다(교육포인트 화면과 같은 방식).
-  let defaultPhone = "";
-  if (!verified) {
-    const { data } = (await createAdminSupabaseClient()?.from("profiles").select("phone").eq("id", user.id).maybeSingle()) ?? { data: null };
-    const phone = (data as { phone: string | null } | null)?.phone;
-    defaultPhone = phone ? formatPhone(phone) : "";
-  }
+  const defaultPhone = verified ? "" : await profilePhone(user.id);
   const current = verified ? 1 : 0;
   return (
     <div className="draft3-theme page-gray bg-baro-page">

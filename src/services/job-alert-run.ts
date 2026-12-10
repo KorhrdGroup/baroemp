@@ -40,6 +40,8 @@ export interface JobAlertJob {
   job_category: string | null;
   apply_deadline: string | null;
   created_at: string;
+  /** 사장님 직접 공고면 올린 사업자(0114). 회원이 차단한 사업자의 공고는 보내지 않는다(0120). */
+  employer_business_id?: string | null;
 }
 
 export interface JobAlertSendOutcome {
@@ -68,6 +70,8 @@ export interface JobAlertRunDeps {
   deliveredJobsByUser: Map<string, Set<string>>;
   /** 오늘(한국 날짜) 이미 보냈거나 보내던 회원 */
   handledToday: Set<string>;
+  /** 회원별로 "이 사장님 공고 안 보기"로 차단한 사업자 id(user_blocked_businesses). 없으면 거르지 않는다. */
+  blockedBusinessesByUser?: Map<string, Set<string>>;
   today: string;
   normalizePhone(raw: string | null | undefined): string | null;
   jobsFor(region: string): Promise<JobAlertJob[]>;
@@ -216,7 +220,13 @@ export async function runJobAlertLoop(
       continue;
     }
     const alreadySent = deps.deliveredJobsByUser.get(t.userId) ?? new Set<string>();
-    const pool = jobs.filter((j) => !alreadySent.has(j.id) && matchesCategory(j, t.categoryPatterns));
+    const blocked = deps.blockedBusinessesByUser?.get(t.userId);
+    const pool = jobs.filter(
+      (j) =>
+        !alreadySent.has(j.id) &&
+        matchesCategory(j, t.categoryPatterns) &&
+        !(blocked && j.employer_business_id && blocked.has(j.employer_business_id)),
+    );
     const pick = pickJob(pool, t.regionSigungu);
     if (!pick) {
       await skip(t.userId, "조건에 맞는 신규 공고 없음");

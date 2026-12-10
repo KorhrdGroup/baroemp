@@ -14,6 +14,7 @@ import { listMyConsultations, loadAppMyCounts } from "@/services/app-my.service"
 import { countRecentJobsForAlert, getJobAlertSettings } from "@/services/job-alert.service";
 import { getPointsBadge } from "@/services/points.service";
 import { AppArt, type AppArtName } from "./app-art";
+import { BossBanner } from "./app-boss-banner";
 import { MyAlertsCard, MyAttendRow, MyCoin, MyLogoutRow, MyPointsAmount } from "./app-my-parts";
 import { MyLinkRow } from "./app-my-row";
 import { AppTextScaleRow } from "./app-text-scale";
@@ -23,9 +24,9 @@ import { APP_STEPS, appProfileHref, appStepHref } from "./app-steps";
   앱 전용 마이 첫 화면 — 확정안(draft/app-home 의 /zz-home/final my.tsx MyHome, 12/7~8). 웹 마이(/mypage)는 그대로.
   (site)/mypage/page.tsx 가 앱 요청(isAppRequest)일 때만 그린다. 로그인은 page 가 requireUser 로 이미 확인했다.
   순서: 머리(마이 · 톱니) → 인사 · 희망 조건 → 교육포인트 · 출석 → 찜 · 지원 · 최근 본 → 나의 취업 준비(홈 다음 할 일과 같은 5단계)
-  → 상담 신청 내역 → 사장님 보드 → 알림 → 글자 크기(큰 글씨, app-text-scale) → 내 계정 → 약관.
-  확정안에서 뺀 것: 사장님 모드 배너(범위 밖, 대신 웹 마이의 사장님 보드 카드를 같은 자리에), "받은 알림 ›"(알림함 차례).
-  큰 글씨(html[data-ah-big], 12/9): .ah-tight 로 여백을 줄이고(globals.css), 희망 조건은 조건마다 한 줄, 출석 · 사장님 보드 그림은 조금 작게.
+  → 상담 신청 내역 → 사장님 모드로 바꾸기 → 알림 → 글자 크기(큰 글씨, app-text-scale) → 내 계정 → 약관.
+  확정안에서 뺀 것: "받은 알림 ›"(알림함 차례). 사장님 모드 배너는 12/10 앱 사장님 화면과 함께 넣었다(app-boss-banner).
+  큰 글씨(html[data-ah-big], 12/9): .ah-tight 로 여백을 줄이고(globals.css), 희망 조건은 조건마다 한 줄, 출석 · 사장님 배너 그림은 조금 작게.
   하위 화면(3차): 톱니 → 설정(/mypage/settings), 세 칸 → 찜 · 지원 · 최근 본(/mypage/jobs), 출석 줄 → 늘 출석 체크(/mypage/attendance, 12/9).
   색은 확정안대로 파랑 하나 + 노란 P 동전, 나머지는 무채색.
 */
@@ -260,16 +261,8 @@ export async function AppMyHome({ user }: { user: CurrentUser }) {
           </section>
         )}
 
-        {/* 사장님 보드: 웹 마이에 있는 카드를 같은 자리(상담 내역 아래 · 알림 위)에 확정안 배너 모양으로. 사장님 모드 바꾸기는 범위 밖 */}
-        {/* 큰 글씨: 그림 · 사이를 조금 줄여 "사장님 보드로 가기"가 한 줄에(확정안 boss.tsx ModeBand 12/8) */}
-        <Link href="/employer" className="flex w-full items-center gap-4 rounded-card bg-slate-800 p-5 text-left [html[data-ah-big]_&]:gap-3">
-          <AppArt name="briefcase" className="size-12 shrink-0 [html[data-ah-big]_&]:size-9" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-body-2 font-medium break-keep text-slate-300">직원을 구하시나요?</span>
-            <span className="mt-0.5 block text-title-3 font-semibold break-keep text-white">사장님 보드로 가기</span>
-          </span>
-          <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
-        </Link>
+        {/* 사장님 모드로 바꾸기(확정안 my.tsx BossBanner, 12/10): 앱 사장님 화면(/employer)으로. 손님은 로그인 시트 */}
+        <BossBanner />
 
         <MyAlertsCard
           settings={alertSettings}

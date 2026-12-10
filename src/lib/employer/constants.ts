@@ -32,3 +32,48 @@ export const REPORT_REASONS = {
   other: "기타",
 } as const;
 export type ReportReason = keyof typeof REPORT_REASONS;
+
+/**
+ * 연도별 최저시급(원). 시급 공고는 이보다 낮으면 저장을 막고, 일급 · 월급은 안내만 한다(정책 4).
+ * ★ 매년 8월 5일 전후 고용노동부가 다음 해 최저임금을 고시한다 → 고시되면 바로 다음 해 값을 넣을 것(늦어도 12월 안).
+ *   넣지 않으면 1월 1일부터 지난해 값으로 검사해 새 최저시급보다 낮은 시급 공고가 통과한다(서버 로그에 경고가 남는다).
+ */
+export const MIN_HOURLY_WAGE: Record<number, number> = { 2026: 10320 };
+
+const warnedMissingYears = new Set<number>();
+
+/** 그 해 최저시급. 표에 없는 해(새해에 값을 아직 안 넣음)는 가장 최근 해 값을 쓰고 서버 로그에 한 번 경고한다. */
+export function minHourlyWageFor(year: number): number {
+  if (MIN_HOURLY_WAGE[year]) return MIN_HOURLY_WAGE[year];
+  const years = Object.keys(MIN_HOURLY_WAGE).map(Number).sort((a, b) => a - b);
+  const past = years.filter((y) => y <= year);
+  const used = past.length > 0 ? past[past.length - 1] : years[0];
+  if (typeof window === "undefined" && !warnedMissingYears.has(year)) {
+    warnedMissingYears.add(year);
+    console.warn(
+      `[employer] 최저시급 표(MIN_HOURLY_WAGE)에 ${year}년 값이 없어 ${used}년 값(${MIN_HOURLY_WAGE[used]}원)으로 검사합니다. src/lib/employer/constants.ts 에 ${year}년 값을 넣어 주세요.`,
+    );
+  }
+  return MIN_HOURLY_WAGE[used];
+}
+
+/**
+ * 9월부터 12월까지(다음 해 최저임금이 고시된 뒤) 표에 다음 해 값이 없으면 서버 로그에 한 번 경고한다.
+ * kstYearMonth: 한국 날짜 기준 [연, 월].
+ */
+export function warnIfNextYearWageMissing([year, month]: [number, number]): void {
+  if (typeof window !== "undefined" || month < 9 || MIN_HOURLY_WAGE[year + 1] || warnedMissingYears.has(year + 1)) return;
+  warnedMissingYears.add(year + 1);
+  console.warn(
+    `[employer] 최저시급 표(MIN_HOURLY_WAGE)에 내년(${year + 1}년) 값이 아직 없어요. 고시된 값을 src/lib/employer/constants.ts 에 넣어 주세요(1월 1일부터 필요).`,
+  );
+}
+
+/** 사장님 이용 규칙 문구가 바뀌면 올린다. employer_businesses.rules_version 에 남는다. */
+export const EMPLOYER_RULES_VERSION = "2026-12-10";
+
+/** 근무 시간을 정하지 않은 공고에 쓰는 말(정책 3: 근무 시간은 필수지만 "시간 협의"를 고를 수 있다). */
+export const WORK_HOURS_NEGOTIABLE = "시간 협의";
+
+/** 게시 전 거르기에서 확인 대기로 걸린 공고의 숨김 사유(jobs.hidden_reason, 0120). 관리자가 승인(숨김 풀기)하면 게시된다. */
+export const PENDING_REVIEW = "pending_review";

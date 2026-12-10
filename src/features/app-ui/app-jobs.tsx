@@ -40,7 +40,7 @@ export async function AppJobs({ sp }: { sp: AppJobsSearchParams }) {
   const askHere = asked.sort === "near" && !here;
   const filter: AppJobsFilter = askHere ? { ...asked, sort: "recommended" } : asked;
   const list: Promise<{ rows: Awaited<ReturnType<typeof loadAppJobs>>["rows"]; total: number; near?: AppNearInfo }> = here
-    ? loadAppNearJobs(filter, here, pages)
+    ? loadAppNearJobs(filter, here, pages, viewer.userId)
     : loadAppJobs(filter, viewer, pages);
   const [first, savedIds, assess, codeName] = await Promise.all([
     list,

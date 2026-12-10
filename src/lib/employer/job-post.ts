@@ -1,5 +1,5 @@
 import { JOB_CATEGORY_GROUPS } from "@/lib/jobs/job-category-groups";
-import { DEADLINE_MAX_DAYS, EMPLOYER_SOURCE } from "./constants";
+import { DEADLINE_MAX_DAYS, EMPLOYER_SOURCE, minHourlyWageFor, warnIfNextYearWageMissing } from "./constants";
 import { regionFromSido } from "./region-from-sido";
 
 export const EMPLOYER_SALARY_TYPES = [
@@ -16,6 +16,18 @@ export const EMPLOYER_WORK_TYPES = [
   { key: "daily", label: "일용직" },
 ] as const;
 export type EmployerWorkType = (typeof EMPLOYER_WORK_TYPES)[number]["key"];
+
+/** 이보다 적으면 단위를 잘못 고른 것일 수 있어 폼에서 확인만 묻는다(정책 4: 일급 · 월급은 막지 않고 안내만). */
+export const LOW_SALARY_NOTICE_UNDER: Partial<Record<EmployerSalaryType, number>> = { daily: 30_000, monthly: 500_000 };
+
+/** 월급 50만 원 · 일급 3만 원 미만이면 "월급이 맞나요?" 안내 문구. 저장은 막지 않는다. 해당 없으면 null. */
+export function lowSalaryNotice(salaryType: string, amount: number): string | null {
+  if (salaryType !== "daily" && salaryType !== "monthly") return null;
+  const under = LOW_SALARY_NOTICE_UNDER[salaryType];
+  if (!under || !Number.isFinite(amount) || amount <= 0 || amount >= under) return null;
+  const unit = salaryType === "monthly" ? "월급" : "일급";
+  return `${unit}이 ${amount.toLocaleString("ko-KR")}원이 맞나요? 시급이라면 급여 방식을 시급으로 바꿔 주세요. 맞다면 그대로 저장해도 돼요.`;
+}
 
 export interface EmployerJobForm {
   title: string;
@@ -72,6 +84,16 @@ export function validateEmployerJobForm(
   if (Number.isNaN(form.salaryAmount)) errors.salaryAmount = "급여는 숫자만 적어 주세요. (예: 12000)";
   else if (!Number.isFinite(form.salaryAmount) || form.salaryAmount <= 0) errors.salaryAmount = "급여 금액을 적어 주세요.";
   else if (form.salaryAmount > 100_000_000) errors.salaryAmount = "금액을 다시 확인해 주세요.";
+  else if (form.salaryType === "hourly") {
+    // 정책 4: 시급은 그해 최저시급보다 적으면 저장을 막는다(일급 · 월급은 화면에서 안내만).
+    const today = KST_DATE.format(now);
+    const year = Number(today.slice(0, 4));
+    warnIfNextYearWageMissing([year, Number(today.slice(5, 7))]);
+    const min = minHourlyWageFor(year);
+    if (form.salaryAmount < min) {
+      errors.salaryAmount = `시급은 ${year}년 최저시급(${min.toLocaleString("ko-KR")}원)보다 적게 쓸 수 없어요.`;
+    }
+  }
   if (!form.workDays.trim()) errors.workDays = "근무 요일을 적어 주세요.";
   else if (form.workDays.trim().length > 50) errors.workDays = "근무 요일이 너무 길어요.";
   if (!form.workHours.trim()) errors.workHours = "근무 시간을 적어 주세요.";

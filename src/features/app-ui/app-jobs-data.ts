@@ -18,6 +18,8 @@ import { splitRecommendationTracks } from "@/features/assessment/recommendation-
 import { hasMatchSignal, toJobMatchSignal } from "@/lib/jobs/job-match-signal";
 import { toJobCategoryPatterns } from "@/lib/jobs/job-category-groups";
 import { EMPLOYER_SOURCE } from "@/lib/employer/constants";
+import { withoutBlockedBusinesses } from "@/lib/employer/blocked";
+import { getBlockedBusinessIds } from "@/services/employer/blocked-business.service";
 import { labelWorkType } from "@/lib/labels";
 import {
   findCareerProfileByUserId,
@@ -165,8 +167,10 @@ function toAppJobRow(job: Job): AppJobRow {
  */
 export async function loadAppJobs(f: AppJobsFilter, viewer: AppJobsViewer, pages: number): Promise<{ rows: AppJobRow[]; total: number }> {
   const size = APP_JOBS_PAGE * Math.min(Math.max(1, Math.floor(pages)), APP_JOBS_MAX_PAGE);
-  const result = await searchAppJobs(toSearchParams(f, 1, size), viewer);
-  return { rows: result.items.map(toAppJobRow), total: result.total };
+  const [result, blocked] = await Promise.all([searchAppJobs(toSearchParams(f, 1, size), viewer), getBlockedBusinessIds(viewer.userId)]);
+  // 회원이 차단한 사장님의 공고는 뺀다(설계 4-2). 건수도 뺀 만큼 줄인다.
+  const visible = withoutBlockedBusinesses(result.items, blocked);
+  return { rows: visible.map(toAppJobRow), total: Math.max(0, result.total - (result.items.length - visible.length)) };
 }
 
 /** "가까운" 정렬에서 반경 안 공고 수와 그 반경(목록 끝 말 · 더 보기 단추가 쓴다) */
@@ -184,6 +188,8 @@ export async function loadAppNearJobs(
   f: AppJobsFilter,
   here: GeoPoint,
   pages: number,
+  /** 보는 회원(차단한 사장님 공고를 뺀다). 손님은 null */
+  userId: string | null = null,
 ): Promise<{ rows: AppJobRow[]; total: number; near: AppNearInfo }> {
   const need = APP_JOBS_PAGE * Math.min(Math.max(1, Math.floor(pages)), APP_JOBS_MAX_PAGE);
   const repo = getJobRepository();
@@ -193,7 +199,8 @@ export async function loadAppNearJobs(
     countAppJobs(f),
   ]);
   const shown = pick.ranked.slice(0, need);
-  const byId = new Map((await repo.findByIds(shown.map((p) => p.id))).map((job) => [job.id, job]));
+  const [found, blocked] = await Promise.all([repo.findByIds(shown.map((p) => p.id)), getBlockedBusinessIds(userId)]);
+  const byId = new Map(withoutBlockedBusinesses(found, blocked).map((job) => [job.id, job]));
   const rows = shown.flatMap((p) => {
     const job = byId.get(p.id);
     return job ? [{ ...toAppJobRow(job), km: p.km }] : [];

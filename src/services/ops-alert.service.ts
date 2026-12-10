@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getSmsProvider } from "@/lib/sms";
 import { isValidKoreanPhone, normalizePhone } from "@/lib/utils/phone";
@@ -58,5 +59,18 @@ export async function notifyOps(key: string, message: string, cooldownHours = 6)
     }
   } catch (e) {
     console.error("[ops-alert] failed", e);
+  }
+}
+
+/**
+ * 응답을 보낸 뒤에 notifyOps 를 보낸다(next/server after — 서버리스에서 응답 뒤 함수가 끝나도 알림이 끊기지 않게).
+ * 요청 밖(테스트 · 스크립트)에서 불려 after 를 못 쓰면 그 자리에서 기다리지 않고 보낸다. 오류는 밖으로 던지지 않는다.
+ */
+export function notifyOpsAfterResponse(key: string, message: string, cooldownHours = 6): void {
+  const send = () => notifyOps(key, message, cooldownHours);
+  try {
+    after(send);
+  } catch {
+    void send();
   }
 }

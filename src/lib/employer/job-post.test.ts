@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { jobCategoryFromKey, toJobRow, validateEmployerJobForm, type EmployerJobForm } from "./job-post";
+import { jobCategoryFromKey, lowSalaryNotice, toJobRow, validateEmployerJobForm, type EmployerJobForm } from "./job-post";
 
 const NOW = new Date("2026-12-08T03:00:00Z");
 const base: EmployerJobForm = {
@@ -113,4 +113,29 @@ test("칸별 길이 상한(주소 200 · 시도/시군구 30 · 요일/시간 50
 test("시군구만 있고 시도가 비면 거절", () => {
   const r = validateEmployerJobForm({ ...base, sido: "", sigungu: "서천군" }, NOW);
   assert.equal(r.ok, false);
+});
+
+test("시급은 최저시급(2026년 10,320원) 미만이면 막고, 일급 · 월급은 막지 않는다", () => {
+  const low = validateEmployerJobForm({ ...base, salaryType: "hourly", salaryAmount: 10319 }, NOW);
+  assert.equal(low.ok, false);
+  if (!low.ok) assert.match(low.errors.salaryAmount ?? "", /10,320원/);
+  assert.equal(validateEmployerJobForm({ ...base, salaryType: "hourly", salaryAmount: 10320 }, NOW).ok, true);
+  assert.equal(validateEmployerJobForm({ ...base, salaryType: "daily", salaryAmount: 50000 }, NOW).ok, true);
+  assert.equal(validateEmployerJobForm({ ...base, salaryType: "monthly", salaryAmount: 1000000 }, NOW).ok, true);
+});
+
+test("근무 시간 \"시간 협의\"도 받는다", () => {
+  assert.equal(validateEmployerJobForm({ ...base, workHours: "시간 협의" }, NOW).ok, true);
+});
+
+test("월급 50만 원 · 일급 3만 원 미만이면 안내만 하고 저장은 막지 않는다(정책 4)", () => {
+  assert.match(lowSalaryNotice("monthly", 12_000) ?? "", /월급이 12,000원이 맞나요/);
+  assert.match(lowSalaryNotice("daily", 10_320) ?? "", /일급이/);
+  assert.equal(lowSalaryNotice("monthly", 500_000), null);
+  assert.equal(lowSalaryNotice("daily", 30_000), null);
+  assert.equal(lowSalaryNotice("hourly", 100), null);
+  assert.equal(lowSalaryNotice("monthly", 0), null);
+  assert.equal(lowSalaryNotice("monthly", Number.NaN), null);
+  const r = validateEmployerJobForm({ ...base, salaryType: "monthly", salaryAmount: 12_000 }, NOW);
+  assert.equal(r.ok, true);
 });
