@@ -22,7 +22,7 @@ export default async function PointsUsePage({ searchParams }: { searchParams: Pr
   if (!(await pointsVisible())) redirect("/mypage");
   if (!(await isAppRequest())) redirect("/mypage/points");
 
-  const [badge, requests, sp] = await Promise.all([getPointsBadge(user.id), listMyPointUseRequests(user.id), searchParams]);
+  const [badge, requests, sp] = await Promise.all([getPointsBadge(user.id), listMyPointUseRequests(user.id, 100), searchParams]);
   if (badge && !badge.verified) redirect("/mypage/points");
   if (!badge) {
     return (
@@ -35,7 +35,9 @@ export default async function PointsUsePage({ searchParams }: { searchParams: Pr
 
   const raw = [sp.start, sp.place].flat().find((v) => typeof v === "string" && isUsePlaceId(v));
   const start: UsePlaceId | undefined = raw && isUsePlaceId(raw) && isPlaceOpen(raw) ? raw : undefined;
-  const openPlaces = [...new Set(requests.filter((r) => r.status === "requested").map((r) => r.place))];
+  // 처리 전 신청 수(쓰는 곳마다) — 막지 않고 안내만 한다(12/10 사용자: 신청 중이어도 또 쓸 수 있게)
+  const openCounts: Partial<Record<UsePlaceId, number>> = {};
+  for (const r of requests) if (r.status === "requested") openCounts[r.place] = (openCounts[r.place] ?? 0) + 1;
 
-  return <AppPointsUse key={start ?? "place"} balance={badge.balance} start={start} creditOff={isCreditUseOff()} openPlaces={openPlaces} />;
+  return <AppPointsUse key={start ?? "place"} balance={badge.balance} start={start} creditOff={isCreditUseOff()} openCounts={openCounts} />;
 }

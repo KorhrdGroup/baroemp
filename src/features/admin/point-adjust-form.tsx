@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { adjustPointsAction } from "@/app/admin/points/actions";
-import { POINT_NAME, formatPoints } from "@/lib/points/labels";
+import { POINT_NAME, POINT_UNIT, formatPoints } from "@/lib/points/labels";
 import { cn } from "@/lib/utils";
 
 /** 한 번의 지급 · 차감을 가리키는 번호. 같은 번호로 두 번 보내도 DB 가 한 번만 처리한다. */
@@ -133,6 +133,7 @@ export function PointAdjustForm({ userId, balance, verified }: { userId: string;
         />
         <span className="text-label-2 text-slate-400">
           관리자 화면에만 보입니다. 회원 화면에는 &quot;{POINT_NAME} {kind === "grant" ? "지급" : "차감"}&quot;으로만 보여요.
+          {kind === "grant" && ` 앱에서 알림을 켠 회원이면 지급할 때 "${POINT_NAME} ○${POINT_UNIT}가 들어왔어요" 알림이 가요(사유는 알림에 안 나가요).`}
         </span>
       </label>
 

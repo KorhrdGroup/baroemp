@@ -15,7 +15,7 @@ import { syncConsultationForPointDecision, type PointConsultationSyncStore } fro
 
 /*
   교육포인트 쓰기(사용 신청) 1단계 (12/9 사용자 결정, DB 0115_point_use_requests).
-  - 회원이 신청하면 DB 함수 request_point_use 하나가 한 거래 안에서: 회원 잠금 → 인증 번호 · 허용 금액 · 잔액 · 같은 곳 처리 전 신청 확인
+  - 회원이 신청하면 DB 함수 request_point_use 하나가 한 거래 안에서: 회원 잠금 → 인증 번호 · 허용 금액 · 잔액 · 30초 안 똑같은 신청(두 번 누름) 확인(0124 부터 처리 전 신청이 있어도 또 신청할 수 있다)
     → 소멸이 가까운 적립분부터 잠금(장부 음수 줄) → 관리자 상담 신청(consultation_requests, "[바로취업_포인트]") → 사용 신청 한 줄.
   - 관리자가 상담 뒤 사용 처리(used) 또는 취소(cancelled, 원래 적립 줄로 되돌림)를 누른다(admin_decide_point_use).
   - 한평생 오피스(학점은행제 문의 DB · 영업 워크스페이스)로 보낸다: forwardToOffice — 신청 직후(응답 뒤 after) 한 번, 실패하면 관리자 화면에서 다시 보내기.
