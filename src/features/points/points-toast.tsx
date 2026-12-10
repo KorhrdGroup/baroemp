@@ -19,6 +19,25 @@ export function announcePoints(amount: number, label: string) {
   window.dispatchEvent(new CustomEvent(EVENT, { detail: { amount, label } }));
 }
 
+/**
+ * 서버 액션이 적립한 뒤 다른 화면으로 redirect 할 때(바로 지원하기 → 공고 상세) 금액을 주소(?pts=)로 넘긴다.
+ * 그 화면에 이걸 두면 한 번 알리고 주소에서 pts 를 지운다(새로고침 · 뒤로 가기로 또 뜨지 않게).
+ * 금액은 화면 알림일 뿐이라 주소를 손으로 바꿔도 포인트는 바뀌지 않는다(적립은 서버에서 끝났다).
+ */
+export function AnnouncePointsFromUrl({ label }: { label: string }) {
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const pts = Number(url.searchParams.get("pts"));
+    if (!url.searchParams.has("pts")) return;
+    url.searchParams.delete("pts");
+    // 첫 인자를 null 로: Next 내부 표시가 든 history.state 를 넘기면 Next 가 기억한 주소는 옛것 그대로라
+    // 새로고침 · 지원 취소 뒤 주소가 ?applied=1&pts= 로 되돌아와 시트가 다시 떴다(12/10 Opus 리뷰, upsell-view 와 같은 방식)
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    if (Number.isInteger(pts) && pts > 0 && pts <= 100_000) announcePoints(pts, label);
+  }, [label]);
+  return null;
+}
+
 export function PointsToast() {
   const [toast, setToast] = useState<{ amount: number; label: string; key: number } | null>(null);
 

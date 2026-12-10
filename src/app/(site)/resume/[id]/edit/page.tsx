@@ -68,7 +68,7 @@ export default async function ResumeEditPage({
             <p className="min-w-0 text-body-3 font-semibold break-keep text-baro-navy">
               다 쓰셨으면 {applyJob.companyName}에 이 이력서로 바로 지원할 수 있어요.
             </p>
-            <Link href={`/jobs/${applyJob.id}/apply`} className="shrink-0 text-body-3 font-semibold text-baro-blue-600">
+            <Link href={`/jobs/${applyJob.id}/apply?resume=${resume.id}`} className="shrink-0 text-body-3 font-semibold text-baro-blue-600">
               지원하러 가기 ›
             </Link>
           </div>

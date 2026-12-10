@@ -90,7 +90,11 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
     startSave(async () => {
       try {
         const saved = await save();
-        setMessage({ text: `저장했어요 · 완성도 ${saved.resume.completeness}%` });
+        setMessage({
+          text: applyJob
+            ? `저장했어요 · 완성도 ${saved.resume.completeness}%. 이제 ${applyJob.companyName}에 지원할 수 있어요.`
+            : `저장했어요 · 완성도 ${saved.resume.completeness}%`,
+        });
       } catch (err) {
         // 운영에서는 서버 오류 글이 영어 안내로 바뀌어 보이므로 늘 같은 한국어 안내를 띄운다
         console.error(err);
@@ -567,7 +571,7 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
       {applyJob && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-baro-blue-50 px-5 py-3">
           <p className="min-w-0 text-body-3 font-semibold break-keep text-baro-navy">다 쓰셨으면 {applyJob.companyName}에 이 이력서로 바로 지원할 수 있어요.</p>
-          <Link href={`/jobs/${applyJob.id}/apply`} className="shrink-0 text-body-3 font-semibold text-baro-blue-600">
+          <Link href={`/jobs/${applyJob.id}/apply?resume=${r.id}`} className="shrink-0 text-body-3 font-semibold text-baro-blue-600">
             지원하러 가기 ›
           </Link>
         </div>
@@ -604,16 +608,26 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
             <Eye className="size-5" aria-hidden />
             미리보기
           </button>
-          <button
-            type="button"
-            disabled={!dirty || saving || ai || uploadingPhoto}
-            aria-busy={saving}
-            onClick={onSave}
-            className="flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-100 disabled:text-slate-500"
-          >
-            {!dirty && !saving && <Check className="size-5" aria-hidden />}
-            {saving ? "저장하는 중…" : dirty ? "저장하기" : "저장했어요"}
-          </button>
+          {/* 사장님 공고의 "바로 지원하기"에서 쓰러 왔으면, 저장된 뒤에는 이 자리가 곧바로 지원하는 단추가 된다(이 이력서를 골라 둔 채로) */}
+          {applyJob && !dirty && !saving && !ai && !uploadingPhoto ? (
+            <Link
+              href={`/jobs/${applyJob.id}/apply?resume=${r.id}`}
+              className="flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue px-3 text-center text-body-1 font-semibold text-white"
+            >
+              이 이력서로 지원하기
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled={!dirty || saving || ai || uploadingPhoto}
+              aria-busy={saving}
+              onClick={onSave}
+              className="flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-100 disabled:text-slate-500"
+            >
+              {!dirty && !saving && <Check className="size-5" aria-hidden />}
+              {saving ? "저장하는 중…" : dirty ? "저장하기" : "저장했어요"}
+            </button>
+          )}
         </div>
       </div>
       {preview && (

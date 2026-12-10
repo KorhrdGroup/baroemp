@@ -25,6 +25,7 @@ const FLAG_FIELD: Record<string, string> = {
   workDays: "근무 요일",
   workHours: "근무 시간",
   contactName: "담당자",
+  addressDetail: "상세 주소",
   businessName: "상호",
 };
 function flagLabel(flag: string): string {

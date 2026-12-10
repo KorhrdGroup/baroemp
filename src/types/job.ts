@@ -39,6 +39,8 @@ export interface Job {
   /** 상세 근무지 주소(자유 문자열) */
   locationDetail?: string;
   address?: string;
+  /** 사장님 공고 상세 주소(동 · 호수 · 층, jobs.address_detail 0122). 수집 공고는 비어 있다 */
+  addressDetail?: string;
   zipCode?: string;
   /** 근무지 좌표(jobs.lat · lng, 0110 · 0112 동기화가 채움). 없으면 undefined */
   lat?: number;

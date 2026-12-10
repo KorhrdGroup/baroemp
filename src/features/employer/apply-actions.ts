@@ -8,6 +8,8 @@ import { getCurrentUser, requireSessionUser } from "@/lib/auth/session";
 import { cancelDirectApplication, submitDirectApplication } from "@/services/employer/direct-application.service";
 import { notifyEmployerOfApplicant } from "@/services/employer/employer-notify.service";
 import { logActivityEvent } from "@/lib/activity/event-logger";
+import { grantApplyPoints } from "@/services/points.service";
+import { pointsVisible } from "@/lib/app-shell/points-visible";
 
 export interface ApplyState { error?: string }
 
@@ -35,8 +37,14 @@ export async function submitApplyAction(_prev: ApplyState, fd: FormData): Promis
   after(() =>
     logActivityEvent({ userId: user.id, eventType: "job_application_reported", entityType: "job", entityId: jobId, metadata: { channel: "direct" } }).catch(() => {}),
   );
+  // 교육포인트: 외부 공고 "지원 기록"과 같은 규칙(마감 전 · 공고당 1번 · 하루 3 · 월 40건 + 첫 지원 보너스).
+  // 공고당 1번이라 취소 뒤 다시 지원해도 또 쌓이지 않는다. 실패해도 지원은 끝났으므로 0 으로 넘어간다(grantApplyPoints 가 오류를 삼킨다).
+  const granted = await grantApplyPoints(user.id, jobId);
+  // 교육포인트를 숨긴 곳(웹 기본 · POINTS_HIDDEN)에서는 금액을 화면에 넘기지 않는다(적립은 그대로)
+  const points = granted > 0 && (await pointsVisible()) ? granted : 0;
   revalidatePath(`/jobs/${jobId}`);
-  redirect(`/jobs/${jobId}?applied=1`);
+  revalidatePath("/mypage");
+  redirect(`/jobs/${jobId}?applied=1${points > 0 ? `&pts=${points}` : ""}`);
 }
 
 export async function cancelApplyAction(jobId: string): Promise<{ error?: string }> {

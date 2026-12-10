@@ -53,7 +53,7 @@ export default async function NewEmployerJobPage({ searchParams }: { searchParam
         <EmployerJobFormView
           needsRules={!hasAgreedEmployerRules(business, EMPLOYER_RULES_VERSION)}
           initial={{
-            title: "", categoryKey: "care_worker", address: "", sido: "", sigungu: "", workType: "part_time",
+            title: "", categoryKey: "care_worker", address: "", addressDetail: "", sido: "", sigungu: "", workType: "part_time",
             salaryType: "hourly", salaryAmount: 0, workDays: "", workHours: "", description: "", preferred: "",
             midlifeWelcome: true, careerAny: true, deadline, contactName: business.defaultContactName ?? business.representativeName,
           }}

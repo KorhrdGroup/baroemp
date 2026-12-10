@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { JOB_CATEGORY_GROUPS } from "@/lib/jobs/job-category-groups";
-import { EMPLOYER_SALARY_TYPES, EMPLOYER_WORK_TYPES, lowSalaryNotice, type EmployerJobForm } from "@/lib/employer/job-post";
+import { ADDRESS_DETAIL_MAX, EMPLOYER_SALARY_TYPES, EMPLOYER_WORK_TYPES, lowSalaryNotice, type EmployerJobForm } from "@/lib/employer/job-post";
 import { MIN_HOURLY_WAGE, WORK_HOURS_NEGOTIABLE } from "@/lib/employer/constants";
 import { saveEmployerJobAction, type JobFormState } from "./employer-actions";
 import { EmployerRulesCheck } from "./employer-rules-check";
@@ -150,7 +150,12 @@ export function EmployerJobFormView({
               {place.address || "눌러서 주소를 찾아 주세요"}
             </span>
             <span className="shrink-0 text-body-3 font-semibold text-baro-blue-600">{place.address ? "바꾸기" : "주소 검색"}</span>
-          </button>{err("address")}</div>
+          </button>{err("address")}
+          {/* 상세 주소: 주소 검색으로 고른 도로명 뒤에 붙는 동 · 호수 · 층. 선택 칸이라 비워도 된다 */}
+          {/* 주소를 다른 곳으로 다시 고르면(key 가 바뀌어) 예전 동 · 호수를 비운다 */}
+          <Input key={place.address === v.address ? "same" : place.address} id="addressDetail" name="addressDetail" aria-label="상세 주소"
+            defaultValue={place.address === v.address ? v.addressDetail : ""} maxLength={ADDRESS_DETAIL_MAX}
+            placeholder="상세 주소 (선택) 예: 2층 201호" className="mt-2" />{err("addressDetail")}</div>
 
         <div><Label htmlFor="workType">근무 형태</Label>
           <NativeSelect id="workType" name="workType" defaultValue={v.workType}>
