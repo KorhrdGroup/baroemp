@@ -31,6 +31,8 @@ import { useAiConsent } from "@/features/ai-consent/ai-consent-dialog";
 const EDUCATION_TYPES = ["고등학교", "전문대학(2·3년)", "대학교(4년)", "대학원(석사)", "대학원(박사)"];
 const GRADUATION_STATUSES = ["졸업", "졸업예정", "재학중", "휴학", "중퇴", "수료"];
 /** 필수 딱지(확정안: 기본정보 · 경력) */
+/** 할 수 있는 일: 눌러서 고르는 목록(12/10 초안). 중장년 구직자가 자주 하는 일 위주 — 목록은 기획에서 다듬는다 */
+const SKILL_PICKS = ["고객 응대", "사무 · 문서 작성", "컴퓨터 활용", "전화 상담", "판매 · 계산", "물류 · 포장", "운전 · 배송", "청소 · 미화", "조리 · 주방", "돌봄 · 간병", "시설 관리", "경비 · 안내"];
 const MUST = new Set(["BASIC_INFO", "EXPERIENCE"]);
 
 let seq = 0;
@@ -201,13 +203,15 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
   const area = "mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3 text-body-1 text-slate-900 placeholder:text-slate-400";
   const label = "block text-body-2 font-medium text-slate-700";
 
+  /* 앱에서는 "보유 스킬"을 "할 수 있는 일"로 부른다(12/10 피드백: 중장년에게 스킬은 낯선 말). 웹 · PDF 이름은 그대로 */
+  const sectionLabel = (key: string) => (key === "SKILLS" ? "할 수 있는 일" : resumeSectionLabel(key));
   const card = (key: string, children: React.ReactNode) => {
     const filled = isSectionFilled(key, counted);
     return (
       // 큰 글씨: 머리의 "남은 곳" 알약이 한 줄에 덜 들어가 머리가 길어진다 — 구역으로 내려갈 때 제목이 머리 밑에 숨지 않게 더 띄운다
       <section key={key} id={`sec-${key}`} className="scroll-mt-40 bg-white px-5 py-7 [html[data-ah-big]_&]:scroll-mt-48 [html[data-ah-big]_&]:py-6">
         <h2 className="flex items-center gap-1.5 text-title-3 font-semibold text-slate-900">
-          {resumeSectionLabel(key)}
+          {sectionLabel(key)}
           {MUST.has(key) && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-body-3 font-semibold text-rose-600">필수</span>}
           <span className={cn("ml-auto flex shrink-0 items-center gap-1 text-body-3 font-semibold", filled ? "text-baro-blue" : "text-slate-500")}>
             {filled ? (
@@ -498,9 +502,33 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
       card(
         "SKILLS",
         <>
-          {detail.skills.length > 0 && (
+          {/* 적지 않고 눌러서 고른다(12/10 피드백). 누르면 담기고 다시 누르면 빠진다. 목록에 없는 일은 아래 칸에 직접 */}
+          <div>
+            <p className="text-body-2 font-medium text-slate-700">해 본 일, 할 수 있는 일을 모두 눌러 주세요</p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {SKILL_PICKS.map((name) => {
+                const held = detail.skills.find((x) => x.name === name);
+                return (
+                  <li key={name}>
+                    <button
+                      type="button"
+                      aria-pressed={!!held}
+                      onClick={() => (held ? removeRow("skills", held.id) : addRow("skills", { id: newId("skill"), resumeId: r.id, name, orderIndex: detail.skills.length } satisfies ResumeSkill))}
+                      className={cn(
+                        "flex h-11 items-center rounded-full border px-4 text-body-2 font-medium",
+                        held ? "border-baro-blue bg-blue-50 text-baro-blue" : "border-slate-300 bg-white text-slate-800",
+                      )}
+                    >
+                      {name}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          {detail.skills.some((s) => !SKILL_PICKS.includes(s.name)) && (
             <ul className="flex flex-wrap gap-2">
-              {detail.skills.map((s) => (
+              {detail.skills.filter((s) => !SKILL_PICKS.includes(s.name)).map((s) => (
                 <li key={s.id} className="flex items-center gap-0.5 rounded-full bg-slate-100 py-1 pr-1 pl-3 text-body-2 font-medium text-slate-800">
                   {s.name}
                   <button type="button" aria-label={`${s.name} 빼기`} onClick={() => removeRow("skills", s.id)} className="flex size-7 items-center justify-center rounded-full text-slate-500">
@@ -520,8 +548,8 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
                   addSkill();
                 }
               }}
-              placeholder="예: 운전, 한글, 요리"
-              aria-label="더할 스킬"
+              placeholder="목록에 없으면 직접 적기"
+              aria-label="할 수 있는 일 직접 적기"
               className="h-13 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-4 text-body-1 text-slate-900 placeholder:text-slate-400"
             />
             <button type="button" onClick={addSkill} disabled={!skillText.trim()} className="h-13 shrink-0 rounded-xl bg-slate-800 px-5 text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500">
@@ -566,7 +594,7 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
               <span className="text-body-3 text-slate-600">남은 곳</span>
               {missing.map((m) => (
                 <button key={m.section} type="button" onClick={() => go(String(m.section))} className="rounded-full bg-slate-100 px-2.5 py-1 text-body-3 font-semibold text-slate-800">
-                  {m.label}
+                  {sectionLabel(String(m.section))}
                 </button>
               ))}
             </div>

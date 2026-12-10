@@ -37,7 +37,7 @@ const BLOCK_NAMES: Record<string, string> = {
   EDUCATION: "학력",
   QUALIFICATION: "보유 자격",
   TRAINING: "교육 · 훈련",
-  SKILLS: "보유 스킬",
+  SKILLS: "할 수 있는 일",
   EXTRA: "봉사 · 수상 등",
 };
 /**
@@ -52,7 +52,7 @@ const EMPTY_SUBJECT: Record<string, string> = {
   EDUCATION: "학력이",
   QUALIFICATION: "보유 자격이",
   TRAINING: "교육 · 훈련이",
-  SKILLS: "보유 스킬이",
+  SKILLS: "할 수 있는 일이",
   EXTRA: "추가 경력이",
 };
 
