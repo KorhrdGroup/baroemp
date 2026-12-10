@@ -11,7 +11,7 @@ import { formatPhoneInput } from "@/lib/utils/phone";
 import { SKILL_PICKS } from "@/lib/resume/skill-picks";
 import { calculateResumeCompleteness, isSectionFilled, resumeSectionLabel } from "@/lib/resume/completeness";
 import { appEditSections, dropEmptyNewRows, toMonth, toSaveInput } from "@/lib/app-shell/resume-view";
-import { generateCareerSummaryAiAction, rewriteResumeSectionAiAction, saveResumeAction, uploadResumePhotoAction } from "@/features/resume/resume-actions";
+import { generateCareerSummaryAiAction, rewriteResumeSectionAiAction, saveResumeAction, sendResumeToMyEmailAction, uploadResumePhotoAction } from "@/features/resume/resume-actions";
 import { shrinkPhoto } from "@/lib/resume/shrink-photo";
 import { AppResumePrintCopy, AppResumePreviewSheet } from "./app-resume-preview";
 import { APP_PDF_WORKING, saveAppPdf } from "./app-pdf";
@@ -37,7 +37,7 @@ const MUST = new Set(["BASIC_INFO", "EXPERIENCE"]);
 let seq = 0;
 const newId = (p: string) => `new-${p}-${++seq}`;
 
-export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: ResumeDetail; applyJob?: { id: string; companyName: string } | null }) {
+export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDetail: ResumeDetail; applyJob?: { id: string; companyName: string } | null; canMail?: boolean }) {
   const router = useRouter();
   const [detail, setDetail] = useState(initialDetail);
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(toSaveInput(initialDetail)));
@@ -51,11 +51,14 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
   const photoInput = useRef<HTMLInputElement>(null);
   const locked = saving || preSaving;
   const [aiTarget, setAiTarget] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [message, setMessage] = useState<{ text: string; bad?: boolean; warn?: boolean; go?: string } | null>(null);
   const [preview, setPreview] = useState(false);
   // 앱 인쇄창(새 앱 빌드)으로 찍을 인쇄 전용 사본. 지금 적은 값(웹 편집기 인쇄와 같다)
   const [printCopy, setPrintCopy] = useState<ResumeDetail | null>(null);
   const [skillText, setSkillText] = useState("");
+  // 내 메일로 보내기: 보내는 중 · 다 보낸 뒤 팝업(받는 주소)
+  const [mailing, setMailing] = useState(false);
+  const [mailed, setMailed] = useState<string | null>(null);
 
   const r = detail.resume;
   const dirty = JSON.stringify(toSaveInput(detail)) !== savedJson;
@@ -90,18 +93,59 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
     setMessage(null);
     startSave(async () => {
       try {
+        const was = r.completeness ?? 0;
         const saved = await save();
-        setMessage({
-          text: applyJob
-            ? `저장했어요 · 완성도 ${saved.resume.completeness}%. 이제 ${applyJob.companyName}에 지원할 수 있어요.`
-            : `저장했어요 · 완성도 ${saved.resume.completeness}%`,
-        });
+        /*
+          저장한 뒤 무엇이 남았는지 알려 준다(12/10 피드백: 다 썼다고 생각하고 눌렀는데 아무 일도 없어 보였다).
+          - 빈 곳이 남았으면: 어디가 비었는지 + 그곳으로 가는 단추
+          - 이번 저장으로 100%가 됐으면: 누르지 않아도 미리보기를 연다
+        */
+        const left = calculateResumeCompleteness(saved).missing;
+        const applyNote = applyJob ? ` 이제 ${applyJob.companyName}에 지원할 수 있어요.` : "";
+        if (left.length > 0) {
+          const names = left.slice(0, 3).map((m) => sectionLabel(String(m.section))).join(" · ");
+          setMessage({
+            text: `저장했어요 · 완성도 ${saved.resume.completeness}%. 아직 ${names}${left.length > 3 ? ` 등 ${left.length}곳` : ""}이 비어 있어요.${applyNote}`,
+            go: String(left[0].section),
+            warn: true,
+          });
+        } else {
+          setMessage({ text: `저장했어요 · 이력서를 다 채웠어요!${applyNote}` });
+          if (was < 100) setPreview(true);
+        }
       } catch (err) {
         // 운영에서는 서버 오류 글이 영어 안내로 바뀌어 보이므로 늘 같은 한국어 안내를 띄운다
         console.error(err);
         setMessage({ text: "저장하지 못했어요. 잠시 뒤 다시 해 주세요.", bad: true });
       }
     });
+  };
+
+  // 내 메일로 보내기: 서버가 저장된 이력서를 보내므로 고친 것이 있으면 먼저 저장한다. 끝나면 성공 팝업 → 다음 할 일로
+  const onMail = async () => {
+    setMessage(null);
+    setMailing(true);
+    try {
+      if (dirty) await save();
+      const res = await sendResumeToMyEmailAction(r.id);
+      if (res.ok) {
+        setPreview(false);
+        setMailed(res.email);
+      } else {
+        setPreview(false);
+        setMessage(
+          res.reason === "no-email"
+            ? { text: "받을 이메일이 없어요. 기본정보에 이메일을 적어 주세요.", go: "BASIC_INFO", warn: true }
+            : { text: "지금은 메일로 보낼 수 없어요. 잠시 뒤 다시 해 주세요.", bad: true },
+        );
+      }
+    } catch (err) {
+      console.error(err);
+      setPreview(false);
+      setMessage({ text: "메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요.", bad: true });
+    } finally {
+      setMailing(false);
+    }
   };
 
   // 증명사진 올리기: 휴대폰 사진(2~5MB)은 서버 액션 한도(1MB)를 넘으므로 줄여 보낸다. 올린 뒤 저장하기를 눌러야 이력서에 남는다(웹과 같다)
@@ -633,9 +677,26 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
       {/* 미리보기 · 저장. 고친 게 없으면 "저장했어요"(눌리지 않음), 고치면 파란 "저장하기". ah-detail: 포인트 알림이 이 줄 위로 */}
       <div className="ah-detail fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white pb-[env(safe-area-inset-bottom)]">
         {message && (
-          <p role={message.bad ? "alert" : "status"} className={cn("mx-auto max-w-xl px-5 pt-2.5 text-body-3 font-medium break-keep", message.bad ? "text-baro-danger" : "text-slate-600")}>
-            {message.text}
-          </p>
+          <div className="mx-auto max-w-xl px-5 pt-2.5">
+            {/* 빈 곳 안내는 눈에 띄게(옅은 노란 칸 + 그곳으로 가는 단추). 그 밖의 알림은 전처럼 작은 글 */}
+            <div className={cn("flex items-center gap-3", message.warn && "rounded-xl bg-amber-50 px-3.5 py-2.5")}>
+              <p role={message.bad ? "alert" : "status"} className={cn("min-w-0 flex-1 text-body-3 font-medium break-keep", message.bad ? "text-baro-danger" : message.warn ? "text-slate-900" : "text-slate-600")}>
+                {message.text}
+              </p>
+              {message.go && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    go(message.go!);
+                    setMessage(null);
+                  }}
+                  className="flex h-10 shrink-0 items-center rounded-lg bg-slate-900 px-3 text-body-3 font-semibold text-white"
+                >
+                  채우러 가기
+                </button>
+              )}
+            </div>
+          </div>
         )}
         <div className="mx-auto grid max-w-xl grid-cols-[auto_1fr] gap-2 px-5 py-3">
           <button type="button" onClick={() => setPreview(true)} className="flex h-14 items-center gap-1.5 rounded-xl border border-slate-300 px-5 text-body-1 font-medium text-slate-800">
@@ -664,12 +725,39 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
           )}
         </div>
       </div>
+      {/* 메일 전송 성공 팝업: 확인하고 다음 할 일(지원하러 가기 · 맞는 일자리 보기)로 넘어간다 */}
+      {mailed && (
+        <div role="dialog" aria-modal="true" aria-labelledby="mailed-title" className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 px-6">
+          <div className="w-full max-w-sm rounded-card bg-white p-6 text-center">
+            <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-blue-50 text-baro-blue">
+              <Check className="size-7" strokeWidth={2.8} aria-hidden />
+            </span>
+            <h2 id="mailed-title" className="mt-4 text-title-3 font-bold text-slate-900">메일로 보냈어요</h2>
+            <p className="mt-2 text-body-2 break-keep text-slate-700">
+              <span className="font-semibold wrap-anywhere text-slate-900">{mailed}</span>
+              <br />
+              메일함에서 이력서를 확인해 보세요.
+            </p>
+            <Link
+              href={applyJob ? `/jobs/${applyJob.id}/apply?resume=${r.id}` : "/jobs"}
+              className="mt-6 flex h-13 items-center justify-center rounded-xl bg-baro-blue px-3 text-body-1 font-semibold text-white"
+            >
+              {applyJob ? "이 이력서로 지원하러 가기" : "맞는 일자리 보러 가기"}
+            </Link>
+            <button type="button" onClick={() => setMailed(null)} className="mt-2 flex h-12 w-full items-center justify-center rounded-xl text-body-1 font-medium text-slate-700">
+              닫기
+            </button>
+          </div>
+        </div>
+      )}
       {preview && (
         <AppResumePreviewSheet
           resumeId={r.id}
           title={r.title}
           detail={detail}
           onClose={() => setPreview(false)}
+          onMail={canMail ? onMail : undefined}
+          mailing={mailing}
           onEdit={(section) => section && setTimeout(() => go(section), 300)}
           // 앱 웹뷰는 window.print 를 받지 않는다 — 새 앱 빌드는 앱 인쇄창(지금 값), 옛 빌드는 휴대폰 브라우저(저장된 값, app-pdf.ts)
           onPrint={(d) => {

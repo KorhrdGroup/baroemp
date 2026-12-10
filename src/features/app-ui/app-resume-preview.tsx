@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Download, PenLine, UserRound, X } from "lucide-react";
+import { Download, Mail, PenLine, UserRound, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Region, ResumeDetail, ResumeSectionCode } from "@/types";
 import { labelRegion } from "@/lib/labels";
@@ -63,6 +63,8 @@ export function AppResumePreviewSheet({
   onClose,
   onEdit,
   onPrint,
+  onMail,
+  mailing,
 }: {
   resumeId: string;
   title: string;
@@ -73,6 +75,9 @@ export function AppResumePreviewSheet({
   onEdit?: (section?: string) => void;
   /** PDF로 저장: 부른 쪽이 saveAppPdf 로 연다(앱 인쇄창이면 인쇄 사본을 깔고 판이 닫힌 뒤) */
   onPrint: (detail: ResumeDetail) => void;
+  /** 내 메일로 보내기(12/10). 주면 "PDF로 저장" 자리에 이 단추가 온다 — 판은 닫지 않고 부른 쪽이 결과 팝업을 띄운다 */
+  onMail?: () => void;
+  mailing?: boolean;
 }) {
   const [loaded, setLoaded] = useState<ResumeDetail | null>(null);
   const [failed, setFailed] = useState(false);
@@ -159,6 +164,18 @@ export function AppResumePreviewSheet({
                     고치기
                   </Link>
                 )}
+                {onMail ? (
+                  <button
+                    type="button"
+                    disabled={!detail || mailing}
+                    aria-busy={mailing}
+                    onClick={onMail}
+                    className="flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
+                  >
+                    <Mail className="size-5" aria-hidden />
+                    {mailing ? "보내는 중…" : "내 메일로 보내기"}
+                  </button>
+                ) : (
                 <button
                   type="button"
                   disabled={!detail}
@@ -172,6 +189,7 @@ export function AppResumePreviewSheet({
                   <Download className="size-5" aria-hidden />
                   PDF로 저장
                 </button>
+                )}
               </div>
             </div>
           </>
