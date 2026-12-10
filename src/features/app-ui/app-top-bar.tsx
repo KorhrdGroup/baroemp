@@ -23,8 +23,9 @@ const TAB_ROOTS = new Set(["/jobs", "/benefits", "/resume", "/mypage"]);
 // 지원제도 상세(12/9 8차, 확정안 SupportDetail "← 지원금")도. 결과(/benefits/result/…)는 앱에서 지원금 탭으로 돌려보낸다
 // 공고 상세(12/9 6차, 확정안 DetailB "← 뒤로")도. 일자리 지도(/jobs/map, 12/9 9차)도 위에 떠 있는 동네 · 검색 막대를 스스로 그린다
 // 이력서 고치기(12/9 10차, 확정안 ResumeEdit "← 이력서" · 저장 상태 · 완성도)도
+// 필수 동의 화면(/consent, 12/10)도 — 뒤로 갈 곳이 없고(동의 전에는 다른 화면이 이리로 돌려보낸다) 화면 안에 제목이 있다
 // 사장님 화면(12/10, 확정안 boss.tsx — 탭 첫 화면 Head · 하위 화면 ← 뒤로)도. 사장님 이용 규칙(/employer/rules)은 약관처럼 ← 뒤로 + 제목
-const SELF_HEADED = /^\/(mypage\/(jobs|settings|account|attendance|points|points\/use|activity|blocked)|support|benefits\/(?!result\/)[^/]+|jobs\/[^/]+|resume\/[^/]+\/edit|cover-letter\/(?:new|[^/]+\/edit)|consulting|assessment(?:\/(?:ai|result\/[^/]+))?|employer(?!\/rules(?:\/|$))(?:\/.*)?)$/;
+const SELF_HEADED = /^\/(consent|mypage\/(jobs|settings|account|attendance|points|points\/use|activity|blocked)|support|benefits\/(?!result\/)[^/]+|jobs\/[^/]+|resume\/[^/]+\/edit|cover-letter\/(?:new|[^/]+\/edit)|consulting|assessment(?:\/(?:ai|result\/[^/]+))?|employer(?!\/rules(?:\/|$))(?:\/.*)?)$/;
 
 const TITLES: [RegExp, string][] = [
   [/^\/jobs\//, "공고 상세"],
@@ -41,6 +42,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/onboarding/, "내 정보 입력"],
   [/^\/privacy/, "개인정보처리방침"],
   [/^\/terms/, "이용약관"],
+  [/^\/location-terms/, "위치기반서비스 약관"],
   [/^\/employer\/rules/, "사장님 이용 규칙"],
   [/^\/marketing-consent/, "마케팅 수신 동의"],
 ];

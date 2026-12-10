@@ -93,10 +93,17 @@ function normalizedPath(path: string): string {
 }
 
 /**
- * 이번에 처음 가입한 소셜 회원: 온보딩을 한 번 권하고, 끝나면 로그인 뒤 가는 곳으로.
+ * 이번에 처음 가입한 소셜 회원: 필수 동의 화면(/consent — 이용약관 · 개인정보 수집·이용 + 선택 항목)을 먼저 거치고,
+ * 온보딩을 한 번 권한 뒤, 끝나면 로그인 뒤 가는 곳으로.
  * next = 온보딩을 마친 뒤 갈 곳(afterLoginPath 로 고른 값). 없으면 로그인 뒤 가는 곳.
+ * 온보딩 주소의 consent=1 = "동의 화면에서 알림톡 수신을 이미 물었다"(온보딩 마지막 단계에서 다시 묻지 않음).
  */
 export function newMemberLandingPath(userAgent: string | null | undefined, next?: string): string {
+  return `/consent?next=${encodeURIComponent(newMemberOnboardingPath(userAgent, next))}`;
+}
+
+/** 새 소셜 회원의 온보딩 주소(동의 화면 다음). */
+export function newMemberOnboardingPath(userAgent: string | null | undefined, next?: string): string {
   const landing = loginLandingPath(userAgent);
   const after = next && next !== landing ? encodeURIComponent(next) : landing;
   return `/onboarding/profile?welcome=1&consent=1&next=${after}`;

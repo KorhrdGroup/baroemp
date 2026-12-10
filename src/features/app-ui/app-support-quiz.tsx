@@ -368,7 +368,7 @@ export function AppSupportQuiz({
         </ol>
       </div>
 
-      <div key={i} className="ah-swap mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pt-7 pb-6">
+      <div key={i} className="ah-swap mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pt-7 pb-6 [html[data-ah-big]_&]:pt-5">
         <p className="text-body-2 font-medium text-slate-600">
           {nth}/{inGroup.length}
         </p>

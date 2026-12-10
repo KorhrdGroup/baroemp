@@ -29,6 +29,8 @@ export default async function SettingsPage() {
       verified={phone === undefined ? undefined : phone !== null}
       verifyHref={showPoints ? "/mypage/points" : "/mypage/account"}
       aiConsentAt={aiConsentAt}
+      // 위치기반서비스 동의 — getCurrentUser 가 같은 읽기로 가져온 값(칸을 못 읽었으면 이 기기 저장을 화면이 본다)
+      locationConsentOn={Boolean(user.locationConsentAt)}
     />
   );
 }

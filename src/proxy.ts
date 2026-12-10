@@ -5,6 +5,7 @@ import { buildLoginRedirectUrl, isAdminPath, isAuthPath, isProtectedPath, loginL
 import { getSupabaseAnonKey, getSupabaseUrl, hasPublicSupabaseConfig } from "@/lib/supabase/env";
 import { PRINT_LINK_HOST } from "@/lib/print-link/print-origin";
 import { SITE_ORIGIN } from "@/lib/site-config";
+import { REQUEST_PATH_HEADER } from "@/lib/consent/request-path";
 
 /**
  * Next.js 16 Proxy (구 middleware).
@@ -21,9 +22,10 @@ import { SITE_ORIGIN } from "@/lib/site-config";
  * - UTM 유입 정보를 first/last-touch 쿠키에 캡처한다 (회원가입 시 user_acquisition에 반영).
  */
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
-
   const pathname = request.nextUrl.pathname;
+  // 지금 경로를 화면 쪽에 넘긴다 — (site)/layout 이 필수 동의 화면(/consent)으로 보낼 때 돌아올 곳으로 쓴다. 바깥에서 보낸 같은 머리글은 덮어쓴다.
+  request.headers.set(REQUEST_PATH_HEADER, `${pathname}${request.nextUrl.search}`);
+  let response = NextResponse.next({ request });
 
   const legacy = legacySupportRedirect(request);
   if (legacy) return legacy;

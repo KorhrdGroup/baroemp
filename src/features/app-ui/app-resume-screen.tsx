@@ -109,7 +109,7 @@ export function AppResumeScreen({
         </div>
       </header>
 
-      <div className="space-y-10 px-5 pt-2 pb-10">
+      <div className="space-y-10 px-5 pt-2 pb-10 [html[data-ah-big]_&]:space-y-8">
         {/* 고워크 홈 카드처럼: 위 작은 파란 글씨(무엇) · 아래 굵은 두 줄(할 일) · 오른쪽 3D 그림 · 아래 큰 단추 */}
         <section className="rounded-card bg-white p-6">
           <div className="flex items-center gap-3">
@@ -165,8 +165,8 @@ export function AppResumeScreen({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-1.5 text-body-3 font-semibold">
-                        {r.isPrimary && <span className="rounded-full bg-baro-blue px-2 py-0.5 text-white">대표</span>}
-                        <span className={cn("rounded-full px-2 py-0.5", chip.done ? "bg-blue-50 text-baro-blue" : "bg-slate-100 text-slate-700")}>{chip.text}</span>
+                        {r.isPrimary && <span className="rounded-full bg-baro-blue px-2 py-0.5 text-white [html[data-ah-big]_&]:whitespace-nowrap">대표</span>}
+                        <span className={cn("rounded-full px-2 py-0.5 [html[data-ah-big]_&]:text-caption-1 [html[data-ah-big]_&]:whitespace-nowrap", chip.done ? "bg-blue-50 text-baro-blue" : "bg-slate-100 text-slate-700")}>{chip.text}</span>
                       </span>
                       <span className={cn("mt-1.5 block text-body-1 font-semibold break-keep", r.title ? "text-slate-900" : "text-slate-600")}>{r.title || "제목 없는 이력서"}</span>
                       {/* 큰 글씨: "요양보호사 · / 2026.12.09 고침"처럼 점이 매달리지 않게 희망 직무 · 고친 날을 한 줄씩(점은 뺀다, 확정안 일자리 카드 회사 · 거리와 같은 방식) */}

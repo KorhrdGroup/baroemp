@@ -58,7 +58,8 @@ export function AppSupportDetail({
   };
 
   return (
-    <div className="ah-detail mx-auto min-h-dvh max-w-xl bg-baro-field">
+    // ah-tight: 큰 글씨일 때 여백을 줄인다(globals.css, 확정안 support.tsx SupportDetail 12/10)
+    <div className="ah-detail ah-tight mx-auto min-h-dvh max-w-xl bg-baro-field">
       <SupportViewTracker supportProgramId={program.id} matchScore={match?.score} eligibilityGrade={match?.grade} />
       <AppScreenHeader label="지원금" fallback="/benefits" white />
       <section className="bg-white px-5 pt-3 pb-6">

@@ -26,7 +26,7 @@ import type { Region } from "@/types";
 import { AppArt } from "./app-art";
 import { useSavedJobs } from "./app-home-parts";
 import type { AppJobRow, AppNearInfo } from "./app-jobs-data";
-import { askHere as askDeviceHere, HERE_FAIL_NOTICE, HERE_NOTICE, readHere } from "./app-jobs-here";
+import { askHere as askDeviceHere, HERE_DECLINED_NOTICE, HERE_FAIL_NOTICE, HERE_NOTICE, readHere } from "./app-jobs-here";
 import {
   AppAssessCard,
   AppJobCard,
@@ -138,7 +138,7 @@ export function AppJobsScreen(props: AppJobsScreenProps) {
         go({ ...latest.current, sort: "near" });
         return;
       }
-      showNotice(r === "denied" ? HERE_NOTICE : HERE_FAIL_NOTICE);
+      showNotice(r === "declined" ? HERE_DECLINED_NOTICE : r === "denied" ? HERE_NOTICE : HERE_FAIL_NOTICE);
       onFail?.();
     });
   };

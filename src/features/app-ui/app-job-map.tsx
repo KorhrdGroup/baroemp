@@ -29,6 +29,7 @@ import type { Region } from "@/types";
 import { loadKakaoMaps, type KakaoCustomOverlay, type KakaoMap, type KakaoMaps } from "@/features/jobs/map/kakao-maps";
 import { cellSize, dropBlockedMapGroups, dropBlockedMapJobs, pinPay, type JobMapGroup } from "@/features/jobs/map/job-map-types";
 import { MyLocationDot } from "@/features/jobs/map/job-map-pins";
+import { ensureLocationConsent, hasLocationConsentNow, LOCATION_DECLINED_NOTICE, noteLocationUse } from "@/features/location-consent/location-consent-ask";
 import type { JobMapInitial } from "@/features/jobs/map/job-map-screen";
 import { useSavedJobs } from "./app-home-parts";
 import { AppJobsEmpty } from "./app-jobs-parts";
@@ -638,25 +639,35 @@ export function AppJobMap({
         if (!quiet) showNotice("이 기기에서는 위치를 쓸 수 없어요.");
         return;
       }
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const here = new maps.LatLng(pos.coords.latitude, pos.coords.longitude);
-          if (myDotRef.current) myDotRef.current.ov.setPosition(here);
-          else {
-            const el = document.createElement("div");
-            const ov = new maps.CustomOverlay({ position: here, content: el, zIndex: 0 });
-            ov.setMap(map);
-            myDotRef.current = { el, ov };
-            setMyDot(myDotRef.current);
-          }
-          if (map.getLevel() > 5) map.setLevel(5);
-          map.panTo(here);
-        },
-        () => {
-          if (!quiet) showNotice("위치 권한을 허용하면 내 주변 공고를 볼 수 있어요.");
-        },
-        { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 },
-      );
+      // 위치기반서비스 동의가 먼저(휴대폰 허용 창보다 앞). 처음 열 때의 조용한 이동(quiet)은 동의가 없으면 하지 않는다(묻지도 않음)
+      const consent = quiet ? Promise.resolve(hasLocationConsentNow()) : ensureLocationConsent();
+      void consent.then((agreed) => {
+        if (!agreed) {
+          if (!quiet) showNotice(LOCATION_DECLINED_NOTICE);
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const here = new maps.LatLng(pos.coords.latitude, pos.coords.longitude);
+            if (myDotRef.current) myDotRef.current.ov.setPosition(here);
+            else {
+              const el = document.createElement("div");
+              const ov = new maps.CustomOverlay({ position: here, content: el, zIndex: 0 });
+              ov.setMap(map);
+              myDotRef.current = { el, ov };
+              setMyDot(myDotRef.current);
+            }
+            if (map.getLevel() > 5) map.setLevel(5);
+            map.panTo(here);
+            // 위치 이용사실 확인자료(좌표 없이 용도만, 하루 한 번)
+            noteLocationUse("job_map");
+          },
+          () => {
+            if (!quiet) showNotice("위치 권한을 허용하면 내 주변 공고를 볼 수 있어요.");
+          },
+          { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 },
+        );
+      });
     },
     [maps, showNotice],
   );

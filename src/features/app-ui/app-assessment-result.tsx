@@ -163,7 +163,16 @@ export function AppAssessmentResult({
                     {r.missing.length > 0 && (
                       <>
                         {" "}
-                        · 필요한 자격 <span className="font-semibold text-slate-900">{r.missing.join(", ")}</span>
+                        · 필요한 자격{" "}
+                        {/* 큰 글씨(확정안 12/8): 자격 이름이 가운데서 갈라지지 않게 이름마다 한 덩어리 */}
+                        <span className="font-semibold text-slate-900">
+                          {r.missing.map((m, k) => (
+                            <span key={`${k}-${m}`}>
+                              {k > 0 && ", "}
+                              <span className="[html[data-ah-big]_&]:whitespace-nowrap">{m}</span>
+                            </span>
+                          ))}
+                        </span>
                       </>
                     )}
                   </p>

@@ -285,7 +285,7 @@ export function ReviewSheet({ open, onClose }: { open: ReviewOpen; onClose: () =
             {fixes.length > 0 && (
               <>
                 {/* 큰 글씨: 오른쪽 안내가 좁아 접히므로 제목 아래 한 줄로 */}
-                <h3 className="mt-7 flex items-baseline justify-between gap-2 text-body-1 font-semibold text-slate-900 [html[data-ah-big]_&]:flex-wrap [html[data-ah-big]_&]:gap-y-0.5">
+                <h3 className="mt-7 flex items-baseline justify-between gap-2 text-body-1 font-semibold text-slate-900 [html[data-ah-big]_&]:mt-5 [html[data-ah-big]_&]:flex-wrap [html[data-ah-big]_&]:gap-y-0.5">
                   고칠 곳 {left}개
                   <span className="text-body-3 font-medium text-slate-600 [html[data-ah-big]_&]:basis-full">{mustLeft ? "필수부터 고치면 가장 크게 올라요" : "점수 영향 순"}</span>
                 </h3>

@@ -189,7 +189,7 @@ function Paper({ detail, fillLink }: { detail: ResumeDetail; fillLink: (section:
   const keys = [...new Set(order.filter((c) => c !== "BASIC_INFO").map((c: ResumeSectionCode) => (c === "PROJECT" || c === "ACTIVITY" ? "EXTRA" : String(c))))].filter((k) => k in BLOCK_NAMES);
 
   const block = (key: string, children: React.ReactNode) => (
-    <section key={key} className="mt-10">
+    <section key={key} className="mt-10 [html[data-ah-big]_&]:mt-7">
       <h3 className="border-b border-slate-300 pb-2 text-body-1 font-bold text-slate-900">{BLOCK_NAMES[key]}</h3>
       <div className="mt-4 space-y-5">{children}</div>
     </section>
@@ -264,15 +264,15 @@ function Paper({ detail, fillLink }: { detail: ResumeDetail; fillLink: (section:
   };
 
   return (
-    // 큰 글씨: 종이 양옆 24→20px(확정안 큰 글씨 여백 .p-6 과 같은 비율)
-    <article className="rounded-lg bg-white px-6 py-8 shadow-[0_2px_12px_rgba(15,23,42,0.08)] [html[data-ah-big]_&]:px-5">
+    // 큰 글씨: 종이 양옆 24→20px · 위아래 32→24px, 구역 사이도 줄인다(확정안 큰 글씨 여백 .p-6 과 같은 비율, 12/10)
+    <article className="rounded-lg bg-white px-6 py-8 shadow-[0_2px_12px_rgba(15,23,42,0.08)] [html[data-ah-big]_&]:px-5 [html[data-ah-big]_&]:py-6">
       <p className="text-center text-title-3 font-bold tracking-[0.3em] text-slate-900">이력서</p>
-      <div className="mt-7 flex gap-4">
+      <div className="mt-7 flex gap-4 [html[data-ah-big]_&]:mt-5">
         {r.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={r.photoUrl} alt="증명사진" className="h-24 w-[4.5rem] shrink-0 rounded-md object-cover ring-1 ring-slate-200" />
+          <img src={r.photoUrl} alt="증명사진" className="h-24 w-[4.5rem] shrink-0 rounded-md object-cover ring-1 ring-slate-200 [html[data-ah-big]_&]:h-20 [html[data-ah-big]_&]:w-15" />
         ) : (
-          <span className="flex h-24 w-[4.5rem] shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 text-slate-400">
+          <span className="flex h-24 w-[4.5rem] shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 text-slate-400 [html[data-ah-big]_&]:h-20 [html[data-ah-big]_&]:w-15">
             <UserRound className="size-8" aria-hidden />
             <span className="text-caption-1">사진</span>
           </span>
@@ -291,12 +291,13 @@ function Paper({ detail, fillLink }: { detail: ResumeDetail; fillLink: (section:
               </span>
             )}
           </p>
-          <dl className="mt-2 grid grid-cols-[3.5rem_1fr] gap-y-1 text-body-3">
-            <dt className="text-slate-500">휴대폰</dt>
-            <dd className="text-slate-900">{r.phone ? formatPhone(r.phone) : "-"}</dd>
-            <dt className="text-slate-500">이메일</dt>
-            <dd className="truncate text-slate-900">{r.email || "-"}</dd>
-            <dt className="text-slate-500">희망지역</dt>
+          {/* 큰 글씨(확정안 12/9): 칸이 좁아 번호가 쪼개지고 메일이 잘려, 이름표 아래에 값을 한 줄씩(번호는 한 덩어리, 메일은 길면 아무 데서나 넘긴다) */}
+          <dl className="mt-2 grid grid-cols-[3.5rem_1fr] gap-y-1 text-body-3 [html[data-ah-big]_&]:grid-cols-1 [html[data-ah-big]_&]:gap-y-0">
+            <dt className="text-slate-500 [html[data-ah-big]_&]:mt-1.5">휴대폰</dt>
+            <dd className="text-slate-900 [html[data-ah-big]_&]:whitespace-nowrap">{r.phone ? formatPhone(r.phone) : "-"}</dd>
+            <dt className="text-slate-500 [html[data-ah-big]_&]:mt-1.5">이메일</dt>
+            <dd className="truncate text-slate-900 [html[data-ah-big]_&]:break-all [html[data-ah-big]_&]:whitespace-normal">{r.email || "-"}</dd>
+            <dt className="text-slate-500 [html[data-ah-big]_&]:mt-1.5">희망지역</dt>
             <dd className="text-slate-900">{r.desiredRegion ? labelRegion(r.desiredRegion as Region) : "-"}</dd>
           </dl>
         </div>

@@ -122,7 +122,7 @@ export function AppCoverLetterNew({
         </ol>
       </header>
 
-      <div key={step} className="ah-swap flex-1 px-5 pt-7 pb-6">
+      <div key={step} className="ah-swap flex-1 px-5 pt-7 pb-6 [html[data-ah-big]_&]:pt-5">
         <h1 className="text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">{STEP_TITLES[step]}</h1>
         <p className="mt-2 text-body-2 break-keep text-slate-700">{STEP_HELP[step]}</p>
 
@@ -239,7 +239,7 @@ export function AppCoverLetterNew({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-body-1 font-semibold break-keep text-slate-900">{e.title}</span>
-                        {summary && <span className="block truncate text-body-2 text-slate-600">{summary}</span>}
+                        {summary && <span className="block truncate text-body-2 text-slate-600 [html[data-ah-big]_&]:line-clamp-2 [html[data-ah-big]_&]:whitespace-normal">{summary}</span>}
                       </span>
                     </button>
                   </li>

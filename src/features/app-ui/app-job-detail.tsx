@@ -69,8 +69,8 @@ export function AppJobDetail({
   const tel = isPhone ? formatTelUrl(job.sourceUrl ?? "") : "";
 
   return (
-    // ah-detail: 앱 포인트 알림을 아래 단추 줄 위로 올리는 표시(globals.css)
-    <div className="ah-detail mx-auto min-h-dvh max-w-xl bg-baro-field">
+    // ah-detail: 앱 포인트 알림을 아래 단추 줄 위로 올리는 표시(globals.css). ah-tight: 큰 글씨일 때 여백을 줄인다(확정안 detail-views.tsx 12/10)
+    <div className="ah-detail ah-tight mx-auto min-h-dvh max-w-xl bg-baro-field">
       <JobViewTracker jobId={job.id} />
       <AppScreenHeader fallback="/jobs" />
       {job.hiddenLabel && (
@@ -314,9 +314,10 @@ function ApplyBar({
       </p>
     );
     action = job.sourceUrl ? (
-      <button type="button" onClick={goSource} className={cn(main, "border border-slate-800 bg-white text-slate-900")}>
+      // 큰 글씨(확정안 detail.tsx 12/10): "고용24에서 지원하기"가 단추 테두리에 붙어 그림을 뺀다. 좁은 휴대폰에서 넘치지 않게 한 줄 고정(nowrap)은 하지 않는다
+      <button type="button" onClick={goSource} className={cn(main, "border border-slate-800 bg-white px-3 text-slate-900")}>
         {appJobGoSourceText(job.externalSource, job.sourceUrl)}
-        {isPhone ? <Phone className="size-5" aria-hidden /> : <ExternalLink className="size-5" aria-hidden />}
+        {isPhone ? <Phone className="size-5 shrink-0 [html[data-ah-big]_&]:hidden" aria-hidden /> : <ExternalLink className="size-5 shrink-0 [html[data-ah-big]_&]:hidden" aria-hidden />}
       </button>
     ) : (
       <span className={cn(main, "bg-slate-100 text-slate-700")}>지원 기록 완료</span>

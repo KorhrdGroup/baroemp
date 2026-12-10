@@ -13,6 +13,7 @@ import {
   type AppJobsFilter,
 } from "@/lib/app-shell/app-jobs-view";
 import { APP_HERE_COOKIE, parseHereCookie, pickNearest, type GeoPoint } from "@/lib/app-shell/app-jobs-near";
+import { serverMayUseHere } from "@/lib/consent/location-consent";
 import { AI_TEST_ENGINE_VERSION } from "@/lib/assessment/ai-test";
 import { splitRecommendationTracks } from "@/features/assessment/recommendation-tracks";
 import { hasMatchSignal, toJobMatchSignal } from "@/lib/jobs/job-match-signal";
@@ -82,7 +83,7 @@ export interface AppJobsViewer {
   anonymousId?: string;
   /** 회원 희망 지역. 지역을 고르지 않았을 때의 기본(웹 /jobs 와 같다) */
   defaultRegion: Region | null;
-  /** "가까운" 정렬의 기준: 화면이 쿠키(baro_app_here, app-jobs-near.ts)에 둔 휴대폰 위치. 없거나 틀리면 null */
+  /** "가까운" 정렬의 기준: 화면이 쿠키(baro_app_here, app-jobs-near.ts)에 둔 휴대폰 위치. 없거나 틀리거나 회원이 위치 동의를 안 했으면 null */
   here: GeoPoint | null;
 }
 
@@ -93,7 +94,10 @@ export async function loadAppJobsViewer(): Promise<AppJobsViewer> {
     userId: user?.id ?? null,
     anonymousId: jar.get("baro_anonymous_id")?.value,
     defaultRegion: profile?.region ?? null,
-    here: parseHereCookie(jar.get(APP_HERE_COOKIE)?.value),
+    // 위치기반서비스 동의를 철회한(또는 하지 않은) 회원이면 남아 있는 위치 쿠키를 쓰지 않는다(동의 값은 getCurrentUser 가 같은 읽기로 가져옴)
+    here: serverMayUseHere({ signedIn: Boolean(user), locationConsentAt: user?.locationConsentAt })
+      ? parseHereCookie(jar.get(APP_HERE_COOKIE)?.value)
+      : null,
   };
 }
 

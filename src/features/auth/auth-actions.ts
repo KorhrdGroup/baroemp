@@ -8,6 +8,10 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getSmsProvider } from "@/lib/sms";
 import { afterLoginPath, loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { validateSignup } from "./signup-validation";
+import { readSignupConsents } from "./signup-consents";
+import { grantAiConsent } from "@/features/ai-consent/ai-consent.server";
+import { getProfileRepository } from "@/lib/repositories/profile-repository";
+import { TERMS_VERSION } from "@/lib/consent/consent-gate";
 import { normalizePhone, phoneMatchCandidates } from "@/lib/utils/phone";
 import { logActivityEvent } from "@/lib/activity/event-logger";
 import { ensureUserProfile, applyAcquisitionTouch } from "@/services/auth-identity.service";
@@ -53,6 +57,35 @@ async function afterAuthSuccess(userId: string): Promise<void> {
   }
 }
 
+/**
+ * 가입 화면에서 체크한 AI 국외 이전 동의를 저장한다. 실패해도 가입은 막지 않는다 —
+ * 동의가 안 적히면 AI 기능을 처음 쓸 때 동의 창이 다시 물으므로, 동의 없이 밖으로 나가는 일은 없다.
+ */
+async function saveSignupAiConsent(userId: string): Promise<void> {
+  try {
+    await grantAiConsent(userId, { source: "signup" });
+  } catch (error) {
+    console.error("[signup] AI 동의 저장 실패", error instanceof Error ? error.message : error);
+  }
+}
+
+/**
+ * 가입 화면에서 체크한 [필수] 이용약관 · 개인정보 수집·이용 동의를 새 칸(0121)에 적는다.
+ * 실패해도 가입은 막지 않는다 — 이용약관 동의가 안 적히면 사이트를 열 때 필수 동의 화면(/consent)이 다시 묻는다.
+ * (기존 privacy_consent_at 은 user_metadata · ensureUserProfile 로 예전처럼 적힌다.)
+ */
+async function saveSignupAgreements(userId: string, agreedAt: string): Promise<void> {
+  try {
+    await getProfileRepository().update(userId, {
+      termsAgreedAt: agreedAt,
+      termsVersion: TERMS_VERSION,
+      privacyAgreedAt: agreedAt,
+    });
+  } catch (error) {
+    console.error("[signup] 약관 동의 저장 실패", error instanceof Error ? error.message : error);
+  }
+}
+
 export interface SignUpFormState extends AuthFormState {
   emailConfirmationRequired?: boolean;
 }
@@ -63,8 +96,13 @@ export async function signUpAction(_prev: SignUpFormState, formData: FormData): 
   const password = String(formData.get("password") ?? "");
   const passwordConfirm = String(formData.get("passwordConfirm") ?? "");
   const phoneRaw = String(formData.get("phone") ?? "").trim();
-  const privacyConsent = formData.get("privacyConsent") === "on" || formData.get("privacyConsent") === "true";
-  const marketingConsent = formData.get("marketingConsent") === "on" || formData.get("marketingConsent") === "true";
+  // [선택] AI 국외 이전 동의는 다른 동의와 따로 받는 선택 항목이라 가입 검증에 넣지 않는다(거부해도 가입된다).
+  const {
+    terms: termsConsent,
+    privacy: privacyConsent,
+    marketing: marketingConsent,
+    ai: aiConsent,
+  } = readSignupConsents((key) => formData.get(key));
   const next = sanitizeNextPath(String(formData.get("next") ?? ""), await landingPath());
 
   // 클라이언트 폼과 같은 규칙을 쓴다 (signup-validation).
@@ -75,6 +113,7 @@ export async function signUpAction(_prev: SignUpFormState, formData: FormData): 
     password,
     passwordConfirm,
     phone: phoneRaw,
+    termsConsent,
     privacyConsent,
   });
 
@@ -130,11 +169,13 @@ export async function signUpAction(_prev: SignUpFormState, formData: FormData): 
     });
     const { createMockSession } = await import("@/lib/auth/mock-session");
     await createMockSession(email);
+    await saveSignupAgreements(member.id, privacyConsentAt);
+    if (aiConsent) await saveSignupAiConsent(member.id);
     await logActivityEvent({
       userId: member.id,
       eventType: "signup_completed",
       entityType: "career_profile",
-      metadata: { hasPhone: Boolean(phone), marketingConsent, mock: true },
+      metadata: { hasPhone: Boolean(phone), marketingConsent, aiConsent, termsVersion: TERMS_VERSION, mock: true },
     });
     redirect(afterSignUp);
   }
@@ -189,6 +230,13 @@ export async function signUpAction(_prev: SignUpFormState, formData: FormData): 
     privacyConsentAt,
   });
 
+  // [필수] 이용약관 · 개인정보 수집·이용 — 화면에서 체크한 시각을 새 칸에(검증을 통과했으니 둘 다 체크됨).
+  await saveSignupAgreements(user.id, privacyConsentAt);
+
+  // [선택] AI 국외 이전 동의 — 프로필 행이 생긴 뒤(트리거 · 위 ensureUserProfile)에 기존 동의 저장과 같은 길로 적는다.
+  // 동의 창 · 설정과 같은 profiles.ai_consent_at · 같은 활동 기록(ai_consent_changed)이 남는다.
+  if (aiConsent) await saveSignupAiConsent(user.id);
+
   // 가입 때 휴대폰 문자 인증을 통과했으면 그 번호를 포인트 계정에도 등록한다(가입 축하 포인트 지급).
   if (smsEnabled && phone) {
     const { registerPointPhone } = await import("@/services/points.service");
@@ -203,7 +251,7 @@ export async function signUpAction(_prev: SignUpFormState, formData: FormData): 
     userId: user.id,
     eventType: "signup_completed",
     entityType: "career_profile",
-    metadata: { hasPhone: Boolean(phone), marketingConsent },
+    metadata: { hasPhone: Boolean(phone), marketingConsent, aiConsent, termsVersion: TERMS_VERSION },
   });
 
   await afterAuthSuccess(user.id);

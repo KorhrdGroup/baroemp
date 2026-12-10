@@ -7,9 +7,9 @@ import { POINT_NAME } from "@/lib/points/labels";
 import { isAnswerValueFilled, type AnswerValue } from "@/features/assessment/question-renderer";
 import type { AiAssessmentSetup } from "@/features/assessment-ai/ai-assessment-actions";
 import { useAiAssessment } from "@/features/assessment-ai/use-ai-assessment";
-import { GENERATING_TIPS, SUBMITTING_TIPS, WaitingScreen } from "@/features/assessment-ai/ai-assessment-flow";
 import { ASSESS_STAGES, assessStageView } from "@/lib/app-shell/assess-view";
 import { AppQuestionInput, scaleEnds } from "./app-assessment-parts";
+import { AppAssessmentWaiting } from "./app-assessment-waiting";
 
 /*
   앱 직업진단 질문 화면(확정안 assessment.tsx Quiz, 12/9 10차 7dbd86c). (site)/assessment/ai/page.tsx 가 앱 요청일 때만 그린다. 웹 화면은 그대로.
@@ -18,7 +18,7 @@ import { AppQuestionInput, scaleEnds } from "./app-assessment-parts";
   - 아래 붙은 "다음" → 마지막은 "결과 확인하기"
   진행 · 맞춤 질문 만들기 · 결과 저장은 웹과 같은 훅(use-ai-assessment)이라 문항 수 · 점수 · 저장이 같다.
   확정안은 12문항 네 묶음이지만 운영은 고정 5 + 맞춤 질문 + 마무리 2, 세 단계라 막대도 세 칸이다.
-  기다리는 화면(맞춤 질문 만들기 · 결과 정리)은 웹 것을 흰 화면에 그대로 쓴다(확정안 "맞는 직업을 찾고 있어요"와 같은 체크 목록).
+  기다리는 화면(맞춤 질문 만들기 · 결과 정리)은 확정안 찾는 중 화면(오리 · 둘레 그림 · 말풍선 · 파란 진행 막대 %) — app-assessment-waiting.
 */
 
 export function AppAssessmentFlow({ setup, prefill }: { setup: AiAssessmentSetup; prefill?: { questionId: string; optionId: string } | null }) {
@@ -37,15 +37,24 @@ export function AppAssessmentFlow({ setup, prefill }: { setup: AiAssessmentSetup
   const canBack = index > 0 || phase === "followup";
   const exit = () => (window.history.length > 1 ? router.back() : router.push("/assessment"));
 
-  if (phase === "generating" || phase === "submitting") {
+  if (phase === "generating") {
     return (
-      <div className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center bg-white">
-        {phase === "generating" ? (
-          <WaitingScreen title="다음 질문을 준비하고 있어요" steps={["답변 확인하기", "경험에 맞는 질문 고르기", "질문 정리하기"]} expectSeconds={18} tips={GENERATING_TIPS} />
-        ) : (
-          <WaitingScreen title="맞는 직업을 찾고 있어요" steps={["답변 점수 내기", "잘 맞는 직업 찾기", "필요한 자격 · 공고 확인"]} expectSeconds={6} tips={SUBMITTING_TIPS} />
-        )}
-      </div>
+      <AppAssessmentWaiting
+        title="다음 질문을 준비하고 있어요"
+        steps={["답하신 내용을 확인하고 있어요", "경험에 맞는 질문을 고르고 있어요", "질문을 정리하고 있어요"]}
+        say={["답을 살펴보고 있어요", "딱 맞는 질문을 고르는 중이에요", "거의 다 됐어요"]}
+        expectSeconds={18}
+      />
+    );
+  }
+  if (phase === "submitting") {
+    return (
+      <AppAssessmentWaiting
+        title="맞는 직업을 찾고 있어요"
+        steps={["답하신 경력을 정리하고 있어요", "AI가 성향에 맞는 직업을 고르고 있어요", "필요한 자격과 공고를 확인하고 있어요", "결과를 준비하고 있어요"]}
+        say={["경력을 살펴보고 있어요", "성향에 맞는 직업을 고르는 중이에요", "자격과 공고를 확인하고 있어요", "거의 다 됐어요"]}
+        expectSeconds={8}
+      />
     );
   }
 
@@ -74,7 +83,7 @@ export function AppAssessmentFlow({ setup, prefill }: { setup: AiAssessmentSetup
         </ol>
       </header>
 
-      <div key={`${phase}-${index}`} className="ah-swap flex-1 px-5 pt-7 pb-6">
+      <div key={`${phase}-${index}`} className="ah-swap flex-1 px-5 pt-7 pb-6 [html[data-ah-big]_&]:pt-5">
         <p className="text-body-2 font-medium text-slate-600">
           {view.nth}/{view.inStage}
         </p>

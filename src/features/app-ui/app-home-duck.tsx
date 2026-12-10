@@ -84,3 +84,14 @@ export function HeroDuck({ stage }: { stage: number }) {
     </>
   );
 }
+
+/** 크기 · 자리를 className 으로 받는 오리(직업진단 찾는 중 화면 등). 부모 칸 안에 그대로 그린다 */
+export function DuckFigure({ stage, className }: { stage: number; className?: string }) {
+  return (
+    <span aria-hidden className={cn("pointer-events-none block", className)}>
+      <span className="relative block size-full">
+        <DuckLayers stage={stage} priority />
+      </span>
+    </span>
+  );
+}

@@ -20,6 +20,16 @@ export interface Profile {
    * 없으면 미동의 — AI 기능을 처음 쓸 때 묻는다. 철회하면 비운다.
    */
   aiConsentAt?: ISODateString;
+  /**
+   * 동의 칸(0121). 문자열 = 동의 시각, null = 아직 안 함(또는 철회), undefined = 칸을 못 읽음(0121 적용 전 · Mock 시드).
+   * - termsAgreedAt · termsVersion: 이용약관 동의(동의 화면 /consent · 이메일 가입). 비어 있으면 동의 화면으로 보낸다.
+   * - privacyAgreedAt: 개인정보 수집·이용을 화면에서 실제로 체크한 시각(privacyConsentAt 은 가입 시각 그대로 — 의미 유지).
+   * - locationConsentAt: 위치기반서비스 이용약관 동의.
+   */
+  termsAgreedAt?: ISODateString | null;
+  termsVersion?: string | null;
+  privacyAgreedAt?: ISODateString | null;
+  locationConsentAt?: ISODateString | null;
   /** 테스트 계정 표시(profiles.is_test). 통계 · 영업 리드 · 업셀링 숫자에서 빠진다. */
   isTestAccount?: boolean;
   createdAt: ISODateString;

@@ -37,7 +37,8 @@ export async function AppAttendance({ userId }: { userId: string }) {
   const weekCount = summary?.weekCount ?? 0;
 
   return (
-    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+    // ah-tight: 큰 글씨일 때 카드 안 · 사이 · 양옆 여백을 줄인다(globals.css, 확정안 attendance.tsx 12/10)
+    <div className="ah-tight mx-auto min-h-dvh max-w-xl bg-baro-field">
       <AppScreenHeader fallback="/" />
       <div className="space-y-4 px-5 pb-10">
         {/* 오늘 출석 */}

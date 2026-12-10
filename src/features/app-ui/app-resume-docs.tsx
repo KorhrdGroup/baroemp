@@ -222,7 +222,8 @@ export function ExperienceBank({ initialItems }: { initialItems: ExperienceBankI
                     <Lightbulb className="size-5" strokeWidth={2.2} aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body-1 font-semibold text-slate-900">{e.title}</span>
+                    {/* 큰 글씨(확정안 12/9): 경험 이름이 "…"로 잘리지 않게 줄을 바꾼다 */}
+                    <span className="block truncate text-body-1 font-semibold text-slate-900 [html[data-ah-big]_&]:break-keep [html[data-ah-big]_&]:whitespace-normal [html[data-ah-big]_&]:[overflow-wrap:anywhere]">{e.title}</span>
                     <span className="block text-body-3 text-slate-600">
                       {/* 다 채운 경험은 날짜만, 덜 채웠으면 남은 칸도 */}
                       {/* 큰 글씨: 남은 칸 · 고친 날을 한 줄씩(점이 줄 끝에 매달리지 않게 뺀다) */}
@@ -313,7 +314,7 @@ export function ExperienceSheet({ initial, onClose, onSaved }: { initial?: Exper
                 </span>
               </div>
             </div>
-            <div key={step} className="ah-swap mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pt-8">
+            <div key={step} className="ah-swap mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pt-8 [html[data-ah-big]_&]:pt-6">
               <h3 className="text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">{f.q}</h3>
               <textarea
                 autoFocus
@@ -394,7 +395,7 @@ function ExperienceView({ exp, onClose, onEdit, onDeleted }: { exp: ExperienceBa
             ))}
           </ol>
           {/* 앱 새 자기소개서가 이 경험만 골라 둔 채로 시작한다(?exp=, 웹 작성 시작 화면은 이 값을 읽지 않고 전부 골라 둔다) */}
-          <Link href={`/cover-letter/new?exp=${encodeURIComponent(exp.id)}`} className="mt-7 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+          <Link href={`/cover-letter/new?exp=${encodeURIComponent(exp.id)}`} className="mt-7 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white [html[data-ah-big]_&]:mt-5">
             <PenLine className="size-5" aria-hidden />
             이 경험으로 자기소개서 쓰기
           </Link>

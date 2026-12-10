@@ -201,7 +201,7 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
     const filled = isSectionFilled(key, counted);
     return (
       // 큰 글씨: 머리의 "남은 곳" 알약이 한 줄에 덜 들어가 머리가 길어진다 — 구역으로 내려갈 때 제목이 머리 밑에 숨지 않게 더 띄운다
-      <section key={key} id={`sec-${key}`} className="scroll-mt-40 bg-white px-5 py-7 [html[data-ah-big]_&]:scroll-mt-48">
+      <section key={key} id={`sec-${key}`} className="scroll-mt-40 bg-white px-5 py-7 [html[data-ah-big]_&]:scroll-mt-48 [html[data-ah-big]_&]:py-6">
         <h2 className="flex items-center gap-1.5 text-title-3 font-semibold text-slate-900">
           {resumeSectionLabel(key)}
           {MUST.has(key) && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-body-3 font-semibold text-rose-600">필수</span>}
