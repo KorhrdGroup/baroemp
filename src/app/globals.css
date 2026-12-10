@@ -821,6 +821,8 @@ html.app-onboard .app-onboard-cover {
    기본 모양을 끄고 최소 너비를 풀어 다른 입력 칸과 같은 너비를 따르게 한다. 누르면 뜨는 고르기 창은 그대로 */
 :is(.ah-app,.ah-backdrop) input:is([type="date"],[type="month"],[type="time"],[type="datetime-local"]){-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%}
 :is(.ah-app,.ah-backdrop) input:is([type="date"],[type="month"],[type="time"],[type="datetime-local"])::-webkit-date-and-time-value{text-align:left;min-height:1.5em}
+/* 앱 선택 칸: 기기 기본 화살표는 안드로이드 · 크롬에서 둥근 테두리 오른쪽 끝에 바짝 붙는다(12/10). 기본 모양을 끄고 화살표를 안쪽에 직접 그린다 */
+.ah-select{-webkit-appearance:none;appearance:none;padding-right:2.75rem;background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23475569%27 stroke-width=%272.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27m6 9 6 6 6-6%27/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .875rem center;background-size:1.25rem}
 .ah-fit{min-height:calc(100dvh - env(safe-area-inset-top))}
 html[data-ah-big] :is(.ah-app,.ah-backdrop) .ah-fit{min-height:calc(100dvh/1.2 - env(safe-area-inset-top))}
 html[data-ah-big] :is(.ah-app,.ah-backdrop) .min-h-dvh{min-height:calc(100dvh/1.2)}

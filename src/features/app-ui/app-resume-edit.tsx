@@ -325,7 +325,7 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
           </label>
           <label className={label}>
             희망근무지역
-            <select value={r.desiredRegion ?? ""} onChange={(e) => setResume({ desiredRegion: e.target.value })} className={field}>
+            <select value={r.desiredRegion ?? ""} onChange={(e) => setResume({ desiredRegion: e.target.value })} className={cn(field, "ah-select")}>
               <option value="">고르지 않음</option>
               {(Object.keys(REGION_LABELS) as Region[]).map((k) => (
                 <option key={k} value={k}>
@@ -417,7 +417,7 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
               {rowHead(`학력 ${i + 1}`, () => removeRow("educations", ed.id))}
               <label className={label}>
                 학교 구분
-                <select value={ed.educationType ?? ""} onChange={(e) => patchRow("educations", ed.id, { educationType: e.target.value || undefined })} className={field}>
+                <select value={ed.educationType ?? ""} onChange={(e) => patchRow("educations", ed.id, { educationType: e.target.value || undefined })} className={cn(field, "ah-select")}>
                   <option value="">고르지 않음</option>
                   {/* 웹에서 고른 검정고시 등 목록 밖 값도 그대로 보이게 */}
                   {[...EDUCATION_TYPES, ...(ed.educationType && !EDUCATION_TYPES.includes(ed.educationType) ? [ed.educationType] : [])].map((t) => (
@@ -435,7 +435,7 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
               <div className="grid grid-cols-2 gap-2 [html[data-ah-big]_&]:grid-cols-1 [html[data-ah-big]_&]:gap-4">
                 <label className={label}>
                   졸업 상태
-                  <select value={ed.graduationStatus ?? ""} onChange={(e) => patchRow("educations", ed.id, { graduationStatus: e.target.value || undefined })} className={field}>
+                  <select value={ed.graduationStatus ?? ""} onChange={(e) => patchRow("educations", ed.id, { graduationStatus: e.target.value || undefined })} className={cn(field, "ah-select")}>
                     <option value="">고르지 않음</option>
                     {GRADUATION_STATUSES.map((s) => (
                       <option key={s} value={s}>
