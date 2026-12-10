@@ -70,7 +70,7 @@ const MEMBER: Answers = {
   hours: "풀타임",
   edu: "4",
   cost: "부담이 적으면 가능하다",
-  ai_care: "시설에서 여럿과 함께(요양원 · 주간보호)",
+  ai_care: "시설에서 여럿과 함께 (요양원 · 주간보호)",
   ai_office: "손님 응대 · 전화",
   ai_commute: "30분 이내",
 };
@@ -89,7 +89,7 @@ function aiQuestions(a: Answers): Q[] {
       kind: "single",
       title: "돌봄 일을 한다면 어디가 더 편하세요?",
       help: certs.includes("요양보호사") ? "요양보호사 자격이 있으셔서 여쭤봐요." : "돌봄에 거부감이 없다고 하셔서 여쭤봐요.",
-      options: ["어르신 댁에 방문해서(방문요양)", "시설에서 여럿과 함께(요양원 · 주간보호)", "둘 다 괜찮아요"],
+      options: ["어르신 댁에 방문해서(방문요양)", "시설에서 여럿과 함께 (요양원 · 주간보호)", "둘 다 괜찮아요"],
     });
   if (a.field === "사무/행정" || a.field === "영업/상담")
     out.push({

@@ -474,7 +474,7 @@ export function CoverLetterNew() {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-body-1 font-semibold text-slate-900">{e.title}</span>
-                        <span className="block truncate text-body-2 text-slate-600">{e.result || e.action || e.situation || e.task}</span>
+                        <span className="block truncate text-body-2 text-slate-600 [html[data-zz-big]_&]:line-clamp-2 [html[data-zz-big]_&]:whitespace-normal">{e.result || e.action || e.situation || e.task}</span>
                       </span>
                     </button>
                   </li>

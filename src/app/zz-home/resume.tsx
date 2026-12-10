@@ -378,7 +378,7 @@ function ReviewSheet({ agent, resumeId, resume, onClose }: { agent: string; resu
               </ul>
             </section>
 
-            <h3 className="mt-7 flex items-baseline justify-between text-body-1 font-semibold text-slate-900">
+            <h3 className="mt-7 flex flex-wrap items-baseline justify-between gap-x-2 text-body-1 font-semibold text-slate-900 [html[data-zz-big]_&]:mt-5">
               고칠 곳 {left.length}개
               <span className="text-body-3 font-medium text-slate-600">{mustLeft ? "필수부터 고치면 가장 크게 올라요" : "점수 영향 순"}</span>
             </h3>
