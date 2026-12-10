@@ -348,8 +348,15 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
             placeholder="예) 사무 · 고객응대 경력 8년, 사회복지 분야로 직무를 바꾸려는 지원자"
             className="w-full rounded-xl border border-slate-300 px-4 py-3 text-body-1 text-slate-900 placeholder:text-slate-400"
           />
-          {/* AI 는 경력 · 자격 · 스킬을 읽어 문장을 만든다. 셋 다 없으면 만들 것이 없다 */}
-          {detail.experiences.length + detail.qualifications.length + detail.skills.length > 0 && aiButton("내 경력으로 문장 만들기", "intro", makeIntro)}
+          {/* AI 는 위에 적은 경력을 읽어 문장을 만든다. 경력이 비어 있으면 쓸 것이 없어 사과문이 돌아오므로(12/10) 단추 대신 안내를 보인다 */}
+          {detail.experiences.some((c) => (c.companyName ?? "").trim() || (c.responsibilities ?? "").trim()) ? (
+            <>
+              <p className="text-body-2 break-keep text-slate-700">위에 적은 경력으로 AI가 소개 문장을 만들어 드려요.</p>
+              {aiButton("내 경력으로 문장 만들기", "intro", makeIntro)}
+            </>
+          ) : (
+            <p className="rounded-xl bg-baro-field px-4 py-3 text-body-2 break-keep text-slate-700">위 경력을 먼저 적으면, 그 내용으로 AI가 소개 문장을 만들어 드려요. 직접 적으셔도 돼요.</p>
+          )}
         </>,
       ),
     EXPERIENCE: () =>

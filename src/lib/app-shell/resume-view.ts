@@ -129,10 +129,15 @@ export function fixCurrentText(detail: Pick<ResumeDetail, "resume" | "experience
 /** 앱 고치기 화면이 칸을 그리는 구역. 봉사 · 수상(PROJECT · ACTIVITY)은 그리지 않는다(적힌 것은 저장 때 그대로 보낸다) */
 export const APP_EDIT_SECTIONS: ResumeSectionCode[] = ["BASIC_INFO", "SUMMARY", "EXPERIENCE", "EDUCATION", "QUALIFICATION", "TRAINING", "SKILLS"];
 
-/** 이 이력서가 담은 구역 중 앱이 그리는 것, 이력서 순서대로(미리보기 · 인쇄와 같은 순서). 기본정보는 늘 맨 위 */
+/**
+ * 이 이력서가 담은 구역 중 앱이 그리는 것, 이력서 순서대로. 기본정보는 늘 맨 위.
+ * 한 줄 소개만 맨 아래로 내린다(12/10 피드백): "내 경력으로 문장 만들기"가 경력 · 자격 · 스킬을 읽어 쓰는데
+ * 그 칸들보다 위에 있어, 아무것도 적기 전에 누르게 됐다. 적는 순서만 바꾼 것이고 미리보기 · 인쇄 순서는 그대로다
+ */
 export function appEditSections(sectionCodes?: ResumeSectionCode[] | null, templateSections?: ResumeSectionCode[] | null): ResumeSectionCode[] {
   const shown = resolveShownSections(sectionCodes, templateSections).filter((c) => APP_EDIT_SECTIONS.includes(c) && c !== "BASIC_INFO");
-  return ["BASIC_INFO", ...new Set(shown)];
+  const order = [...new Set(shown)];
+  return ["BASIC_INFO", ...order.filter((c) => c !== "SUMMARY"), ...order.filter((c) => c === "SUMMARY")];
 }
 
 /** 입사 · 취득 연월은 달까지만 받는다. DB date(YYYY-MM-DD)를 month 칸에 맞게 자른다 */

@@ -201,9 +201,9 @@ test("적용하기: 소개 · 경력 칸에 넣고, 없는 경력이면 null", (
 });
 
 test("고치기 구역: 기본정보 맨 위, 이력서 순서, 봉사 · 수상은 빼고 겹침 없음", () => {
-  assert.deepEqual(appEditSections(["SUMMARY", "QUALIFICATION", "BASIC_INFO", "ACTIVITY", "EXPERIENCE"]), ["BASIC_INFO", "SUMMARY", "QUALIFICATION", "EXPERIENCE"]);
+  assert.deepEqual(appEditSections(["SUMMARY", "QUALIFICATION", "BASIC_INFO", "ACTIVITY", "EXPERIENCE"]), ["BASIC_INFO", "QUALIFICATION", "EXPERIENCE", "SUMMARY"]);
   assert.deepEqual(appEditSections([], ["BASIC_INFO", "SKILLS", "PROJECT"]), ["BASIC_INFO", "SKILLS"]);
-  assert.deepEqual(appEditSections(null, null), ["BASIC_INFO", "SUMMARY", "EXPERIENCE", "EDUCATION", "QUALIFICATION", "TRAINING", "SKILLS"]);
+  assert.deepEqual(appEditSections(null, null), ["BASIC_INFO", "EXPERIENCE", "EDUCATION", "QUALIFICATION", "TRAINING", "SKILLS", "SUMMARY"]);
 });
 
 test("기간 · 만 나이", () => {
