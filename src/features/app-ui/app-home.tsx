@@ -148,13 +148,12 @@ async function GuestSections() {
       moreLabel: "요양보호사 공고 더 보기",
     },
   ];
-  // 12/10 피드백: 첫 화면에서 지원금 찾기보다 "교육포인트 받기"가 먼저 눈에 띄게. 금액을 못 읽으면(포인트를 껐거나 조회 실패) 전처럼 지원금 카드만
+  // 12/10 피드백: 첫 화면에는 "교육포인트 받기" 하나만 둔다(지원금 찾기 카드와 둘이 뜨면 눈이 갈린다). 금액을 못 읽으면(포인트를 껐거나 조회 실패) 전처럼 지원금 카드
   const welcome = (await pointsVisible()) ? await getWelcomePointAmount() : null;
   return (
     <>
       <div className="space-y-4 px-5 pt-1 pb-4">
-        {welcome !== null && <PointsLead mode="guest" amount={welcome} />}
-        <GuestStart quiet={welcome !== null} />
+        {welcome !== null ? <PointsLead mode="guest" amount={welcome} /> : <GuestStart />}
       </div>
       <HomeJobTabs title="조건별로 둘러보기" tabs={tabs} signedIn={false} />
       <div className="px-5 pb-4">
@@ -168,7 +167,7 @@ async function GuestSections() {
  * 로그인 전 맨 위 카드: 일자리 추천 대신 지원금 찾기 · 직업진단으로 이끈다. 로그인 없이 바로 해 볼 수 있고 결과가 궁금해지는 두 가지.
  * 큰 단추는 지원금 하나(단추가 둘이면 망설인다), 직업진단은 아래 한 줄.
  */
-function GuestStart({ quiet = false }: { quiet?: boolean }) {
+function GuestStart() {
   return (
     <section className="@container rounded-card bg-white p-5">
       <div className="flex items-start justify-between gap-3">
@@ -186,11 +185,7 @@ function GuestStart({ quiet = false }: { quiet?: boolean }) {
       </div>
       <Link
         href="/benefits"
-        // 위에 교육포인트 카드가 있으면(quiet) 파란 단추가 둘이 되지 않게 테두리 단추로 낮춘다
-        className={cn(
-          "mt-4 flex h-14 items-center justify-center gap-1.5 rounded-xl text-body-1 font-semibold",
-          quiet ? "border border-slate-800 text-slate-900 active:bg-slate-50" : "bg-baro-blue text-white active:bg-baro-blue-600",
-        )}
+        className="mt-4 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white active:bg-baro-blue-600"
       >
         지원금 찾기
         <ArrowRight className="size-5" aria-hidden />
@@ -259,6 +254,17 @@ export function PointsLead(
         <Link href="/mypage/points" className={button}>
           {n(props.amount)}P 받기
           <ArrowRight className="size-5" aria-hidden />
+        </Link>
+      )}
+      {/* 로그인 전 홈은 지원금 카드를 빼고 이 카드만 둔다 → 직업진단으로 가는 줄은 여기에 남긴다(로그인 없이 해 볼 수 있는 것) */}
+      {props.mode === "guest" && (
+        <Link href="/assessment" className="mt-4 flex items-center gap-3 border-t border-slate-100 pt-4">
+          <AppArt name="assess" className="size-11 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-body-1 font-semibold text-slate-900">나에게 맞는 일이 궁금하다면</span>
+            <span className="block text-body-2 text-slate-600">직업진단 받기 · 약 3~5분</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
         </Link>
       )}
     </section>
@@ -402,8 +408,9 @@ async function MemberTodayPick({ userId, name }: { userId: string; name: string 
   // 세기는 오래 걸릴 수 있다(지역만 있으면 그 지역 공고 전체) — 1.5초 안에 못 세면 숫자 없이 카드를 먼저 그린다(홈 맨 위 카드가 늦지 않게)
   const counted = canMatch ? withinMs(countMatched(filter), 1500) : Promise.resolve(null);
   const [matched, total, lead] = await Promise.all([matchedPromise, counted, getPointsLead(userId)]);
-  // 희망 조건을 안 적은 사람에게는 위 교육포인트 카드("내 정보 입력하기")와 이 카드("희망 지역 · 직종 고르기")가 같은 일을 두 번 권한다 → 포인트 카드만 둔다(12/10)
-  if (lead?.kind === "profile" && !profileFilled(profile)) return null;
+  // 희망 조건을 안 적은 사람의 이 카드는 "희망 지역 · 직종 고르기" 안내뿐이다. 위에 교육포인트 카드(받기 · 내 정보 입력하기)가 있으면
+  // 큰 안내가 둘이 되어 눈이 갈린다 → 포인트 카드만 둔다(12/10). 희망 조건을 적어 맞춤 공고가 나오는 사람에게는 그대로 보여 준다.
+  if ((lead?.kind === "verify" || lead?.kind === "profile") && !profileFilled(profile)) return null;
   return (
     <TodayPick
       name={name}
