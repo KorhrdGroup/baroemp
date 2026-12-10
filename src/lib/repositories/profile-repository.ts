@@ -20,6 +20,8 @@ export interface ProfileUpdateInput {
    */
   marketingConsent?: boolean;
   marketingConsentAt?: string;
+  /** 외부 AI 전송 동의 시각. 문자열 = 동의, null = 철회, undefined = 그대로. */
+  aiConsentAt?: string | null;
 }
 
 export interface ProfileRepository {
@@ -29,6 +31,8 @@ export interface ProfileRepository {
 }
 
 function createMockProfileRepository(): ProfileRepository {
+  // 시드 회원 표에는 AI 동의 칸이 없어 따로 들고 있는다(기본 미동의).
+  const aiConsentAtById = new Map<string, string>();
   return {
     async findById(userId: string) {
       const row = mockAdminUsers.find((u) => u.id === userId);
@@ -43,6 +47,7 @@ function createMockProfileRepository(): ProfileRepository {
         marketingConsent: row.marketingConsent ?? true,
         marketingConsentAt: row.marketingConsent === false ? undefined : `${row.joinedAt}T00:00:00.000Z`,
         privacyConsentAt: `${row.joinedAt}T00:00:00.000Z`,
+        aiConsentAt: aiConsentAtById.get(row.id),
         regionSido: row.region,
         createdAt: `${row.joinedAt}T00:00:00.000Z`,
         updatedAt: `${row.joinedAt}T00:00:00.000Z`,
@@ -55,6 +60,8 @@ function createMockProfileRepository(): ProfileRepository {
       if (patch.name !== undefined) row.name = patch.name;
       if (patch.phone !== undefined) row.phone = patch.phone;
       if (patch.marketingConsent !== undefined) row.marketingConsent = patch.marketingConsent;
+      if (patch.aiConsentAt === null) aiConsentAtById.delete(row.id);
+      else if (patch.aiConsentAt !== undefined) aiConsentAtById.set(row.id, patch.aiConsentAt);
       return this.findById(userId);
     },
   };

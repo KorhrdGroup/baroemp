@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AI_OVERSEAS_TRANSFER_INTRO, AiOverseasTransferList } from "@/components/common/ai-overseas-transfer";
 import { Article, PolicyArticle } from "@/components/common/policy-article";
 
 export const metadata: Metadata = {
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
  */
 export default function PrivacyPage() {
   return (
-    <PolicyArticle title="개인정보처리방침" effectiveDate="2026년 8월 27일">
+    <PolicyArticle title="개인정보처리방침" effectiveDate="2026년 12월 10일">
       <Article heading="제 1조(개인정보의 처리 목적)">
         <p>
           한평생그룹(이하 &lsquo;회사&rsquo;)은 다음의 목적을 위하여 개인정보를
@@ -130,6 +131,18 @@ export default function PrivacyPage() {
             진단·검사 데이터, 서비스 이용 기록)
           </li>
           <li>보유 기간: 서비스 이용 기간 또는 위탁 계약 종료 시까지</li>
+        </ul>
+        <ul>
+          <li>수탁업체: Anthropic, PBC (미국)</li>
+          <li>
+            위탁 업무: AI 이력서·자기소개서 점검 및 작성 도움, AI 직업진단(맞춤
+            질문·결과 요약 작성)
+          </li>
+          <li>
+            보유 기간: 제25조 제4항에 따름 (AI 기능을 쓰기 전에 이용자의 동의를
+            받은 경우에만 위탁하며, 국외 이전에 관한 사항은 제25조 제4항과
+            같습니다)
+          </li>
         </ul>
         <p>
           위탁받은 업체는 위탁 목적 이외의 용도로 개인정보를 이용하거나
@@ -390,7 +403,7 @@ export default function PrivacyPage() {
           통지를 갈음하는 조치를 취할 수 있습니다.
         </p>
       </Article>
-      <Article heading="제 25조(국외 이전 개인정보의 보호)">
+      <Article heading="제 25조(국외 이전 개인정보의 보호)" id="ai-overseas-transfer">
         <ol>
           <li>
             회사는 이용자의 개인정보에 관하여 개인정보보호법 등 관계 법규를
@@ -411,6 +424,11 @@ export default function PrivacyPage() {
           <li>
             회사는 동의를 받아 개인정보를 국외로 이전하는 경우 개인정보보호법
             대통령령 등 관계법규에서 정하는 바에 따라 보호조치를 합니다.
+          </li>
+          <li>
+            {AI_OVERSEAS_TRANSFER_INTRO}
+            {/* 항목은 앱 AI 동의 시트와 같은 글(components/common/ai-overseas-transfer.tsx) */}
+            <AiOverseasTransferList />
           </li>
         </ol>
       </Article>
@@ -461,7 +479,12 @@ export default function PrivacyPage() {
         </ol>
       </Article>
       <Article heading="부칙">
-        <p>공고일자: 2026년 8월 27일 / 시행일자: 2026년 8월 27일</p>
+        <p>공고일자: 2026년 12월 10일 / 시행일자: 2026년 12월 10일</p>
+        <p>
+          (변경 내용: 제8조 처리 위탁에 Anthropic, PBC 추가, 제25조 제4항 AI 기능
+          관련 국외 이전 사항 추가)
+        </p>
+        <p>이전 방침: 2026년 8월 27일 시행</p>
       </Article>
     </PolicyArticle>
   );

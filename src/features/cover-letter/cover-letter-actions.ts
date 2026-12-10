@@ -29,6 +29,8 @@ import {
 } from "@/services/cover-letter.service";
 import { generateCoverLetterDraftWithAI, reviewCoverLetterSectionWithAI } from "@/services/ai-resume.service";
 import { getCoverLetterMarketComparison } from "@/services/resume-market-comparison.service";
+import type { AiConsentRequired } from "@/lib/ai/ai-consent";
+import { checkAiConsent } from "@/features/ai-consent/ai-consent.server";
 
 async function requireOwnCoverLetter(coverLetterId: string): Promise<CoverLetter> {
   const user = await requireSessionUser();
@@ -106,8 +108,11 @@ export async function reviewCoverLetterSectionAiAction(input: {
   coverLetterId: string;
   question: string;
   content: string;
-}): Promise<AIResumeReviewResult> {
-  await requireOwnCoverLetter(input.coverLetterId);
+}): Promise<AIResumeReviewResult | AiConsentRequired> {
+  // 자기소개서 내용을 외부 AI(Anthropic Claude, 미국)로 보낸다 — 본인 확인 뒤 동의부터(없으면 보내지 않고 동의 필요를 돌려준다).
+  const coverLetter = await requireOwnCoverLetter(input.coverLetterId);
+  const gate = await checkAiConsent(coverLetter.userId);
+  if (gate) return gate;
   return reviewCoverLetterSectionWithAI(input);
 }
 
@@ -122,7 +127,9 @@ export async function generateCoverLetterDraftAiAction(input: {
   questionType: string;
   characterLimit?: number;
   candidateExperiences: { title: string; situation?: string; task?: string; action?: string; result?: string }[];
-}): Promise<AICoverLetterDraftResult> {
-  await requireOwnCoverLetter(input.coverLetterId);
+}): Promise<AICoverLetterDraftResult | AiConsentRequired> {
+  const coverLetter = await requireOwnCoverLetter(input.coverLetterId);
+  const gate = await checkAiConsent(coverLetter.userId);
+  if (gate) return gate;
   return generateCoverLetterDraftWithAI(input);
 }

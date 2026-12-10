@@ -27,6 +27,8 @@ import {
 } from "./ai-assessment.server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { pointsVisible } from "@/lib/app-shell/points-visible";
+import type { AiConsentRequired } from "@/lib/ai/ai-consent";
+import { aiConsentGranted, checkAiConsent } from "@/features/ai-consent/ai-consent.server";
 
 /*
   직업진단(2026-12-02 정식 전환) 서버 동작. 로그인한 사람만. 결과는 일반 진단과 같이 회원 프로필 · 추천 · 통계에 반영한다.
@@ -185,12 +187,22 @@ export async function getAiAssessmentSetupAction(): Promise<AiAssessmentSetup> {
   };
 }
 
-/** 고정 5문항 답 → 후속 문항. AI 가 안 되면 기존 문항으로 대신한다. */
+/**
+ * 고정 5문항 답 → 후속 문항. AI 가 안 되면 기존 문항으로 대신한다.
+ * 답을 외부 AI(Anthropic Claude, 미국)로 보내기 전에 동의를 확인한다 — 없으면 보내지 않고 AI_CONSENT_REQUIRED 를 돌려준다.
+ * 회원이 동의 창에서 취소하면 화면이 skipAi 로 다시 불러, AI 없이 기본 질문으로 이어 간다.
+ */
 export async function generateAiFollowupsAction(
   fixedAnswers: RawAnswerInput[],
-): Promise<{ questions: AssessmentQuestion[]; source: "ai" | "fallback" | "mixed" } | { error: string }> {
+  options?: { skipAi?: boolean },
+): Promise<{ questions: AssessmentQuestion[]; source: "ai" | "fallback" | "mixed" } | { error: string } | AiConsentRequired> {
   const user = await getCurrentUser();
   if (!user) return { error: LOGIN_LOST };
+  const wantAi = options?.skipAi !== true && isAiAvailable();
+  if (wantAi) {
+    const gate = await checkAiConsent(user.id);
+    if (gate) return gate;
+  }
   const loaded = await loadActive();
   const fixed = fixedQuestionsOf(loaded.orderedQuestions);
   const records = toRecords(fixed, fixedAnswers, "preview");
@@ -199,7 +211,7 @@ export async function generateAiFollowupsAction(
   let questions: AssessmentQuestion[] = [];
   let source: "ai" | "fallback" | "mixed" = "ai";
   // 정식 전환 뒤 모든 회원이 쓰므로 맞춤 질문(AI 비용)은 회원당 하루 횟수를 제한한다. 넘으면 기본 질문으로 진행.
-  if (isAiAvailable() && (await reserveAiCall(user.id, "assessment_ai_followups_requested", AI_FOLLOWUPS_PER_DAY))) {
+  if (wantAi && (await reserveAiCall(user.id, "assessment_ai_followups_requested", AI_FOLLOWUPS_PER_DAY))) {
     try {
       questions = await generateFollowupQuestions({
         answersSummary: describeAnswers(fixed, records),
@@ -342,8 +354,12 @@ export async function completeAiAssessmentAction(input: {
     existingProfile: existingProfile ?? undefined,
   });
 
+  // 결과 요약도 답을 외부 AI 로 보낸다. 동의가 없으면(취소했거나 그사이 철회) 묻지 않고 기본 요약으로 — 결과는 꼭 만든다.
   const aiSummary =
-    isAiAvailable() && (await reserveAiCall(user.id, "assessment_ai_summary_requested", AI_SUMMARIES_PER_DAY))
+    isAiAvailable() &&
+    // 동의를 못 읽으면(일시 오류) 보내지 않는 쪽으로(aiConsentGranted 가 false).
+    (await aiConsentGranted(user.id)) &&
+    (await reserveAiCall(user.id, "assessment_ai_summary_requested", AI_SUMMARIES_PER_DAY))
     ? await writeAiSummary({ answersSummary: describeAnswers(allQuestions, answers), recommendations: built.recommendations })
     : null;
 

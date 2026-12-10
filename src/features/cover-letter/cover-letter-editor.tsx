@@ -25,6 +25,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AiButton } from "@/components/common/ai-button";
 import { MarketComparisonCard } from "@/features/career-gap/market-comparison-card";
 import { cn } from "@/lib/utils";
+import { useAiConsent } from "@/features/ai-consent/ai-consent-dialog";
 import { TitleField } from "@/components/common/title-field";
 import type { CoverLetterDetail, CoverLetterSectionInput, ExperienceBankItem, ResumeMarketComparisonView } from "@/types";
 import type { QuestionCatalogEntry } from "@/lib/cover-letter/questions";
@@ -89,6 +90,8 @@ export function CoverLetterEditor({
   const [isSaving, startSave] = useTransition();
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  // AI 단추를 처음 누르면 외부 AI 전송 동의 창(취소하면 null → 아무 일 없이 멈춘다)
+  const ai = useAiConsent("web");
   const [suggestions, setSuggestions] = useState<Record<string, { text: string; prompts: string[] }>>({});
   const [previewOpen, setPreviewOpen] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);
@@ -210,13 +213,16 @@ export function CoverLetterEditor({
       const candidates = experienceBank
         .filter((e) => experienceIds.includes(e.id))
         .map((e) => ({ title: e.title, situation: e.situation, task: e.task, action: e.action, result: e.result }));
-      const result = await generateCoverLetterDraftAiAction({
-        coverLetterId: detail.coverLetter.id,
-        question: section.question,
-        questionType: section.questionType,
-        characterLimit: section.characterLimit,
-        candidateExperiences: candidates,
-      });
+      const result = await ai.withAiConsent(() =>
+        generateCoverLetterDraftAiAction({
+          coverLetterId: detail.coverLetter.id,
+          question: section.question,
+          questionType: section.questionType,
+          characterLimit: section.characterLimit,
+          candidateExperiences: candidates,
+        }),
+      );
+      if (!result) return;
       setSuggestions((prev) => ({ ...prev, [section._key]: { text: result.draft, prompts: result.missingInformationPrompts } }));
     } catch {
       setSaveMessage("AI 초안 생성 중 오류가 발생했습니다.");
@@ -230,11 +236,15 @@ export function CoverLetterEditor({
     setBusyKey(`review-${section._key}`);
     try {
       await handleSave();
-      const result = await reviewCoverLetterSectionAiAction({
-        coverLetterId: detail.coverLetter.id,
-        question: section.question,
-        content: section.content,
-      });
+      const content = section.content;
+      const result = await ai.withAiConsent(() =>
+        reviewCoverLetterSectionAiAction({
+          coverLetterId: detail.coverLetter.id,
+          question: section.question,
+          content,
+        }),
+      );
+      if (!result) return;
       setSuggestions((prev) => ({
         ...prev,
         [section._key]: {
@@ -791,6 +801,7 @@ export function CoverLetterEditor({
       <div className="hidden print:block">
         <CoverLetterPreview detail={currentPreviewDetail()} applicantName={applicantName} />
       </div>
+      {ai.dialog}
     </>
   );
 }

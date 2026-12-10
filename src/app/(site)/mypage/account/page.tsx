@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getProfileRepository } from "@/lib/repositories/profile-repository";
 import { AccountForm } from "@/features/profile/account-form";
 import { MarketingConsentSwitch } from "@/features/profile/marketing-consent-switch";
+import { AiConsentSettingCard } from "@/features/ai-consent/ai-consent-setting";
 import { WithdrawButton } from "@/features/profile/withdraw-button";
 import { PageHead } from "@/components/layout/page-head";
 import { isAppRequest } from "@/lib/app-shell/is-app";
@@ -72,6 +73,9 @@ export default async function MyPageAccountPage({ searchParams }: { searchParams
             </div>
             <MarketingConsentSwitch initial={profile.marketingConsent} labelledBy="account-marketing" />
           </div>
+
+          {/* 외부 AI 전송 동의 상태 · 철회(애플 심사 5.1.2(i)). 동의는 AI 단추를 처음 누를 때 받는다. */}
+          <AiConsentSettingCard initialConsentAt={profile.aiConsentAt ?? null} />
 
           {/* 되돌릴 수 없는 일이라 카드 밖 오른쪽 아래에 작게 떨어뜨려 둔다. */}
           <div className="flex justify-end pt-2">

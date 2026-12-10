@@ -10,6 +10,7 @@ export const ACTIVITY_EVENT_LABELS: Record<string, string> = {
   account_withdrawn: "탈퇴",
   profile_updated: "내 정보 · 희망 조건 수정",
   marketing_consent_changed: "마케팅 수신 동의 변경",
+  ai_consent_changed: "AI 기능 사용 동의 변경",
   anonymous_identity_linked: "비회원 기록 연결",
   find_id_completed: "아이디 찾기",
   password_reset_requested: "비밀번호 재설정 요청",

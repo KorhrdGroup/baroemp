@@ -6,6 +6,7 @@ import { loginMethodName } from "@/lib/app-shell/my-view";
 import { pointsVisible } from "@/lib/app-shell/points-visible";
 import { getVerifiedPointPhone } from "@/services/app-my.service";
 import { AppSettings } from "@/features/app-ui/app-settings";
+import { readAiConsentAt } from "@/features/ai-consent/ai-consent.server";
 
 export const metadata: Metadata = { title: "설정 | 한평생 바로취업" };
 
@@ -16,12 +17,18 @@ export const metadata: Metadata = { title: "설정 | 한평생 바로취업" };
 export default async function SettingsPage() {
   const user = await requireUser("/mypage/settings");
   if (!(await isAppRequest())) redirect("/mypage/account");
-  const [phone, showPoints] = await Promise.all([getVerifiedPointPhone(user.id), pointsVisible()]);
+  const [phone, showPoints, aiConsentAt] = await Promise.all([
+    getVerifiedPointPhone(user.id),
+    pointsVisible(),
+    // 못 읽으면 줄을 빼지 않고 "동의 안 함"으로 둔다(철회 단추만 안 보인다)
+    readAiConsentAt(user.id).catch(() => null),
+  ]);
   return (
     <AppSettings
       loginMethod={loginMethodName(user.socialProvider)}
       verified={phone === undefined ? undefined : phone !== null}
       verifyHref={showPoints ? "/mypage/points" : "/mypage/account"}
+      aiConsentAt={aiConsentAt}
     />
   );
 }

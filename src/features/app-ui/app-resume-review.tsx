@@ -97,8 +97,8 @@ export function AgentSheet({
   canChange: boolean;
   onChange: () => void;
   onClose: () => void;
-  /** 점검(기준이 바뀌었으면 먼저 바꾼다). 끝나면 결과 판을 연다 */
-  onStart: (resumeId: string, agentId: string | undefined) => Promise<void>;
+  /** 점검(기준이 바뀌었으면 먼저 바꾼다). 끝나면 결과 판을 연다. false = AI 동의 창에서 취소(이 창은 그대로) */
+  onStart: (resumeId: string, agentId: string | undefined) => Promise<boolean | void>;
 }) {
   // 처음엔 이 이력서의 지금 기준(양식). 이력서를 바꾸면 그 이력서의 기준으로
   const [picked, setPicked] = useState<{ resumeId?: string; agentId?: string }>({});
@@ -165,8 +165,7 @@ export function AgentSheet({
                 setError(null);
                 startCheck(async () => {
                   try {
-                    await onStart(cur.id, agentId);
-                    close();
+                    if ((await onStart(cur.id, agentId)) !== false) close();
                   } catch {
                     setError("점검하지 못했어요. 잠시 뒤 다시 해 주세요.");
                   }
