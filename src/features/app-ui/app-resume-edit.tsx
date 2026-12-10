@@ -366,14 +366,14 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
               <fieldset>
                 <legend className={label}>다닌 기간</legend>
                 <div className="mt-1.5 grid grid-cols-2 gap-2">
-                  <input type="month" aria-label={`경력 ${i + 1} 시작 연월`} value={toMonth(c.startDate)} onChange={(e) => patchRow("experiences", c.id, { startDate: e.target.value })} className={cn(field, "mt-0")} />
+                  <input type="month" aria-label={`경력 ${i + 1} 시작 연월`} value={toMonth(c.startDate)} onChange={(e) => patchRow("experiences", c.id, { startDate: e.target.value })} className={cn(field, "mt-0 min-w-0")} />
                   <input
                     type="month"
                     aria-label={`경력 ${i + 1} 끝 연월`}
                     disabled={c.isCurrent}
                     value={c.isCurrent ? "" : toMonth(c.endDate)}
                     onChange={(e) => patchRow("experiences", c.id, { endDate: e.target.value })}
-                    className={cn(field, "mt-0 disabled:bg-baro-field")}
+                    className={cn(field, "mt-0 min-w-0 disabled:bg-baro-field")}
                   />
                 </div>
                 <label className="mt-2 flex h-10 items-center gap-2 text-body-2 font-medium text-slate-700">
@@ -437,7 +437,7 @@ export function AppResumeEdit({ initialDetail, applyJob }: { initialDetail: Resu
                     ))}
                   </select>
                 </label>
-                <label className={label}>
+                <label className={cn(label, "min-w-0")}>
                   졸업 연월
                   <input type="month" value={toMonth(ed.graduationDate)} onChange={(e) => patchRow("educations", ed.id, { graduationDate: e.target.value })} className={field} />
                 </label>

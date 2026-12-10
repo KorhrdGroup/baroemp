@@ -36,13 +36,14 @@ export default async function ResumeNewPage({
   return (
     // /draft3 색 구성 (globals.css .draft3-theme): 흰 머리 아래 회색 바탕에 흰 단계 카드.
     <div className="draft3-theme page-gray">
-      <PageHead icon="resume"
+      {/* 앱은 위쪽 줄에 이미 "이력서"가 있고, 이 머리가 화면 3분의 1을 차지해 양식 넷이 한 화면에 안 들어온다(12/10). 앱에서만 숨긴다 */}
+      <PageHead icon="resume" className="in-[.ah-app]:hidden"
         crumbs={[{ label: "이력서", href: "/resume" }, { label: "새 이력서" }]}
         title="새 이력서 만들기"
         description="양식을 고르고 담을 항목과 불러올 정보를 정하면, 편집 화면으로 넘어가요."
       />
       <div className="bg-baro-page">
-      <div className="mx-auto max-w-7xl px-4.5 pt-10 pb-20 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4.5 pt-10 pb-20 in-[.ah-app]:pt-6 lg:px-8">
         <ResumeWizard
           templates={ordered.map((t) => ({
             id: t.id,
