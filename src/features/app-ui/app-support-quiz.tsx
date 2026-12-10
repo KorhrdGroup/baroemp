@@ -155,6 +155,24 @@ const STEPS: Step[] = [
   },
 ];
 
+/*
+  가입할 때 "내 정보 입력"에서 이미 답한 것(프로필)과 겹치는 질문. 프로필에 값이 있으면 질문에 앞서 "적어 두신 정보로 진행할까요?"를 한 번 묻고,
+  "이대로 진행"이면 이 질문들은 건너뛴다(값은 그대로 답으로 쓴다). 방금 적은 것을 곧바로 또 묻는다는 느낌을 없애려는 것.
+  쉰 기간(careerBreak)은 프로필에서 따로 묻지 않아 넣지 않는다.
+  지역도 넣지 않는다: 프로필은 "일하고 싶은 지역", 여기는 "거주지역"이라 뜻이 달라, 건너뛰면 사는 곳 기준 제도가 어긋날 수 있다(값은 미리 골라 두기만 한다).
+*/
+const PROFILE_FACTS: { id: keyof Answers; label: string; text: (a: Partial<Answers>) => string | undefined }[] = [
+  { id: "employmentStatus", label: "취업 상태", text: (a) => (a.employmentStatus ? EMPLOYMENT_STATUS_LABELS[a.employmentStatus] : undefined) },
+  { id: "desiredStartTiming", label: "일 시작 시기", text: (a) => START_TIMING.find(([code]) => code === a.desiredStartTiming)?.[1] },
+  {
+    id: "trainingWillingness",
+    label: "직업훈련 · 교육",
+    text: (a) => (typeof a.trainingWillingness === "number" ? (a.trainingWillingness >= 3 ? "참여할 생각이 있어요" : "참여할 생각이 없어요") : undefined),
+  },
+];
+/* 불러오기가 이보다 늦으면 확인 화면을 기다리지 않고 첫 질문부터 시작한다(빈 화면으로 오래 세워 두지 않게) */
+const CONFIRM_WAIT_MS = 1200;
+
 const ANALYZE = ["입력하신 조건을 정리하고 있어요", "조건에 맞는 지원제도를 찾고 있어요", "자격 요건을 확인하고 있어요", "결과를 준비하고 있어요"];
 
 /** 출생연도 → 연령대(웹 support-flow 와 같은 규칙. 계산은 출생연도 만 나이를 먼저 쓴다) */
@@ -191,6 +209,14 @@ export function AppSupportQuiz({
   const [answers, setAnswers] = useState<Answers>(initialAnswers);
   // 지난 답 · 하다 만 진단을 다 불러왔는지("다음"은 그때까지 막는다)
   const [loaded, setLoaded] = useState(false);
+  /*
+    처음 찾는 사람(지난 답이 없음)은 프로필을 읽을 때까지 잠깐 기다렸다가(pending), 적어 둔 값이 있으면 확인 화면(confirm), 없으면 질문(quiz).
+    지난 답이 있는 사람은 그 답이 이미 골라져 있어 바로 질문으로 간다.
+  */
+  const [phase, setPhase] = useState<"pending" | "confirm" | "quiz">(() => (initialAnswers.birthYear ? "quiz" : "pending"));
+  // 프로필에서 온 값(확인 화면에 보일 줄) · "이대로 진행"으로 건너뛰는 질문
+  const [facts, setFacts] = useState<{ id: keyof Answers; label: string; text: string }[]>([]);
+  const [skip, setSkip] = useState<Set<keyof Answers>>(() => new Set());
   const [analyzing, setAnalyzing] = useState(-1);
   const [resultId, setResultId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -227,11 +253,23 @@ export function AppSupportQuiz({
         return merged;
       });
       if (found) saving.current = Promise.resolve(found.sessionId);
+      // 하다 만 진단이 있으면 그 답을 이어 가므로 묻지 않는다. 그새 직접 고르기 시작했어도 묻지 않는다.
+      const fromProfile =
+        found || keep.length > 0
+          ? []
+          : PROFILE_FACTS.flatMap((p) => {
+              const text = p.text(prefill);
+              return text ? [{ id: p.id, label: p.label, text }] : [];
+            });
+      setFacts(fromProfile);
+      setPhase((p) => (p === "pending" ? (fromProfile.length > 0 ? "confirm" : "quiz") : p));
       setLoaded(true);
     });
+    const giveUp = setTimeout(() => setPhase((p) => (p === "pending" ? "quiz" : p)), CONFIRM_WAIT_MS);
     return () => {
       alive = false;
       clearTimeout(timer);
+      clearTimeout(giveUp);
     };
   }, []);
 
@@ -257,10 +295,22 @@ export function AppSupportQuiz({
     return () => clearTimeout(t);
   }, [analyzing, resultId, onDone]);
 
-  const q = STEPS[i];
-  const inGroup = STEPS.filter((x) => x.group === q.group);
+  const steps = skip.size > 0 ? STEPS.filter((x) => !skip.has(x.id)) : STEPS;
+  const q = steps[i];
+  const inGroup = steps.filter((x) => x.group === q.group);
   const nth = inGroup.indexOf(q) + 1;
-  const last = i === STEPS.length - 1;
+  const last = i === steps.length - 1;
+  // 확인 화면을 거쳐 온 사람은 첫 질문에서 뒤로 가면 그 화면으로 돌아간다
+  const back = () => {
+    if (i) setI(i - 1);
+    else if (facts.length > 0) setPhase("confirm");
+    else onClose();
+  };
+  const startQuiz = (useProfile: boolean) => {
+    setSkip(new Set(useProfile ? facts.map((x) => x.id) : []));
+    setI(0);
+    setPhase("quiz");
+  };
   const set = (patch: Partial<Answers>) => {
     for (const k of Object.keys(patch) as (keyof Answers)[]) touched.current.add(k);
     setAnswers((a) => ({ ...a, ...patch }));
@@ -329,6 +379,52 @@ export function AppSupportQuiz({
       </div>
     );
 
+  if (phase !== "quiz")
+    return (
+      <div data-wizard="true" className="fixed inset-0 z-50 flex flex-col bg-white" role="dialog" aria-modal="true" aria-label="지원금 찾기">
+        <div className="mx-auto w-full max-w-xl pt-[env(safe-area-inset-top)]">
+          <div className="flex h-14 items-center justify-end px-2">
+            <button type="button" aria-label="닫기" onClick={onClose} className="flex size-12 items-center justify-center text-slate-800">
+              <X className="size-6" aria-hidden />
+            </button>
+          </div>
+        </div>
+        {phase === "confirm" && (
+          <>
+            <div className="ah-swap mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pt-4 pb-6">
+              <h2 className="text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">적어 두신 정보로 진행할까요?</h2>
+              <p className="mt-2 text-body-2 break-keep text-slate-700">이대로 진행하면 같은 질문은 다시 묻지 않아요.</p>
+              <dl className="mt-6 divide-y divide-slate-200 rounded-2xl bg-slate-50 px-5">
+                {facts.map((x) => (
+                  <div key={x.id} className="flex items-center justify-between gap-4 py-4">
+                    <dt className="shrink-0 text-body-2 font-medium text-slate-600">{x.label}</dt>
+                    <dd className="text-right text-body-1 font-semibold break-keep text-slate-900">{x.text}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-4 text-body-3 break-keep text-slate-600">바뀐 내용이 있으면 아래 {"\"다시 답하기\""}를 눌러 주세요.</p>
+            </div>
+            <div className="mx-auto w-full max-w-xl space-y-2 px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              <button
+                type="button"
+                onClick={() => startQuiz(true)}
+                className="flex h-14 w-full items-center justify-center rounded-xl bg-baro-blue text-body-1 font-semibold text-white"
+              >
+                이대로 진행
+              </button>
+              <button
+                type="button"
+                onClick={() => startQuiz(false)}
+                className="flex h-14 w-full items-center justify-center rounded-xl border border-slate-300 bg-white text-body-1 font-semibold text-slate-800"
+              >
+                다시 답하기
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    );
+
   const optionClass = (on: boolean) =>
     cn(
       "flex min-h-15 w-full items-center gap-3 rounded-xl border px-4 text-left text-body-1",
@@ -347,7 +443,7 @@ export function AppSupportQuiz({
     <div data-wizard="true" className="fixed inset-0 z-50 flex flex-col bg-white" role="dialog" aria-modal="true" aria-label="지원금 찾기">
       <div className="mx-auto w-full max-w-xl pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center justify-between px-2">
-          <button type="button" aria-label="이전" onClick={() => (i ? setI(i - 1) : onClose())} className="flex size-12 items-center justify-center text-slate-800">
+          <button type="button" aria-label="이전" onClick={back} className="flex size-12 items-center justify-center text-slate-800">
             <ChevronLeft className="size-6" aria-hidden />
           </button>
           <p className="text-body-1 font-semibold text-slate-900">{GROUPS[q.group]}</p>
@@ -357,11 +453,11 @@ export function AppSupportQuiz({
         </div>
         <ol aria-hidden className="flex gap-1 px-5">
           {GROUPS.map((g, k) => {
-            const n = STEPS.filter((x) => x.group === k).length;
+            const n = steps.filter((x) => x.group === k).length;
             const done = k < q.group ? n : k === q.group ? nth : 0;
             return (
               <li key={g} className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
-                <span className="ah-bar block h-full rounded-full bg-slate-800" style={{ width: `${(done / n) * 100}%` }} />
+                <span className="ah-bar block h-full rounded-full bg-slate-800" style={{ width: `${n ? (done / n) * 100 : k < q.group ? 100 : 0}%` }} />
               </li>
             );
           })}
