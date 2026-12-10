@@ -219,7 +219,9 @@ export function AppJobsScreen(props: AppJobsScreenProps) {
       : near
         ? list.length < near.count
           ? "더 보려면 조건을 좁혀 보세요"
-          : list.length < total
+          : near.far
+            ? null
+            : list.length < total
             ? `여기서 ${nearRadiusLabel(near.radiusKm)} 안 공고까지 보여 드렸어요`
             : null
         : pages >= APP_JOBS_MAX_PAGE && list.length < total
@@ -368,12 +370,26 @@ export function AppJobsScreen(props: AppJobsScreenProps) {
       </div>
       <div aria-busy={pending} className={cn("transition-opacity duration-200", pending && "opacity-60")}>
         {list.length === 0 ? (
-          <AppJobsEmpty
-            text={near ? `여기서 ${nearRadiusLabel(near.radiusKm)} 안에는 맞는 공고가 없어요` : "조건에 맞는 공고가 없어요"}
-            onReset={reset}
-          />
+          // 가까운 순: 먼 곳까지 찾아도(서버 pickFarNearest) 없다 = 맞는 공고에 위치가 없다. 다른 정렬로는 볼 수 있으면 그 길을 먼저 권한다
+          near && total > 0 ? (
+            <AppJobsEmpty
+              text="거리를 잴 수 있는 공고가 없어요"
+              sub={`조건에 맞는 공고 ${total.toLocaleString("ko-KR")}건은 추천순으로 볼 수 있어요`}
+              alt={{ label: "추천순으로 보기", onClick: () => go({ ...latest.current, sort: "recommended" }) }}
+              onReset={reset}
+            />
+          ) : (
+            <AppJobsEmpty text="조건에 맞는 공고가 없어요" onReset={reset} />
+          )
         ) : (
           <div key={key} className="ah-swap space-y-4 px-5 pt-4 pb-8">
+            {/* 30km 안에 없어 더 먼 공고를 보여 줄 때: 빈 화면 대신 사정을 한 줄로 알리고 가까운 순 목록을 그대로 잇는다(12/10 피드백) */}
+            {near?.far && (
+              <p role="status" className="rounded-card bg-white px-5 py-4 text-body-2 break-keep text-slate-700">
+                <span className="block font-semibold text-slate-900">여기서 {nearRadiusLabel(near.radiusKm)} 안에는 맞는 공고가 없어요</span>
+                조금 더 먼 곳의 공고를 가까운 순으로 보여 드려요.
+              </p>
+            )}
             {list.map((job, i) => (
               <Fragment key={job.id}>
                 <AppJobCard job={job} saved={saves.saved.has(job.id)} pop={saves.popped === job.id} onSave={() => saves.toggle(job.id)} />

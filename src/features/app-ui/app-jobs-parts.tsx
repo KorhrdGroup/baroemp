@@ -239,13 +239,42 @@ export function AppJobsSearchField({
   );
 }
 
-export function AppJobsEmpty({ text, onReset }: { text: string; onReset: () => void }) {
+/**
+ * 맞는 공고가 없을 때. alt 가 있으면(가까운 순인데 위치를 잴 수 있는 공고가 없을 때의 "추천순으로 보기") 그 단추를 파랗게 먼저 두고,
+ * "조건 모두 풀기"는 테두리 단추로 낮춘다 — 애써 고른 조건을 지우는 것보다 덜 잃는 길을 먼저 권한다(12/10 피드백).
+ */
+export function AppJobsEmpty({
+  text,
+  sub,
+  alt,
+  onReset,
+}: {
+  text: string;
+  sub?: string;
+  alt?: { label: string; onClick: () => void };
+  onReset: () => void;
+}) {
   return (
     <div className="px-5 py-14 text-center">
       <p className="text-body-1 font-semibold break-keep text-slate-900">{text}</p>
-      <button type="button" onClick={onReset} className="mt-5 h-14 rounded-xl bg-baro-blue px-7 text-body-1 font-semibold text-white">
-        조건 모두 풀기
-      </button>
+      {sub && <p className="mt-1.5 text-body-2 break-keep text-slate-600">{sub}</p>}
+      <div className="mt-5 flex flex-col items-center gap-2.5">
+        {alt && (
+          <button type="button" onClick={alt.onClick} className="h-14 min-w-52 rounded-xl bg-baro-blue px-7 text-body-1 font-semibold text-white">
+            {alt.label}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onReset}
+          className={cn(
+            "h-14 min-w-52 rounded-xl px-7 text-body-1 font-semibold",
+            alt ? "border border-slate-300 text-slate-800" : "bg-baro-blue text-white",
+          )}
+        >
+          조건 모두 풀기
+        </button>
+      </div>
     </div>
   );
 }

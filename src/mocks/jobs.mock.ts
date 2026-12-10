@@ -8,6 +8,9 @@ import type { Job } from "@/types";
 export const mockJobs: Job[] = [
   {
     id: "job-001",
+    // 미리보기용 좌표(시 · 군청 언저리) — 앱 "가까운" 정렬을 로컬에서 볼 수 있게. job-008 은 좌표 없는 공고의 예로 비워 둔다
+    lat: 37.5665,
+    lng: 126.978,
     title: "요양시설 요양보호사 모집 (신입가능)",
     companyName: "행복한요양원",
     jobCategory: "care_worker",
@@ -34,6 +37,9 @@ export const mockJobs: Job[] = [
   },
   {
     id: "job-002",
+    // 미리보기용 좌표(시 · 군청 언저리) — 앱 "가까운" 정렬을 로컬에서 볼 수 있게. job-008 은 좌표 없는 공고의 예로 비워 둔다
+    lat: 37.2636,
+    lng: 127.0286,
     title: "지역아동센터 사회복지사 채용",
     companyName: "새싹지역아동센터",
     jobCategory: "social_worker",
@@ -63,6 +69,9 @@ export const mockJobs: Job[] = [
   },
   {
     id: "job-003",
+    // 미리보기용 좌표(시 · 군청 언저리) — 앱 "가까운" 정렬을 로컬에서 볼 수 있게. job-008 은 좌표 없는 공고의 예로 비워 둔다
+    lat: 37.4563,
+    lng: 126.7052,
     title: "택배 분류 및 배송보조 (오전 근무)",
     companyName: "스마트로지스틱스",
     jobCategory: "logistics_driver",
@@ -88,6 +97,9 @@ export const mockJobs: Job[] = [
   },
   {
     id: "job-004",
+    // 미리보기용 좌표(시 · 군청 언저리) — 앱 "가까운" 정렬을 로컬에서 볼 수 있게. job-008 은 좌표 없는 공고의 예로 비워 둔다
+    lat: 37.5172,
+    lng: 127.0473,
     title: "중소기업 사무보조/행정 인턴",
     companyName: "그린파트너스",
     jobCategory: "office_admin",
@@ -113,6 +125,9 @@ export const mockJobs: Job[] = [
   },
   {
     id: "job-005",
+    // 미리보기용 좌표(시 · 군청 언저리) — 앱 "가까운" 정렬을 로컬에서 볼 수 있게. job-008 은 좌표 없는 공고의 예로 비워 둔다
+    lat: 35.1796,
+    lng: 129.0756,
     title: "오피스빌딩 시설관리·미화 담당자",
     companyName: "클린페이스코리아",
     jobCategory: "facility_cleaning",
@@ -138,6 +153,9 @@ export const mockJobs: Job[] = [
   },
   {
     id: "job-006",
+    // 미리보기용 좌표(시 · 군청 언저리) — 앱 "가까운" 정렬을 로컬에서 볼 수 있게. job-008 은 좌표 없는 공고의 예로 비워 둔다
+    lat: 35.8714,
+    lng: 128.6014,
     title: "병원 환자 이동·안내 도우미 (병원동행)",
     companyName: "케어메이트",
     jobCategory: "hospital_companion",
@@ -163,6 +181,9 @@ export const mockJobs: Job[] = [
   },
   {
     id: "job-007",
+    // 미리보기용 좌표(시 · 군청 언저리) — 앱 "가까운" 정렬을 로컬에서 볼 수 있게. job-008 은 좌표 없는 공고의 예로 비워 둔다
+    lat: 37.3219,
+    lng: 127.1265,
     title: "아파트 경비·시설관리 (교대근무)",
     companyName: "든든시큐리티",
     jobCategory: "facility_cleaning",

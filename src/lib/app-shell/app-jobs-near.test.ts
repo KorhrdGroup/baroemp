@@ -12,6 +12,7 @@ import {
   nearRadiusLabel,
   nearestWithin,
   parseHereCookie,
+  pickFarNearest,
   pickNearest,
   type GeoBox,
   type NearPoint,
@@ -144,6 +145,21 @@ test("가까운 순 고르기: 근처에 공고가 없으면 빈 목록(30km)", 
   const pick = await pickNearest(YEONGTONG, 12, fetchBox);
   assert.deepEqual(pick.ranked, []);
   assert.equal(pick.radiusKm, NEAR_MAX_KM);
+});
+
+test("먼 공고 찾기: 30km 안에 없으면 100km, 그래도 없으면 전국에서 가까운 순", async () => {
+  // 영통에서 약 55km(위도 0.5도) · 약 220km(위도 2도 아래)
+  const mid = { id: "mid", lat: YEONGTONG.lat + 0.5, lng: YEONGTONG.lng };
+  const farA = { id: "far-a", lat: YEONGTONG.lat - 2, lng: YEONGTONG.lng };
+  const farB = { id: "far-b", lat: YEONGTONG.lat - 1.5, lng: YEONGTONG.lng };
+  const first = await pickFarNearest(YEONGTONG, fakeFetch([mid, farA]).fetchBox);
+  assert.deepEqual(first.ranked.map((p) => p.id), ["mid"]);
+  assert.equal(first.radiusKm, 100);
+  const second = await pickFarNearest(YEONGTONG, fakeFetch([farA, farB]).fetchBox);
+  assert.deepEqual(second.ranked.map((p) => p.id), ["far-b", "far-a"]);
+  assert.equal(second.radiusKm, 600);
+  const none = await pickFarNearest(YEONGTONG, fakeFetch([]).fetchBox);
+  assert.deepEqual(none.ranked, []);
 });
 
 test("카드 거리 말: 1km 미만은 0.1km 단위, 그 위는 소수 첫째 자리, 한 덩어리(nbsp)", () => {

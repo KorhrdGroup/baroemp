@@ -12,7 +12,7 @@ import {
   type AppAssessTop,
   type AppJobsFilter,
 } from "@/lib/app-shell/app-jobs-view";
-import { APP_HERE_COOKIE, parseHereCookie, pickNearest, type GeoPoint } from "@/lib/app-shell/app-jobs-near";
+import { APP_HERE_COOKIE, parseHereCookie, pickFarNearest, pickNearest, type GeoBox, type GeoPoint } from "@/lib/app-shell/app-jobs-near";
 import { serverMayUseHere } from "@/lib/consent/location-consent";
 import { AI_TEST_ENGINE_VERSION } from "@/lib/assessment/ai-test";
 import { splitRecommendationTracks } from "@/features/assessment/recommendation-tracks";
@@ -182,6 +182,8 @@ export interface AppNearInfo {
   /** 반경 안(좌표가 있는) 맞는 공고 수 */
   count: number;
   radiusKm: number;
+  /** 가까운 곳(30km)에 맞는 공고가 없어 더 먼 공고를 보여 주는 중(화면이 그 사정을 한 줄로 알린다) */
+  far: boolean;
 }
 
 /**
@@ -198,10 +200,11 @@ export async function loadAppNearJobs(
   const need = APP_JOBS_PAGE * Math.min(Math.max(1, Math.floor(pages)), APP_JOBS_MAX_PAGE);
   const repo = getJobRepository();
   const params = toSearchParams(f, 1, need);
-  const [pick, total] = await Promise.all([
-    pickNearest(here, need, (box, limit) => repo.searchPointsInBox(params, box, limit)),
-    countAppJobs(f),
-  ]);
+  const fetchBox = (box: GeoBox, limit: number) => repo.searchPointsInBox(params, box, limit);
+  const [nearPick, total] = await Promise.all([pickNearest(here, need, fetchBox), countAppJobs(f)]);
+  // 30km 안에 하나도 없으면 빈 화면 대신 더 먼 공고를 가까운 순으로(12/10 피드백). 조건에 맞는 공고가 아예 없으면 찾지 않는다
+  const far = nearPick.ranked.length === 0 && total > 0;
+  const pick = far ? await pickFarNearest(here, fetchBox) : nearPick;
   const shown = pick.ranked.slice(0, need);
   const [found, blocked] = await Promise.all([repo.findByIds(shown.map((p) => p.id)), getBlockedBusinessIds(userId)]);
   const byId = new Map(withoutBlockedBusinesses(found, blocked).map((job) => [job.id, job]));
@@ -209,7 +212,7 @@ export async function loadAppNearJobs(
     const job = byId.get(p.id);
     return job ? [{ ...toAppJobRow(job), km: p.km }] : [];
   });
-  return { rows, total, near: { count: pick.ranked.length, radiusKm: pick.radiusKm } };
+  return { rows, total, near: { count: pick.ranked.length, radiusKm: far ? nearPick.radiusKm : pick.radiusKm, far } };
 }
 
 /** 조건 판 "공고 N건 보기"의 건수. 행은 한 줄만 받고 DB 가 센 값을 쓴다(회원 점수 정렬은 건수에 상관없어 건너뛴다) */
