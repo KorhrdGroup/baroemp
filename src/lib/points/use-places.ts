@@ -7,6 +7,12 @@
 /** 쓰는 단위. 1만P부터, 1만P 단위로 쓴다(12/4 사용자 결정). */
 export const USE_UNIT = 10_000;
 
+/**
+ * 자격증 발급비 한 번 신청에 고를 수 있는 자격증 수(12/10 사용자). 포인트는 자격증 수와 상관없이 고른 금액 한 번만 쓴다.
+ * 같은 값이 DB(0125 request_point_use · point_use_requests_cert_names_check)와 오피스(BARO_POINT_CERT_MAX)에도 있다 — 바꿀 때 세 곳을 함께.
+ */
+export const MAX_CERT_PICK = 10;
+
 export type UsePlaceId = "cert" | "credit";
 
 export interface UsePlace {
@@ -183,7 +189,7 @@ export const POINT_USE_ERROR_MESSAGES: Record<PointUseErrorCode, string> = {
   consent_required: "개인정보 제3자 제공에 동의해야 신청할 수 있어요.",
   not_member: "회원 정보를 찾지 못했어요. 다시 로그인해 주세요.",
   credit_closed: "학점은행제 수강료에 쓰는 기능은 준비 중이에요.",
-  cert_required: "어느 자격증에 쓸지 골라 주세요.",
+  cert_required: `어느 자격증에 쓸지 골라 주세요(최대 ${MAX_CERT_PICK}개).`,
   unconfirmed: "신청이 됐는지 확인하지 못했어요. 다시 누르기 전에 내 교육포인트에서 신청 내역을 먼저 확인해 주세요.",
   hidden: "지금은 교육포인트를 쓸 수 없어요.",
   login_required: "로그인한 뒤 신청할 수 있어요.",

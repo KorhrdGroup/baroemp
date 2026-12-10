@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALL_CERTS, CERT_GROUPS, isCertName, searchCerts } from "./cert-list";
+import { ALL_CERTS, CERT_GROUPS, MAX_CERT_PICK, isCertName, normalizeCertNames, searchCerts } from "./cert-list";
 
 test("자격증 목록은 82개 · 15분류 · 이름이 겹치지 않는다", () => {
   assert.equal(ALL_CERTS.length, 82);
@@ -27,4 +27,14 @@ test("찾기 — 띄어쓰기 무시 · 분류 유지 · 없으면 빈 목록", 
   assert.equal(searchCerts("esg")[0].certs.length, 2);
   assert.deepEqual(searchCerts("없는자격증"), []);
   assert.equal(searchCerts("").length, 15);
+});
+
+test("자격증 여러 개 — 1~10개 · 목록에 있는 이름만 · 겹치면 하나로(순서 유지)", () => {
+  assert.deepEqual(normalizeCertNames(["바리스타", " 심리상담사 ", "바리스타"]), ["바리스타", "심리상담사"]);
+  assert.equal(normalizeCertNames([]), null);
+  assert.equal(normalizeCertNames("바리스타"), null);
+  assert.equal(normalizeCertNames(["바리스타", "정보처리기사"]), null);
+  assert.equal(normalizeCertNames([3]), null);
+  assert.equal(normalizeCertNames(ALL_CERTS.slice(0, MAX_CERT_PICK))?.length, 10);
+  assert.equal(normalizeCertNames(ALL_CERTS.slice(0, MAX_CERT_PICK + 1)), null);
 });
