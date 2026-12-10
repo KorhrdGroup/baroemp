@@ -40,7 +40,13 @@ export type AiAssessmentPhase = "fixed" | "generating" | "followup" | "submittin
  * initialAnswers: 미리 골라 둘 답(앱 시작 화면 "지금까지 해 온 일" 빠른 고르기). 웹은 넘기지 않는다
  * ui: 외부 AI 전송 동의 창 모양(웹 모달 · 앱 바텀시트). 화면은 돌려주는 consentDialog 를 그려 둔다.
  */
-export function useAiAssessment(setup: AiAssessmentSetup, initialAnswers?: Record<string, AnswerValue>, ui: "web" | "app" = "web") {
+export function useAiAssessment(
+  setup: AiAssessmentSetup,
+  initialAnswers?: Record<string, AnswerValue>,
+  ui: "web" | "app" = "web",
+  /** 기다리는 화면이 끝났을 때 100% 를 보여 주고 넘어가기까지 기다릴 시간(앱 1초). 0 이면 바로 넘어간다(웹) */
+  holdOnDoneMs = 0,
+) {
   const router = useRouter();
   const consent = useAiConsent(ui);
   const [phase, setPhase] = useState<AiAssessmentPhase>("fixed");
@@ -48,6 +54,13 @@ export function useAiAssessment(setup: AiAssessmentSetup, initialAnswers?: Recor
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, AnswerValue>>(() => initialAnswers ?? {});
   const [error, setError] = useState<string | null>(null);
+  // 응답이 와서 기다리는 화면을 100% 로 채워 보여 주는 중(holdOnDoneMs 동안)
+  const [finishing, setFinishing] = useState(false);
+  const holdDone = async () => {
+    if (holdOnDoneMs <= 0) return;
+    setFinishing(true);
+    await new Promise((r) => setTimeout(r, holdOnDoneMs));
+  };
   // 마지막으로 맞춤 질문을 만든 고정 답(같으면 다시 만들지 않는다) · 결과 두 번 보내기 막기.
   const generatedFor = useRef<string | null>(null);
   const submitting = useRef(false);
@@ -112,9 +125,11 @@ export function useAiAssessment(setup: AiAssessmentSetup, initialAnswers?: Recor
         }
         // 새 질문은 id 가 예전과 같아도(ai-q1…) 다른 질문이라, 예전 맞춤 질문 답은 지운다.
         setAnswers((a) => Object.fromEntries(Object.entries(a).filter(([id]) => !followups.some((q) => q.id === id))));
+        await holdDone();
         generatedFor.current = key;
         setFollowups(res.questions);
         setIndex(0);
+        setFinishing(false);
         setPhase("followup");
       } catch {
         setError("맞춤 질문을 만들지 못했어요. 다시 시도해 주세요.");
@@ -138,10 +153,14 @@ export function useAiAssessment(setup: AiAssessmentSetup, initialAnswers?: Recor
         setPhase("followup");
         return;
       }
+      router.prefetch(`/assessment/result/${res.sessionId}`);
+      await holdDone();
+      // finishing 은 끄지 않는다 — 결과 화면으로 옮겨 갈 때까지 100% 화면을 그대로 둔다
       router.push(`/assessment/result/${res.sessionId}`);
     } catch (err) {
       console.error("[assessment] 결과 만들기 실패", err);
       submitting.current = false;
+      setFinishing(false);
       setError("결과를 만들지 못했어요. 다시 시도해 주세요.");
       setPhase("followup");
     }
@@ -175,5 +194,6 @@ export function useAiAssessment(setup: AiAssessmentSetup, initialAnswers?: Recor
     back,
     /** 외부 AI 전송 동의 창(필요할 때만 그려진다) */
     consentDialog: consent.dialog,
+    finishing,
   };
 }

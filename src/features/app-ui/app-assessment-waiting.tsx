@@ -9,7 +9,8 @@ import { DuckFigure } from "./app-home-duck";
 /*
   앱 직업진단 기다리는 화면(확정안 assessment.tsx 찾는 중 화면, 12/9 cb9dd81).
   가운데 오리가 찾아 주는 모습 — 단계가 지날 때마다 둘레에 그림이 하나씩 떠오르고, 아래 검은 말풍선 · 파란 진행 막대(%) · 단계 체크 목록.
-  실제로는 서버 응답을 기다리는 것이라 막대는 시간에 따라 천천히 차고 95% 에서 멈춘다(끝나면 다음 화면으로 넘어감, 웹 WaitingScreen 과 같은 셈).
+  실제로는 서버 응답을 기다리는 것이라 막대는 시간에 따라 천천히 차고 95% 에서 멈춘다.
+  응답이 오면 done 으로 100% · 모든 단계 체크 · 그림 다 뜬 모습을 1초쯤 보여 주고 넘어간다(12/10 "80%에서 바로 넘어감" 지적, 시간은 useAiAssessment holdOnDoneMs).
 */
 
 const ORBIT: { art: AppArtName; at: string }[] = [
@@ -24,6 +25,8 @@ export function AppAssessmentWaiting({
   steps,
   say,
   expectSeconds,
+  done = false,
+  doneSay = "다 됐어요!",
 }: {
   title: string;
   /** 체크 목록(단계) */
@@ -31,6 +34,10 @@ export function AppAssessmentWaiting({
   /** 오리 말풍선(단계마다 하나) */
   say: string[];
   expectSeconds: number;
+  /** 응답이 왔음 — 100% 로 채우고 모든 단계를 체크한다 */
+  done?: boolean;
+  /** 끝났을 때 말풍선 */
+  doneSay?: string;
 }) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
@@ -42,16 +49,20 @@ export function AppAssessmentWaiting({
     return () => clearInterval(timer);
   }, []);
   // 처음엔 빠르게, 끝에 가까울수록 천천히(멈춘 것처럼 보이지 않게). 실제 완료 전에는 95% 에서 멈춘다.
-  const pct = Math.min(
-    95,
-    Math.round(95 * (1 - Math.exp(-elapsed / (expectSeconds / 2.2)))),
-  );
-  const doneCount = Math.min(
-    steps.length - 1,
-    Math.floor((elapsed / expectSeconds) * steps.length),
-  );
+  const pct = done
+    ? 100
+    : Math.min(
+        95,
+        Math.round(95 * (1 - Math.exp(-elapsed / (expectSeconds / 2.2)))),
+      );
+  const doneCount = done
+    ? steps.length
+    : Math.min(
+        steps.length - 1,
+        Math.floor((elapsed / expectSeconds) * steps.length),
+      );
   // 둘레 그림: 시안처럼 처음엔 비어 있다가 단계가 지날 때마다 하나씩. 단계가 그림보다 적어도(질문 만들기 3단계) 막대가 차면 마지막 그림까지 나온다.
-  const shown = Math.min(ORBIT.length, Math.round((pct / 95) * ORBIT.length));
+  const shown = done ? ORBIT.length : Math.min(ORBIT.length, Math.round((pct / 95) * ORBIT.length));
 
   return (
     // 작은 폰 · 큰 글씨에서 넘치면 스크롤(가운데 정렬은 안쪽 my-auto 로 — justify-center 는 넘칠 때 위가 잘림)
@@ -93,7 +104,7 @@ export function AppAssessmentWaiting({
               aria-hidden
               className="absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 bg-slate-900"
             />
-            {say[Math.min(doneCount, say.length - 1)]}
+            {done ? doneSay : say[Math.min(doneCount, say.length - 1)]}
           </p>
         </div>
         <div className="mt-8 w-full max-w-xs">
