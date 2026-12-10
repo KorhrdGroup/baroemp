@@ -207,8 +207,9 @@ export function ReviewSheet({ open, onClose }: { open: ReviewOpen; onClose: () =
   const done = (id: string, byHand = false) => {
     const next = [...fixed, id];
     setFixed(next);
+    // 직접 고쳤다고 한 칸은 펼친 채로 둔다 — 그 자리에서 "아직 안 고쳤어요"로 되돌릴 수 있다는 것이 보이게. AI 문장을 적용한 칸만 다음 칸으로 넘어간다
     if (byHand) setManual((m) => [...m, id]);
-    setActive(fixes.find((f) => !next.includes(f.id))?.id ?? null);
+    else setActive(fixes.find((f) => !next.includes(f.id))?.id ?? null);
   };
   const undo = (id: string) => {
     setFixed((x) => x.filter((v) => v !== id));
@@ -356,7 +357,7 @@ export function ReviewSheet({ open, onClose }: { open: ReviewOpen; onClose: () =
                               <div className="mt-3 grid grid-cols-2 gap-2">
                                 {canUndo ? (
                                   <button type="button" disabled={applying !== null} onClick={() => undo(f.id)} className="h-12 rounded-xl bg-slate-100 text-body-2 font-semibold text-slate-900">
-                                    완료 되돌리기
+                                    아직 안 고쳤어요
                                   </button>
                                 ) : (
                                   <button type="button" disabled={applying !== null} onClick={() => done(f.id, true)} className="h-12 rounded-xl bg-slate-100 text-body-2 font-semibold text-slate-900">
