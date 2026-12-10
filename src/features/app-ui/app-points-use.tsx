@@ -376,18 +376,32 @@ export function AppPointsUse({
 function UseDone({ request }: { request: Done }) {
   const place = findUsePlace(request.place);
   if (!place) return null;
-  const how = [`${place.org} 상담사가 포인트 인증한 휴대폰 번호로 연락 드려요`, `상담하면서 ${place.label}를 안내받아요`, `낼 돈에서 ${n(request.amount)}원이 빠져요`];
+  /* 12/10 문구(요청 그대로): 자격증은 제목 아래에 "이력서에 적을 수 있는 정식 등록 자격증" 안내, 진행 순서 세 줄.
+     포인트 화면에서는 "상담사" 대신 "담당자"라고 쓴다 */
+  const cert = place.id === "cert";
+  const how = cert
+    ? ["포인트 인증한 휴대폰 번호로 담당자가 연락 드려요", "취업 희망 분야와 자격증 종류를 결정해요", `수강 후 발급비에서 ${n(request.amount)}원이 할인돼요`]
+    : ["포인트 인증한 휴대폰 번호로 담당자가 연락 드려요", `상담하면서 ${place.label}를 안내받아요`, `낼 돈에서 ${n(request.amount)}원이 빠져요`];
   return (
     <div className="ah-tight mx-auto flex min-h-dvh max-w-xl flex-col bg-white px-5 pt-10">
       <AppArt name="headset" priority className="ah-grow size-24" />
       <h1 className="mt-6 text-title-1 font-bold tracking-[-0.02em] text-slate-900">
-        {/* 좁으면 "상담 / 연락"이 아니라 마침표 뒤에서 넘어가게 */}
-        신청했어요. <span className="whitespace-nowrap">상담 연락 드릴게요</span>
+        {place.label}
+        <br />
+        할인을 신청했어요
       </h1>
-      <p className="mt-3 text-body-1 break-keep text-slate-700">
-        교육포인트 {n(request.amount)}P를 {place.label}에 쓰기로 했어요.
-      </p>
-      <p className="mt-4 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">{MUST_TALK[place.id].short}.</p>
+      {cert ? (
+        <p className="mt-4 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">
+          추후 발급 받게 될 자격증은 한국직업능력연구원 정식 등록 자격증으로 이력서 기재가 가능합니다.
+        </p>
+      ) : (
+        <>
+          <p className="mt-3 text-body-1 break-keep text-slate-700">
+            교육포인트 {n(request.amount)}P를 {place.label}에 쓰기로 했어요.
+          </p>
+          <p className="mt-4 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">{MUST_TALK[place.id].short}.</p>
+        </>
+      )}
       <AppPointRequestCard request={{ ...request, status: "requested" }} className="mt-5" />
       <h2 className="mt-6 text-body-1 font-semibold text-slate-900">이렇게 진행돼요</h2>
       <ol className="mt-3 space-y-2.5">

@@ -80,7 +80,7 @@ export const MUST_TALK: Record<UsePlaceId, { short: string; full: string }> = {
   },
   credit: {
     short: "나라에서 운영하는 학위 제도라 상담이 꼭 필요해요",
-    full: "학점은행제는 나라에서 운영하는 학위 제도이므로, 신청하시면 담당 상담사가 연락드려 상담을 진행해요.",
+    full: "학점은행제는 나라에서 운영하는 학위 제도이므로, 신청하시면 담당자가 연락드려 상담을 진행해요.",
   },
 };
 
@@ -124,11 +124,11 @@ export const POINT_USE_STATUS_LABELS: Record<PointUseStatus, string> = {
   expired: "기간 지나 되돌림",
 };
 
-/** 회원 화면 상태 한 줄 설명(시안 RequestCard "신청 · 상담사가 연락 드려요") */
+/** 회원 화면 상태 한 줄 설명(시안 RequestCard "신청 · 담당자가 연락 드려요") */
 export function pointUseStatusNote(status: PointUseStatus): string {
   switch (status) {
     case "requested":
-      return "상담사가 연락 드려요";
+      return "담당자가 연락 드려요";
     case "used":
       return "상담 후 할인에 썼어요";
     case "cancelled":
