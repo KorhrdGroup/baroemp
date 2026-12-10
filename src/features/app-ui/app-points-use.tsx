@@ -32,7 +32,8 @@ import { AppPointRequestCard, UseAmountTags } from "./app-point-use-parts";
   자격증 발급비는 쓰는 곳 다음에 "어느 자격증?"(한직훈 자격증 82개, cert-list.ts)을 고른다(12/10 사용자) — 고른 자격증이 오피스 학점연계 신청에 들어간다.
   시안과 다른 것:
   - sessionStorage 대신 서버 액션(requestPointUseAction) → DB 함수가 포인트를 잠그고 관리자 상담 신청에 넣는다(DB 0115).
-  - 잔액은 운영 값. 쓸 수 없는 곳은 고를 수 없게: 학점은행제 스위치(POINT_USE_CREDIT_OFF)면 "준비 중", 같은 곳에 처리 전 신청이 있으면 "신청한 내역이 있어요".
+  - 잔액은 운영 값. 쓸 수 없는 곳은 고를 수 없게: 학점은행제 스위치(POINT_USE_CREDIT_OFF)면 "준비 중". 같은 곳에 처리 전 신청이 있어도
+    또 신청할 수 있다(12/10 사용자, DB 0124) — "신청 중 N건 · 또 신청할 수 있어요"로 알려만 준다.
   - 가진 포인트보다 큰 금액이면 신청 단추를 끈다(시안은 1만P 미만에서도 눌렸다). 실패하면 코드별 한국어 문구를 단추 위에 띄운다.
   - 큰 글씨: 시안 data-zz-big → data-ah-big, 여백은 ah-tight. 다 쓴 화면의 바뀜 움직임(zz-swap)은 운영에 없어 뺐다.
 */
@@ -45,20 +46,20 @@ export function AppPointsUse({
   balance,
   start,
   creditOff,
-  openPlaces,
+  openCounts,
 }: {
   balance: number;
   /** 고른 채로 열 곳(쓸 수 있을 때만 page 가 넘긴다) */
   start?: UsePlaceId;
   /** 학점은행제 쓰기를 닫았는지(POINT_USE_CREDIT_OFF) */
   creditOff: boolean;
-  /** 처리 전 신청이 있는 곳 */
-  openPlaces: UsePlaceId[];
+  /** 쓰는 곳마다 처리 전 신청 수(안내만, 막지 않는다) */
+  openCounts: Partial<Record<UsePlaceId, number>>;
 }) {
   const router = useRouter();
   const usable = usableAmount(balance);
   const blockedReason = (id: UsePlaceId): string | null =>
-    id === "credit" && creditOff ? "준비 중이에요" : openPlaces.includes(id) ? "신청한 내역이 있어요 · 상담 뒤 다시 신청할 수 있어요" : null;
+    id === "credit" && creditOff ? "준비 중이에요" : null;
   const startOk = start && usable > 0 && !blockedReason(start) ? start : undefined;
 
   const [pick, setPick] = useState<UsePlaceId | null>(startOk ?? null);
@@ -141,6 +142,11 @@ export function AppPointsUse({
               인증하러 가기
             </Link>
           )}
+          {error === "unconfirmed" && (
+            <Link href="/mypage/points" className="ml-1 underline underline-offset-2">
+              신청 내역 보기
+            </Link>
+          )}
         </p>
       )}
       <button
@@ -216,6 +222,11 @@ export function AppPointsUse({
                       <span className="mt-2 block text-body-3 font-semibold break-keep text-slate-700">{why}</span>
                     ) : (
                       <span className="mt-2 block text-body-3 font-semibold break-keep text-slate-700">{MUST_TALK[p.id].short}</span>
+                    )}
+                    {!why && (openCounts[p.id] ?? 0) > 0 && (
+                      <span className="mt-1 block text-body-3 font-semibold break-keep text-baro-blue">
+                        신청 중 {openCounts[p.id]}건 · 또 신청할 수 있어요
+                      </span>
                     )}
                   </span>
                   <span
@@ -341,8 +352,10 @@ export function AppPointsUse({
         window.scrollTo({ top: 0 });
         router.refresh();
       } catch {
-        // 응답만 못 받았을 수 있다. 다시 누르면 DB 가 "이미 신청 중"으로 막아 두 번 잠기지 않는다
-        setError("unknown");
+        // 응답만 못 받았을 수 있다(서버에선 신청이 끝났을 수도). 신청 중이어도 또 신청할 수 있게 바뀌어(DB 0124) 다시 누르면
+        // 30초가 지난 뒤엔 두 번 들어간다 → 화면 값을 새로 받고(신청 중 N건) 내역부터 보라고 알린다
+        setError("unconfirmed");
+        router.refresh();
       }
     });
   };
