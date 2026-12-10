@@ -130,7 +130,7 @@ export function TextScaleHost() {
 }
 
 /** 글자 크기 한 줄(12/7 간결하게): 다른 줄처럼 아이콘 · 제목, 오른쪽에 보통 · 크게 고르는 작은 칸 */
-function TextScaleRow() {
+export function TextScaleRow() {
   const scale = useTextScale();
   return (
     <div className="flex items-center gap-3 px-5 py-4">
@@ -446,14 +446,14 @@ export function MyHome() {
 }
 
 /** 로그아웃 확인 시트: 마이 · 설정이 함께 쓴다. 로그아웃하면 로그인 전 홈으로 */
-function LogoutSheet({ onClose }: { onClose: () => void }) {
+export function LogoutSheet({ onClose, note = "찜한 공고와 교육포인트는 그대로 남아 있어요. 다시 로그인하면 이어서 볼 수 있어요." }: { onClose: () => void; note?: string }) {
   const router = useRouter();
   return (
     <SheetFrame label="로그아웃" onClose={onClose} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       {(close) => (
         <>
           <h2 className="text-title-3 font-semibold text-slate-900">로그아웃할까요?</h2>
-          <p className="mt-1.5 text-body-2 break-keep text-slate-700">찜한 공고와 교육포인트는 그대로 남아 있어요. 다시 로그인하면 이어서 볼 수 있어요.</p>
+          <p className="mt-1.5 text-body-2 break-keep text-slate-700">{note}</p>
           <div className="mt-6 grid grid-cols-2 gap-2">
             <button type="button" onClick={close} className="h-14 rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-800">
               취소

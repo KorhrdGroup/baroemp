@@ -3,14 +3,14 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, Briefcase, Check, ChevronRight, ClipboardList, Clock, Ellipsis, FileText, Headphones, Copy, Home, MapPin, Phone, Plus, ShieldCheck, Smartphone, UserRound, Users, X } from "lucide-react";
+import { Bell, Briefcase, LogOut, Check, ChevronRight, ClipboardList, Clock, Ellipsis, FileText, Headphones, Copy, Home, MapPin, Phone, Plus, ShieldCheck, Smartphone, UserRound, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CATEGORIES } from "./categories";
 import { BackButton } from "./detail";
 import { CategoryIcon, scrollToTop } from "./parts";
 import { Art, FinalDuck } from "./duck";
 import { SheetFrame } from "./motion";
-import { Switch, useAccount } from "./my";
+import { LogoutSheet, Switch, TextScaleRow, useAccount } from "./my";
 import { read, subscribe, write } from "./toast";
 
 /*
@@ -721,6 +721,7 @@ function MoreTab() {
   const shop = useShop();
   const alarm = useAlarm();
   const [editing, setEditing] = useState(false);
+  const [logout, setLogout] = useState(false);
   return (
     <>
       <Head title="더보기" />
@@ -798,15 +799,31 @@ function MoreTab() {
           </ul>
         </section>
 
+        {/* 12/10: 구직자 마이와 같은 기본 항목(글자 크기 · 내 정보 · 고객센터 · 로그아웃) */}
         <section className="rounded-card bg-white">
-          <ul className="py-2">
+          <TextScaleRow />
+        </section>
+
+        <section className="rounded-card bg-white">
+          <h2 className="px-5 pt-5 pb-1 text-title-3 font-semibold text-slate-900">내 계정</h2>
+          <ul className="pb-2">
+            <MoreRow href="/zz-home/final/my/account" icon={UserRound} title="내 정보" />
             <MoreRow href="/zz-home/final/my/help" icon={Headphones} title="고객센터" />
+            <li>
+              <button type="button" onClick={() => setLogout(true)} className="flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left">
+                <LogOut className="size-6 shrink-0 text-slate-700" aria-hidden />
+                <span className="min-w-0 flex-1 text-body-1 font-medium text-slate-900">로그아웃</span>
+                <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
+              </button>
+            </li>
           </ul>
         </section>
         {/* 12/9: 맨 위 스위치 띠 대신, 마이의 사장님 모드 배너와 짝인 카드로 아래쪽에 */}
         <BossBanner to="seeker" />
+        <p className="px-1 text-body-3 text-slate-500">이용약관 · 개인정보처리방침 · 버전 1.0.0</p>
       </div>
       {editing && <ShopSheet onClose={() => setEditing(false)} />}
+      {logout && <LogoutSheet note="올린 공고와 지원자는 그대로 남아 있어요. 다시 로그인하면 이어서 볼 수 있어요." onClose={() => setLogout(false)} />}
     </>
   );
 }
