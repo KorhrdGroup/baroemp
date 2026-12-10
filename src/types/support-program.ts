@@ -135,6 +135,8 @@ export interface SupportSearchFilter {
   activeOnly?: boolean;
   /** STEP 5.5: 지정 시 career_relevance_score가 이 값 이상인 지원제도만 포함한다 (관리자 화면에는 적용하지 않음). */
   minCareerRelevanceScore?: number;
+  /** true면 신청 마감일(application_end_at)이 지난 제도를 뺀다. 마감일 없는 제도는 그대로(12-10). */
+  notEnded?: boolean;
   tags?: Tag[];
   sort?: SupportSortOrder;
   page?: number;

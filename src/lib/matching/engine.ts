@@ -9,6 +9,7 @@ import type {
 import { evaluateRecommendationRuleRows } from "./rule-evaluator";
 import { toJobCategoryPatterns } from "@/lib/jobs/job-category-groups";
 import { normalizeInterestTags } from "./interest-tags";
+import { detectSpecialTarget, SPECIAL_TARGET_PENALTY } from "@/lib/support/special-target";
 
 /**
  * Matching Engine 인터페이스.
@@ -198,6 +199,15 @@ export class SimpleRuleBasedMatchingEngine implements MatchingEngine {
         const tagOverlap = tagOverlapCount(profile.interestTags, program.tags);
         if (tagOverlap > 0) {
           reasons.push({ ruleKey: "interest_tag", label: "관심 태그 일치", score: 10 * tagOverlap });
+        }
+
+        /*
+          북한이탈주민 · 장애인 · 자활(기초 · 차상위) · 사업주처럼 특정 대상에만 열린 제도는 회원이 그 대상인지 모르므로
+          지원금 진단 등급과 같은 값만큼 내린다. 이 근거 목록은 어드민 회원 상세에만 보이므로 감점도 근거로 넣어
+          "점수 = 근거 합"이 맞게 한다(감점은 100 상한 전에 — 지원금 진단과 같은 순서).
+        */
+        if (detectSpecialTarget(program)) {
+          reasons.push({ ruleKey: "special_target", label: "특정 대상 전용", score: -SPECIAL_TARGET_PENALTY });
         }
 
         return toMatchResult(profile.userId, "user", program.id, "support_program", reasons);

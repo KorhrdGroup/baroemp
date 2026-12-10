@@ -14,6 +14,7 @@ export function applySupportEnrichment(program: NormalizedSupportProgram): Norma
     applicationPeriod: program.applicationPeriod,
     category: program.category,
     regionScope: program.regionScope,
+    organizationName: program.organizationName,
     targetAgeMin: program.targetAgeMin,
     targetAgeMax: program.targetAgeMax,
   });

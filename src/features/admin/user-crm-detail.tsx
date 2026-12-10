@@ -688,9 +688,10 @@ export function UserCrmDetailView({
                   </div>
                   <p className="mt-1 text-brand-blue-600">맞춤 점수 {item.score}점</p>
                   <ul className="mt-1 text-label-2 text-slate-500">
-                    {item.reasons.slice(0, 3).map((r) => (
-                      <li key={r.ruleKey + r.label}>
-                        {r.label} (+{r.score})
+                    {/* 더한 근거는 위 3개만, 감점("특정 대상 전용 −40" · "이미 보유한 자격 −50")은 늘 보인다 — 점수가 왜 낮은지 보이게. */}
+                    {[...item.reasons.filter((r) => r.score >= 0).slice(0, 3), ...item.reasons.filter((r) => r.score < 0)].map((r) => (
+                      <li key={r.ruleKey + r.label} className={r.score < 0 ? "text-rose-600" : undefined}>
+                        {r.label} ({r.score < 0 ? `−${-r.score}` : `+${r.score}`})
                       </li>
                     ))}
                   </ul>

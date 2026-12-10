@@ -89,8 +89,8 @@ export async function loadActiveJobCount(): Promise<number | null> {
 
 /*
   /draft2 공고 판 옆 "중장년 지원사업". 지원금 찾기 목록과 같은 기준(경력 관련도 20 이상)에서 이름 · 기관 · 요약에
-  "중장년"이 들어간 것(2026-11 기준 19건) 가운데 사업주 대상을 빼고 여섯 건.
-  등록일 · 마감일은 대부분 비었거나 한꺼번에 가져온 날이라 쓰지 않는다. 실패하면 빈 목록 - 그 칸만 안내 글로 바뀐다.
+  "중장년"이 들어간 것(2026-11 기준 19건) 가운데 사업주 대상 · 신청 마감 지난 것(12-10, 마감일 없는 건 그대로)을 빼고 여섯 건.
+  등록일 · 마감일은 대부분 비었거나 한꺼번에 가져온 날이라 정렬에는 쓰지 않는다. 실패하면 빈 목록 - 그 칸만 안내 글로 바뀐다.
 */
 let midlifeSupportCache: { at: number; items: SupportProgram[] } | null = null;
 
@@ -100,6 +100,7 @@ export async function loadMidlifeSupportPrograms(): Promise<SupportProgram[]> {
     const { items } = await getSupportProgramRepository().search({
       activeOnly: true,
       minCareerRelevanceScore: CAREER_RELEVANCE_THRESHOLD,
+      notEnded: true,
       keyword: "중장년",
       sort: "latest",
       page: 1,

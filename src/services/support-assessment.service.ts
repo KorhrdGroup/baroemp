@@ -3,12 +3,11 @@ import {
   findCareerProfileByUserId,
   getMatchResultRepository,
   getSupportAssessmentSessionRepository,
-  getSupportProgramRepository,
 } from "@/lib/repositories";
 import { mergeCareerProfileFromAssessment } from "./career-profile-merge.service";
 import { getAnonymousCareerSignal } from "./job-search.service";
-import { CAREER_RELEVANCE_THRESHOLD } from "@/lib/support/career-relevance";
-import { evaluateSupportEligibilityBatch, type SupportMatchDetail, type SupportMatchProfile } from "./support-eligibility.service";
+import { evaluateSupportEligibilityWithRules, type SupportMatchDetail, type SupportMatchProfile } from "./support-eligibility.service";
+import { getSupportMatchCatalog, isSupportEnded, type SupportMatchCatalog } from "./support-match-catalog.service";
 import type { CareerProfile, CareerProfileInput, SupportAssessmentAnswers, SupportAssessmentSession, SupportProgram } from "@/types";
 
 export interface StartSupportAssessmentInput {
@@ -125,6 +124,35 @@ export async function saveSupportAssessmentAnswers(
   return repo.update(sessionId, { answers: { ...existing.answers, ...answers } });
 }
 
+/** 결과 화면 · 저장에 쓰는 위 몇 건. 예전(저장본을 읽던 때)과 같은 50건. */
+export const SUPPORT_RESULT_LIMIT = 50;
+
+export interface SupportMatchItem {
+  program: SupportProgram;
+  detail: SupportMatchDetail;
+}
+
+/**
+ * 진단 답으로 "지금" 지원금 목록에 등급을 매긴다(12-10: 결과는 볼 때마다 새로 계산).
+ * 진단 완료(저장) · 웹 결과 · 앱 결과 · 마이페이지 건수가 모두 이 함수 하나로 계산해 서로 어긋나지 않는다.
+ * - 대상: 게시 중 · 취업 관련도 기준 이상 · 개인 대상(기업 전용 빼기) · 신청 마감일이 지나지 않은 것(마감일 없는 건 그대로)
+ * - 점수가 있거나 등급이 "낮음"이 아닌 것만, 점수 높은 차례(같으면 최신 등록 차례)
+ */
+export async function computeSupportMatches(
+  answers: SupportAssessmentAnswers,
+  now: Date = new Date(),
+  catalog?: SupportMatchCatalog,
+): Promise<SupportMatchItem[]> {
+  const { programs: all, rules } = catalog ?? (await getSupportMatchCatalog());
+  // 개인 진단이므로 기업(고용주) 전용 제도는 뺀다. 기업 지원은 결과 화면의 별도 칸에서 안내한다.
+  const programs = all.filter((p) => (p.audience ?? "personal") !== "business" && !isSupportEnded(p, now));
+  const detailByProgramId = evaluateSupportEligibilityWithRules(programs, toSupportMatchProfile(answers), rules);
+  return programs
+    .map((program) => ({ program, detail: detailByProgramId.get(program.id)! }))
+    .filter((m) => m.detail.score > 0 || m.detail.grade !== "LOW")
+    .sort((a, b) => b.detail.score - a.detail.score);
+}
+
 export interface SupportAssessmentCompletionResult {
   session: SupportAssessmentSession;
   matches: Array<{ program: SupportProgram; detail: SupportMatchDetail }>;
@@ -148,8 +176,8 @@ function mapCareerProfileUpdateFromAnswers(answers: SupportAssessmentAnswers): C
  * 지원금 진단 완료 처리 (스펙 7~11, 16번).
  *
  * 1. 세션을 completed로 변경
- * 2. 활성 지원제도 전체를 대상으로 Eligibility Rule Engine을 돌려 매칭 등급/점수를 계산
- * 3. 점수가 있는(0점 초과) 매칭 결과를 match_results(target_type=support_program)에 저장
+ * 2. 지금 신청할 수 있는 지원제도 전체로 매칭 등급/점수를 계산(computeSupportMatches — 결과 화면과 같은 계산)
+ * 3. 위 50건을 match_results(target_type=support_program)에 진단 기록으로 저장(화면은 이 저장본을 읽지 않는다)
  * 4. 로그인 사용자는 답변을 Career Profile에 병합(STEP 3 merge 정책 재사용, 무조건 덮어쓰기 금지)
  * 5. SUPPORT_SEARCH_COMPLETED Activity 기록 (Lead Score 재계산은 호출부의 책임 - 회원가입 전환/서버 액션에서 트리거)
  */
@@ -159,27 +187,17 @@ export async function completeSupportAssessment(sessionId: string): Promise<Supp
   if (!session) return null;
 
   const answers = session.answers;
-  const matchProfile = toSupportMatchProfile(answers);
+  const matches = await computeSupportMatches(answers);
 
-  // search()는 pageSize를 100으로 clamp하므로 200을 넘겨도 매칭 대상이 조용히 잘린다.
-  // 여기서는 페이지네이션이 필요 없는 전체 조회이므로 findAll을 쓴다(mock/supabase 모두 같은 필터를 적용).
-  const allPrograms = await getSupportProgramRepository().findAll({
-    activeOnly: true,
-    minCareerRelevanceScore: CAREER_RELEVANCE_THRESHOLD,
-  });
-  // 개인 진단이므로 기업(고용주) 전용 제도는 제외한다. 기업 지원은 결과 화면의 별도 섹션에서 안내한다.
-  const programs = allPrograms.filter((p) => (p.audience ?? "personal") !== "business");
-  const detailByProgramId = await evaluateSupportEligibilityBatch(programs, matchProfile);
-
-  const matches = programs
-    .map((program) => ({ program, detail: detailByProgramId.get(program.id)! }))
-    .filter((m) => m.detail.score > 0 || m.detail.grade !== "LOW")
-    .sort((a, b) => b.detail.score - a.detail.score);
-
+  /*
+    진단 당시 결과를 match_results 에 남긴다. 결과 화면(웹 · 앱) · 마이페이지는 이제 이 저장본을 읽지 않고 볼 때마다
+    computeSupportMatches 로 새로 계산한다(기준이 바뀌어도 옛 결과가 남지 않게, 12-10). 저장은 진단 기록 · 비회원→회원 병합
+    (identity-link) · 점검 스크립트(scripts/e2e-support-flow*.ts)가 읽어서 그대로 둔다.
+  */
   const sourceId = session.userId ?? session.anonymousId ?? "";
   if (sourceId) {
     const matchResultRepo = getMatchResultRepository();
-    for (const { program, detail } of matches.slice(0, 50)) {
+    for (const { program, detail } of matches.slice(0, SUPPORT_RESULT_LIMIT)) {
       await matchResultRepo.create({
         sourceType: "user",
         sourceId,

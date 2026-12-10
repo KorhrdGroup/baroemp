@@ -42,6 +42,28 @@ export function canScoreForProfile(program: SupportProgram, criteria: SupportMat
 }
 
 /**
+ * 제도 지역과 회원 지역 견주기. target_regions(지역 목록)를 먼저 보고, 비어 있으면 region_scope(대표 지역 한 칸)를 본다.
+ * "전남광주통합특별시" 제도는 대표 지역이 전남이어도 목록이 ['gwangju','jeonnam']이라 광주 회원도 맞는다(12-10).
+ *   national   전국 대상
+ *   open       지역을 모르는 제도(지역으로 거르지 않는다)
+ *   unknown    제도 지역은 있는데 회원 지역을 모른다
+ *   match / mismatch
+ */
+export type SupportRegionStatus = "national" | "open" | "unknown" | "match" | "mismatch";
+
+export function supportRegionStatus(
+  program: Pick<SupportProgram, "regionScope" | "targetRegions">,
+  region: string | undefined,
+): SupportRegionStatus {
+  if (program.regionScope === "national") return "national";
+  const regions: readonly string[] =
+    program.targetRegions && program.targetRegions.length > 0 ? program.targetRegions : program.regionScope ? [program.regionScope] : [];
+  if (regions.length === 0) return "open";
+  if (!region) return "unknown";
+  return regions.includes(region) ? "match" : "mismatch";
+}
+
+/**
  * 지금 신청할 수 있는 개인 대상 지원금인지
  * (게시 중 · 사용 중 · 관련도 기준 이상 · 마감 안 지남 · 기업 전용 아님 · 회원 지역 또는 전국).
  */
@@ -50,14 +72,8 @@ export function isOpenForProfile(program: SupportProgram, criteria: SupportMatch
   if ((program.careerRelevanceScore ?? 0) < CAREER_RELEVANCE_THRESHOLD) return false;
   if (program.applicationEndAt && program.applicationEndAt < nowIso) return false;
   if (program.audience === "business") return false;
-  if (
-    criteria.region &&
-    program.regionScope &&
-    program.regionScope !== "national" &&
-    program.regionScope !== criteria.region
-  ) {
-    return false;
-  }
+  // 지역 목록(target_regions)을 먼저 본다 — 광주 · 전남 둘 다 열린 제도(12-10).
+  if (supportRegionStatus(program, criteria.region) === "mismatch") return false;
   return true;
 }
 
@@ -85,10 +101,13 @@ export function supportScoreOrFilter(criteria: SupportMatchCriteria): string | n
   return parts.length > 0 ? parts.join(",") : null;
 }
 
-/** isOpenForProfile 의 지역 조건을 DB 거르기로. 회원 지역이 없으면 null(지역으로 거르지 않음). */
+/**
+ * isOpenForProfile 의 지역 조건을 DB 거르기로. 회원 지역이 없으면 null(지역으로 거르지 않음).
+ * 대표 지역이 달라도 지역 목록(target_regions)에 회원 지역이 있으면 후보다(광주 회원 ↔ 대표 지역 전남인 통합특별시 제도).
+ */
 export function supportRegionOrFilter(criteria: SupportMatchCriteria): string | null {
   if (!criteria.region) return null;
-  return `region_scope.is.null,region_scope.eq.national,region_scope.eq.${quotePostgrestValue(criteria.region)}`;
+  return `region_scope.is.null,region_scope.eq.national,region_scope.eq.${quotePostgrestValue(criteria.region)},${jsonbContains("target_regions", criteria.region)}`;
 }
 
 /** isOpenForProfile 의 마감 조건을 DB 거르기로(마감일이 없거나 아직 안 지남). */

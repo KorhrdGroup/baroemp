@@ -4,6 +4,7 @@ import { normalizedSupportToSupportInput } from "@/features/support/providers/to
 import { applySupportEnrichment } from "@/features/support/providers/apply-enrichment";
 import { getSupportProgramRepository, getSupportProgramRuleRepository, getSupportSyncRunRepository } from "@/lib/repositories";
 import { CAREER_RELEVANCE_THRESHOLD, computeCareerRelevance, deriveSupportCategory } from "@/lib/support/career-relevance";
+import { invalidateSupportMatchCatalog } from "./support-match-catalog.service";
 import type { SupportSyncRunStatus, SupportSyncSummary } from "@/types";
 
 export interface SyncSupportProgramsOptions {
@@ -188,6 +189,11 @@ export async function syncSupportProgramsFromProvider(options: SyncSupportProgra
     }
 
     const deactivatedCount = await programRepo.deactivateStale(providerName, fetchStartedAt);
+    /*
+      결과 계산에 쓰는 가벼운 지원금 목록(10분 캐시)을 비운다. 서버 액션 · 크론 라우트에서 부를 때만 실제로 비워지고,
+      지금처럼 로컬 스크립트(run-support-full-sync)로 돌리면 Next 밖이라 못 비워 최대 10분 뒤에 반영된다.
+    */
+    invalidateSupportMatchCatalog();
     const completedAt = new Date().toISOString();
     const status: SupportSyncRunStatus = errorCount > 0 ? "partial" : "success";
 

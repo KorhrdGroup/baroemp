@@ -7,6 +7,7 @@ import { resolveOrganizationLogo } from "@/lib/support/organization-logo";
 import type { MatchReasonDetail, SupportEligibilityGrade, SupportProgram } from "@/types";
 import { SUPPORT_ELIGIBILITY_GRADE_LABELS } from "@/types";
 import { GRADE_BADGE_CLASS } from "./grade-badge";
+import { matchedReasonLine } from "@/lib/app-shell/support-view";
 
 /**
  * 아랫줄에 적을 지역. 새로 알려주는 것이 없으면 비운다.
@@ -20,29 +21,6 @@ function regionLabel(program: SupportProgram, organization: string): string | un
   if (program.regionScope === "national") return "전국";
   const label = REGION_LABELS[program.regionScope as keyof typeof REGION_LABELS] ?? program.regionScope;
   return guessRegionFromText(organization) === program.regionScope ? undefined : label;
-}
-
-/* 카드에 쓸 짧은 조건 이름. 판정 문구("거주지역 조건 일치")를 그대로 쓰지 않는다. 여기 없는 근거는 카드에 보이지 않는다. */
-const REASON_NAME: Record<string, string> = {
-  region_match: "지역",
-  employment_status: "취업 상태",
-  qualification: "자격",
-  job_category: "경력",
-  training_willingness: "교육 의향",
-  age_range: "나이",
-  age_group: "나이",
-  region_national: "전국 대상",
-};
-/* 판정은 늘 연령부터라 그대로 두면 맨 앞이 다 "나이"가 된다. 사람을 더 가르는 조건부터 보인다. */
-const REASON_ORDER = Object.keys(REASON_NAME);
-
-/** 맞은 근거 → 조건 이름(겹치는 이름은 한 번만). */
-function reasonNames(reasons: MatchReasonDetail[] = []): string[] {
-  const names = reasons
-    .filter((r) => REASON_NAME[r.ruleKey])
-    .sort((a, b) => REASON_ORDER.indexOf(a.ruleKey) - REASON_ORDER.indexOf(b.ruleKey))
-    .map((r) => REASON_NAME[r.ruleKey]);
-  return names.filter((n, i) => names.indexOf(n) === i);
 }
 
 export function SupportProgramCard({
@@ -61,7 +39,8 @@ export function SupportProgramCard({
   /** 맞은 조건 줄 대신 적을 한 줄(예: 찜했지만 이번 진단 결과에 없는 제도). */
   note?: string;
 }) {
-  const matchedNames = reasonNames(reasons);
+  // 조건 이름 · 문구는 앱 카드와 같은 함수로(한정 대상은 "답하신 대상에 해당할 수 있어요"로 단정하지 않는다, 12-10).
+  const reasonLine = matchedReasonLine(reasons);
   const organization = program.organizationName ?? program.organization;
   const orgName = labelOrganization(organization);
   const logo = resolveOrganizationLogo(organization);
@@ -107,9 +86,10 @@ export function SupportProgramCard({
         카드마다 파란 글자가 있으면 목록 전체가 파래져 회색으로 둔다.
       */}
       {note && <p className="mt-3 truncate text-body-3 font-medium text-slate-600">{note}</p>}
-      {!note && matchedNames.length > 0 && (
+      {!note && (reasonLine.names.length > 0 || reasonLine.tail) && (
         <p className="mt-3 truncate text-body-3 font-medium text-slate-600">
-          <span className="font-semibold text-slate-800">{matchedNames.join(", ")}</span> 조건이 맞아요
+          {reasonLine.names.length > 0 && <span className="font-semibold text-slate-800">{reasonLine.names.join(", ")}</span>}
+          {reasonLine.tail}
         </p>
       )}
 

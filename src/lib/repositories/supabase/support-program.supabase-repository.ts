@@ -7,9 +7,12 @@ import { fetchAllPages } from "@/lib/data/postgrest-paging";
 import { supportNotEndedOrFilter, supportRegionOrFilter, supportScoreOrFilter } from "@/lib/support/match-candidates";
 import { CAREER_RELEVANCE_THRESHOLD } from "@/lib/support/career-relevance";
 
-/** 회원 상세 매칭 후보에 필요한 열만(raw_payload · 본문 같은 큰 열은 읽지 않는다). */
+/**
+ * 회원 상세 매칭 후보에 필요한 열만(raw_payload · 본문 같은 큰 열은 읽지 않는다).
+ * target_description 은 특정 대상(북한이탈주민 · 장애인 등) 전용 제도를 내리는 데 쓴다(special-target).
+ */
 const MATCH_CANDIDATE_COLUMNS =
-  "id,title,organization,status,is_active,audience,region_scope,application_end_at,career_relevance_score,target_age_groups,target_regions,related_job_categories,tags,created_at,updated_at";
+  "id,title,organization,status,is_active,audience,region_scope,application_end_at,career_relevance_score,target_age_groups,target_regions,related_job_categories,tags,target_description,created_at,updated_at";
 /** 후보 상한. 조건이 넓어도 회원 상세 한 번에 이 이상은 읽지 않는다(최신 등록순). */
 const MATCH_CANDIDATE_MAX_ROWS = 3000;
 
@@ -129,7 +132,10 @@ function applySearchFilters(query: any, filter: SupportSearchFilter) {
   if (filter.minCareerRelevanceScore !== undefined) q = q.gte("career_relevance_score", filter.minCareerRelevanceScore);
   if (filter.category) q = q.eq("category", filter.category);
   if (filter.regionScope) q = q.eq("region_scope", filter.regionScope);
-  else if (filter.region) q = q.or(`region_scope.eq.${filter.region},region_scope.eq.national`);
+  // 지역 목록(target_regions)에 회원 지역이 있어도 넣는다 — 광주 · 전남 둘 다 열린 통합특별시 제도(대표 지역은 전남, 12-10).
+  else if (filter.region) q = q.or(`region_scope.eq.${filter.region},region_scope.eq.national,target_regions.cs.["${filter.region}"]`);
+  // 마감일이 지난 제도는 뺀다(마감일 없는 건 그대로). 추천 목록에서 끝난 제도가 위에 오지 않게(12-10).
+  if (filter.notEnded) q = q.or(supportNotEndedOrFilter(new Date().toISOString()));
   if (filter.provider) q = q.eq("external_source", filter.provider);
   if (filter.status) q = q.eq("status", filter.status);
   if (filter.tags && filter.tags.length > 0) q = q.overlaps("tags", filter.tags);
