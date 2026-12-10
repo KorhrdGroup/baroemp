@@ -5,12 +5,8 @@ import { getPointsBadge } from "@/services/points.service";
 import { pointsVisible } from "@/lib/app-shell/points-visible";
 import { EmptyState } from "@/components/common/empty-state";
 import { labelJobCategory, labelRegion, labelWorkType } from "@/lib/labels";
-import {
-  getJobApplicationRepository,
-  getJobRepository,
-  getSupportAssessmentSessionRepository,
-} from "@/lib/repositories";
-import { findCurrentSupportMatchResults } from "@/services/support-search.service";
+import { getJobApplicationRepository, getJobRepository } from "@/lib/repositories";
+import { computeSupportMatchResults, findLatestCompletedSupportSession } from "@/services/support-search.service";
 import { getUserJobBookmarkIdsAction } from "@/features/jobs/job-actions";
 import { getUserSupportBookmarkIdsAction } from "@/features/support/support-actions";
 import { splitRecommendationTracks } from "@/features/assessment/recommendation-tracks";
@@ -34,18 +30,16 @@ interface MyPageSupportData {
   latestSessionId?: string;
   /**
    * 결과 줄에 적을 건수. 결과 화면 제목과 같은 순서로 센다: 높은 가능성 → 없으면 가능성 있음 → 없으면 전체.
-   * 결과 화면과 같은 값(마지막 진단의 match_results)을 읽는다.
+   * 결과 화면과 같은 계산(마지막 진단 답으로 지금 다시 매긴 등급, 12-10)을 쓴다.
    */
   headlineCount: number;
 }
 
 async function loadMyPageSupportData(userId: string): Promise<MyPageSupportData> {
   try {
-    const [sessions, matches] = await Promise.all([
-      getSupportAssessmentSessionRepository().findAll({ userId, status: "completed" }),
-      findCurrentSupportMatchResults({ userId }),
-    ]);
-    const latestSession = [...sessions].sort((a, b) => ((a.completedAt ?? "") < (b.completedAt ?? "") ? 1 : -1))[0];
+    // 링크(결과 화면)와 건수가 같은 진단을 보게 마지막 진단을 한 번만 고른다 — 고르는 기준은 결과 화면과 같다(시작 시각이 늦은 것).
+    const latestSession = await findLatestCompletedSupportSession({ userId });
+    const matches = latestSession ? (await computeSupportMatchResults(latestSession)).map((m) => m.matchResult) : [];
     return {
       latestSessionId: latestSession?.id,
       headlineCount:

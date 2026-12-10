@@ -1,4 +1,5 @@
 import { guessRegionFromText } from "@/features/jobs/providers/base-provider";
+import { mergedJeonnamGwangjuRegions, representativeRegion } from "@/lib/labels";
 import { BaseSupportProvider } from "./base-provider";
 import type {
   NormalizedSupportProgram,
@@ -188,6 +189,14 @@ function mapSupportType(raw?: string): "cash" | "training_voucher" | "insurance"
  */
 function guessRegionScope(row: ServiceListRow): "national" | ReturnType<typeof guessRegionFromText> {
   if (row.소관기관유형 === "중앙행정기관") return "national";
+
+  /*
+    "전남광주통합특별시 …" 기관은 접수기관(읍면동 등)을 앞에 붙여 훑으면 "전남"이 먼저 걸려 광주 자치구 제도까지 전남이 됐다(12-10).
+    소관기관명으로 먼저 가른다: 광주 자치구 → 광주, 전남 시군 → 전남, 통합 광역 → 대표 지역 전남(광주는 target_regions 로 같이 맞춘다).
+    통합 광역이라도 제목 · 지원대상에 "전남형 · 도내" / "광주형 · 광주청년" 같은 말이 있으면 그 한쪽으로 좁힌다.
+  */
+  const merged = mergedJeonnamGwangjuRegions(row.소관기관명, { title: row.서비스명, targetDescription: row.지원대상 });
+  if (merged) return representativeRegion(merged);
 
   const haystack = [row.접수기관, row.소관기관명, row.지원대상].filter(Boolean).join(" ");
   const region = guessRegionFromText(haystack);

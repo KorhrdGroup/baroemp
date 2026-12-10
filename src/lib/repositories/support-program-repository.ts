@@ -34,6 +34,7 @@ function matchesFilter(program: SupportProgram, filter: SupportSearchFilter): bo
     return false;
   }
   if (filter.category && program.category !== filter.category) return false;
+  if (filter.notEnded && program.applicationEndAt && Date.parse(program.applicationEndAt) < Date.now()) return false;
   if (filter.region && !(program.targetRegions?.includes(filter.region) ?? program.regionScope === filter.region)) {
     return false;
   }

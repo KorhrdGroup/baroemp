@@ -1,17 +1,14 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getSupportAssessmentSessionRepository, getSupportProgramRepository } from "@/lib/repositories";
+import { getSupportProgramRepository } from "@/lib/repositories";
 import { getUserSupportBookmarkIdsAction } from "@/features/support/support-actions";
-import { findCurrentSupportMatchResults } from "./support-search.service";
+import { computeSupportMatchResults, findLatestCompletedSupportSession } from "./support-search.service";
 import { CAREER_RELEVANCE_THRESHOLD } from "@/lib/support/career-relevance";
-import { isSupabaseMode } from "@/lib/data/mode";
-import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { throwDataSourceError } from "@/lib/data/errors";
 import { guessRegionFromText, labelOrganization, REGION_LABELS } from "@/lib/labels";
 import { resolveOrganizationLogo } from "@/lib/support/organization-logo";
-import { dropLowGrade, kstMonthDay, matchedReasonNames, supportPeriodLabel, supportRegionText } from "@/lib/app-shell/support-view";
-import { chunkIds, groupSupportMatches, topSupportMatches, type SupportResultGroups } from "@/lib/app-shell/support-result";
+import { dropLowGrade, kstMonthDay, matchedReasonLine, supportPeriodLabel, supportRegionText } from "@/lib/app-shell/support-view";
+import { groupSupportMatches, topSupportMatches, type SupportResultGroups } from "@/lib/app-shell/support-result";
 import type {
   MatchReasonDetail,
   SupportAssessmentAnswers,
@@ -24,7 +21,7 @@ import type { AppSupportResult } from "@/features/app-ui/app-support";
 
 /*
   앱 지원금 탭(확정안 support.tsx, 12/9 8차)에 쓰는 읽기 전용 조회. 웹 /benefits 는 쓰지 않는다.
-  - totalCount: "지원제도 690개 가운데" 의 수. 웹 소개 · 결과와 같은 기준(활성 · 취업 관련도 기준 이상)
+  - totalCount: "지원제도 690개 가운데" 의 수. 웹 소개 · 결과와 같은 기준(활성 · 취업 관련도 기준 이상 · 신청 마감 안 지남, 12-10)
   - examples: 로그인 전 소개의 "분야별 지원제도 예시" 세 장. 분야(취업 · 교육훈련 · 생활)마다 개인 대상 최신 한 장
 */
 export interface AppSupportOverview {
@@ -36,7 +33,8 @@ const EXAMPLE_CATEGORIES: SupportCategory[] = ["employment", "training", "living
 
 export async function getAppSupportOverview({ withExamples }: { withExamples: boolean }): Promise<AppSupportOverview> {
   const repo = getSupportProgramRepository();
-  const base = { minCareerRelevanceScore: CAREER_RELEVANCE_THRESHOLD, sort: "latest" as const };
+  // 마감 지난 제도는 세지도 예시로 보이지도 않는다(마감일 없는 것 · 오늘 마감은 그대로).
+  const base = { minCareerRelevanceScore: CAREER_RELEVANCE_THRESHOLD, notEnded: true, sort: "latest" as const };
   const [all, ...perCategory] = await Promise.all([
     repo.search({ ...base, pageSize: 1 }),
     ...(withExamples ? EXAMPLE_CATEGORIES.map((category) => repo.search({ ...base, category, pageSize: 10 })) : []),
@@ -63,6 +61,8 @@ export interface AppSupportCard {
   grade?: SupportEligibilityGrade;
   /** "나이 · 취업 상태 조건이 맞아요" 의 조건 이름들 */
   okNames: string[];
+  /** okNames 뒤에 붙는 말(" 조건이 맞아요" · " 조건이 맞고, 답하신 대상에 해당할 수 있어요" · 이름 없이 "답하신 대상에 해당할 수 있어요"). 웹 카드와 같다 */
+  okTail?: string;
 }
 
 /** 카드 한 장을 그리는 데 쓰는 제도 칸(결과 조회는 이 칸만 읽는다). */
@@ -79,6 +79,11 @@ export type AppSupportCardSource = Pick<
   | "category"
   | "audience"
 >;
+
+function toOkLine(reasons: MatchReasonDetail[] | undefined): Pick<AppSupportCard, "okNames" | "okTail"> {
+  const line = matchedReasonLine(reasons);
+  return { okNames: line.names, okTail: line.tail };
+}
 
 export function toAppSupportCard(
   program: AppSupportCardSource,
@@ -97,75 +102,25 @@ export function toAppSupportCard(
     period: supportPeriodLabel(program.applicationPeriod, program.applicationEndAt, now),
     category: program.category,
     grade: match ? ((match.grade ?? "CHECK_REQUIRED") as SupportEligibilityGrade) : undefined,
-    okNames: match ? matchedReasonNames(match.reasons) : [],
-  };
-}
-
-/* 결과 조회에 읽는 열(카드 한 장 분량). 웹 결과처럼 select("*") 로 상세 원문 · 원본 응답까지 읽지 않는다 */
-const CARD_COLUMNS =
-  "id, title, organization, organization_name, region_scope, support_amount_text, application_period, application_end_at, category, audience";
-/* .in("id", …) 한 번에 넣는 번호 수. uuid 150개 ≈ 5.5KB 라 주소 길이 한도 안이다 */
-const ID_CHUNK = 150;
-
-function mapCardRow(row: Record<string, unknown>): AppSupportCardSource {
-  const text = (v: unknown) => (v === null || v === undefined ? undefined : String(v));
-  return {
-    id: String(row.id),
-    title: String(row.title ?? ""),
-    organization: String(row.organization ?? row.organization_name ?? ""),
-    organizationName: text(row.organization_name),
-    regionScope: text(row.region_scope),
-    supportAmountText: text(row.support_amount_text),
-    applicationPeriod: text(row.application_period),
-    applicationEndAt: text(row.application_end_at),
-    category: (row.category as SupportCategory | null) ?? "other",
-    audience: (row.audience as AppSupportCardSource["audience"] | null) ?? "personal",
+    ...(match ? toOkLine(match.reasons) : { okNames: [] }),
   };
 }
 
 /**
- * 매칭된 제도만 번호로 읽는다(카드에 쓰는 열만). 웹 결과(getSupportResultView)가 쓰는
- * findAll({ activeOnly: true, minCareerRelevanceScore }) 과 같은 조건(활성 · 게시 · 관련도 기준 이상)을 그대로 건다.
- */
-export async function fetchSupportCardsByIds(ids: string[]): Promise<AppSupportCardSource[]> {
-  if (ids.length === 0) return [];
-  const client = isSupabaseMode() ? createAdminSupabaseClient() : null;
-  if (!client) {
-    // 목업 모드(개발 · 시험): 저장소의 같은 조건 조회에서 번호로 거른다
-    const wanted = new Set(ids);
-    const all = await getSupportProgramRepository().findAll({ activeOnly: true, minCareerRelevanceScore: CAREER_RELEVANCE_THRESHOLD });
-    return all.filter((p) => wanted.has(p.id));
-  }
-  const pages = await Promise.all(
-    chunkIds(ids, ID_CHUNK).map(async (chunk) => {
-      const result = await client
-        .from("support_programs")
-        .select(CARD_COLUMNS)
-        .in("id", chunk)
-        .eq("is_active", true)
-        .eq("status", "published")
-        .gte("career_relevance_score", CAREER_RELEVANCE_THRESHOLD);
-      if (result.error) throwDataSourceError("AppSupport.fetchSupportCardsByIds", result.error);
-      return ((result.data ?? []) as Record<string, unknown>[]).map(mapCardRow);
-    }),
-  );
-  return pages.flat();
-}
-
-/**
- * 앱 결과 묶음. 웹 getSupportResultView 와 같은 매칭(마지막 진단 뒤 계산분) · 같은 묶기(groupSupportMatches)이고,
- * 다른 것은 제도를 읽는 범위뿐이다(매칭된 것만 · 카드 열만). fetchCards 는 시험에서 바꿔 끼운다.
+ * 앱 결과 묶음. 웹 getSupportResultView 와 같은 계산(그 진단 답으로 지금 지원금에 등급을 다시 매김, 12-10) · 같은 묶기(groupSupportMatches).
+ * 제도는 결과 계산에 쓴 가벼운 지원금 목록(10분 캐시)에서 바로 가져와 따로 읽지 않는다.
  */
 export async function getAppSupportResultGroups(
-  session: Pick<SupportAssessmentSession, "userId" | "anonymousId">,
-  fetchCards: (ids: string[]) => Promise<AppSupportCardSource[]> = fetchSupportCardsByIds,
+  session: Pick<SupportAssessmentSession, "userId" | "anonymousId" | "answers">,
 ): Promise<SupportResultGroups<AppSupportCardSource>> {
   if (!(session.userId ?? session.anonymousId)) {
     return { gradeCounts: { HIGH: 0, MEDIUM: 0, CHECK_REQUIRED: 0, LOW: 0 }, totalCount: 0, categories: [] };
   }
-  const matchResults = await findCurrentSupportMatchResults({ userId: session.userId, anonymousId: session.anonymousId });
-  const programs = await fetchCards([...new Set(matchResults.map((m) => m.targetId))]);
-  return groupSupportMatches(matchResults, programs);
+  const matched = await computeSupportMatchResults(session);
+  return groupSupportMatches(
+    matched.map((m) => m.matchResult),
+    matched.map((m) => m.program),
+  );
 }
 
 /**
@@ -176,9 +131,7 @@ export async function loadAppSupport() {
   const user = await getCurrentUser();
   const anonymousId = user ? undefined : (await cookies()).get("baro_anonymous_id")?.value;
   const owner = user ? { userId: user.id } : anonymousId ? { anonymousId } : null;
-  const latest = owner
-    ? (await getSupportAssessmentSessionRepository().findAll({ ...owner, status: "completed" }).catch(() => []))[0]
-    : undefined;
+  const latest = owner ? await findLatestCompletedSupportSession(owner).catch(() => undefined) : undefined;
   const [view, overview, bookmarkedIds] = await Promise.all([
     latest ? getAppSupportResultGroups(latest).catch(() => null) : null,
     getAppSupportOverview({ withExamples: !latest }).catch(() => ({ totalCount: 0, examples: [] as SupportProgram[] })),

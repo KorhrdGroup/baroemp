@@ -46,7 +46,11 @@ export function supportRegionText(
   return regionLabel ?? regionScope;
 }
 
-/* 카드 "○○ 조건이 맞아요"에 쓸 짧은 조건 이름(웹 결과 카드와 같은 표). 여기 없는 근거는 카드에 보이지 않는다. */
+/*
+  카드 "○○ 조건이 맞아요"에 쓸 짧은 조건 이름(웹 결과 카드도 이 표를 쓴다). 여기 없는 근거는 카드에 보이지 않는다.
+  한정 대상(한부모 · 장애 · 기초수급 · 유공자)은 여기 넣지 않는다 — 회원 답으로만 맞춘 것이라 "맞아요"로 단정하지 않고
+  matchedReasonLine 이 "답하신 대상에 해당할 수 있어요"로 따로 적는다(12-10).
+*/
 const REASON_NAME: Record<string, string> = {
   region_match: "지역",
   employment_status: "취업 상태",
@@ -66,6 +70,30 @@ export function matchedReasonNames(reasons: MatchReasonDetail[] = []): string[] 
     .sort((a, b) => REASON_ORDER.indexOf(a.ruleKey) - REASON_ORDER.indexOf(b.ruleKey))
     .map((r) => REASON_NAME[r.ruleKey]);
   return names.filter((n, i) => names.indexOf(n) === i);
+}
+
+/** 한정 대상 제도에 회원이 해당한다고 답해 더한 근거(support-eligibility 의 special_target). */
+const SPECIAL_TARGET_RULE = "special_target";
+
+export interface MatchedReasonLine {
+  /** 굵게 보일 조건 이름(없을 수 있다) */
+  names: string[];
+  /** 이름 뒤에 붙는 말. 이름이 없으면 이 말만 적는다. 둘 다 비면 줄을 그리지 않는다. */
+  tail: string;
+}
+
+/**
+ * 카드의 맞은 조건 한 줄(웹 결과 카드 · 앱 카드 같은 말).
+ *   지역 · 나이 조건이 맞아요
+ *   지역 · 나이 조건이 맞고, 답하신 대상에 해당할 수 있어요
+ *   답하신 대상에 해당할 수 있어요
+ * 한정 대상은 진단 답("본인 또는 가족" 질문)으로만 맞춘 것이라 단정하지 않는다(12-10).
+ */
+export function matchedReasonLine(reasons: MatchReasonDetail[] = []): MatchedReasonLine {
+  const names = matchedReasonNames(reasons);
+  const maybeTarget = reasons.some((r) => r.ruleKey === SPECIAL_TARGET_RULE && r.score > 0);
+  if (names.length > 0) return { names, tail: maybeTarget ? " 조건이 맞고, 답하신 대상에 해당할 수 있어요" : " 조건이 맞아요" };
+  return { names, tail: maybeTarget ? "답하신 대상에 해당할 수 있어요" : "" };
 }
 
 export type GradeCounts = Record<SupportEligibilityGrade, number>;

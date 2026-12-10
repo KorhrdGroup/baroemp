@@ -157,10 +157,14 @@ export function ProgramCard({ card, graded, saved }: { card: AppSupportCard; gra
         )}
         {graded && card.grade && (
           <>
-            {card.okNames.length > 0 && (
+            {/* 웹 카드와 같은 말(matchedReasonLine): 한정 대상은 "답하신 대상에 해당할 수 있어요"로 단정하지 않는다(12-10) */}
+            {(card.okNames.length > 0 || card.okTail) && (
               <span className="mt-2 flex items-start gap-1.5 text-body-2 break-keep text-slate-700">
                 <Check className="mt-1 size-4 shrink-0 text-slate-500" aria-hidden />
-                {card.okNames.join(" · ")} 조건이 맞아요
+                <span>
+                  {card.okNames.join(" · ")}
+                  {card.okTail ?? (card.okNames.length > 0 ? " 조건이 맞아요" : "")}
+                </span>
               </span>
             )}
             <span className="mt-3 flex items-center justify-between gap-3">

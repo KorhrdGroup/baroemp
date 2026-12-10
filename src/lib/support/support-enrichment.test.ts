@@ -398,3 +398,55 @@ test("희망 직종이 같은 회원에게 직종 점수", () => {
   assert.ok(match);
   assert.ok(match.reasons.some((r) => r.ruleKey === "job_category"));
 });
+
+test("전남광주통합특별시 기관: 통합 광역 · 광역 단위 기관은 광주 · 전남 둘 다, 광주 자치구는 광주만, 전남 시군은 전남만(12-10)", () => {
+  assert.deepEqual(deriveTargetRegions("jeonnam", "전남광주통합특별시"), ["gwangju", "jeonnam"]);
+  assert.deepEqual(deriveTargetRegions("jeonnam", "전남광주통합특별시교육청"), ["gwangju", "jeonnam"]);
+  assert.deepEqual(deriveTargetRegions("jeonnam", "전남광주통합특별시도시공사"), ["gwangju", "jeonnam"]);
+  for (const district of ["동구", "서구", "남구", "북구", "광산구"]) {
+    assert.deepEqual(deriveTargetRegions("jeonnam", `전남광주통합특별시 ${district}`), ["gwangju"], district);
+  }
+  assert.deepEqual(deriveTargetRegions("jeonnam", "전남광주통합특별시광산구시설관리공단"), ["gwangju"]);
+  assert.deepEqual(deriveTargetRegions("jeonnam", "전남광주통합특별시 영암군"), ["jeonnam"]);
+  assert.deepEqual(deriveTargetRegions("jeonnam", "전남광주통합특별시 순천시"), ["jeonnam"]);
+  assert.deepEqual(deriveTargetRegions("jeonnam", "전남광주통합특별시순천의료원"), ["jeonnam"]);
+  // 다른 기관은 그대로 대표 지역 하나
+  assert.deepEqual(deriveTargetRegions("gwangju", "광주광역시 서구"), ["gwangju"]);
+  assert.deepEqual(deriveTargetRegions("national", "전남광주통합특별시"), []);
+});
+
+test("전남광주통합특별시 통합 광역 제도도 제목 · 지원대상에 한쪽 말이 있으면 그쪽만(12-10)", () => {
+  const org = "전남광주통합특별시";
+  const regions = (title: string, targetDescription?: string) => deriveTargetRegions("jeonnam", org, { title, targetDescription });
+  // 전남만: 운영 예
+  assert.deepEqual(regions("전남형 신중년 희망 일자리장려금 지원"), ["jeonnam"]);
+  assert.deepEqual(regions("북한이탈주민 전남형 일자리 지원"), ["jeonnam"]);
+  assert.deepEqual(regions("청년 취업자 주거비 지원", "○ 도내 거주 18세~45세 청년 노동자 및 사업자"), ["jeonnam"]);
+  assert.deepEqual(regions("조선업 퇴직자 희망채용 장려금 지원", "조선업 관련 기업 퇴직자 중 적용 기준일 이후 조선업 신규 취업자"), ["jeonnam"]);
+  assert.deepEqual(regions("조선업 신규 취업자 이주정착금 지원", "적용 기준일 이후 조선업 관련 기업 신규 취업자"), ["jeonnam"]);
+  assert.deepEqual(regions("완도수목원 정원관리사 양성교육", "전라남도 도민"), ["jeonnam"]);
+  assert.deepEqual(regions("전라남도-시군 출생기본소득 지원"), ["jeonnam"]);
+  assert.deepEqual(regions("x", "전라남도 거주 청년"), ["jeonnam"]);
+  // 광주만
+  assert.deepEqual(regions("광주청년구직활동수당 지원사업"), ["gwangju"]);
+  assert.deepEqual(regions("광주형 청년일자리 공제", "○ (청년) 전남광주통합특별시 광주 소재 중소기업에 정규직으로 재직"), ["gwangju"]);
+  assert.deepEqual(regions("(재)빛고을장학재단 장학금(학업장려)"), ["gwangju"]);
+  assert.deepEqual(regions("x", "광주광역시 거주 1년 이상"), ["gwangju"]);
+  // 둘 다 나오거나 아무 말이 없으면 둘 다
+  assert.deepEqual(regions("지역공동체일자리사업", "○ 취업취약계층"), ["gwangju", "jeonnam"]);
+  assert.deepEqual(regions("x", "광주 거주 또는 도내 거주자"), ["gwangju", "jeonnam"]);
+  assert.deepEqual(regions("x", "전남광주통합특별시에 주민등록상 주소지가 1년 이상"), ["gwangju", "jeonnam"]);
+  // 통합 이름 안의 "광주" · 비슷한 낱말은 한쪽 말로 치지 않는다
+  assert.deepEqual(regions("x", "전남광주 거주 청년"), ["gwangju", "jeonnam"]);
+  assert.deepEqual(regions("x", "지원 한도내에서 지급"), ["gwangju", "jeonnam"]);
+  assert.deepEqual(regions("x", "주소지 시·군·구에 신청"), ["gwangju", "jeonnam"]);
+  assert.deepEqual(regions("귀농어귀촌인 창업 지원", "직업군인, 조선업 고용조정자는 우대"), ["gwangju", "jeonnam"]);
+  // 기관명이 이미 한쪽이면 원문을 보지 않는다
+  assert.deepEqual(deriveTargetRegions("gwangju", "전남광주통합특별시 서구", { title: "전남형 일자리" }), ["gwangju"]);
+  assert.deepEqual(deriveTargetRegions("jeonnam", "전남광주통합특별시 영암군", { title: "광주형 일자리" }), ["jeonnam"]);
+  // 동기화가 부르는 deriveSupportEnrichment 도 제목 · 지원대상을 넘긴다
+  assert.deepEqual(
+    deriveSupportEnrichment({ title: "광주청년구직활동수당 지원사업", regionScope: "gwangju", organizationName: org }).targetRegions,
+    ["gwangju"],
+  );
+});

@@ -9,6 +9,14 @@ import type {
   SupportProgramRule,
 } from "@/types";
 import { getSupportProgramRuleRepository } from "@/lib/repositories";
+import {
+  detectSpecialTarget,
+  isSpecialTargetSatisfied,
+  SPECIAL_TARGET_MATCH_SCORE,
+  SPECIAL_TARGET_PENALTY,
+  specialTargetLabel,
+} from "@/lib/support/special-target";
+import { supportRegionStatus } from "@/lib/support/match-candidates";
 
 /**
  * Eligibility Rule Engine이 판정에 사용하는 사용자 조건 스냅샷.
@@ -200,19 +208,18 @@ function evaluateBaseFields(program: SupportProgram, profile: SupportMatchProfil
     }
   }
 
-  // 지역
-  if (program.regionScope === "national") {
+  // 지역 — 지역 목록(target_regions)을 대표 지역(region_scope)보다 먼저 본다. "전남광주통합특별시" 제도는 광주 · 전남 회원 둘 다 맞다(12-10).
+  const regionStatus = supportRegionStatus(program, profile.region);
+  if (regionStatus === "national") {
     reasons.push({ ruleKey: "region_national", label: "전국 대상", score: 10 });
     matched.push("지역 조건(전국)");
-  } else if (program.regionScope) {
-    if (profile.region && profile.region === program.regionScope) {
-      reasons.push({ ruleKey: "region_match", label: "거주지역 조건 일치", score: 20 });
-      matched.push("거주지역 조건");
-    } else if (profile.region) {
-      missing.push("거주지역 조건");
-    } else {
-      checkRequired.push("거주지역 조건");
-    }
+  } else if (regionStatus === "match") {
+    reasons.push({ ruleKey: "region_match", label: "거주지역 조건 일치", score: 20 });
+    matched.push("거주지역 조건");
+  } else if (regionStatus === "mismatch") {
+    missing.push("거주지역 조건");
+  } else if (regionStatus === "unknown") {
+    checkRequired.push("거주지역 조건");
   }
 
   // 취업상태
@@ -270,6 +277,29 @@ function evaluateBaseFields(program: SupportProgram, profile: SupportMatchProfil
   if (program.educationCondition) checkRequired.push("학력/교육 조건");
   if (program.careerCondition && !matched.includes("경력단절 조건")) checkRequired.push("경력단절 세부요건");
 
+  /*
+    대상 집단(북한이탈주민 · 장애인 · 폭력피해자 · 자활 · 사업주 등). 그 집단에만 열린 제도는 등급을 "확인 필요"보다 올리지 않는다.
+    - 모르거나(묻지 않는 집단 · 답 안 함) 해당 안 된다고 답했으면 점수를 크게 뺀다 — "해당 없음"이라고 답했어도
+      부족(낮음)으로 단정하지 않는다: 질문이 "본인 또는 가족"으로 넓고, 대상 감지도 원문 규칙이라서다.
+    - 해당한다고 답했으면 점수를 더하되 확인 필요로 남긴다 — 장애 질문은 "본인 또는 가족"이고, 기초수급이라고 답했다고
+      "자활사업 참여자 전용" 제도까지 충족이라고 할 수 없다(12-09 리뷰).
+    나이 · 지역만 맞는다고 일반 회원 상위에 "성매매피해자 자활 지원"이 오르던 문제(12-09).
+  */
+  let penalty = 0;
+  let specialTargetCheck: string | undefined;
+  const specialTarget = detectSpecialTarget(program);
+  if (specialTarget) {
+    const groups = specialTargetLabel(specialTarget);
+    if (isSpecialTargetSatisfied(specialTarget, profile.householdTraits)) {
+      reasons.push({ ruleKey: "special_target", label: "대상 조건 해당(회원 답변)", score: SPECIAL_TARGET_MATCH_SCORE });
+      specialTargetCheck = `대상 조건(${groups} · 본인 해당 여부 확인)`;
+    } else {
+      penalty = SPECIAL_TARGET_PENALTY;
+      specialTargetCheck = `대상 조건(${groups})`;
+    }
+    checkRequired.push(specialTargetCheck);
+  }
+
   // 신청기간
   if (program.applicationEndAt) {
     const daysLeft = (new Date(program.applicationEndAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24);
@@ -278,7 +308,11 @@ function evaluateBaseFields(program: SupportProgram, profile: SupportMatchProfil
     }
   }
 
-  return { reasons, matched, missing, checkRequired };
+  return { reasons, matched, missing, checkRequired, penalty, specialTargetCheck };
+}
+
+function clampScore(raw: number): number {
+  return Math.max(0, Math.min(100, raw));
 }
 
 function resolveGrade(
@@ -328,9 +362,16 @@ export function evaluateSupportEligibilitySync(
     }
   }
 
-  const rawScore = reasons.reduce((sum, r) => sum + r.score, 0);
-  const score = Math.max(0, Math.min(100, rawScore));
-  const grade = resolveGrade(score, hasFailedRequiredRule, checkRequired.length);
+  // 대상 집단 감점은 근거(reasons)에 넣지 않는다 — 근거는 화면에 "맞은 조건"으로 보인다.
+  const reasonScore = reasons.reduce((sum, r) => sum + r.score, 0);
+  const score = clampScore(reasonScore - base.penalty);
+  /*
+    등급은 대상 조건을 뺀 상태(감점 전 점수 · 대상 조건을 뺀 확인 필요 수)로 먼저 매기고, 높음 · 중간일 때만 확인 필요로 내린다.
+    대상 조건을 확인 필요 수에 넣으면 원래 낮음이던 한정 제도까지 확인 필요로 올라간다(12-09 리뷰).
+  */
+  const otherCheckCount = new Set(checkRequired.filter((c) => c !== base.specialTargetCheck)).size;
+  let grade = resolveGrade(clampScore(reasonScore), hasFailedRequiredRule, otherCheckCount);
+  if (base.specialTargetCheck && (grade === "HIGH" || grade === "MEDIUM")) grade = "CHECK_REQUIRED";
 
   return {
     supportProgramId: program.id,
@@ -358,6 +399,15 @@ export async function evaluateSupportEligibilityBatch(
   profile: SupportMatchProfile,
 ): Promise<Map<string, SupportMatchDetail>> {
   const rulesByProgram = await getSupportProgramRuleRepository().findByProgramIds(programs.map((p) => p.id));
+  return evaluateSupportEligibilityWithRules(programs, profile, rulesByProgram);
+}
+
+/** 다건 판정 — 규칙을 이미 읽어 둔 경우(지원금 목록 캐시와 함께 읽은 규칙). DB 를 읽지 않는다. */
+export function evaluateSupportEligibilityWithRules(
+  programs: SupportProgram[],
+  profile: SupportMatchProfile,
+  rulesByProgram: SupportProgramRule[],
+): Map<string, SupportMatchDetail> {
   const grouped = new Map<string, SupportProgramRule[]>();
   for (const rule of rulesByProgram) {
     const list = grouped.get(rule.supportProgramId) ?? [];

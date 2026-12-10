@@ -1,5 +1,5 @@
 import type { AgeGroup, Region } from "@/types";
-import { REGION_LABELS } from "@/lib/labels";
+import { mergedJeonnamGwangjuRegions, REGION_LABELS } from "@/lib/labels";
 import { extractSupportInterestTags } from "./support-tag-rules";
 
 /**
@@ -24,6 +24,8 @@ export interface SupportEnrichmentInput {
   /** deriveSupportCategory 결과(employment/training/regional/other) */
   category?: string;
   regionScope?: string;
+  /** 운영기관 이름. "전남광주통합특별시 …"는 대표 지역 하나로 못 담아 이 이름으로 지역 목록을 정한다. */
+  organizationName?: string;
   /** supportConditions(JA0110/JA0111)에서 온 신청 가능 나이. 있으면 원문보다 먼저 쓴다. */
   targetAgeMin?: number;
   targetAgeMax?: number;
@@ -198,8 +200,20 @@ export function deriveTargetAgeGroups(input: SupportEnrichmentInput): AgeGroup[]
 
 const REGION_CODES = new Set(Object.keys(REGION_LABELS));
 
-/** 대표 지역(region_scope)이 광역 코드면 그 하나. 전국 · 모름이면 빈 배열(전국은 따로 "전국 대상"으로 다룬다). */
-export function deriveTargetRegions(regionScope?: string): Region[] {
+/**
+ * 대표 지역(region_scope)이 광역 코드면 그 하나. 전국 · 모름이면 빈 배열(전국은 따로 "전국 대상"으로 다룬다).
+ * 운영기관이 "전남광주통합특별시"(통합 광역 · 광역 단위 기관)면 광주 · 전남 둘 다, 광주 자치구면 광주만, 전남 시군이면 전남만(12-10).
+ * 통합 광역이라도 제목 · 지원대상(text)에 한쪽만 받는다는 말("전남형" · "도내 거주" · "광주청년")이 있으면 그쪽만.
+ * 지역 비교(등급 계산 · 어드민 후보 · 목록 거르기)는 이 목록을 region_scope 보다 먼저 본다.
+ */
+export function deriveTargetRegions(
+  regionScope?: string,
+  organizationName?: string,
+  text?: { title?: string; targetDescription?: string },
+): Region[] {
+  if (regionScope === "national") return [];
+  const merged = mergedJeonnamGwangjuRegions(organizationName, text);
+  if (merged) return merged;
   return regionScope && REGION_CODES.has(regionScope) ? [regionScope as Region] : [];
 }
 
@@ -451,7 +465,10 @@ export function deriveSupportEnrichment(input: SupportEnrichmentInput): SupportE
   const relatedJobCategories = deriveRelatedJobCategories(input);
   return {
     targetAgeGroups,
-    targetRegions: deriveTargetRegions(input.regionScope),
+    targetRegions: deriveTargetRegions(input.regionScope, input.organizationName, {
+      title: input.title,
+      targetDescription: input.targetDescription,
+    }),
     relatedJobCategories,
     tags: deriveSupportTags(input, targetAgeGroups, relatedJobCategories),
     ...parseApplicationPeriod(input.applicationPeriod),

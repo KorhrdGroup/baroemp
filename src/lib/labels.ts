@@ -171,6 +171,81 @@ export function resolveMergedJeonnamGwangju(name: string): "gwangju" | "jeonnam"
 }
 
 /**
+ * "전남광주통합특별시 …" 기관 제도가 어느 지역 회원에게 열려 있는지(12-10 결정). 묶인 이름이 아니면 undefined.
+ * resolveMergedJeonnamGwangju(화면 표기용, 한 곳만 고른다)와 달리 지역 비교에 쓴다.
+ *
+ *   "전남광주통합특별시"              -> 광주 · 전남 둘 다 (통합 광역 자체)
+ *   "전남광주통합특별시교육청"/"도시공사" -> 광주 · 전남 둘 다 (통합 광역 단위 기관)
+ *   "전남광주통합특별시 서구"          -> 광주만 (광주 자치구 5곳)
+ *   "전남광주통합특별시광산구시설관리공단" -> 광주만
+ *   "전남광주통합특별시 영암군"        -> 전남만 (전남 시 · 군)
+ *   "전남광주통합특별시순천의료원"      -> 전남만
+ *
+ * 기관명으로 "둘 다"가 나와도 제목 · 지원대상 원문(text)을 한 번 더 본다(narrowMergedByText):
+ *   "전남형 신중년 희망 일자리장려금" · "… (도내 거주)" -> 전남만,  "광주청년구직활동수당" -> 광주만.
+ * 두 쪽 말이 다 나오거나 아무것도 없으면 둘 다 그대로.
+ */
+export function mergedJeonnamGwangjuRegions(
+  name: string | undefined,
+  text?: { title?: string; targetDescription?: string },
+): Region[] | undefined {
+  const byName = mergedRegionsByName(name);
+  if (!byName || byName.length < 2) return byName;
+  return (text && narrowMergedByText(text)) ?? byName;
+}
+
+function mergedRegionsByName(name: string | undefined): Region[] | undefined {
+  if (!name?.startsWith(MERGED_JEONNAM_GWANGJU)) return undefined;
+  const raw = name.slice(MERGED_JEONNAM_GWANGJU.length);
+  const rest = raw.trim();
+  if (!rest) return ["gwangju", "jeonnam"];
+  const first = rest.split(/\s+/)[0];
+  if (raw.startsWith(" ")) {
+    if (GWANGJU_DISTRICTS.includes(first)) return ["gwangju"];
+    if (first.endsWith("시") || first.endsWith("군")) return ["jeonnam"];
+    return ["gwangju", "jeonnam"];
+  }
+  // 붙여 쓴 기관: 앞이 광주 자치구 · 전남 시군 이름이면 그쪽, 아니면(교육청 · 도시공사) 통합 광역 단위라 둘 다.
+  if (GWANGJU_DISTRICTS.some((d) => rest.startsWith(d))) return ["gwangju"];
+  const side = guessRegionFromSigungu(rest);
+  if (side === "gwangju" || side === "jeonnam") return [side];
+  return ["gwangju", "jeonnam"];
+}
+
+/*
+  통합 광역 기관 제도가 실제로는 한쪽 회원만 받는다는 말(12-10 운영 데이터에서 뽑음).
+  "전남광주…"처럼 통합 이름 안의 "광주"는 광주 쪽 말로 치지 않는다(앞에 "전남"이 붙은 "광주"는 건너뛴다).
+  - 광주: 광주형 · 광주(광역시) 거주/소재 · 빛고을 · 광주청년
+  - 전남: 전남형 · 도내(한도 내 · 제도 내는 빼고) · 도민 · 전라남도/전남 거주/소재 · 시군 · 시·군(시·군·구 와 도시·군 계획은 빼고)
+  - 제목에 "조선업"이 있으면 전남(조선소는 전남 쪽에만 있다 — 영암 · 목포 · 여수, 광주에는 없다). 지원대상 원문은 보지 않는다
+    (다른 제도 대상 줄에 "조선업 고용조정자 우대"처럼 곁들여 나오는 경우가 있어서).
+*/
+const GWANGJU_ONLY_HINT = /(?<!전남\s?)광주형|(?<!전남\s?)광주(?:광역시)?\s*(?:에\s*)?(?:거주|소재)|빛고을|(?<!전남\s?)광주\s?청년/;
+const JEONNAM_ONLY_HINT = /전남형|(?<![한제정])도내|도민|(?:전라남도|전남)\s*(?:에\s*)?(?:거주|소재)|(?<!도)시[·ㆍ,]?군(?![·ㆍ,]?구)/;
+
+const JEONNAM_ONLY_TITLE_HINT = /조선업/;
+
+/** 제목 · 지원대상 원문에서 광주만 / 전남만이 분명하면 그 한쪽. 둘 다 나오거나 아무것도 없으면 undefined(= 그대로 둘 다). */
+export function narrowMergedByText(text: { title?: string; targetDescription?: string }): Region[] | undefined {
+  const all = [text.title, text.targetDescription].filter(Boolean).join("\n");
+  if (!all) return undefined;
+  const gwangju = GWANGJU_ONLY_HINT.test(all);
+  const jeonnam = JEONNAM_ONLY_HINT.test(all) || JEONNAM_ONLY_TITLE_HINT.test(text.title ?? "");
+  if (gwangju && !jeonnam) return ["gwangju"];
+  if (jeonnam && !gwangju) return ["jeonnam"];
+  return undefined;
+}
+
+/**
+ * 광주 · 전남 둘 다 열린 제도의 대표 지역(region_scope 한 칸). 운영 데이터가 이미 전남으로 들어 있어 그대로 둔다
+ * — 광주 회원은 target_regions(['gwangju','jeonnam'])로 맞춘다. 지역 비교는 늘 target_regions 를 먼저 본다(supportRegionStatus).
+ */
+export function representativeRegion(regions: readonly Region[]): Region | undefined {
+  if (regions.length === 0) return undefined;
+  return regions.includes("jeonnam") ? "jeonnam" : regions[0];
+}
+
+/**
  * 지원제도 운영기관 이름 표기.
  *
  * 아직 출범하지 않은 "전남광주통합특별시" 를 회원이 보면 어디인지 알 수 없다.

@@ -7,6 +7,7 @@ import {
   isOpenForProfile,
   supportNotEndedOrFilter,
   supportRegionOrFilter,
+  supportRegionStatus,
   supportScoreOrFilter,
 } from "./match-candidates";
 import { CAREER_RELEVANCE_THRESHOLD } from "./career-relevance";
@@ -99,6 +100,24 @@ test("값이 많아도 조건 하나에 상한까지만 넣는다", () => {
 
 test("지역 · 마감 조건 문자열", () => {
   assert.equal(supportRegionOrFilter({}), null);
-  assert.equal(supportRegionOrFilter({ region: "seoul" }), 'region_scope.is.null,region_scope.eq.national,region_scope.eq."seoul"');
+  assert.equal(
+    supportRegionOrFilter({ region: "seoul" }),
+    'region_scope.is.null,region_scope.eq.national,region_scope.eq."seoul",target_regions.cs."[\\"seoul\\"]"',
+  );
   assert.equal(supportNotEndedOrFilter(NOW), `application_end_at.is.null,application_end_at.gte."${NOW}"`);
+});
+
+test("광주 · 전남 통합특별시 제도: 대표 지역이 전남이어도 지역 목록에 광주가 있으면 광주 회원에게 열린다(12-10)", () => {
+  const merged = { regionScope: "jeonnam", targetRegions: ["gwangju", "jeonnam"] } as Pick<SupportProgram, "regionScope" | "targetRegions">;
+  assert.equal(supportRegionStatus(merged, "gwangju"), "match");
+  assert.equal(supportRegionStatus(merged, "jeonnam"), "match");
+  assert.equal(supportRegionStatus(merged, "seoul"), "mismatch");
+  // 광주 자치구 제도는 광주만
+  const district = { regionScope: "gwangju", targetRegions: ["gwangju"] } as Pick<SupportProgram, "regionScope" | "targetRegions">;
+  assert.equal(supportRegionStatus(district, "jeonnam"), "mismatch");
+  // 목록이 비면 대표 지역으로, 전국 · 모름
+  assert.equal(supportRegionStatus({ regionScope: "busan", targetRegions: [] }, "busan"), "match");
+  assert.equal(supportRegionStatus({ regionScope: "national", targetRegions: [] }, "busan"), "national");
+  assert.equal(supportRegionStatus({ regionScope: undefined, targetRegions: [] }, "busan"), "open");
+  assert.equal(supportRegionStatus({ regionScope: "busan", targetRegions: [] }, undefined), "unknown");
 });

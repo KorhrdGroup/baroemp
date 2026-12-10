@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 
 export default async function SupportResultPage({ params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params;
-  // 앱은 결과를 지원금 탭 첫 화면에서 보여 준다(확정안). 결과는 늘 마지막 진단 기준이라(getSupportResultView) 어느 세션 주소든 같은 결과다.
+  // 앱은 결과를 지원금 탭 첫 화면에서 보여 준다(확정안). 웹 결과는 이 진단의 답으로 지금 지원금에 등급을 다시 매긴 것이다(getSupportResultView, 12-10).
   if (await isAppRequest()) redirect("/benefits");
   // 목록과 같은 이유로 로그인 필요. 로그인 후 이 화면으로 그대로 돌아온다.
   const user = await requireUser(`/benefits/result/${sessionId}`);

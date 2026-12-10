@@ -4,6 +4,7 @@ import {
   dropLowGrade,
   filterGroupsByGrade,
   kstMonthDay,
+  matchedReasonLine,
   matchedReasonNames,
   splitAmountKey,
   supportBenefitText,
@@ -52,6 +53,21 @@ test("맞은 조건 이름: 아는 근거만, 차례대로, 겹치면 한 번", 
     "전국 대상",
   ]);
   assert.deepEqual(matchedReasonNames(undefined), []);
+});
+
+test("맞은 조건 한 줄: 한정 대상(회원 답으로만 맞춤)은 '맞아요'로 단정하지 않는다(웹 · 앱 같은 말)", () => {
+  const r = (ruleKey: string, score = 1) => ({ ruleKey, label: ruleKey, score });
+  // 대상은 조건 이름에 넣지 않는다
+  assert.deepEqual(matchedReasonNames([r("age_range"), r("region_match"), r("special_target")]), ["지역", "나이"]);
+  assert.deepEqual(matchedReasonLine([r("age_range"), r("region_match"), r("special_target")]), {
+    names: ["지역", "나이"],
+    tail: " 조건이 맞고, 답하신 대상에 해당할 수 있어요",
+  });
+  assert.deepEqual(matchedReasonLine([r("special_target")]), { names: [], tail: "답하신 대상에 해당할 수 있어요" });
+  assert.deepEqual(matchedReasonLine([r("age_range")]), { names: ["나이"], tail: " 조건이 맞아요" });
+  // 어드민 엔진의 감점 근거(같은 이름, 음수)는 "해당할 수 있어요"로 적지 않는다
+  assert.deepEqual(matchedReasonLine([r("special_target", -40)]), { names: [], tail: "" });
+  assert.deepEqual(matchedReasonLine(undefined), { names: [], tail: "" });
 });
 
 test("결과 머리: 높음 → 있음 → 확인 필요 순, 이름 없으면 빼기", () => {
