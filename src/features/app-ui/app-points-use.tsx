@@ -312,7 +312,7 @@ export function AppPointsUse({
                         <span className={cn("min-w-0 flex-1 text-body-1 break-keep", on ? "font-semibold text-slate-900" : "text-slate-800")}>{c}</span>
                         <span
                           className={cn(
-                            "flex size-6 shrink-0 items-center justify-center rounded-full border-2",
+                            "flex size-6 shrink-0 items-center justify-center rounded-md border-2",
                             on ? "border-slate-800 bg-slate-800 text-white" : "border-slate-300",
                           )}
                         >
