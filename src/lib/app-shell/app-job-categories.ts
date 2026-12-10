@@ -41,3 +41,21 @@ export function categoryKeyOfCode(code: string | null | undefined): string | und
   }
   return best?.key;
 }
+
+/* 직종 코드가 없는 공고의 그림을 제목에서 짐작한다(카드 그림 전용 — 거르기 · 꼬리표에는 쓰지 않는다) */
+const TITLE_HINTS: [RegExp, string][] = [
+  [/요양|돌봄|간병|활동지원/, "care_worker"],
+  [/간호/, "nurse_assistant"],
+  [/조리|주방|급식|찬모/, "cook"],
+  [/경비|보안|주차/, "security"],
+  [/배송|택배|운전|기사|물류|납품|배달/, "logistics_driver"],
+  [/미화|청소|시설|환경/, "facility_cleaning"],
+  [/사무|행정|경리|총무|회계/, "office_admin"],
+];
+
+/** 공고 카드 왼쪽 위 직종 그림의 묶음 key: 직종 코드가 속한 앱 묶음, 없으면 제목에서 짐작, 그래도 없으면 null(서류 가방) */
+export function cardCategoryKey(code: string | null | undefined, title: string): string | null {
+  const byCode = code && isAppCategoryKey(code) ? code : categoryKeyOfCode(code);
+  if (byCode && isAppCategoryKey(byCode)) return byCode;
+  return TITLE_HINTS.find(([re]) => re.test(title))?.[1] ?? null;
+}

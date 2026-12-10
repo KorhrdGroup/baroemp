@@ -15,6 +15,7 @@ import { AppSheet } from "./app-sheet";
 import { askLogin } from "./app-login-ask";
 import { countAppJobsAction } from "./app-jobs-actions";
 import type { AppJobRow } from "./app-jobs-data";
+import { MapCategoryIcon } from "./app-job-map-parts";
 
 /*
   앱 일자리 목록의 조각(확정안 lists.tsx · parts.tsx 를 옮김, 12/9 5차). 화면 틀은 app-jobs-screen.tsx.
@@ -46,6 +47,13 @@ export function AppJobCard({ job, saved, pop, onSave }: { job: AppJobRow; saved:
   return (
     <article className="relative rounded-card border border-border bg-white p-6 transition-colors has-[a:active]:bg-slate-50">
       {/* 큰 글씨(확정안 12/8)일 때는 회사 이름 한 줄, 지역은 아랫줄로(홈 공고 줄과 같게, · 은 뺀다). 보통 크기는 한 줄 */}
+      {/* 직종 그림 + 이 공고만의 딱지(마감 임박 · 새 공고). 색은 여기와 급여 · 자세히 보기에만 쓴다 */}
+      <div className="mb-3 flex items-center gap-2">
+        {/* 직종 그림은 바탕 없이 그림만(12/10: 바탕색은 뺀다) */}
+        <MapCategoryIcon id={job.category} className="size-8 shrink-0" />
+        {job.soon && <span className="rounded-full bg-red-50 px-2.5 py-1 text-body-3 font-semibold text-baro-danger">마감 임박</span>}
+        {job.fresh && <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-body-3 font-semibold text-emerald-700">새 공고</span>}
+      </div>
       <p className="text-body-2 whitespace-nowrap text-slate-600">
         <span className="flex min-w-0 gap-x-1 [html[data-ah-big]_&]:flex-wrap">
           <span className="truncate [html[data-ah-big]_&]:basis-full">{job.company}</span>
@@ -75,7 +83,7 @@ export function AppJobCard({ job, saved, pop, onSave }: { job: AppJobRow; saved:
         <li className="flex items-center gap-2">
           <WonCoin className="size-5 shrink-0 text-slate-500" aria-hidden />
           {job.typeLabel && <span className="text-slate-600">{job.typeLabel}</span>}
-          <span className="min-w-0 font-semibold break-keep text-slate-900">{job.amount}</span>
+          <span className="min-w-0 font-bold break-keep text-baro-blue">{job.amount}</span>
         </li>
         {/* 근무 요일이 없는 공고도 마감은 늘 보인다. 7일 안이면 마감만 빨강 */}
         <li className="flex items-center gap-2 text-slate-800">

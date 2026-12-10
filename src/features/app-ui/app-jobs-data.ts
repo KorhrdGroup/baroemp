@@ -12,6 +12,7 @@ import {
   type AppAssessTop,
   type AppJobsFilter,
 } from "@/lib/app-shell/app-jobs-view";
+import { cardCategoryKey } from "@/lib/app-shell/app-job-categories";
 import { APP_HERE_COOKIE, parseHereCookie, pickFarNearest, pickNearest, type GeoBox, type GeoPoint } from "@/lib/app-shell/app-jobs-near";
 import { serverMayUseHere } from "@/lib/consent/location-consent";
 import { AI_TEST_ENGINE_VERSION } from "@/lib/assessment/ai-test";
@@ -68,6 +69,12 @@ export interface AppJobRow {
   /** "가까운" 정렬일 때만: 휴대폰 지금 위치에서의 거리(km). 카드 윗줄이 "여기서 약 0.9km"가 된다 */
   km?: number;
   tags: string[];
+  /** 직종 묶음 key(카드 왼쪽 위 직종 그림, 12/10). 코드가 없으면 제목에서 짐작, 그래도 없으면 null = 서류 가방 */
+  category: string | null;
+  /** 마감이 3일 안(오늘 포함) — 빨간 "마감 임박" 딱지 */
+  soon: boolean;
+  /** 올린 지 3일 안 — 초록 "새 공고" 딱지 */
+  fresh: boolean;
   typeLabel?: string;
   amount: string;
   /** 근무 요일 "주5일"(원문에서 읽음, 없으면 "") */
@@ -145,7 +152,11 @@ async function searchAppJobs(params: JobSearchFilter, viewer: AppJobsViewer): Pr
 function toAppJobRow(job: Job): AppJobRow {
   const salary = splitSalary(job);
   const left = daysLeft(job);
+  const posted = Date.parse(job.postedAt ?? job.createdAt);
   return {
+    category: cardCategoryKey(job.jobCategory, job.title),
+    soon: left !== null && left >= 0 && left <= 3,
+    fresh: Number.isFinite(posted) && Date.now() - posted >= 0 && Date.now() - posted <= 3 * 86_400_000,
     id: job.id,
     title: job.title,
     company: job.companyName,
