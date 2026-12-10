@@ -8,6 +8,7 @@ import { evaluateJobFit } from "@/services/job-match.service";
 import { findContentForMissingQualifications } from "@/services/job-content-recommendation.service";
 import { compareUserToJobRequirements } from "@/services/job-requirement-comparison.service";
 import { JobDetailView } from "@/features/jobs/job-detail-view";
+import { AnnouncePointsFromUrl } from "@/features/points/points-toast";
 import { isJobBookmarkedAction } from "@/features/jobs/job-actions";
 import { getCurrentUser, isAdminRole, requireUser } from "@/lib/auth/session";
 import { getProfileRepository } from "@/lib/repositories/profile-repository";
@@ -24,6 +25,7 @@ import { appJobCardTags } from "@/lib/app-shell/app-jobs-view";
 import { appJobCoords, appJobDeadlineText, appJobHoursText, appJobSourceLabel, blankDash, type AppJobDetailData } from "@/lib/app-shell/job-detail-view";
 import { labelCareerRequirement, labelQualification, labelRegion, labelWorkType } from "@/lib/labels";
 import { splitSalary } from "@/lib/salary";
+import { jobPlaceText } from "@/lib/employer/job-post";
 
 export async function generateMetadata({
   params,
@@ -117,6 +119,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           : null
       }
     />
+    <AnnouncePointsFromUrl label="바로 지원" />
     </div>
   );
 }
@@ -167,7 +170,8 @@ async function AppDetail({ id }: { id: string }) {
     pay: [salary.typeLabel, salary.amount].filter(Boolean).join(" "),
     days: readWorkDays(job.workDays),
     hours: appJobHoursText(job.workHours),
-    place: job.address ?? job.locationDetail ?? [labelRegion(job.region), job.regionSigungu].filter(Boolean).join(" "),
+    // 사장님 공고는 도로명 뒤에 상세 주소(동 · 호수 · 층)를 붙인다(0122)
+    place: (job.address ? jobPlaceText(job.address, job.addressDetail) : job.locationDetail) ?? [labelRegion(job.region), job.regionSigungu].filter(Boolean).join(" "),
     coords: appJobCoords(job.lat, job.lng),
     category: job.jobCategory,
     workType: blankDash(job.workType ? labelWorkType(job.workType) : ""),

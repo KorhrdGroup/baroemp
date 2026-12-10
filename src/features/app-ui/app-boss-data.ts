@@ -172,6 +172,7 @@ export async function loadBossNewJobForm(userId: string, business: EmployerBusin
     title: "",
     categoryKey,
     address: s.shopAddress && s.shopSido ? s.shopAddress : "",
+    addressDetail: "",
     sido: s.shopAddress && s.shopSido ? s.shopSido : "",
     sigungu: s.shopAddress && s.shopSido ? s.shopSigungu : "",
     workType: "part_time",

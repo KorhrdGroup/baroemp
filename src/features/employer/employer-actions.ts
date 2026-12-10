@@ -102,6 +102,7 @@ function formFromData(fd: FormData): EmployerJobForm {
     title: s("title"),
     categoryKey: s("categoryKey"),
     address: s("address"),
+    addressDetail: s("addressDetail"),
     sido: s("sido"),
     sigungu: s("sigungu"),
     workType: s("workType") as EmployerJobForm["workType"],

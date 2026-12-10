@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { EMPLOYER_SALARY_TYPES, EMPLOYER_WORK_TYPES, lowSalaryNotice, type EmployerJobForm } from "@/lib/employer/job-post";
+import { ADDRESS_DETAIL_MAX, EMPLOYER_SALARY_TYPES, EMPLOYER_WORK_TYPES, lowSalaryNotice, type EmployerJobForm } from "@/lib/employer/job-post";
 import { DEADLINE_MAX_DAYS, WORK_HOURS_NEGOTIABLE, minHourlyWageFor } from "@/lib/employer/constants";
 import { BOSS_CATEGORIES, DEADLINE_CHIPS, bossCategoryLabel, kstYmd, monthDayLabel, ymdAfterDays } from "@/lib/employer/app-view";
 import { openPostcode } from "@/features/employer/postcode";
@@ -34,6 +34,7 @@ const STEP_OF: Partial<Record<keyof EmployerJobForm, number>> = {
   categoryKey: 0,
   description: 0,
   address: 1,
+  addressDetail: 1,
   sido: 1,
   sigungu: 1,
   workType: 1,
@@ -121,6 +122,7 @@ export function AppBossJobForm({ view, action }: { view: BossJobFormView; action
           ["title", f.title],
           ["categoryKey", f.categoryKey],
           ["address", f.address],
+          ["addressDetail", f.addressDetail],
           ["sido", f.sido],
           ["sigungu", f.sigungu],
           ["workType", f.workType],
@@ -192,7 +194,8 @@ export function AppBossJobForm({ view, action }: { view: BossJobFormView; action
                 type="button"
                 onClick={() =>
                   openPostcode((p) => {
-                    setF((x) => ({ ...x, address: p.address, sido: p.sido, sigungu: p.sigungu }));
+                    // 다른 건물로 바꾸면 예전 동 · 호수가 남아 틀린 위치로 게시되지 않게 상세 주소를 비운다
+                    setF((x) => ({ ...x, address: p.address, sido: p.sido, sigungu: p.sigungu, addressDetail: p.address === x.address ? x.addressDetail : "" }));
                     setDirty((d) => new Set(d).add("address"));
                   })
                 }
@@ -203,6 +206,16 @@ export function AppBossJobForm({ view, action }: { view: BossJobFormView; action
                 <span className="shrink-0 text-body-2 font-semibold text-baro-blue-600">{f.address ? "바꾸기" : "검색"}</span>
               </button>
               {err("address") && <p className="mt-1.5 text-body-2 font-semibold break-keep text-rose-600">{err("address")}</p>}
+              {/* 상세 주소(선택): 주소를 고른 뒤 동 · 호수 · 층을 덧붙인다 */}
+              <input
+                aria-label="상세 주소"
+                value={f.addressDetail}
+                onChange={(e) => set("addressDetail", e.target.value)}
+                maxLength={ADDRESS_DETAIL_MAX}
+                placeholder="상세 주소 (선택) 예: 2층 201호"
+                className={cn(BOSS_INPUT, "mt-2")}
+              />
+              {err("addressDetail") && <p className="mt-1.5 text-body-2 font-semibold break-keep text-rose-600">{err("addressDetail")}</p>}
             </div>
             <BossChips
               label="근무 형태"

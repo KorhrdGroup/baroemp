@@ -79,6 +79,8 @@ function screenForm(form: EmployerJobForm, business: EmployerBusiness, now: Date
     workHours: v.value.workHours,
     contactName: v.value.contactName,
     address: v.value.address,
+    // 상세 주소는 사장님이 직접 쓰는 칸이라 글 칸과 같은 규칙(연락처 · 돈 요구 · 유흥 · 욕설 …)을 모두 본다
+    addressDetail: v.value.addressDetail,
     businessName: business.businessName,
   });
   if (m.blocked.length > 0) return { ok: false, result: { ok: false, errors: m.errors } };
@@ -327,6 +329,7 @@ export function jobToForm(job: Job): EmployerJobForm {
     title: job.title,
     categoryKey,
     address: job.address ?? "",
+    addressDetail: job.addressDetail ?? "",
     sido: REGION_LABELS[job.region] ?? "",
     sigungu: job.regionSigungu ?? "",
     workType,

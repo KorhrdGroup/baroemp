@@ -20,6 +20,7 @@ function mapRow(row: Record<string, unknown>): Job {
     regionSigungu: (row.region_sigungu as string | null) ?? undefined,
     locationDetail: (row.location_detail as string | null) ?? undefined,
     address: (row.address as string | null) ?? undefined,
+    addressDetail: (row.address_detail as string | null) ?? undefined,
     zipCode: (row.zip_code as string | null) ?? undefined,
     // 좌표는 읽기만(앱 공고 상세 작은 지도). 저장(toRow)은 동기화 · 지오코딩 쪽이 따로 한다
     lat: row.lat !== null && row.lat !== undefined ? Number(row.lat) : undefined,

@@ -198,9 +198,10 @@ const KST_DATE = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" });
  */
 export async function grantApplyPoints(userId: string, jobId: string): Promise<number> {
   try {
-    const { data: job } = await admin().from("jobs").select("apply_deadline, is_active").eq("id", jobId).maybeSingle();
-    const row = job as { apply_deadline?: string | null; is_active?: boolean } | null;
-    if (!row || row.is_active === false) return 0;
+    const { data: job } = await admin().from("jobs").select("apply_deadline, is_active, hidden_reason").eq("id", jobId).maybeSingle();
+    const row = job as { apply_deadline?: string | null; is_active?: boolean; hidden_reason?: string | null } | null;
+    // 숨긴 공고(신고 · 관리자 · 차단 · 확인 대기)는 주인 · 관리자 · 테스트 계정만 보므로 지원 포인트를 주지 않는다(12/10 Opus 점검)
+    if (!row || row.is_active === false || row.hidden_reason) return 0;
     if (row.apply_deadline && row.apply_deadline.slice(0, 10) < KST_DATE.format(new Date())) return 0;
     const apply = await grantPoints(userId, "apply", jobId);
     if (apply === 0) return 0;

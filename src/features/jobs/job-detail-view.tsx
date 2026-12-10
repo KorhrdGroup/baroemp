@@ -16,6 +16,7 @@ import type { CareerContent, Job, JobApplicationStatus } from "@/types";
 import type { JobMatchDetail } from "@/services/job-match.service";
 import type { JobRequirementComparisonItem } from "@/services/job-requirement-comparison.service";
 import { formatTelUrl } from "@/lib/utils/phone";
+import { jobPlaceText } from "@/lib/employer/job-post";
 
 
 /**
@@ -224,7 +225,7 @@ export function JobDetailView({
         <dl className="divide-y divide-slate-100 overflow-hidden rounded-card bg-white">
           <InfoRow
             label="근무지역"
-            value={job.address ?? job.locationDetail ?? [labelRegion(job.region), job.regionSigungu].filter(Boolean).join(" ")}
+            value={(job.address ? jobPlaceText(job.address, job.addressDetail) : job.locationDetail) ?? [labelRegion(job.region), job.regionSigungu].filter(Boolean).join(" ")}
           />
           <InfoRow label="급여" value={formatSalary(job)} />
           <InfoRow label="고용형태" value={labelWorkType(job.workType)} />

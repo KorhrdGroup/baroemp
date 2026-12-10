@@ -23,7 +23,9 @@ export type ModerationField =
   /** 대표자 이름: 사업자 다시 확인(reverifyBusiness)에서만 쓴다. 공고 저장에는 넣지 않는다. */
   | "representativeName"
   /** 근무지 주소: 연락처 규칙만 본다(주소에 전화번호 · 링크를 끼워 넣는 것 막기). */
-  | "address";
+  | "address"
+  /** 상세 주소(동 · 호수 · 층): 사장님이 직접 쓰는 칸이라 글 칸과 같은 규칙을 모두 본다(0122). */
+  | "addressDetail";
 
 export type ModerationBlockKind = "contact" | "money" | "illegal" | "adult";
 export type ModerationReviewKind = "discrimination" | "profanity" | "repetition" | "suspicious";
@@ -399,7 +401,7 @@ export function isCoveredByApproval(flags: readonly string[], approved: readonly
 }
 
 /** 공고 글 칸. 주소 · 대표자는 연락처 규칙만 보고(아래 따로), 상호는 막지 않고 확인 대기만 한다. */
-const TEXT_FIELDS: ModerationField[] = ["title", "description", "preferred", "workDays", "workHours", "contactName", "businessName"];
+const TEXT_FIELDS: ModerationField[] = ["title", "description", "preferred", "workDays", "workHours", "contactName", "addressDetail", "businessName"];
 
 /** 오픈채팅 · 텔레그램: 막을 것(연락 수단)과 확인 대기할 것(뒤에 직무 말)을 나눈다. */
 function messengerIn(raw: string, idLike: boolean): { block: string | null; work: string | null } {

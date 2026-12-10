@@ -652,3 +652,24 @@ test("학원 공고 + 이력서 보내주세요는 확인 대기도 아니다(7�
   assert.deepEqual(r.blocked, []);
   assert.deepEqual(r.review, [], JSON.stringify(r.review));
 });
+
+test("상세 주소(사장님이 직접 쓰는 칸)도 글 칸과 같은 규칙: 유흥 · 돈 요구 막힘, 욕설 확인 대기, 연락처 막힘", () => {
+  const adult = moderateJobPost({ address: "서울 강서구 곰달래로31길 3", addressDetail: "룸살롱 2층" });
+  assert.ok(adult.blocked.some((h) => h.field === "addressDetail" && h.kind === "adult"));
+  assert.ok(adult.errors.addressDetail);
+  const money = moderateJobPost({ addressDetail: "선입금 교육비 30만원" });
+  assert.ok(money.blocked.some((h) => h.field === "addressDetail" && h.kind === "money"));
+  const phone = moderateJobPost({ addressDetail: "2층 010-1234-5678" });
+  assert.ok(phone.blocked.some((h) => h.field === "addressDetail" && h.kind === "contact"));
+  const curse = moderateJobPost({ addressDetail: "씨발 2층" });
+  assert.equal(curse.blocked.length, 0);
+  assert.ok(curse.flags.some((f) => f.includes("addressDetail")));
+});
+
+test("흔한 상세 주소는 통과", () => {
+  for (const d of ["2층 201호", "1501호", "B1 0101호", "3층 1004호 101동", "지하 1층", "본관 옆 경비실", "상가동 102호"]) {
+    const r = moderateJobPost({ address: "충남 서천군 서천읍 군청로 57", addressDetail: d });
+    assert.equal(r.blocked.length, 0, d);
+    assert.equal(r.flags.length, 0, d);
+  }
+});

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Clock, Coins, ExternalLink, MapPin, Phone, Star } from "lucide-react";
+import { CalendarDays, CheckCircle2, Clock, Coins, ExternalLink, MapPin, Phone, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
 import { openExternalUrl } from "@/lib/app-shell/open-external";
@@ -24,6 +24,7 @@ import { AppScreenHeader } from "./app-screen-header";
 import { askLogin } from "./app-login-ask";
 import { useSavedJobs } from "./app-home-parts";
 import { AppJobWorkMap } from "./app-job-work-map";
+import { AppAppliedSheet } from "./app-applied-sheet";
 
 /*
   앱 공고 상세(확정안 detail-views.tsx DetailB v="final" + detail.tsx ApplyBar, 12/9 6차). 웹 상세(features/jobs/job-detail-view.tsx)는 그대로.
@@ -72,6 +73,8 @@ export function AppJobDetail({
     // ah-detail: 앱 포인트 알림을 아래 단추 줄 위로 올리는 표시(globals.css). ah-tight: 큰 글씨일 때 여백을 줄인다(확정안 detail-views.tsx 12/10)
     <div className="ah-detail ah-tight mx-auto min-h-dvh max-w-xl bg-baro-field">
       <JobViewTracker jobId={job.id} />
+      {/* 바로 지원하기를 마치고 돌아왔을 때(?applied=1) 지원 완료 안내 · 쌓인 포인트 */}
+      {directApply && <AppAppliedSheet companyName={job.company} />}
       <AppScreenHeader fallback="/jobs" />
       {job.hiddenLabel && (
         <p className="mx-5 mb-2 rounded-xl bg-amber-50 px-4 py-3 text-body-3 font-medium break-keep text-amber-800">
@@ -283,8 +286,10 @@ function ApplyBar({
     } else if (directApply.myStatus && directApply.myStatus !== "cancelled") {
       stacked = true;
       action = (
-        <span className="flex flex-1 flex-col">
-          <Link href="/mypage/jobs?tab=applied" className={cn(main, "bg-slate-100 text-slate-800")}>
+        <span className="flex min-w-0 flex-1 flex-col">
+          {/* 세로로 쌓으면 flex-1 이 높이를 0 기준으로 잡아 단추가 납작해진다(12/10 실기기) → 높이를 고정(flex-none) */}
+          <Link href="/mypage/jobs?tab=applied" className={cn(main, "w-full flex-none border border-baro-blue bg-white text-baro-blue")}>
+            <CheckCircle2 className="size-5 shrink-0 [html[data-ah-big]_&]:hidden" aria-hidden />
             지원 완료 · 현황 보기
           </Link>
           <CancelApplyButton jobId={job.id} />
@@ -344,7 +349,10 @@ function ApplyBar({
             ? "h-[calc(13rem+env(safe-area-inset-bottom))]"
             : note || error
               ? "h-[calc(9.5rem+env(safe-area-inset-bottom))]"
-              : "h-[calc(5.5rem+env(safe-area-inset-bottom))]",
+              : stacked
+                ? // 지원 완료 + 지원 취소 두 줄(약 129px): 맨 아래 "거짓 공고 신고"가 가리지 않게(애플 1.2)
+                  "h-[calc(8.5rem+env(safe-area-inset-bottom))]"
+                : "h-[calc(5.5rem+env(safe-area-inset-bottom))]",
         )} />
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white pb-[env(safe-area-inset-bottom)]">
         {note}

@@ -29,10 +29,19 @@ export function lowSalaryNotice(salaryType: string, amount: number): string | nu
   return `${unit}이 ${amount.toLocaleString("ko-KR")}원이 맞나요? 시급이라면 급여 방식을 시급으로 바꿔 주세요. 맞다면 그대로 저장해도 돼요.`;
 }
 
+export const ADDRESS_DETAIL_MAX = 100;
+
+/** 근무지 한 줄: 도로명 주소 + 상세 주소(있으면). 공고 상세 화면과 location_detail 이 같은 꼴을 쓴다. */
+export function jobPlaceText(address: string | null | undefined, detail: string | null | undefined): string {
+  return [address?.trim(), detail?.trim()].filter(Boolean).join(" ");
+}
+
 export interface EmployerJobForm {
   title: string;
   categoryKey: string;
   address: string;
+  /** 상세 주소(선택, 100자). 동 · 호수 · 층처럼 주소 검색 뒤에 덧붙이는 칸 */
+  addressDetail: string;
   sido: string;
   sigungu: string;
   workType: EmployerWorkType;
@@ -76,6 +85,7 @@ export function validateEmployerJobForm(
   if (!form.address.trim()) errors.address = "근무지 주소를 검색해 골라 주세요.";
   else if (form.address.trim().length > 200) errors.address = "주소가 너무 길어요.";
   else if (!regionFromSido(form.sido)) errors.address = "주소를 다시 검색해 골라 주세요.";
+  if ((form.addressDetail ?? "").trim().length > ADDRESS_DETAIL_MAX) errors.addressDetail = `상세 주소는 ${ADDRESS_DETAIL_MAX}자까지 쓸 수 있어요.`;
   if (form.sido.trim().length > 30) errors.sido = "시 · 도 이름이 너무 길어요.";
   if (form.sigungu.trim().length > 30) errors.sigungu = "시 · 군 · 구 이름이 너무 길어요.";
   else if (form.sigungu.trim() && !form.sido.trim()) errors.sigungu = "주소를 다시 검색해 골라 주세요.";
@@ -121,6 +131,7 @@ export function validateEmployerJobForm(
       contactName: form.contactName.trim(),
       preferred: form.preferred.trim(),
       address: form.address.trim(),
+      addressDetail: (form.addressDetail ?? "").trim(),
       sido: form.sido.trim(),
       sigungu: form.sigungu.trim(),
       workDays: form.workDays.trim(),
@@ -144,7 +155,8 @@ export function toJobRow(
     region,
     region_sigungu: form.sigungu || null,
     address: form.address,
-    location_detail: form.address,
+    address_detail: form.addressDetail || null,
+    location_detail: jobPlaceText(form.address, form.addressDetail),
     work_type: form.workType,
     salary_type: form.salaryType,
     salary_min: form.salaryAmount,

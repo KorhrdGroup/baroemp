@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { jobCategoryFromKey, lowSalaryNotice, toJobRow, validateEmployerJobForm, type EmployerJobForm } from "./job-post";
+import { jobCategoryFromKey, jobPlaceText, lowSalaryNotice, toJobRow, validateEmployerJobForm, type EmployerJobForm } from "./job-post";
 
 const NOW = new Date("2026-12-08T03:00:00Z");
 const base: EmployerJobForm = {
   title: "주간 요양보호사 구해요",
   categoryKey: "care_worker",
   address: "충남 서천군 서천읍 군청로 57",
+  addressDetail: "",
   sido: "충남",
   sigungu: "서천군",
   workType: "part_time",
@@ -138,4 +139,27 @@ test("월급 50만 원 · 일급 3만 원 미만이면 안내만 하고 저장�
   assert.equal(lowSalaryNotice("monthly", Number.NaN), null);
   const r = validateEmployerJobForm({ ...base, salaryType: "monthly", salaryAmount: 12_000 }, NOW);
   assert.equal(r.ok, true);
+});
+
+test("상세 주소: 앞뒤 공백을 떼고 저장, 비면 null · 근무지 한 줄은 도로명 + 상세", () => {
+  const v = validateEmployerJobForm({ ...base, addressDetail: "  2층 201호 " }, NOW);
+  assert.equal(v.ok, true);
+  if (!v.ok) return;
+  assert.equal(v.value.addressDetail, "2층 201호");
+  const row = toJobRow(v.value, { userId: "u", businessId: "b", businessName: "상호", businessNumber: "1234567890" }, NOW);
+  assert.equal(row.address, "충남 서천군 서천읍 군청로 57");
+  assert.equal(row.address_detail, "2층 201호");
+  assert.equal(row.location_detail, "충남 서천군 서천읍 군청로 57 2층 201호");
+  const empty = validateEmployerJobForm(base, NOW);
+  assert.ok(empty.ok);
+  if (empty.ok) assert.equal(toJobRow(empty.value, { userId: "u", businessId: "b", businessName: "상호", businessNumber: "1234567890" }, NOW).address_detail, null);
+  assert.equal(jobPlaceText("군청로 57", undefined), "군청로 57");
+  assert.equal(jobPlaceText("군청로 57", " "), "군청로 57");
+});
+
+test("상세 주소는 100자까지", () => {
+  const r = validateEmployerJobForm({ ...base, addressDetail: "가".repeat(101) }, NOW);
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.ok(r.errors.addressDetail);
+  assert.equal(validateEmployerJobForm({ ...base, addressDetail: "가".repeat(100) }, NOW).ok, true);
 });
