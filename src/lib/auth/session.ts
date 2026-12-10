@@ -22,6 +22,13 @@ export interface CurrentUser {
    * (lib/auth/social-oauth.ts signInWithSocialProfile). 이메일 · 휴대폰 회원은 없다. 화면 표시(앱 마이 인사)에만 쓴다.
    */
   socialProvider?: "kakao" | "naver" | "apple";
+  /**
+   * 이용약관 동의 시각(profiles.terms_agreed_at, 0121). null = 아직 동의 안 함 → (site) 화면을 열면 /consent 로 보낸다.
+   * undefined = 칸을 못 읽음(0121 적용 전 · Mock 세션) — 동의 화면으로 보내지 않는다(lib/consent/consent-gate.ts).
+   */
+  termsAgreedAt?: string | null;
+  /** 위치기반서비스 이용약관 동의 시각(profiles.location_consent_at, 0121). null = 미동의 · 철회, undefined = 칸을 못 읽음. */
+  locationConsentAt?: string | null;
 }
 
 const SOCIAL_PROVIDERS = ["kakao", "naver", "apple"] as const;
@@ -49,11 +56,20 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   } = await supabase.auth.getUser();
   if (error || !user) return null;
 
-  const { data: profile } = await supabase
+  /*
+    동의 칸(0121)도 같은 한 번의 읽기에 붙인다 — 레이아웃이 동의 화면으로 보낼지 정할 때 따로 묻지 않게.
+    0121 적용 전이면 칸이 없어(42703) 이름 · 역할만 다시 읽는다(동의 칸은 undefined = 못 읽음).
+  */
+  const withConsent = await supabase
     .from("profiles")
-    .select("name, role")
+    .select("name, role, terms_agreed_at, location_consent_at")
     .eq("id", user.id)
     .maybeSingle();
+  const consentColumnsMissing = withConsent.error?.code === "42703";
+  const profile = consentColumnsMissing
+    ? (await supabase.from("profiles").select("name, role").eq("id", user.id).maybeSingle()).data
+    : withConsent.data;
+  const consentRow = consentColumnsMissing || withConsent.error || !withConsent.data ? null : (withConsent.data as Record<string, unknown>);
 
   return {
     id: user.id,
@@ -62,6 +78,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     role: (profile?.role as AppRole | undefined) ?? "USER",
     emailConfirmedAt: user.email_confirmed_at ?? null,
     socialProvider: SOCIAL_PROVIDERS.find((p) => p === user.user_metadata?.social_provider),
+    termsAgreedAt: consentRow ? ((consentRow.terms_agreed_at as string | null) ?? null) : undefined,
+    locationConsentAt: consentRow ? ((consentRow.location_consent_at as string | null) ?? null) : undefined,
   };
 });
 

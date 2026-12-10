@@ -51,6 +51,10 @@ export const KNOWN_ACTIVITY_EVENT_TYPES = [
   "profile_updated",
   "marketing_consent_changed",
   "ai_consent_changed",
+  // 필수 동의 화면(/consent) · 위치기반서비스 동의 · 위치 이용사실 확인자료(위치정보법, 좌표 없음)
+  "terms_agreed",
+  "location_consent_changed",
+  "location_used",
   "password_reset_requested",
   "find_id_completed",
   "password_reset_completed",

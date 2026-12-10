@@ -8,7 +8,7 @@ import { AppAiConsentRow } from "@/features/ai-consent/ai-consent-setting";
 /*
   앱 설정(확정안 my.tsx Settings, 12/8 3차). (site)/mypage/settings/page.tsx 가 앱 요청일 때만 그린다. 앱 마이 머리 톱니에서 온다.
   확정안대로 마이와 겹치는 것(알림 · 글자 크기 · 내 정보 · 고객센터 · 로그아웃)은 두지 않는다:
-  위치(기기 위치 권한) · 계정(로그인 방식 · 휴대폰 인증 · AI 기능 사용 동의) · 약관 · 정보(이용약관 · 개인정보처리방침 · 앱 버전) · 회원 탈퇴.
+  위치(기기 위치 권한 · 위치기반서비스 이용 동의) · 계정(로그인 방식 · 휴대폰 인증 · AI 기능 사용 동의) · 약관 · 정보(이용약관 · 개인정보처리방침 · 앱 버전) · 회원 탈퇴.
   AI 기능 사용 동의(12/10, 애플 심사 5.1.2(i))는 확정안에 없던 줄 — 동의 상태와 철회.
   차단한 사장님(12/10, 애플 심사 1.2)도 확정안에 없던 줄 — /mypage/blocked 로 간다.
 */
@@ -20,6 +20,7 @@ export function AppSettings({
   verified,
   verifyHref,
   aiConsentAt,
+  locationConsentOn,
 }: {
   /** "카카오" · "네이버" · "Apple" · "이메일" */
   loginMethod: string;
@@ -29,6 +30,8 @@ export function AppSettings({
   verifyHref: string;
   /** 외부 AI 전송 동의 시각(없으면 미동의) */
   aiConsentAt: string | null;
+  /** 위치기반서비스 이용약관 동의(0121 location_consent_at). 첫 그림용 — 바뀌면 동의 호스트를 따라간다 */
+  locationConsentOn: boolean;
 }) {
   return (
     <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
@@ -36,7 +39,7 @@ export function AppSettings({
       <div className="space-y-4 px-5 pb-10">
         <h1 className="px-1 text-title-1 font-bold tracking-[-0.02em] text-slate-900">설정</h1>
 
-        <LocationSection headClass={HEAD} />
+        <LocationSection headClass={HEAD} consentOn={locationConsentOn} />
 
         <section className="rounded-card bg-white">
           <h2 className={HEAD}>계정</h2>
@@ -67,6 +70,7 @@ export function AppSettings({
           <ul className="divide-y divide-slate-100 pb-1">
             <MyLinkRow href="/terms" icon={FileText} title="이용약관" />
             <MyLinkRow href="/privacy" icon={ShieldCheck} title="개인정보처리방침" />
+            <MyLinkRow href="/location-terms" icon={FileText} title="위치기반서비스 이용약관" />
             <AppVersionRow />
           </ul>
         </section>

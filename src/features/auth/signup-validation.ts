@@ -14,6 +14,8 @@ export interface SignupValues {
   password: string;
   passwordConfirm: string;
   phone: string;
+  /** [필수] 이용약관 동의 */
+  termsConsent: boolean;
   privacyConsent: boolean;
 }
 
@@ -34,6 +36,9 @@ export function validateSignup(values: SignupValues): SignupFieldErrors {
   }
   if (values.password !== values.passwordConfirm) {
     errors.passwordConfirm = "비밀번호가 일치하지 않습니다.";
+  }
+  if (!values.termsConsent) {
+    errors.termsConsent = "이용약관에 동의해야 가입할 수 있습니다.";
   }
   if (!values.privacyConsent) {
     errors.privacyConsent = "개인정보 수집·이용에 동의해야 가입할 수 있습니다.";

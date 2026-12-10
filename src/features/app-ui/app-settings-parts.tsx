@@ -3,12 +3,15 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Info, LocateFixed } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ensureLocationConsent } from "@/features/location-consent/location-consent-ask";
+import { AppLocationConsentRow } from "@/features/location-consent/location-consent-setting";
 
 /*
   앱 설정(app-settings.tsx)에서 기기에 물어야 하는 줄: 위치 정보 사용(기기 위치 권한) · 앱 버전(@capacitor/app).
   확정안 Settings 의 "위치 정보 사용" 스위치는 시안 값(sessionStorage)이었다. 운영에는 따로 저장하는 설정이 없어,
   같은 모양으로 기기 위치 권한(일자리 지도의 "내 위치"가 쓰는 것)을 보여 주고, 묻기 전이면 누를 때 휴대폰이 묻게 하고,
   이미 정한 뒤면 휴대폰 설정에서 바꾸라고 알려 준다(앱 마이 "휴대폰 알림" 줄과 같은 방식).
+  12/10 위치정보법: 같은 칸에 "위치기반서비스 이용 동의" 줄(켜기 = 동의 창, 끄기 = 철회)을 둔다. 휴대폰 허용을 묻는 것도 그 동의가 먼저다.
 */
 
 const noop = () => () => {};
@@ -29,7 +32,7 @@ async function readGeo(): Promise<Geo> {
 const SETTINGS_PATH = "휴대폰 설정 > 한평생 바로취업 > 위치";
 
 /** "위치" 칸 전체. 이 기기에서 위치를 쓸 수 없으면 칸째 그리지 않는다 */
-export function LocationSection({ headClass }: { headClass: string }) {
+export function LocationSection({ headClass, consentOn }: { headClass: string; /** 서버가 읽은 위치기반서비스 동의(첫 그림용) */ consentOn: boolean }) {
   const supported = useSyncExternalStore(noop, () => "geolocation" in navigator, () => true);
   const [geo, setGeo] = useState<Geo>("unknown");
   const [hint, setHint] = useState<string | null>(null);
@@ -67,9 +70,19 @@ export function LocationSection({ headClass }: { headClass: string }) {
       setHint(`${SETTINGS_PATH}에서 켤 수 있어요.`);
       return;
     }
-    // 묻기 전(또는 모름): 휴대폰이 허용 창을 띄운다. 위치 값은 쓰지 않고 허용 여부만 본다
+    // 묻기 전(또는 모름): 위치기반서비스 동의를 먼저 받고(없으면 동의 창), 휴대폰이 허용 창을 띄운다. 위치 값은 쓰지 않고 허용 여부만 본다
     setHint(null);
     setGeo("busy");
+    void ensureLocationConsent().then((agreed) => {
+      if (!agreed) {
+        setGeo("prompt");
+        return;
+      }
+      askDevice();
+    });
+  };
+
+  const askDevice = () => {
     navigator.geolocation.getCurrentPosition(
       () => setGeo("granted"),
       (e) => {
@@ -89,7 +102,7 @@ export function LocationSection({ headClass }: { headClass: string }) {
   return (
     <section className="rounded-card bg-white">
       <h2 className={headClass}>위치</h2>
-      <ul className="pb-1">
+      <ul className="divide-y divide-slate-100 pb-1">
         <li>
           <button
             type="button"
@@ -116,6 +129,7 @@ export function LocationSection({ headClass }: { headClass: string }) {
             </p>
           )}
         </li>
+        <AppLocationConsentRow initialOn={consentOn} />
       </ul>
     </section>
   );

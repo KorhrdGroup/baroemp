@@ -6,6 +6,7 @@ import { getProfileRepository } from "@/lib/repositories/profile-repository";
 import { AccountForm } from "@/features/profile/account-form";
 import { MarketingConsentSwitch } from "@/features/profile/marketing-consent-switch";
 import { AiConsentSettingCard } from "@/features/ai-consent/ai-consent-setting";
+import { LocationConsentSettingCard } from "@/features/location-consent/location-consent-setting";
 import { WithdrawButton } from "@/features/profile/withdraw-button";
 import { PageHead } from "@/components/layout/page-head";
 import { isAppRequest } from "@/lib/app-shell/is-app";
@@ -78,6 +79,9 @@ export default async function MyPageAccountPage({ searchParams }: { searchParams
 
           {/* 외부 AI 전송 동의 상태 · 철회(애플 심사 5.1.2(i)). 동의는 AI 단추를 처음 누를 때 받는다. */}
           <AiConsentSettingCard initialConsentAt={profile.aiConsentAt ?? null} />
+
+          {/* 위치기반서비스 이용약관 동의 · 철회(위치정보법). 동의는 지도 "내 위치"를 처음 누를 때도 받는다. */}
+          <LocationConsentSettingCard initialOn={Boolean(profile.locationConsentAt)} />
 
           {/* 구직자가 "이 사장님 공고 안 보기"로 차단한 사장님 관리(설계 4-2 · 정책 14) */}
           <Link href="/mypage/blocked" className="flex items-center gap-4 rounded-card bg-white p-6 sm:px-8">

@@ -3,7 +3,11 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/session";
+import { isAppRequest } from "@/lib/app-shell/is-app";
 import { SignupView } from "@/features/auth/signup-view";
+import { TermsBody } from "@/components/common/terms-body";
+import { PrivacyConsentSummary } from "@/components/common/privacy-consent-summary";
+import { MarketingConsentBody } from "@/components/common/marketing-consent-body";
 
 // 계정 화면은 검색에 넣지 않는다.
 export const metadata: Metadata = { title: "회원가입 | 한평생 바로취업", robots: { index: false } };
@@ -22,5 +26,13 @@ export default async function SignupPage({
   const user = await getCurrentUser();
   if (user) redirect(next);
 
-  return <SignupView next={next} />;
+  /*
+    앱(웹뷰)은 약관 "보기"를 새 창으로 열면 앱 껍데기가 휴대폰 브라우저로 넘겨 앱 밖 웹 화면이 뜬다.
+    그래서 앱에는 약관 글을 넘겨 가입 화면 안에서 펼친다(/consent 와 같은 방식). 웹은 지금처럼 팝업 창.
+  */
+  const docs = (await isAppRequest())
+    ? { terms: <TermsBody />, privacy: <PrivacyConsentSummary app />, marketing: <MarketingConsentBody /> }
+    : undefined;
+
+  return <SignupView next={next} docs={docs} />;
 }

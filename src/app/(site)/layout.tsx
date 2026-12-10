@@ -14,13 +14,40 @@ import { UiEventTracker } from "@/features/activity/ui-event-tracker";
 import { PointsCheckIn } from "@/features/points/points-checkin";
 import { PointsToast } from "@/features/points/points-toast";
 import { getCurrentUser } from "@/lib/auth/session";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { consentRedirectPath, needsTermsConsent, shouldRedirectToConsent } from "@/lib/consent/consent-gate";
+import { REQUEST_PATH_HEADER } from "@/lib/consent/request-path";
+import { ConsentGate } from "@/features/consent/consent-gate";
+import { LocationConsentHost } from "@/features/location-consent/location-consent-host";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 import { pointsVisible } from "@/lib/app-shell/points-visible";
 import { APP_TEXT_SCALE_SCRIPT } from "@/lib/app-shell/text-scale";
 import { cn } from "@/lib/utils";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [user, inApp, showPoints] = await Promise.all([getCurrentUser(), isAppRequest(), pointsVisible()]);
+  const [user, inApp, showPoints, h] = await Promise.all([getCurrentUser(), isAppRequest(), pointsVisible(), headers()]);
+  /*
+    필수 동의(이용약관 · 개인정보 수집·이용)를 하지 않은 로그인 회원은 /consent 를 먼저 거친다(lib/consent/consent-gate.ts).
+    동의 값은 getCurrentUser 가 이름 · 역할과 같은 한 번의 읽기로 가져온다(요청마다 읽기를 늘리지 않음).
+    지금 경로는 proxy 가 머리글(REQUEST_PATH_HEADER)로 넘긴다. 레이아웃은 화면 안 이동 때 다시 그려지지 않아 그때는 ConsentGate 가 보낸다.
+  */
+  const needsConsent = Boolean(user) && needsTermsConsent(user?.termsAgreedAt);
+  if (needsConsent) {
+    const requested = h.get(REQUEST_PATH_HEADER) ?? "";
+    const pathname = requested.split("?")[0];
+    if (
+      pathname &&
+      shouldRedirectToConsent({
+        signedIn: true,
+        termsAgreedAt: user?.termsAgreedAt,
+        pathname,
+        serverAction: h.has("next-action"),
+      })
+    ) {
+      redirect(consentRedirectPath(requested));
+    }
+  }
   return (
     /*
       디자인 리뉴얼: 세부 화면도 두 홈 시안(/draft · /draft2)과 같은 머리글 · 쿨그레이를 쓴다 -
@@ -42,6 +69,9 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       {inApp && <AppPullRefresh />}
       {/* 세션이 끊기거나 다른 탭에서 바뀌어도 헤더가 서버 상태 그대로 남지 않게 한다. */}
       <SessionSync serverHasUser={Boolean(user)} />
+      {needsConsent && <ConsentGate />}
+      {/* 위치기반서비스 동의 창(내 주변 공고 · 지도 내 위치를 처음 쓸 때). 회원은 서버 값, 비회원은 이 기기 저장 */}
+      <LocationConsentHost signedIn={Boolean(user)} consentAt={user ? user.locationConsentAt : undefined} variant={inApp ? "app" : "web"} />
       {user && <BookmarkMergeOnLogin />}
       {/* 내용이 짧은 화면도 푸터 위까지 바탕색이 차게: 바로 아래에 .page-fill 을 둔 화면만 세로로 늘린다(다른 화면 배치는 그대로). */}
       {/*

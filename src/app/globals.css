@@ -809,8 +809,8 @@ html.app-onboard .app-onboard-cover {
  * data-ah-big 이 붙는다(lib/app-shell/text-scale.ts, 앱에서만). 아래는 그때만 걸린다 — 웹 · 보통 크기는 그대로.
  * - 줄바꿈: 마지막 줄에 한 낱말만 남지 않게(pretty), 낱말 중간에서는 끊지 않게(keep-all). 제목 고르게(balance)는 뜻을 갈라 뺐다.
  *   text-wrap 묶음 대신 text-wrap-style 을 써야 whitespace-nowrap · truncate 를 풀지 않는다. 시트는 body 로 나가 그려져(.ah-backdrop) 함께 건다
- * - 여백: 화면을 1.2배 키우면 여백도 같이 커져 빈 곳이 늘어난다. .ah-tight 를 붙인 화면(홈 · 일자리 · 지원금 · 마이)은
- *   카드 안 여백 20→16px(24→20px), 카드 사이 16→12px, 양옆 20→16px 로 줄여 확대 뒤 보통 크기와 비슷하게. 글자 · 단추 높이는 그대로.
+ * - 여백: 화면을 1.2배 키우면 여백도 같이 커져 빈 곳이 늘어난다. .ah-tight 를 붙인 화면(탭 화면 · 상세 · 입력 화면, 확정안 12/10 전수 점검)은
+ *   카드 안 여백 20→16px(24→20px, 위아래 py-6 도 24→20px), 카드 사이 16→12px, 양옆 20→16px 로 줄여 확대 뒤 보통 크기와 비슷하게. 글자 · 단추 높이는 그대로.
  *   오리 카드처럼 오른쪽 여백(pr-)을 따로 둔 곳은 그 값을 지킨다
  */
 /* 화면 높이(dvh)로 정한 크기도 zoom 1.2 로 커진다 — 1.2 로 나눠 확대 뒤에도 화면 높이에 맞게.
@@ -827,6 +827,7 @@ html[data-ah-big] :is(.ah-app,.ah-backdrop) :is(p,span,a,button,li,dd,dt,label,d
 html[data-ah-big] .ah-tight .p-5{padding-block:1rem;padding-left:1rem}
 html[data-ah-big] .ah-tight .p-5:not([class*="pr-"]){padding-right:1rem}
 html[data-ah-big] .ah-tight .p-6{padding:1.25rem}
+html[data-ah-big] .ah-tight .py-6{padding-block:1.25rem}
 html[data-ah-big] .ah-tight .px-5{padding-inline:1rem}
 html[data-ah-big] .ah-tight .pl-5{padding-left:1rem}
 html[data-ah-big] .ah-tight .pt-5{padding-top:1rem}

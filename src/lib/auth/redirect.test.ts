@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afterLoginPath, newMemberLandingPath } from "./redirect";
+import { afterLoginPath, newMemberLandingPath, newMemberOnboardingPath, sanitizeNextPath } from "./redirect";
 
 const APP = "Mozilla/5.0 (iPhone) AppleWebKit BaroJobApp/1.4";
 const WEB = "Mozilla/5.0 (iPhone) AppleWebKit Safari";
@@ -35,13 +35,28 @@ test("로그인 뒤: 로그인 · 가입 · 처리 주소로는 되돌아가지 
 });
 
 test("새 회원 온보딩: 기본 자리는 지금과 같은 주소, 보던 화면은 인코딩해 넘긴다", () => {
-  assert.equal(newMemberLandingPath(WEB), "/onboarding/profile?welcome=1&consent=1&next=/mypage");
-  assert.equal(newMemberLandingPath(APP), "/onboarding/profile?welcome=1&consent=1&next=/");
-  assert.equal(newMemberLandingPath(APP, "/"), "/onboarding/profile?welcome=1&consent=1&next=/");
+  assert.equal(newMemberOnboardingPath(WEB), "/onboarding/profile?welcome=1&consent=1&next=/mypage");
+  assert.equal(newMemberOnboardingPath(APP), "/onboarding/profile?welcome=1&consent=1&next=/");
+  assert.equal(newMemberOnboardingPath(APP, "/"), "/onboarding/profile?welcome=1&consent=1&next=/");
   assert.equal(
-    newMemberLandingPath(APP, "/jobs/1?a=b&c=d"),
+    newMemberOnboardingPath(APP, "/jobs/1?a=b&c=d"),
     "/onboarding/profile?welcome=1&consent=1&next=%2Fjobs%2F1%3Fa%3Db%26c%3Dd",
   );
+});
+
+test("새 소셜 회원: 필수 동의 화면(/consent)을 먼저 거치고, 다음 자리는 온보딩(한 번 더 인코딩)", () => {
+  for (const [ua, next] of [
+    [WEB, undefined],
+    [APP, undefined],
+    [APP, "/jobs/1?a=b&c=d"],
+  ] as const) {
+    const path = newMemberLandingPath(ua, next);
+    assert.ok(path.startsWith("/consent?next="), path);
+    const back = new URL(path, "https://x.invalid").searchParams.get("next");
+    assert.equal(back, newMemberOnboardingPath(ua, next));
+    // 동의 화면이 next 를 그대로 받아 쓸 수 있다(우리 사이트 안 주소)
+    assert.equal(sanitizeNextPath(back), back);
+  }
 });
 
 test("앱: 돌아가는 주소로 로그인 화면을 우회하지 못한다", () => {

@@ -187,7 +187,8 @@ export function AppCoverLetterEdit({
           </div>
           {/* 문항은 번호 동그라미로 한 줄에(12/9). 채운 문항은 파란 체크, 지금 문항은 진한 테두리. 오른쪽에 채운 수 */}
           <div className="flex items-center gap-3 border-b border-border px-5 py-3">
-            <ol className="flex flex-1 flex-wrap gap-2">
+            {/* 큰 글씨(확정안 12/9): 번호 동그라미가 다음 줄로 넘어가지 않게 조금 작게 · 촘촘히 */}
+            <ol className="flex flex-1 flex-wrap gap-2 [html[data-ah-big]_&]:gap-1.5">
               {sections.map((s, k) => {
                 const on = k === i;
                 const done = Boolean(s.content?.trim());
@@ -199,7 +200,7 @@ export function AppCoverLetterEdit({
                       aria-label={`${k + 1}번 ${questionHeading(s.questionType, s.question)}${done ? " 채움" : ""}`}
                       onClick={() => go(k)}
                       className={cn(
-                        "flex size-10 items-center justify-center rounded-full text-body-2 font-semibold",
+                        "flex size-10 items-center justify-center rounded-full text-body-2 font-semibold [html[data-ah-big]_&]:size-9",
                         done ? "bg-baro-blue text-white" : "bg-slate-100 text-slate-600",
                         on && "ring-2 ring-slate-800 ring-offset-2",
                       )}
@@ -313,7 +314,7 @@ export function AppCoverLetterEdit({
               </div>
             )}
 
-            <section className="mt-7">
+            <section className="mt-7 [html[data-ah-big]_&]:mt-6">
               <h2 className="text-body-1 font-semibold text-slate-900">이 문항에 쓸 내 경험</h2>
               <p className="mt-1 text-body-2 break-keep text-slate-600">
                 {pool.length ? "고른 경험을 재료로 AI가 초안을 써요. 이 문항과 안 맞는 것은 빼 주세요." : "따로 적어 둔 경험이 없으면 이력서에 쓰신 경력을 재료로 초안을 만들어 드려요."}
@@ -341,7 +342,7 @@ export function AppCoverLetterEdit({
             </section>
 
             {i < sections.length - 1 && (
-              <button type="button" onClick={() => go(i + 1)} className="mt-8 flex h-12 w-full items-center justify-center gap-1 rounded-xl bg-slate-100 text-body-1 font-medium text-slate-800">
+              <button type="button" onClick={() => go(i + 1)} className="mt-8 flex h-12 w-full items-center justify-center gap-1 rounded-xl bg-slate-100 text-body-1 font-medium text-slate-800 [html[data-ah-big]_&]:mt-6">
                 다음 문항
                 <ChevronRight className="size-5" aria-hidden />
               </button>

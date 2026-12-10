@@ -2,6 +2,7 @@ import "server-only";
 import { logActivityEvent } from "@/lib/activity/event-logger";
 import { getProfileRepository } from "@/lib/repositories/profile-repository";
 import { decideAiConsent, type AiConsentRequired } from "@/lib/ai/ai-consent";
+import type { AiConsentSource } from "@/features/auth/signup-consents";
 
 /*
   외부 AI 전송 동의 — 서버 쪽 확인 · 저장 · 철회. 저장 자리는 다른 동의와 같은 profiles(ai_consent_at, 0119).
@@ -41,8 +42,11 @@ export async function readAiConsentAt(userId: string): Promise<string | null> {
   return profile?.aiConsentAt ?? null;
 }
 
-/** 동의 저장. 이미 동의했으면 처음 시각을 그대로 둔다. 저장된 동의 시각을 돌려준다. */
-export async function grantAiConsent(userId: string): Promise<string> {
+/**
+ * 동의 저장. 이미 동의했으면 처음 시각을 그대로 둔다. 저장된 동의 시각을 돌려준다.
+ * source: 어디서 동의했는지(가입 화면 · 소셜 가입 마무리 창). 없으면 AI 기능을 처음 쓸 때의 동의 창 · 설정.
+ */
+export async function grantAiConsent(userId: string, options: { source?: AiConsentSource } = {}): Promise<string> {
   const repo = getProfileRepository();
   const profile = await repo.findById(userId);
   if (!profile) throw new Error("프로필이 없어 AI 동의를 저장하지 못했습니다.");
@@ -54,7 +58,7 @@ export async function grantAiConsent(userId: string): Promise<string> {
     userId,
     eventType: "ai_consent_changed",
     entityType: "career_profile",
-    metadata: { consent: true },
+    metadata: options.source ? { consent: true, source: options.source } : { consent: true },
   }).catch(() => {});
   return saved.aiConsentAt;
 }

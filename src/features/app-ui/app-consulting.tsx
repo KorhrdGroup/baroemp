@@ -146,7 +146,7 @@ export function AppConsulting({
             </div>
             <AppArt name="headset" priority className="size-16 shrink-0" />
           </div>
-          <p className="mt-2 text-body-1 break-keep text-slate-700">전문가와 함께 직업·자격·채용·지원금을 연결하는 맞춤 상담을 받아보세요.</p>
+          <p className="mt-2 text-body-1 break-keep text-slate-700">전문가와 함께 직업 · 자격 · 채용 · 지원금을 연결하는 맞춤 상담을 받아보세요.</p>
         </section>
 
         <section className="space-y-6 rounded-card bg-white p-6">

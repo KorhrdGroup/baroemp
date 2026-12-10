@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { getUserJobBookmarkIdsAction } from "@/features/jobs/job-actions";
+import { recordLocationUse } from "@/features/location-consent/location-consent.server";
 import { appJobsPagesOf, resolveAppJobsFilter, type AppJobsFilter, type AppJobsSearchParams } from "@/lib/app-shell/app-jobs-view";
 import { AppJobsScreen } from "./app-jobs-screen";
 import { loadAppAssess, loadAppJobs, loadAppJobsViewer, loadAppNearJobs, loadCategoryCodeName, type AppNearInfo } from "./app-jobs-data";
@@ -39,6 +41,13 @@ export async function AppJobs({ sp }: { sp: AppJobsSearchParams }) {
   const here = asked.sort === "near" ? viewer.here : null;
   const askHere = asked.sort === "near" && !here;
   const filter: AppJobsFilter = askHere ? { ...asked, sort: "recommended" } : asked;
+  /*
+    위치 이용 · 제공사실 확인자료(위치정보법 제16조 제2항): 쿠키의 위치로 가까운 공고를 그릴 때 남긴다 — 좌표 없이 시각 · 회원(비회원 번호) · 용도만,
+    하루 한 번(recordLocationUse). 응답을 늦추지 않게 보낸 뒤에.
+  */
+  if (here) {
+    after(() => recordLocationUse({ userId: viewer.userId, anonymousId: viewer.anonymousId ?? null, purpose: "near_jobs" }));
+  }
   const list: Promise<{ rows: Awaited<ReturnType<typeof loadAppJobs>>["rows"]; total: number; near?: AppNearInfo }> = here
     ? loadAppNearJobs(filter, here, pages, viewer.userId)
     : loadAppJobs(filter, viewer, pages);

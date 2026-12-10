@@ -22,6 +22,11 @@ export interface ProfileUpdateInput {
   marketingConsentAt?: string;
   /** 외부 AI 전송 동의 시각. 문자열 = 동의, null = 철회, undefined = 그대로. */
   aiConsentAt?: string | null;
+  /** 동의 칸(0121). 문자열 = 동의 시각, null = 비움(위치 동의 철회), undefined = 그대로. */
+  termsAgreedAt?: string;
+  termsVersion?: string;
+  privacyAgreedAt?: string;
+  locationConsentAt?: string | null;
 }
 
 export interface ProfileRepository {
@@ -33,6 +38,8 @@ export interface ProfileRepository {
 function createMockProfileRepository(): ProfileRepository {
   // 시드 회원 표에는 AI 동의 칸이 없어 따로 들고 있는다(기본 미동의).
   const aiConsentAtById = new Map<string, string>();
+  // 동의 칸(0121)도 따로. 시드 회원은 약관 동의 칸을 모르는 셈(undefined)이라 동의 화면으로 보내지 않는다.
+  const consentById = new Map<string, Pick<Profile, "termsAgreedAt" | "termsVersion" | "privacyAgreedAt" | "locationConsentAt">>();
   return {
     async findById(userId: string) {
       const row = mockAdminUsers.find((u) => u.id === userId);
@@ -48,6 +55,7 @@ function createMockProfileRepository(): ProfileRepository {
         marketingConsentAt: row.marketingConsent === false ? undefined : `${row.joinedAt}T00:00:00.000Z`,
         privacyConsentAt: `${row.joinedAt}T00:00:00.000Z`,
         aiConsentAt: aiConsentAtById.get(row.id),
+        ...consentById.get(row.id),
         regionSido: row.region,
         createdAt: `${row.joinedAt}T00:00:00.000Z`,
         updatedAt: `${row.joinedAt}T00:00:00.000Z`,
@@ -62,6 +70,12 @@ function createMockProfileRepository(): ProfileRepository {
       if (patch.marketingConsent !== undefined) row.marketingConsent = patch.marketingConsent;
       if (patch.aiConsentAt === null) aiConsentAtById.delete(row.id);
       else if (patch.aiConsentAt !== undefined) aiConsentAtById.set(row.id, patch.aiConsentAt);
+      const consent = { ...consentById.get(row.id) };
+      if (patch.termsAgreedAt !== undefined) consent.termsAgreedAt = patch.termsAgreedAt;
+      if (patch.termsVersion !== undefined) consent.termsVersion = patch.termsVersion;
+      if (patch.privacyAgreedAt !== undefined) consent.privacyAgreedAt = patch.privacyAgreedAt;
+      if (patch.locationConsentAt !== undefined) consent.locationConsentAt = patch.locationConsentAt;
+      consentById.set(row.id, consent);
       return this.findById(userId);
     },
   };
