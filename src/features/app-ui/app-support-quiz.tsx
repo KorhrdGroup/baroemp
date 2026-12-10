@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { REGION_LABELS, EMPLOYMENT_STATUS_LABELS } from "@/lib/labels";
+import { BirthYearPicker } from "@/features/support/birth-year-picker";
 import { SUPPORT_JOB_CATEGORY_OPTIONS } from "@/features/profile/job-category-options";
 import {
   getResumableSupportSessionAction,
@@ -334,7 +335,6 @@ export function AppSupportQuiz({
       on ? "border-slate-800 bg-white font-semibold text-slate-900" : "border-slate-300 font-medium text-slate-800",
     );
 
-  const years = Array.from({ length: thisYear - 18 - 1945 + 1 }, (_, k) => thisYear - 18 - k);
   const traits = answers.householdTraits ?? [];
   const toggleTrait = (code: string) =>
     set({
@@ -377,24 +377,14 @@ export function AppSupportQuiz({
         <div className="mt-6">
           {q.kind === "year" && (
             <>
-              <select
-                value={answers.birthYear ? String(answers.birthYear) : ""}
-                onChange={(e) => {
-                  if (!e.target.value) return;
-                  const birthYear = Number(e.target.value);
-                  set({ birthYear, ageGroup: ageGroupOf(birthYear, thisYear) });
-                }}
-                className="h-15 w-full rounded-xl border border-slate-300 bg-white px-4 text-body-1 font-medium text-slate-900"
-              >
-                {!answers.birthYear && <option value="">연도 선택</option>}
-                {years.map((y) => (
-                  <option key={y} value={String(y)}>
-                    {y}년생
-                  </option>
-                ))}
-              </select>
+              <BirthYearPicker
+                tone="app"
+                value={answers.birthYear}
+                thisYear={thisYear}
+                onChange={(birthYear) => set({ birthYear, ageGroup: ageGroupOf(birthYear, thisYear) })}
+              />
               {answers.birthYear && (
-                <p className="mt-3 text-body-2 text-slate-700">만 {thisYear - answers.birthYear}세 기준으로 연령 조건을 확인해 드려요.</p>
+                <p className="mt-4 text-body-2 text-slate-700">만 {thisYear - answers.birthYear}세 기준으로 연령 조건을 확인해 드려요.</p>
               )}
             </>
           )}

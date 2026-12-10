@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, FileCheck, Loader2, Search, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
+import { BirthYearPicker } from "./birth-year-picker";
 import { DiagnosisLanding, PreviewCard } from "@/components/layout/diagnosis-landing";
 import { SupportShowcaseSection } from "./support-showcase";
 import { ShowcaseCount } from "@/components/layout/diagnosis-showcase";
@@ -243,28 +243,13 @@ function StepBody({
   switch (step.id) {
     case "birthYear": {
       const thisYear = new Date().getFullYear();
-      const years = Array.from({ length: thisYear - 18 - 1945 + 1 }, (_, i) => thisYear - 18 - i);
       return (
         <div className="flex flex-col items-center gap-3">
-          {/* 연도는 80개 가까이 된다. OS 피커(아래에서 올라오는 휠)가 목록을 훑는 것보다 빠르다. */}
-          <div className="w-56">
-            <NativeSelect
-              className="h-14 rounded-xl border-border bg-white text-body-1 font-semibold text-slate-800"
-              value={answers.birthYear ? String(answers.birthYear) : ""}
-              onChange={(e) => {
-                if (!e.target.value) return;
-                const birthYear = Number(e.target.value);
-                onChange({ birthYear, ageGroup: birthYearToAgeGroup(birthYear, thisYear) });
-              }}
-            >
-              <option value="">연도 선택</option>
-              {years.map((y) => (
-                <option key={y} value={String(y)}>
-                  {y}년생
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
+          <BirthYearPicker
+            value={answers.birthYear}
+            thisYear={thisYear}
+            onChange={(birthYear) => onChange({ birthYear, ageGroup: birthYearToAgeGroup(birthYear, thisYear) })}
+          />
           {answers.birthYear && (
             <p className="text-body-3 font-medium text-slate-600">
               만 {new Date().getFullYear() - answers.birthYear}세 기준으로 연령 조건을 확인해 드려요.

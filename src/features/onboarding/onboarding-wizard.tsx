@@ -193,6 +193,15 @@ const WELCOME_CONFETTI: { top: number; left?: number; right?: number; w: number;
   { top: 92, right: -24, w: 15, h: 7, rotate: -30, color: CONFETTI_SKY },
 ];
 
+/*
+  가입하기 전에 가려던 곳(next)의 이름. 앱 홈에서 "지원금 찾기"를 눌러 가입한 사람은 지원금을 찾으러 온 것이라,
+  가입 직후 기본 정보 질문이 먼저 나오면 "이것도 해야 하나" 싶다. 환영 화면에서 그곳으로 바로 가는 길을 이름으로 보여준다.
+*/
+const WELCOME_DESTINATIONS: [RegExp, string][] = [
+  [/^\/benefits(?:[/?]|$)/, "지원금 찾기"],
+  [/^\/assessment(?:[/?]|$)/, "직업진단"],
+];
+
 export function OnboardingWizard({
   careerProfile,
   next,
@@ -230,6 +239,7 @@ export function OnboardingWizard({
   */
   const router = useRouter();
   const [showWelcome, setShowWelcome] = useState(justSignedUp);
+  const destination = WELCOME_DESTINATIONS.find(([re]) => re.test(next))?.[1];
   const [stepIndex, setStepIndex] = useState(0);
   const [answers, setAnswers] = useState<Answers>({
     employmentStatus: careerProfile?.employmentStatus,
@@ -349,7 +359,7 @@ export function OnboardingWizard({
 
   if (showWelcome) {
     return (
-      <div data-wizard="true" className="draft3-theme flex min-h-[calc(100vh-4rem)] flex-col bg-white pb-44">
+      <div data-wizard="true" className="draft3-theme flex min-h-[calc(100vh-4rem)] flex-col bg-white pb-48">
         {/*
           앱 첫 실행 온보딩(features/app-shell/app-launch.tsx)과 같은 틀: 둥근 그림 + 제목 + 설명 + 큰 버튼.
           그림은 앱 홈의 3D 오리(public/app-home, 공고 완료 화면 app-boss-done.tsx 와 같은 오리)가 손을 흔들며 맞는다.
@@ -393,7 +403,9 @@ export function OnboardingWizard({
             가입이 완료되었어요
           </h2>
           <p className="mt-3 max-w-[18rem] text-body-1 leading-[1.6] font-medium break-keep text-slate-600">
-            몇 가지만 알려주시면 딱 맞는 정보를 찾아드려요.
+            {destination
+              ? `기본 정보는 나중에 적어도 괜찮아요. 바로 ${destination}로 가실 수 있어요.`
+              : "몇 가지만 알려주시면 딱 맞는 정보를 찾아드려요."}
           </p>
           {/* 답하면 무엇을 받는지 한눈에. 문장 속에 묻혀 있던 두 가지를 꺼내 보여준다. */}
           <ul className="mt-6 grid w-full max-w-[20rem] grid-cols-2 gap-2.5">
@@ -419,15 +431,27 @@ export function OnboardingWizard({
               disabled={submitting}
               className="h-14 w-full rounded-xl bg-atomic-blue-600 text-body-1 font-semibold text-white"
             >
-              시작하기
+              {destination ? "기본 정보 먼저 적기" : "시작하기"}
             </Button>
+            {/* 가려던 곳이 있으면 "나중에 하기"를 글자 단추가 아니라 같은 크기의 버튼으로: 두 길이 같은 무게로 보여야 한다. */}
             <button
               type="button"
               onClick={handleSkip}
               disabled={submitting}
-              className="mt-2 flex h-12 w-full items-center justify-center rounded-xl text-body-2 font-medium text-slate-600 disabled:opacity-40"
+              className={cn(
+                "flex w-full items-center justify-center rounded-xl disabled:opacity-40",
+                destination
+                  ? "mt-2.5 h-14 border border-slate-300 bg-white text-body-1 font-semibold text-slate-800"
+                  : "mt-2 h-12 text-body-2 font-medium text-slate-600",
+              )}
             >
-              {submitting ? <Loader2 className="size-5 animate-spin" /> : "나중에 하기"}
+              {submitting ? (
+                <Loader2 className="size-5 animate-spin" />
+              ) : destination ? (
+                `나중에 하고 ${destination}로 가기`
+              ) : (
+                "나중에 하기"
+              )}
             </button>
           </div>
         </div>
