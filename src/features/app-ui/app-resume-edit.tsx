@@ -269,16 +269,14 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
         <h2 className="flex items-center gap-1.5 text-title-3 font-semibold text-slate-900">
           {sectionLabel(key)}
           {MUST.has(key) && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-body-3 font-semibold text-rose-600">필수</span>}
-          <span className={cn("ml-auto flex shrink-0 items-center gap-1 text-body-3 font-semibold", filled ? "text-baro-blue" : "text-slate-500")}>
-            {filled ? (
-              <>
-                <Check className="size-4" strokeWidth={2.8} aria-hidden />
-                채움
-              </>
-            ) : MUST.has(key) ? (
-              "비어 있어요"
-            ) : null}
-          </span>
+          {/* 채움은 제목 옆 라벨로(12/10: 오른쪽 "이 항목 안 쓰기" 옆에 있으면 헷갈린다). 필수인데 비어 있으면 오른쪽에 "비어 있어요" */}
+          {filled && (
+            <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-blue-50 px-2 py-0.5 text-body-3 font-semibold text-baro-blue">
+              <Check className="size-3.5" strokeWidth={3} aria-hidden />
+              채움
+            </span>
+          )}
+          <span className="ml-auto shrink-0 text-body-3 font-semibold text-slate-500">{!filled && MUST.has(key) ? "비어 있어요" : null}</span>
           {/* 항목 빼기: 뺄 수 있는 항목은 제목 줄 오른쪽에(비어 있으면 "비어 있어요" 자리). 필수는 뺄 수 없다 */}
           {!MUST.has(key) && (
             <button
