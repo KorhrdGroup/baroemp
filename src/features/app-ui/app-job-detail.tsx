@@ -3,8 +3,9 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, CheckCircle2, Clock, Coins, ExternalLink, MapPin, Phone, Star } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronDown, Clock, Coins, ExternalLink, MapPin, Phone, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { JobDescription } from "@/features/jobs/job-description";
 import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
 import { openExternalUrl } from "@/lib/app-shell/open-external";
 import {
@@ -135,7 +136,7 @@ export function AppJobDetail({
 
         <section className={card}>
           <h2 className="text-title-3 font-semibold text-slate-900">모집 요강</h2>
-          <dl className="mt-2 divide-y divide-border">
+          <dl className="mt-2 divide-y divide-slate-100">
             {terms.map((t) => (
               <div key={t.label} className="flex gap-4 py-3.5">
                 {/* 이름 칸은 확정안 Terms 와 같은 w-20. 긴 이름("우대·필요 자격")은 낱말에서 줄을 바꾼다 */}
@@ -147,10 +148,10 @@ export function AppJobDetail({
         </section>
 
         {(job.description || job.qualificationRequirements || job.requirements) && (
-          <section className={card}>
+          <section id="job-description" className={cn(card, "scroll-mt-16")}>
             <h2 className="text-title-3 font-semibold text-slate-900">상세 설명</h2>
             <div className="mt-3">
-              {job.description && <p className="text-body-2 break-keep whitespace-pre-line text-slate-800">{job.description}</p>}
+              {job.description && <JobDescription text={job.description} className="text-body-2 text-slate-800" />}
               {/* 사장님 공고의 우대 사항(웹 상세는 따로 구역). 확정안에는 없어 상세 설명 아래에 붙인다 */}
               {job.requirements && (
                 <p className="mt-4 text-body-2 break-keep whitespace-pre-line text-slate-800">
@@ -260,6 +261,12 @@ function ApplyBar({
   };
 
   /** 원본 공고로(이동은 누른 그 순간에 — 기다린 뒤 열면 아이폰 앱이 새 창을 막는다, job-apply-button 과 같은 이유) */
+  const showHowToApply = () => {
+    const box = document.getElementById("job-description");
+    const how = [...(box?.querySelectorAll("h3") ?? [])].find((h) => /접수|지원 방법|문의/.test(h.textContent ?? ""));
+    (how?.parentElement ?? box)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   const goSource = () => {
     if (!job.sourceUrl) return;
     void trackJobApplyClickAction({ jobId: job.id, anonymousId: getOrCreateAnonymousId() }).catch(() => {});
@@ -332,7 +339,13 @@ function ApplyBar({
     action = <span className={cn(main, "bg-slate-100 text-slate-500")}>마감된 공고예요</span>;
   } else if (!job.sourceUrl) {
     // 원문 주소 · 전화가 없는 공고(드묾): 지원할 길이 없어 기록 · 포인트를 남기지 않는다(12/9 리뷰)
-    action = <span className={cn(main, "bg-slate-100 px-3 text-center text-body-2 text-slate-600")}>지원 방법은 상세 설명을 봐 주세요</span>;
+    // 버튼 자리에 안 눌리는 회색 글만 있으면 고장처럼 보여, 누르면 상세 설명의 "접수 방법"(없으면 상세 설명 처음)으로 내려 준다.
+    action = (
+      <button type="button" onClick={showHowToApply} className={cn(main, "border border-slate-300 bg-white px-3 text-slate-900")}>
+        지원 방법 보기
+        <ChevronDown className="size-5 shrink-0 [html[data-ah-big]_&]:hidden" aria-hidden />
+      </button>
+    );
   } else {
     action = (
       <button type="button" onClick={record} disabled={pending} aria-busy={pending} className={cn(main, "bg-baro-blue text-white disabled:opacity-70")}>

@@ -25,7 +25,8 @@ const TAB_ROOTS = new Set(["/jobs", "/benefits", "/resume", "/mypage"]);
 // 이력서 고치기(12/9 10차, 확정안 ResumeEdit "← 이력서" · 저장 상태 · 완성도)도
 // 필수 동의 화면(/consent, 12/10)도 — 뒤로 갈 곳이 없고(동의 전에는 다른 화면이 이리로 돌려보낸다) 화면 안에 제목이 있다
 // 사장님 화면(12/10, 확정안 boss.tsx — 탭 첫 화면 Head · 하위 화면 ← 뒤로)도. 사장님 이용 규칙(/employer/rules)은 약관처럼 ← 뒤로 + 제목
-const SELF_HEADED = /^\/(consent|mypage\/(jobs|settings|account|attendance|points|points\/use|activity|blocked)|support|benefits\/(?!result\/)[^/]+|jobs\/[^/]+|resume\/[^/]+\/edit|cover-letter\/(?:new|[^/]+\/edit)|consulting|assessment(?:\/(?:ai|result\/[^/]+))?|employer(?!\/rules(?:\/|$))(?:\/.*)?)$/;
+// 가입 뒤 내 정보 입력(/onboarding/profile)도 — 화면 안에 자기 줄(← · 분류 이름 · 나중에 하기)이 있어, 위쪽 줄까지 두면 선택지가 그만큼 아래로 밀려 가려졌다
+const SELF_HEADED = /^\/(consent|onboarding\/profile|mypage\/(jobs|settings|account|attendance|points|points\/use|activity|blocked)|support|benefits\/(?!result\/)[^/]+|jobs\/[^/]+|resume\/[^/]+\/edit|cover-letter\/(?:new|[^/]+\/edit)|consulting|assessment(?:\/(?:ai|result\/[^/]+))?|employer(?!\/rules(?:\/|$))(?:\/.*)?)$/;
 
 const TITLES: [RegExp, string][] = [
   [/^\/jobs\//, "공고 상세"],

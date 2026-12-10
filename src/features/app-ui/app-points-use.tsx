@@ -460,12 +460,13 @@ export function AppPointsUse({
               <dd className="font-semibold text-slate-900">{n(Math.max(0, balance - amount))}P</dd>
             </div>
           </dl>
-          {/* 시안 12/8 "한 문장으로": 상담 필수 이유와 연락 안내를 한 문장에 */}
-          <p className="mt-3 text-body-2 font-semibold break-keep text-slate-900">{MUST_TALK[place.id].full}</p>
         </section>
 
         {/* 제3자 제공 동의(시안 12/8): 체크해야 아래 신청 단추가 켜진다. 내용은 "내용 보기"를 눌러야 펼친다. 높이는 grid-rows 0fr → 1fr 로 부드럽게 */}
-        <section id="ah-consent-box" className="rounded-card bg-white px-5 py-3">
+        <section id="ah-consent-box" className="rounded-card bg-white px-5 pt-5 pb-3">
+          {/* 상담 안내와 동의를 한 칸에(12/10): 왜 연락이 가는지 읽고 바로 아래에서 동의한다 */}
+          <p className="border-b border-border pb-4 text-body-2 font-medium break-keep text-slate-800">{MUST_TALK[place.id].full}</p>
+          <div aria-hidden className="h-2" />
           {/* "내용 보기"는 동의 줄 오른쪽 끝에. 한 줄에 다 안 들어가는 좁은 화면에선 문구를 꺾지 않고 "내용 보기"만 아랫줄 오른쪽으로 */}
           <div className="flex flex-wrap items-center gap-x-2">
             <button
@@ -529,18 +530,24 @@ export function AppPointsUse({
 function UseDone({ request }: { request: Done }) {
   const place = findUsePlace(request.place);
   if (!place) return null;
-  const how = [`${place.org} 상담사가 포인트 인증한 휴대폰 번호로 연락 드려요`, `상담하면서 ${place.label}를 안내받아요`, `낼 돈에서 ${n(request.amount)}원이 빠져요`];
+  /* 12/10 문구(요청 그대로): 제목 아래 회색 상자에 자격증 · 학위의 효력 안내, 진행 순서 세 줄(쓰는 곳마다 다르다).
+     포인트 화면에서는 "상담사" 대신 "담당자"라고 쓴다 */
+  const cert = place.id === "cert";
+  const note = cert
+    ? "추후 발급 받게 될 자격증은 한국직업능력연구원 정식 등록 자격증으로 이력서 기재가 가능합니다."
+    : "학점은행제도를 통한 학위는 교육부 장관 명의로 발급되며, 대학교 학위와 동등한 효력을 갖습니다.";
+  const how = cert
+    ? ["포인트 인증한 휴대폰 번호로 담당자가 연락 드려요", "취업 희망 분야와 자격증 종류를 결정해요", `수강 후 발급비에서 ${n(request.amount)}원이 할인돼요`]
+    : ["포인트 인증한 휴대폰 번호로 담당자가 연락 드려요", "최종학력 및 취업분야에 맞춰 과정을 안내 받아요", `과정 수강료에서 ${n(request.amount)}원이 할인돼요`];
   return (
     <div className="ah-tight mx-auto flex min-h-dvh max-w-xl flex-col bg-white px-5 pt-10">
       <AppArt name="headset" priority className="ah-grow size-24" />
       <h1 className="mt-6 text-title-1 font-bold tracking-[-0.02em] text-slate-900">
-        {/* 좁으면 "상담 / 연락"이 아니라 마침표 뒤에서 넘어가게 */}
-        신청했어요. <span className="whitespace-nowrap">상담 연락 드릴게요</span>
+        {place.label}
+        <br />
+        할인을 신청했어요
       </h1>
-      <p className="mt-3 text-body-1 break-keep text-slate-700">
-        교육포인트 {n(request.amount)}P를 {request.certNames.length ? `${request.certNames.join(", ")} ` : ""}{place.label}에 쓰기로 했어요.
-      </p>
-      <p className="mt-4 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">{MUST_TALK[place.id].short}.</p>
+      <p className="mt-4 rounded-xl bg-baro-field px-4 py-3 text-body-2 font-semibold break-keep text-slate-800">{note}</p>
       <AppPointRequestCard request={{ ...request, status: "requested" }} className="mt-5" />
       <h2 className="mt-6 text-body-1 font-semibold text-slate-900">이렇게 진행돼요</h2>
       <ol className="mt-3 space-y-2.5">

@@ -29,3 +29,11 @@ test("6자리 코드 → 묶음 key(가장 긴 앞자리)", () => {
   assert.equal(categoryKeyOfCode("999999"), undefined);
   assert.equal(categoryKeyOfCode(null), undefined);
 });
+
+test("카드 직종 그림: 코드의 앱 묶음, 없으면 제목에서 짐작, 그래도 없으면 null", async () => {
+  const { cardCategoryKey } = await import("./app-job-categories");
+  assert.equal(cardCategoryKey("office_admin", "아무 제목"), "office_admin");
+  assert.equal(cardCategoryKey(null, "마포 스타렉스 운행 기사 모집"), "logistics_driver");
+  assert.equal(cardCategoryKey(undefined, "요양시설 요양보호사 모집"), "care_worker");
+  assert.equal(cardCategoryKey(null, "지역아동센터 사회복지사 채용"), null);
+});

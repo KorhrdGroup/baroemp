@@ -35,6 +35,9 @@ const TEMPLATE_CARD_STYLES = [
   { icon: HeartHandshake, tone: "bg-baro-blue-50", iconTone: "text-baro-blue" },
 ];
 
+/** 앱 양식 목록에서 "추천"으로 내세우는 양식: 어디에 낼지 안 정한 사람도 쓸 수 있는 표준 이력서 */
+const RECOMMENDED_TEMPLATE = "STANDARD";
+
 /** 기본정보는 이력서가 이력서이기 위한 최소한이라 뺄 수 없다. */
 const FIXED_SECTION = "BASIC_INFO";
 
@@ -232,14 +235,45 @@ export function ResumeWizard({
   if (step === "template") {
     return (
       <div>
-        <div className="text-center">
-          <h2 className="text-title-3 font-bold text-slate-900">어떤 이력서를 만들까요?</h2>
+        <div className="text-center in-[.ah-app]:text-left">
+          <h2 className="text-title-3 font-bold text-slate-900 in-[.ah-app]:text-title-2">어떤 이력서를 만들까요?</h2>
           <p className="mt-2 text-body-2 font-medium break-keep text-slate-600">
             골라주시면 그에 맞는 항목을 미리 담아드려요. 항목은 다음 단계에서 바꿀 수 있어요.
           </p>
         </div>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 앱(.ah-app): 자기소개서 양식 고르기(app-cover-letter-new)와 같은 줄 목록 — 카드마다 "시작하기"가 있는 큰 카드 넷은 한 화면에 둘도 안 보여 고르기 어렵다.
+            뭘 골라야 할지 모르는 사람이 많아 표준 이력서를 "추천"으로 내세운다(12/10 피드백). 웹은 아래 카드 그대로 */}
+        <ul className="mt-5 hidden space-y-2.5 text-left in-[.ah-app]:block">
+          {templates.map((t, idx) => {
+            const Icon = TEMPLATE_CARD_STYLES[idx % TEMPLATE_CARD_STYLES.length].icon;
+            const recommended = t.code === RECOMMENDED_TEMPLATE;
+            return (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  onClick={() => startWithTemplate(t)}
+                  className={cn("flex w-full items-start gap-3 rounded-card border bg-white px-4 py-3.5 text-left", recommended ? "border-2 border-baro-blue" : "border-slate-200")}
+                >
+                  <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", recommended ? "bg-blue-50 text-baro-blue" : "bg-baro-field text-slate-700")}>
+                    <Icon className="size-5" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-body-1 font-semibold break-keep text-slate-900">{t.name}</span>
+                      {recommended && <span className="shrink-0 rounded-full bg-baro-blue px-2 py-0.5 text-body-3 font-semibold text-white">추천</span>}
+                      <span className="ml-auto shrink-0 text-body-3 font-medium text-slate-600">항목 {t.sections.length}개</span>
+                    </span>
+                    {recommended && <span className="mt-0.5 block text-body-2 font-semibold break-keep text-baro-blue">잘 모르겠다면 이걸로 시작하세요</span>}
+                    {t.description && <span className="mt-0.5 block text-body-2 break-keep text-slate-700">{t.description}</span>}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="mt-8 grid gap-4 in-[.ah-app]:hidden sm:grid-cols-2 lg:grid-cols-4">
           {templates.map((t, idx) => {
             const style = TEMPLATE_CARD_STYLES[idx % TEMPLATE_CARD_STYLES.length];
             const Icon = style.icon;

@@ -171,6 +171,23 @@ export function hereDistanceLabel(km: number): string {
   return `여기서 약 ${v}km`;
 }
 
+/** 30km 안에 맞는 공고가 하나도 없을 때 더 멀리 찾아보는 반경(km) 차례: 이웃 시 · 도까지, 그래도 없으면 전국 */
+export const NEAR_FAR_STEPS = [100, 600] as const;
+
+/**
+ * 가까운 곳(30km)에 맞는 공고가 없을 때: 빈 화면 대신 더 먼 공고를 가까운 순으로 보여 주려고 반경을 차례로 넓혀 찾는다(12/10 피드백).
+ * 처음으로 공고가 나온 반경에서 멈춘다. 네모가 상한을 넘으면 받은 것 안에서 고른다(approximate).
+ */
+export async function pickFarNearest(center: GeoPoint, fetchBox: (box: GeoBox, limit: number) => Promise<NearFetch>): Promise<NearPick> {
+  let pick: NearPick = { ranked: [], radiusKm: NEAR_MAX_KM, approximate: false };
+  for (const km of NEAR_FAR_STEPS) {
+    const got = await fetchBox(boxAround(center, km), NEAR_FETCH_CAP);
+    pick = { ranked: nearestWithin(got.points, center, km), radiusKm: km, approximate: got.total > got.points.length };
+    if (pick.ranked.length > 0) break;
+  }
+  return pick;
+}
+
 /** 목록 끝 "여기서 ○km 안" 의 반경 말(1km 아래는 소수 첫째 자리, 그 위는 정수) */
 export function nearRadiusLabel(km: number): string {
   return km < 1 ? `${Math.max(0.1, Math.round(km * 10) / 10)}km` : `${Math.round(km)}km`;

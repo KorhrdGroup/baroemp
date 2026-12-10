@@ -99,7 +99,7 @@ export function AppCoverLetterNew({
 
   return (
     // ah-tight: 큰 글씨일 때 카드 안 · 양옆 여백을 줄인다(globals.css, 확정안 입력 화면 zz-tight 와 같은 규칙). 아래 단추 줄은 sticky 라 내용을 가리지 않는다
-    <div className="ah-tight mx-auto flex min-h-dvh max-w-xl flex-col bg-white">
+    <div className="ah-tight ah-fit mx-auto flex max-w-xl flex-col bg-white">
       {/* 머리: 위로 밀어도 남는다. 앱 위쪽 줄이 비워 둔 상태바 자리를 흰색으로 덮는다(SELF_HEADED) */}
       <header className="sticky top-0 z-30 -mt-[env(safe-area-inset-top)] bg-white pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center justify-between pr-5">
@@ -127,7 +127,7 @@ export function AppCoverLetterNew({
         <p className="mt-2 text-body-2 break-keep text-slate-700">{STEP_HELP[step]}</p>
 
         {step === 0 && (
-          <ul className="mt-6 space-y-3">
+          <ul className="mt-5 space-y-2.5">
             {templates.map((t) => {
               const Icon = TEMPLATE_ICON[t.code] ?? FileText;
               const recommended = t.code === recommendedCode;
@@ -140,19 +140,18 @@ export function AppCoverLetterNew({
                       setQs(templateQuestions(t.questions));
                       goStep(1);
                     }}
-                    className={cn("flex w-full items-start gap-4 rounded-card border p-5 text-left", recommended ? "border-baro-blue" : "border-slate-200")}
+                    className={cn("flex w-full items-start gap-3 rounded-card border bg-white px-4 py-3.5 text-left", recommended ? "border-2 border-baro-blue" : "border-slate-200")}
                   >
-                    <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-full", recommended ? "bg-blue-50 text-baro-blue" : "bg-baro-field text-slate-700")}>
-                      <Icon className="size-6" aria-hidden />
+                    <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", recommended ? "bg-blue-50 text-baro-blue" : "bg-baro-field text-slate-700")}>
+                      <Icon className="size-5" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="flex items-center gap-1.5">
                         <span className="text-body-1 font-semibold break-keep text-slate-900">{t.name}</span>
-                        {/* 직업진단 결과에 맞는 양식에 추천(12/9) */}
-                        {recommended && <span className="rounded-full bg-baro-blue px-2 py-0.5 text-body-3 font-semibold text-white">진단 결과 추천</span>}
+                        {recommended && <span className="shrink-0 rounded-full bg-baro-blue px-2 py-0.5 text-body-3 font-semibold text-white">진단 결과 추천</span>}
+                        <span className="ml-auto shrink-0 text-body-3 font-medium text-slate-600">문항 {templateQuestions(t.questions).length}개</span>
                       </span>
                       {t.description && <span className="mt-0.5 block text-body-2 break-keep text-slate-700">{t.description}</span>}
-                      <span className="mt-2 block text-body-3 font-medium text-slate-600">문항 {templateQuestions(t.questions).length}개</span>
                     </span>
                   </button>
                 </li>

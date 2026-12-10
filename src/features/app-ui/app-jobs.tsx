@@ -2,6 +2,8 @@ import { after } from "next/server";
 import { getUserJobBookmarkIdsAction } from "@/features/jobs/job-actions";
 import { recordLocationUse } from "@/features/location-consent/location-consent.server";
 import { appJobsPagesOf, resolveAppJobsFilter, type AppJobsFilter, type AppJobsSearchParams } from "@/lib/app-shell/app-jobs-view";
+import { pointsVisible } from "@/lib/app-shell/points-visible";
+import { getPointAmounts, getPointsBadge } from "@/services/points.service";
 import { AppJobsScreen } from "./app-jobs-screen";
 import { loadAppAssess, loadAppJobs, loadAppJobsViewer, loadAppNearJobs, loadCategoryCodeName, type AppNearInfo } from "./app-jobs-data";
 
@@ -57,6 +59,13 @@ export async function AppJobs({ sp }: { sp: AppJobsSearchParams }) {
     loadAppAssess(viewer),
     loadCategoryCodeName(filter),
   ]);
+  // 직업진단을 아직 안 한 회원: 카드에 "끝내면 ○P"를 적는다(12/10 피드백). 금액 · 인증 여부를 못 읽으면 포인트 말 없이
+  let assessReward: { amount: number; verified: boolean } | null = null;
+  if (assess === "none" && viewer.userId && (await pointsVisible())) {
+    const [amounts, badge] = await Promise.all([getPointAmounts(), getPointsBadge(viewer.userId)]);
+    const amount = amounts?.assessment;
+    if (amount && badge) assessReward = { amount, verified: badge.verified };
+  }
   return (
     <AppJobsScreen
       filter={filter}
@@ -69,6 +78,7 @@ export async function AppJobs({ sp }: { sp: AppJobsSearchParams }) {
       viewerId={viewer.userId}
       savedIds={savedIds}
       assess={assess}
+      assessReward={assessReward}
       codeName={codeName}
       mapHref={mapHrefOf(sp, filter)}
     />

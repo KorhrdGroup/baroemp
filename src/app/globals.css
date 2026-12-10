@@ -815,6 +815,16 @@ html.app-onboard .app-onboard-cover {
  */
 /* 화면 높이(dvh)로 정한 크기도 zoom 1.2 로 커진다 — 1.2 로 나눠 확대 뒤에도 화면 높이에 맞게.
    안 그러면 키 큰 시트의 제목 · 닫기가 화면 위로 잘리고, 짧은 화면도 아래가 빈 채로 스크롤된다(12/9 리뷰) */
+/* 한 화면에 꼭 맞는 앱 화면(질문 화면처럼 아래에 붙박이 단추가 있는 곳): 화면 위에는 상태바 자리 빈칸(app-top-bar.tsx, safe-area-inset-top)이 먼저 있어
+   min-h-dvh 를 쓰면 그 빈칸만큼 문서가 화면보다 길어져, 내용이 다 보이는데도 스크롤이 생긴다(12/10 실기기). 그 빈칸을 뺀 높이로 */
+/* 아이폰은 날짜 · 연월 입력 칸을 너비 지정과 상관없이 제 크기대로 그려, 칸이 화면 오른쪽으로 삐져나간다(이력서 작성 12/10).
+   기본 모양을 끄고 최소 너비를 풀어 다른 입력 칸과 같은 너비를 따르게 한다. 누르면 뜨는 고르기 창은 그대로 */
+:is(.ah-app,.ah-backdrop) input:is([type="date"],[type="month"],[type="time"],[type="datetime-local"]){-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%}
+:is(.ah-app,.ah-backdrop) input:is([type="date"],[type="month"],[type="time"],[type="datetime-local"])::-webkit-date-and-time-value{text-align:left;min-height:1.5em}
+/* 앱 선택 칸: 기기 기본 화살표는 안드로이드 · 크롬에서 둥근 테두리 오른쪽 끝에 바짝 붙는다(12/10). 기본 모양을 끄고 화살표를 안쪽에 직접 그린다 */
+.ah-select{-webkit-appearance:none;appearance:none;padding-right:2.75rem;background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23475569%27 stroke-width=%272.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27m6 9 6 6 6-6%27/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .875rem center;background-size:1.25rem}
+.ah-fit{min-height:calc(100dvh - env(safe-area-inset-top))}
+html[data-ah-big] :is(.ah-app,.ah-backdrop) .ah-fit{min-height:calc(100dvh/1.2 - env(safe-area-inset-top))}
 html[data-ah-big] :is(.ah-app,.ah-backdrop) .min-h-dvh{min-height:calc(100dvh/1.2)}
 html[data-ah-big] :is(.ah-app,.ah-backdrop) .h-dvh{height:calc(100dvh/1.2)}
 html[data-ah-big] :is(.ah-app,.ah-backdrop) .max-h-\[80dvh\]{max-height:calc(80dvh/1.2)}

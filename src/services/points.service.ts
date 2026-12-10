@@ -3,6 +3,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { ADMIN_POINT_LABELS, POINT_NAME } from "@/lib/points/labels";
 import { POINT_USE_REASONS, pointUseLedgerLabel } from "@/lib/points/use-places";
 import { loadPointUseRequestsByIds } from "@/services/point-use.service";
+import { mockPointAmounts, mockPointsBadge, mockPointsOn, mockPointsSummary, mockWelcomePointAmount } from "@/mocks/points.mock";
 
 /*
   한평생 교육포인트 (설계안 v2.2, DB 0084_points).
@@ -40,6 +41,20 @@ export interface PointLedgerRow {
   createdAt: string;
 }
 
+/**
+ * "받을 수 있는 교육포인트" 한 줄(앱 내 교육포인트 화면의 목록).
+ * todo = 아직 안 함, waiting = 했지만 휴대폰 인증 전이라 아직 못 받음, done = 받음(출석은 오늘 받음), repeat = 할 때마다 받음(지원).
+ */
+export interface PointMission {
+  reason: PointReason;
+  label: string;
+  amount: number;
+  state: "todo" | "waiting" | "done" | "repeat";
+}
+
+/** 목록에 올리는 순서. 첫 주 출석(출석의 금액만 다른 꼴) · 꺼 둔 규칙은 올리지 않는다. */
+const MISSION_ORDER: PointReason[] = ["phone_verified", "profile", "assessment", "resume", "first_apply", "apply", "attendance"];
+
 export interface PointsSummary {
   verified: boolean;
   /** 인증한 번호 끝 4자리(화면 표시용). */
@@ -52,6 +67,8 @@ export interface PointsSummary {
   pendingItems: { label: string; amount: number }[];
   history: PointLedgerRow[];
   rules: PointRule[];
+  /** 받을 수 있는 포인트 목록(켜 둔 규칙만). */
+  missions: PointMission[];
 }
 
 /** 할인 단계(설계안 2장): 민간자격증 발급비 절반 최대 5만 · 학점은행제 최대 10만. */
@@ -213,6 +230,8 @@ export async function grantApplyPoints(userId: string, jobId: string): Promise<n
 }
 
 export async function getPointsSummary(userId: string): Promise<PointsSummary> {
+  // 로컬 미리보기(Mock Mode): 포인트 DB 가 없어 가짜 값으로 화면만 보여 준다(mocks/points.mock.ts). 운영에서는 타지 않는다
+  if (mockPointsOn()) return mockPointsSummary();
   const db = admin();
   const [rules, phoneRow, ledger, balance] = await Promise.all([
     loadRules(),
@@ -250,9 +269,35 @@ export async function getPointsSummary(userId: string): Promise<PointsSummary> {
     .reduce((s, r) => s + r.remaining, 0);
 
   let pendingItems: { label: string; amount: number }[] = [];
+  const enabled = new Map(rules.filter((r) => r.enabled && r.amount > 0).map((r) => [r.reason, r]));
+  // 인증 전: 이미 한 활동(인증하면 받는다). 인증 후: 이미 받은 1회성 포인트(내역 100줄 밖으로 밀렸어도 찾게 따로 읽는다. 못 읽으면 "아직"으로)
+  const done = verified ? new Set<PointReason>() : await doneOneTimeReasons(userId);
+  const earned = new Set<string>();
+  if (verified) {
+    const { data } = await db
+      .from("point_ledger")
+      .select("reason")
+      .eq("user_id", userId)
+      .gt("amount", 0)
+      .in("reason", ["profile", "assessment", "resume", "first_apply"]);
+    for (const r of (data ?? []) as { reason: string }[]) earned.add(r.reason);
+  }
+  const today = KST_DATE.format(new Date());
+  const attendedToday = rows.some((r) => r.reason === "attendance" && r.amount > 0 && KST_DATE.format(new Date(r.created_at)) === today);
+  const missionState = (reason: PointReason): PointMission["state"] => {
+    if (reason === "phone_verified") return verified ? "done" : "todo";
+    if (reason === "apply") return "repeat";
+    if (reason === "attendance") return attendedToday ? "done" : "todo";
+    if (earned.has(reason)) return "done";
+    return done.has(reason) ? "waiting" : "todo";
+  };
+  const missions: PointMission[] = MISSION_ORDER.filter((r) => enabled.has(r)).map((reason) => ({
+    reason,
+    label: enabled.get(reason)!.label,
+    amount: enabled.get(reason)!.amount,
+    state: missionState(reason),
+  }));
   if (!verified) {
-    const enabled = new Map(rules.filter((r) => r.enabled).map((r) => [r.reason, r]));
-    const done = await doneOneTimeReasons(userId);
     const welcome = enabled.get("phone_verified");
     pendingItems = [
       ...(welcome ? [{ label: welcome.label, amount: welcome.amount }] : []),
@@ -286,11 +331,50 @@ export async function getPointsSummary(userId: string): Promise<PointsSummary> {
       createdAt: r.created_at,
     })),
     rules,
+    missions,
   };
+}
+
+/**
+ * 휴대폰 인증(가입 축하)으로 주는 포인트. 홈 첫 화면의 "10,000P 받기" 카드가 쓴다. 꺼 두었거나 못 읽으면 null(카드를 두지 않는다).
+ * 금액은 관리자가 바꿀 수 있어 화면에 숫자를 박지 않는다. 10분 기억(이 서버 안에서만).
+ */
+let welcomeMemo: { at: number; value: number | null } | null = null;
+export async function getWelcomePointAmount(): Promise<number | null> {
+  // 로컬 미리보기(Mock Mode): 포인트 DB 가 없어 가짜 값으로 화면만 보여 준다(mocks/points.mock.ts). 운영에서는 타지 않는다
+  if (mockPointsOn()) return mockWelcomePointAmount();
+  if (welcomeMemo && Date.now() - welcomeMemo.at < 10 * 60 * 1000) return welcomeMemo.value;
+  try {
+    const rule = (await loadRules()).find((r) => r.reason === "phone_verified" && r.enabled && r.amount > 0);
+    welcomeMemo = { at: Date.now(), value: rule?.amount ?? null };
+    return welcomeMemo.value;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 활동별로 주는 포인트(켜져 있고 0보다 큰 규칙만). 홈 "다음 할 일" · 일자리 목록 직업진단 카드가 "끝내면 ○P"를 적을 때 쓴다(12/10 피드백).
+ * 금액은 관리자가 바꿀 수 있어 화면에 숫자를 박지 않는다. 10분 기억(이 서버 안에서만). 못 읽으면 null(포인트 말을 적지 않는다).
+ */
+let amountsMemo: { at: number; value: Partial<Record<PointReason, number>> } | null = null;
+export async function getPointAmounts(): Promise<Partial<Record<PointReason, number>> | null> {
+  if (mockPointsOn()) return mockPointAmounts();
+  if (amountsMemo && Date.now() - amountsMemo.at < 10 * 60 * 1000) return amountsMemo.value;
+  try {
+    const value: Partial<Record<PointReason, number>> = {};
+    for (const r of await loadRules()) if (r.enabled && r.amount > 0) value[r.reason] = r.amount;
+    amountsMemo = { at: Date.now(), value };
+    return value;
+  } catch {
+    return null;
+  }
 }
 
 /** 마이페이지 바로가기 카드용: 인증 여부와 잔액만. 실패하면 null(카드를 숨기지 않고 기본 문구). */
 export async function getPointsBadge(userId: string): Promise<{ verified: boolean; balance: number } | null> {
+  // 로컬 미리보기(Mock Mode): 포인트 DB 가 없어 가짜 값으로 화면만 보여 준다(mocks/points.mock.ts). 운영에서는 타지 않는다
+  if (mockPointsOn()) return mockPointsBadge();
   try {
     const db = admin();
     const [phone, balance] = await Promise.all([

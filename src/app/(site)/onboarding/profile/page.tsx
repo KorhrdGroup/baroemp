@@ -34,7 +34,7 @@ export default async function OnboardingProfilePage({
     <OnboardingWizard
       careerProfile={careerProfile}
       next={next}
-      /* 가입 직후로 들어왔을 때만 "가입이 완료되었어요"를 붙인다. 마이페이지에서 이어 할 때는 이미 회원이다. */
+      /* 가입 직후로 들어왔을 때만 "가입이 완료되었어요" 환영 화면을 먼저 보여준다. 마이페이지에서 이어 할 때는 이미 회원이다. */
       justSignedUp={welcome === "1"}
       needsPhone={!profile?.phone}
       /* 소셜 가입은 이메일이 비어 있거나 합성 주소라, 연락처 단계에서 (선택으로) 함께 묻는다. */

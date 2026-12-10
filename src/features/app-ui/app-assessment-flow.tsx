@@ -68,7 +68,7 @@ export function AppAssessmentFlow({ setup, prefill }: { setup: AiAssessmentSetup
   const filled = isAnswerValueFilled(value);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-white" aria-label="직업진단">
+    <div className="ah-fit mx-auto flex max-w-xl flex-col bg-white" aria-label="직업진단">
       <header className="sticky top-0 z-30 -mt-[env(safe-area-inset-top)] bg-white pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center justify-between px-2">
           <button type="button" aria-label={canBack ? "이전 질문" : "닫기"} onClick={() => (canBack ? back() : exit())} className="flex size-12 items-center justify-center text-slate-800">

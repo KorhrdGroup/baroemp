@@ -59,7 +59,9 @@ export function AppSupportDetail({
 
   return (
     // ah-tight: 큰 글씨일 때 여백을 줄인다(globals.css, 확정안 support.tsx SupportDetail 12/10)
-    <div className="ah-detail ah-tight mx-auto min-h-dvh max-w-xl bg-baro-field">
+    // overflow-x-clip · wrap-anywhere: 공공데이터 원문에는 띄어쓰기 없는 긴 글("고용24>취업지원>취업역량강화>…")이 온다.
+    // 한글은 낱말 중간에서 줄을 안 바꾸게 해 둬서(break-keep) 그런 글이 화면보다 넓어지면 화면이 옆으로 밀렸다(12/10 실기기)
+    <div className="ah-detail ah-tight mx-auto min-h-dvh max-w-xl overflow-x-clip bg-baro-field wrap-anywhere">
       <SupportViewTracker supportProgramId={program.id} matchScore={match?.score} eligibilityGrade={match?.grade} />
       <AppScreenHeader label="지원금" fallback="/benefits" white />
       <section className="bg-white px-5 pt-3 pb-6">
@@ -159,7 +161,7 @@ export function AppSupportDetail({
             <h2 className="text-title-3 font-semibold text-slate-900">필요서류</h2>
             <ul className="mt-3 flex flex-wrap gap-2">
               {program.requiredDocuments.map((d) => (
-                <li key={d} className="rounded-lg bg-baro-field px-3 py-1.5 text-body-2 font-medium break-keep text-slate-800">
+                <li key={d} className="max-w-full rounded-lg bg-baro-field px-3 py-1.5 text-body-2 font-medium break-keep text-slate-800">
                   {d}
                 </li>
               ))}

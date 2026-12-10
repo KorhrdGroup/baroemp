@@ -1,5 +1,6 @@
 "use server";
 
+import { resumeMailReady, sendResumeMail } from "@/services/resume-mail.service";
 import { revalidatePath } from "next/cache";
 
 import type {
@@ -119,6 +120,20 @@ export async function saveResumeAction(input: ResumeSaveActionInput): Promise<Re
   if (!input.resume.id) throw new Error("resume.id가 필요합니다.");
   const resume = await requireOwnResume(input.resume.id);
   return saveResumeDetail({ ...input, resume: { ...input.resume, userId: resume.userId } });
+}
+
+/**
+ * 이력서를 내 메일로 보낸다(앱 미리보기의 "내 메일로 보내기"). 받는 곳은 이력서에 적은 이메일, 없으면 가입 이메일.
+ * 아직 발송 서비스가 없어 resumeMailReady() 일 때만 된다(services/resume-mail.service.ts).
+ */
+export async function sendResumeToMyEmailAction(resumeId: string): Promise<{ ok: true; email: string } | { ok: false; reason: "no-email" | "unavailable" }> {
+  const resume = await requireOwnResume(resumeId);
+  if (!resumeMailReady()) return { ok: false, reason: "unavailable" };
+  const user = await requireSessionUser();
+  const email = (resume.email ?? "").trim() || (user.email ?? "").trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, reason: "no-email" };
+  await sendResumeMail(resumeId, email);
+  return { ok: true, email };
 }
 
 /**

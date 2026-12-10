@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { headers } from "next/headers";
 import { requireSessionUser } from "@/lib/auth/session";
 import { logActivityEvent } from "@/lib/activity/event-logger";
@@ -112,7 +112,8 @@ export async function saveOnboardingProfileAction(
   // 교육포인트: 희망조건 입력(1회, 값이 하나라도 있을 때).
   await syncOneTimePoints(user.id);
   revalidatePath("/mypage");
-  redirect(next);
+  // 끝낸(건너뛴) 내 정보 입력 화면은 방문 기록에 남기지 않는다. 남기면 뒤로 가기(앱은 화면 밀기)로 질문이 다시 뜬다.
+  redirect(next, RedirectType.replace);
 }
 
 /** 건너뛰기. 나중에 다시 권할 수 있도록 건너뛴 사실만 남긴다. */
@@ -125,5 +126,6 @@ export async function skipOnboardingProfileAction(nextPath: string): Promise<voi
     entityType: "career_profile",
     metadata: { source: "onboarding", skipped: true },
   });
-  redirect(next);
+  // 끝낸(건너뛴) 내 정보 입력 화면은 방문 기록에 남기지 않는다. 남기면 뒤로 가기(앱은 화면 밀기)로 질문이 다시 뜬다.
+  redirect(next, RedirectType.replace);
 }

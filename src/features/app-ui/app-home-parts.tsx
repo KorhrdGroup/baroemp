@@ -12,7 +12,6 @@ import { announcePoints, CHECK_IN_LABEL, POINTS_EARNED_EVENT } from "@/features/
 import { cn } from "@/lib/utils";
 import { AppArt } from "./app-art";
 import { askLogin } from "./app-login-sheet";
-import { AppPointsUseSheet } from "./app-points-use-sheet";
 
 /*
   앱 홈(확정안)에서 누르면 화면이 바뀌는 조각: 조건별 공고 탭(별 = 찜) · 출석 카드 · 교육포인트 칸.
@@ -327,11 +326,9 @@ function Coin() {
 /** 다음 할 일 카드 아래 한 줄: 왼쪽 최근 7일 구직활동, 오른쪽 내 교육포인트(포인트를 끈 때는 구직활동만).
  * 포인트가 쌓이면 바로 더해 보이고, 화면 데이터도 새로 받는다(router.refresh). 그래야 공고를 봤다가 뒤로 돌아와도
  * 처음 받아 둔 옛 화면(적립 전 잔액 · 출석 전 카드)이 다시 보이지 않는다. 부모가 key 로 새 값마다 새로 그린다 */
-export function ActivityStrip({ activity, points, creditOff = false }: { activity: number; points: number | null; creditOff?: boolean }) {
+export function ActivityStrip({ activity, points }: { activity: number; points: number | null }) {
   const router = useRouter();
   const [added, setAdded] = useState(0);
-  // 교육포인트 칸 → 쓰는 곳 시트(확정안 UseSheet final, 12/9 쓰기 1단계)
-  const [useSheet, setUseSheet] = useState(false);
   usePointsEarned((amount) => {
     if (points === null) return;
     setAdded((a) => a + amount);
@@ -360,19 +357,14 @@ export function ActivityStrip({ activity, points, creditOff = false }: { activit
         </li>
         {points !== null && (
           <li className="relative before:absolute before:inset-y-4 before:left-0 before:w-px before:bg-slate-300 @max-[19em]:before:inset-x-5 @max-[19em]:before:top-0 @max-[19em]:before:bottom-auto @max-[19em]:before:h-px @max-[19em]:before:w-auto">
-            <button
-              type="button"
-              onClick={() => setUseSheet(true)}
-              aria-haspopup="dialog"
-              className="flex min-h-18 w-full items-center justify-between gap-1 py-3 pr-3 pl-5 text-left"
-            >
+            {/* 12/10 피드백: 교육포인트 칸은 받을 수 있는 포인트 목록이 있는 내 교육포인트로(쓰는 곳은 그 화면의 "교육포인트 쓰기") */}
+            <Link href="/mypage/points" className="flex min-h-18 w-full items-center justify-between gap-1 py-3 pr-3 pl-5 text-left">
               {cell("내 교육포인트", `${(points + added).toLocaleString("ko-KR")}P`, true)}
               <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
-            </button>
+            </Link>
           </li>
         )}
       </ul>
-      {useSheet && points !== null && <AppPointsUseSheet points={points + added} creditOff={creditOff} onClose={() => setUseSheet(false)} />}
     </div>
   );
 }
