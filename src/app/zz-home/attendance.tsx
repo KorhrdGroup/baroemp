@@ -39,7 +39,7 @@ export function Attendance() {
   const cells = [...Array<null>(offset).fill(null), ...Array.from({ length: lastDay }, (_, i) => i + 1)];
 
   return (
-    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field zz-tight">
       <header className="sticky top-0 z-30 bg-baro-field pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center">
           <BackButton fallback="/zz-home/final" />

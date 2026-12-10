@@ -37,14 +37,14 @@ export function ResumeHome() {
     .sort((a, b) => Number(b.main) - Number(a.main));
   const menuFor = resumes.find((r) => r.id === menu);
   return (
-    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field zz-tight">
       <header className="sticky top-0 z-30 bg-baro-field pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center pr-2 pl-5">
           <h1 className="text-title-2 font-bold tracking-[-0.02em] text-slate-900">이력서</h1>
         </div>
       </header>
 
-      <div className="space-y-10 px-5 pt-2 pb-10">
+      <div className="space-y-10 px-5 pt-2 pb-10 [html[data-zz-big]_&]:space-y-8">
         {/* 고워크 홈 카드처럼(12/7): 위 작은 파란 글씨(무엇) · 아래 굵은 두 줄(할 일) · 오른쪽 3D 그림 · 아래 큰 단추 */}
         <section className="rounded-card bg-white p-6">
           <div className="flex items-center gap-3">
@@ -630,7 +630,7 @@ export function ResumeEdit({ id = "r1" }: { id?: string }) {
   const field = "mt-1.5 h-13 w-full rounded-xl border border-slate-300 bg-white px-4 text-body-1 text-slate-900 placeholder:text-slate-400";
   const label = "block text-body-2 font-medium text-slate-700";
   const card = (key: keyof typeof status, children: React.ReactNode, must = false) => (
-    <section id={`sec-${key}`} className="scroll-mt-32 bg-white px-5 py-7">
+    <section id={`sec-${key}`} className="scroll-mt-32 bg-white px-5 py-7 [html[data-zz-big]_&]:py-6">
       <h2 className="flex items-center gap-1.5 text-title-3 font-semibold text-slate-900">
         {names[key]}
         {must && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-body-3 font-semibold text-rose-600">필수</span>}
@@ -690,7 +690,7 @@ export function ResumeEdit({ id = "r1" }: { id?: string }) {
   };
 
   return (
-    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field" onChange={dirty}>
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field zz-tight" onChange={dirty}>
       <header className="sticky top-0 z-30 bg-white pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center justify-between pr-5">
           <BackButton fallback="/zz-home/final/resume" label="이력서" />

@@ -355,7 +355,7 @@ export function CoverLetterNew() {
   ];
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-white">
+    <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-white zz-tight">
       <header className="sticky top-0 z-30 bg-white pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center justify-between pr-5">
           {step ? (
@@ -552,7 +552,7 @@ export function CoverLetterEdit() {
   const aiBtn = "flex h-11 items-center gap-1 rounded-xl bg-baro-blue-50 px-3.5 text-body-2 font-semibold text-baro-blue disabled:bg-slate-100 disabled:font-medium disabled:text-slate-500";
 
   return (
-    <div className="mx-auto min-h-dvh max-w-xl bg-white">
+    <div className="mx-auto min-h-dvh max-w-xl bg-white zz-tight">
       <header className="sticky top-0 z-30 bg-white pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center justify-between pr-5">
           <BackButton fallback="/zz-home/final/resume" label="이력서" />
@@ -667,7 +667,7 @@ export function CoverLetterEdit() {
           </div>
         )}
 
-        <section className="mt-7">
+        <section className="mt-7 [html[data-zz-big]_&]:mt-6">
           <h2 className="text-body-1 font-semibold text-slate-900">이 문항에 쓸 내 경험</h2>
           <p className="mt-1 text-body-2 break-keep text-slate-600">
             {pool.length ? "고른 경험을 재료로 AI가 초안을 써요. 이 문항과 안 맞는 것은 빼 주세요." : "따로 적어 둔 경험이 없으면 이력서에 쓰신 경력을 재료로 초안을 만들어 드려요."}
@@ -693,7 +693,7 @@ export function CoverLetterEdit() {
         </section>
 
         {i < letter.qs.length - 1 && (
-          <button type="button" onClick={() => go(i + 1)} className="mt-8 flex h-12 w-full items-center justify-center gap-1 rounded-xl bg-slate-100 text-body-1 font-medium text-slate-800">
+          <button type="button" onClick={() => go(i + 1)} className="mt-8 flex h-12 w-full items-center justify-center gap-1 rounded-xl [html[data-zz-big]_&]:mt-6 bg-slate-100 text-body-1 font-medium text-slate-800">
             다음 문항
             <ChevronRight className="size-5" aria-hidden />
           </button>

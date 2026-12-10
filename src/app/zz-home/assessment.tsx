@@ -240,7 +240,7 @@ export function AssessmentHome({ isNew, jobs }: { isNew: boolean; jobs: Row[] })
   const home = isNew ? "/zz-home/final?who=new" : "/zz-home/final";
 
   return (
-    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field zz-tight">
       <header className="sticky top-0 z-30 bg-baro-field pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center justify-between pr-5">
           <BackButton fallback={home} label="홈" />
@@ -564,7 +564,7 @@ function Result({ answers, isNew, jobs, onRestart }: { answers: Answers; isNew: 
   const resumeHref = isNew ? "/resume" : "/zz-home/final/resume";
 
   return (
-    <div className="zz-swap space-y-5 px-5 pb-10">
+    <div className="zz-swap space-y-5 px-5 pb-10 [html[data-zz-big]_&]:space-y-3">
       {/* 맨 위(12/9): 앱의 긴 문단 대신 결론 한 줄 + AI 요약 두 문장 + 강점 칩 */}
       <section className="rounded-card bg-white p-6">
         <div className="flex items-start gap-3">

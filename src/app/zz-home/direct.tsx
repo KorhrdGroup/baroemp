@@ -96,7 +96,7 @@ export function DirectJob({ v, id }: { v: string; id: string }) {
   const card = "rounded-card bg-white p-6";
 
   return (
-    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field zz-tight">
       <header className="sticky top-0 z-30 flex h-14 items-center bg-baro-field pr-5 pl-2">
         <BackButton fallback={`/zz-home/${v}/jobs`} />
       </header>

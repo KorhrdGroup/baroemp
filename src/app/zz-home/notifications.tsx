@@ -108,7 +108,7 @@ export function Notifications({ jobs }: { jobs: Row[] }) {
   const days = (["오늘", "어제", "이번 주"] as const).map((d) => ({ d, rows: shown.filter((x) => x.day === d) })).filter((g) => g.rows.length);
 
   return (
-    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field zz-tight">
       <header className="sticky top-0 z-30 bg-baro-field pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center justify-between pr-2">
           <BackButton fallback="/zz-home/final" />

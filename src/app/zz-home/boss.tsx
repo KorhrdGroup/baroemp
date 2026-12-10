@@ -306,7 +306,7 @@ function BossHome() {
                       <span className="block text-body-1 font-semibold text-slate-900">
                         {a.name} <span className="font-medium text-slate-600">· {a.age}세 · {a.town}</span>
                       </span>
-                      <span className="mt-0.5 block truncate text-body-2 text-slate-600">{jobs.find((j) => j.id === a.jobId)?.title}</span>
+                      <span className="mt-0.5 block truncate text-body-2 text-slate-600 [html[data-zz-big]_&]:whitespace-normal">{jobs.find((j) => j.id === a.jobId)?.title}</span>
                     </span>
                     <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
                   </Link>
@@ -923,7 +923,7 @@ function BossAlerts() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-body-1 font-semibold break-keep text-slate-900">{it.title}</span>
-                  <span className="mt-0.5 block truncate text-body-2 text-slate-600">{it.sub}</span>
+                  <span className="mt-0.5 block truncate text-body-2 text-slate-600 [html[data-zz-big]_&]:whitespace-normal">{it.sub}</span>
                   <span className="mt-1 block text-body-3 text-slate-500">{it.when}</span>
                 </span>
                 <ChevronRight className="mt-3 size-5 shrink-0 text-slate-400" aria-hidden />

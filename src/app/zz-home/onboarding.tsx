@@ -107,7 +107,7 @@ export function Onboarding({ jobs, fromMy }: { jobs: Row[]; fromMy: boolean }) {
   const choice = (on: boolean) => cn("flex items-center gap-3 rounded-xl border-2 px-4 text-left text-body-1", on ? "border-baro-blue bg-blue-50 font-semibold text-baro-blue" : "border-transparent bg-baro-field font-medium text-slate-800");
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-white">
+    <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-white zz-tight">
       <header className="sticky top-0 z-30 bg-white pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center justify-between pr-2">
           {i > 0 ? (

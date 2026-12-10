@@ -96,7 +96,7 @@ export function Consulting({ isNew, about }: { isNew: boolean; about?: string })
   const field = "h-14 w-full rounded-xl border border-slate-300 bg-white px-4 text-body-1 font-medium text-slate-900 placeholder:text-slate-400 focus:border-slate-800 focus:outline-none";
   const label = "block text-body-1 font-semibold text-slate-900";
   return (
-    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field">
+    <div className="mx-auto min-h-dvh max-w-xl bg-baro-field zz-tight">
       <header className="sticky top-0 z-30 bg-baro-field pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center">
           <BackButton fallback={home} />
@@ -115,7 +115,7 @@ export function Consulting({ isNew, about }: { isNew: boolean; about?: string })
             </div>
             <Art name="headset" priority className="size-16 shrink-0" />
           </div>
-          <p className="mt-2 text-body-1 break-keep text-slate-700">전문가와 함께 직업·자격·채용·지원금을 연결하는 맞춤 상담을 받아보세요.</p>
+          <p className="mt-2 text-body-1 break-keep text-slate-700">전문가와 함께 직업 · 자격 · 채용 · 지원금을 연결하는 맞춤 상담을 받아보세요.</p>
         </section>
 
         <section className="space-y-6 rounded-card bg-white p-6">
