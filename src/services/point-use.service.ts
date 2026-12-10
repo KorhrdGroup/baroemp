@@ -15,7 +15,7 @@ import { syncConsultationForPointDecision, type PointConsultationSyncStore } fro
 
 /*
   교육포인트 쓰기(사용 신청) 1단계 (12/9 사용자 결정, DB 0115_point_use_requests).
-  - 회원이 신청하면 DB 함수 request_point_use 하나가 한 거래 안에서: 회원 잠금 → 인증 번호 · 허용 금액 · 잔액 · 같은 곳 처리 전 신청 확인
+  - 회원이 신청하면 DB 함수 request_point_use 하나가 한 거래 안에서: 회원 잠금 → 인증 번호 · 허용 금액 · 잔액 · 30초 안 똑같은 신청(두 번 누름) 확인(0124 부터 처리 전 신청이 있어도 또 신청할 수 있다)
     → 소멸이 가까운 적립분부터 잠금(장부 음수 줄) → 관리자 상담 신청(consultation_requests, "[바로취업_포인트]") → 사용 신청 한 줄.
   - 관리자가 상담 뒤 사용 처리(used) 또는 취소(cancelled, 원래 적립 줄로 되돌림)를 누른다(admin_decide_point_use).
   - 한평생 오피스(학점은행제 문의 DB · 영업 워크스페이스)로 보낸다: forwardToOffice — 신청 직후(응답 뒤 after) 한 번, 실패하면 관리자 화면에서 다시 보내기.
@@ -29,6 +29,8 @@ export interface PointUseRequestRow {
   status: PointUseStatus;
   createdAt: string;
   decidedAt: string | null;
+  /** 자격증 발급비일 때 고른 자격증(12/10 DB 0123). 예전 신청 · 학점은행제는 null */
+  certName: string | null;
 }
 
 export interface AdminPointUseRequestRow extends PointUseRequestRow {
@@ -55,7 +57,7 @@ export function isPlaceOpen(place: UsePlaceId): boolean {
  * 한평생 오피스로 보내기(오피스 POST /api/hakjeom/baro-points, 작업 폴더 KorhrdGroupDB-baro-points).
  * - 오피스 학점은행제 문의 DB 에 유입경로 "바로취업_포인트" · 상담대기로 들어가고, 상세 화면에 "30,000원 할인"이 칸으로 보인다.
  * - 보내는 것: 신청 번호 · 이름 · 휴대폰 번호 · 쓰는 곳 · 금액 · 신청 시각 · 제3자 제공 동의 시각. 동의(consent_at) 없는 신청은 없다(DB not null).
- * - 학점은행제(credit)만 보낸다. 자격증(cert)은 오피스가 아직 받지 않는다(받을 표 미정).
+ * - 학점은행제(credit)는 오피스 문의 DB 로, 자격증 발급비(cert)는 오피스 민간자격증 → 학점연계 신청으로 간다(12/10, 고른 자격증 certName 을 함께).
  * - 설정(OFFICE_BARO_POINTS_URL · BARO_POINTS_WEBHOOK_SECRET)이 없으면 보내지 않고 "설정 없음"을 남긴다.
  * - 같은 신청 번호는 오피스가 한 번만 넣으므로 다시 보내도 안전하다. 던지지 않는다 — 결과는 office_* 칸에 남긴다.
  */
@@ -68,7 +70,7 @@ export async function forwardToOffice(requestId: string): Promise<{ ok: true } |
   };
   const { data, error } = await client
     .from("point_use_requests")
-    .select("id, place, amount, status, created_at, consent_at, office_sent_at, consultation_requests(name, phone)")
+    .select("id, place, amount, status, created_at, consent_at, office_sent_at, cert_name, consultation_requests(name, phone)")
     .eq("id", requestId)
     .maybeSingle();
   if (error || !data) {
@@ -82,10 +84,16 @@ export async function forwardToOffice(requestId: string): Promise<{ ok: true } |
     created_at: string;
     consent_at: string;
     office_sent_at: string | null;
+    cert_name: string | null;
     consultation_requests: { name: string | null; phone: string | null } | null;
   };
   if (row.office_sent_at) return { ok: true };
-  if (row.place !== "credit") return { ok: false, error: "오피스가 받지 않는 쓰는 곳" };
+  if (row.place !== "credit" && row.place !== "cert") return { ok: false, error: "오피스가 받지 않는 쓰는 곳" };
+  if (row.place === "cert" && !row.cert_name?.trim()) {
+    // 0123 전 자격증 신청 — 어느 자격증인지 몰라 학점연계 신청을 만들 수 없다(관리자 상담 줄로만 처리)
+    await record({ office_error: "자격증 이름 없음" });
+    return { ok: false, error: "자격증 이름 없음" };
+  }
   // 취소 · 사용 처리가 끝난 신청은 보내지 않는다(취소된 신청이 오피스에 새 할인 문의로 들어가지 않게)
   if (row.status !== "requested") return { ok: false, error: "처리 전 신청만 보낼 수 있음" };
   const url = process.env.OFFICE_BARO_POINTS_URL;
@@ -112,6 +120,7 @@ export async function forwardToOffice(requestId: string): Promise<{ ok: true } |
         amount: row.amount,
         requestedAt: row.created_at,
         consentAt: row.consent_at,
+        ...(row.place === "cert" ? { certName: row.cert_name?.trim() } : {}),
       }),
       signal: AbortSignal.timeout(10_000),
       cache: "no-store",
@@ -153,7 +162,7 @@ export async function cancelAtOffice(requestId: string): Promise<{ ok: true } | 
     office_cancel_sent_at: string | null;
   } | null;
   // 보낸 적이 있거나, 보내려다 실패한 흔적(office_error)이 있으면 알린다 — 시간 초과처럼 오피스가 받았는데 답만 못 받은 경우가 있다
-  if (!row || row.status !== "cancelled" || row.place !== "credit" || (!row.office_sent_at && !row.office_error)) {
+  if (!row || row.status !== "cancelled" || (row.place !== "credit" && row.place !== "cert") || (!row.office_sent_at && !row.office_error)) {
     return { ok: false, error: "알릴 취소가 없음" };
   }
   if (row.office_cancel_sent_at) return { ok: true };
@@ -206,6 +215,7 @@ type DbRow = {
   office_sent_at?: string | null;
   office_error?: string | null;
   office_cancel_sent_at?: string | null;
+  cert_name?: string | null;
 };
 
 function toRow(r: DbRow): PointUseRequestRow | null {
@@ -217,6 +227,7 @@ function toRow(r: DbRow): PointUseRequestRow | null {
     status: r.status,
     createdAt: r.created_at,
     decidedAt: r.decided_at,
+    certName: r.cert_name ?? null,
   };
 }
 
@@ -227,6 +238,8 @@ export async function requestPointUse(input: {
   amount: number;
   name: string;
   consentVersion: string;
+  /** 자격증 발급비일 때 고른 자격증 */
+  certName?: string;
 }): Promise<{ ok: true; id: string } | { ok: false; code: PointUseErrorCode }> {
   const client = createAdminSupabaseClient();
   if (!client) return { ok: false, code: "unknown" };
@@ -236,6 +249,7 @@ export async function requestPointUse(input: {
     p_amount: input.amount,
     p_name: input.name,
     p_consent_version: input.consentVersion,
+    p_cert_name: input.place === "cert" ? (input.certName ?? null) : null,
   });
   if (error) {
     const code = pointUseErrorFromDb(error.message, error.code);
@@ -245,7 +259,7 @@ export async function requestPointUse(input: {
   const id = typeof data === "string" ? data : "";
   if (!id) return { ok: false, code: "unknown" };
   // 오피스로 보내기는 회원 응답을 기다리게 하지 않는다(응답 뒤 실행). 실패해도 신청은 그대로 — 결과는 office_* 칸, 관리자 화면에서 다시 보내기
-  if (input.place === "credit") after(() => forwardToOffice(id).then(() => undefined));
+  after(() => forwardToOffice(id).then(() => undefined));
   return { ok: true, id };
 }
 
@@ -254,7 +268,7 @@ export async function listMyPointUseRequests(userId: string, limit = 20): Promis
   try {
     const { data, error } = await admin()
       .from("point_use_requests")
-      .select("id, user_id, place, amount, status, created_at, decided_at, decided_by, consultation_request_id")
+      .select("id, user_id, place, amount, status, created_at, decided_at, decided_by, consultation_request_id, cert_name")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(limit);
@@ -299,7 +313,7 @@ export async function listAdminPointUseRequests(): Promise<{
   stale: StaleUseRequestAlert[];
 }> {
   const db = admin();
-  const cols = "id, user_id, place, amount, status, created_at, decided_at, decided_by, consultation_request_id, office_sent_at, office_error, office_cancel_sent_at";
+  const cols = "id, user_id, place, amount, status, created_at, decided_at, decided_by, consultation_request_id, office_sent_at, office_error, office_cancel_sent_at, cert_name";
   const [openRes, recentRes] = await Promise.all([
     db
       .from("point_use_requests")

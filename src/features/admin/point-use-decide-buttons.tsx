@@ -70,8 +70,8 @@ export function PointUseDecideButtons({ requestId, amount, memberName }: { reque
 }
 
 /**
- * 사용 신청 한 줄의 "오피스" 표시(12/9): 한평생 오피스 학점은행제 문의 DB 로 보냈는지. 못 보냈으면 이유와 "다시 보내기".
- * 학점은행제(credit)만 보낸다 — 자격증은 오피스가 아직 받지 않아 표시하지 않는다.
+ * 사용 신청 한 줄의 "오피스" 표시(12/9): 한평생 오피스로 보냈는지. 못 보냈으면 이유와 "다시 보내기".
+ * 학점은행제(credit)는 오피스 문의 DB, 자격증 발급비(cert)는 오피스 민간자격증 학점연계 신청으로 간다(12/10).
  */
 export function PointUseOfficeStatus({
   requestId,
@@ -96,7 +96,7 @@ export function PointUseOfficeStatus({
     if (!sentAt) return null;
     return (
       <span className="mt-0.5 block text-label-2 text-emerald-700">
-        {status === "cancelled" ? (cancelSentAt ? "오피스에도 취소 알림" : "오피스 문의 DB에 들어감") : "오피스 문의 DB에 들어감"}
+        {status === "cancelled" && cancelSentAt ? "오피스에도 취소 알림" : "오피스에 들어감"}
       </span>
     );
   }

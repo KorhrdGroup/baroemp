@@ -1,6 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { isPushConfigured, sendPushToUsers } from "@/lib/push/fcm";
+import { POINT_NAME, POINT_NAME_OBJ, formatPoints } from "@/lib/points/labels";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
 import { adjustPoints } from "@/services/admin-points.service";
 import { cancelAtOffice, decidePointUse, forwardToOffice } from "@/services/point-use.service";
@@ -13,6 +16,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * - 운영 빌드는 던진 오류 문구를 지우므로, 실패는 던지지 않고 { ok:false, error } 로 돌려준다.
  * - requestId: 화면이 폼을 열 때마다 새로 만든 번호. 두 번 눌리거나 다시 보내져도 DB 가 한 번만 처리한다.
  * - 누가(로그인한 관리자) · 언제 · 왜(사유)를 장부에 함께 남긴다.
+ * - 지급이면 그 회원 앱으로 푸시 알림을 보낸다(12/10 사용자). 사유는 회원에게 보이지 않는 값이라 알림에 넣지 않는다.
+ *   같은 요청이 다시 와 DB 가 건너뛴 경우(duplicate) · 차감 · 교육포인트를 꺼 둔 경우(POINTS_HIDDEN=1)는 보내지 않는다.
  */
 export async function adjustPointsAction(input: {
   userId: string;
@@ -46,6 +51,21 @@ export async function adjustPointsAction(input: {
     requestId,
   });
   if (result.ok) {
+    if (kind === "grant" && !result.duplicate && process.env.POINTS_HIDDEN !== "1" && isPushConfigured()) {
+      // 응답을 기다리게 하지 않는다. 앱을 안 깔았거나 알림을 안 켠 회원은 받을 기기가 없어 그냥 끝난다
+      after(() =>
+        sendPushToUsers([userId], {
+          title: `${POINT_NAME} ${formatPoints(amount)}가 들어왔어요`,
+          body: `한평생 바로취업에서 ${POINT_NAME_OBJ} 보내 드렸어요. 눌러서 확인해 보세요.`,
+          url: "/mypage/points",
+        })
+          .then((r) => {
+            // 앱을 지운 기기(removed)는 정상 정리라 빼고, 진짜 실패만 남긴다
+            if (r.failed > r.removed) console.error("[admin-points] 지급 알림 일부 실패", { sent: r.sent, failed: r.failed });
+          })
+          .catch((e) => console.error("[admin-points] 지급 알림 실패", e)),
+      );
+    }
     revalidatePath("/admin/points");
     // 연결된 상담 줄 상태도 바뀐다(decidePointUse → 상담 완료 · 취소)
     revalidatePath("/admin/consultations");
