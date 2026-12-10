@@ -26,7 +26,8 @@ export function AppPointRequestCard({
   request,
   className,
 }: {
-  request: { place: string; amount: number; status: PointUseStatus; createdAt: string };
+  /** certName: 자격증 발급비일 때 고른 자격증(12/10) */
+  request: { place: string; amount: number; status: PointUseStatus; createdAt: string; certName?: string | null };
   className?: string;
 }) {
   const place = findUsePlace(request.place);
@@ -36,6 +37,7 @@ export function AppPointRequestCard({
       <p className="text-body-2 text-slate-600">
         {place ? `${place.org} · ${place.label}` : "교육포인트 사용"}
       </p>
+      {request.certName && <p className="mt-0.5 text-body-1 font-semibold break-keep text-slate-900">{request.certName}</p>}
       <p className={cn("mt-1 text-title-2 font-bold", request.status === "requested" || request.status === "used" ? "text-slate-900" : "text-slate-500")}>
         {n(request.amount)}P {title}
       </p>
