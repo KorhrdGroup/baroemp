@@ -306,12 +306,13 @@ export function AppPointsUse({
               <dd className="font-semibold text-slate-900">{n(Math.max(0, balance - amount))}P</dd>
             </div>
           </dl>
-          {/* 시안 12/8 "한 문장으로": 상담 필수 이유와 연락 안내를 한 문장에 */}
-          <p className="mt-3 text-body-2 font-semibold break-keep text-slate-900">{MUST_TALK[place.id].full}</p>
         </section>
 
         {/* 제3자 제공 동의(시안 12/8): 체크해야 아래 신청 단추가 켜진다. 내용은 "내용 보기"를 눌러야 펼친다. 높이는 grid-rows 0fr → 1fr 로 부드럽게 */}
-        <section id="ah-consent-box" className="rounded-card bg-white px-5 py-3">
+        <section id="ah-consent-box" className="rounded-card bg-white px-5 pt-5 pb-3">
+          {/* 상담 안내와 동의를 한 칸에(12/10): 왜 연락이 가는지 읽고 바로 아래에서 동의한다 */}
+          <p className="border-b border-border pb-4 text-body-2 font-medium break-keep text-slate-800">{MUST_TALK[place.id].full}</p>
+          <div aria-hidden className="h-2" />
           {/* "내용 보기"는 동의 줄 오른쪽 끝에. 한 줄에 다 안 들어가는 좁은 화면에선 문구를 꺾지 않고 "내용 보기"만 아랫줄 오른쪽으로 */}
           <div className="flex flex-wrap items-center gap-x-2">
             <button

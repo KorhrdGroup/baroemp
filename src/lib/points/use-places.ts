@@ -75,7 +75,8 @@ export const USE_ABOUT: Record<UsePlaceId, string> = {
 export const MUST_TALK: Record<UsePlaceId, { short: string; full: string }> = {
   cert: {
     short: "정확한 발급비 안내를 위해 상담이 꼭 필요해요",
-    full: "자격증별 발급비와 절차를 정확히 안내해 드리기 위해, 신청하시면 담당 상담사가 연락드려 상담을 진행해요.",
+    // 12/10 문구 변경(요청 문구 그대로)
+    full: "한국직업능력연구원 정식 등록 자격증의 교육과정과 발급 절차는 자격증별로 안내가 필요해요. 포인트 사용을 신청하시면 담당자가 연락드려, 원하시는 자격증의 교육과정과 발급비, 발급 절차를 안내해 드려요.",
   },
   credit: {
     short: "나라에서 운영하는 학위 제도라 상담이 꼭 필요해요",
