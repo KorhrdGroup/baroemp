@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, FileCheck, Loader2, Search, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BirthYearPicker } from "./birth-year-picker";
+import { LastWorkedInput } from "./last-worked-input";
 import { DiagnosisLanding, PreviewCard } from "@/components/layout/diagnosis-landing";
 import { SupportShowcaseSection } from "./support-showcase";
 import { ShowcaseCount } from "@/components/layout/diagnosis-showcase";
@@ -465,21 +466,8 @@ function StepBody({
             </ChipButton>
           </div>
           {answers.careerBreak && (
-            /* 폭을 채울 수 없는 입력 줄이라 가운데로 모은다. */
-            <div className="flex items-center justify-center gap-3">
-              <input
-                type="number"
-                min={0}
-                inputMode="numeric"
-                value={answers.careerBreakMonths ?? ""}
-                onChange={(e) =>
-                  onChange({ careerBreakMonths: e.target.value === "" ? undefined : Number(e.target.value) })
-                }
-                className="h-14 w-40 rounded-xl border border-border px-4 text-body-1 font-semibold text-slate-800 focus:border-brand-blue-400 focus:outline-none"
-                placeholder="0"
-              />
-              <span className="text-body-2 font-medium text-slate-600">개월 정도</span>
-            </div>
+            /* 개월 수를 셈하게 하지 않고 마지막으로 일한 때(연 · 월)를 고르게 한다. 값은 쉰 개월 수로 바꿔 담는다. */
+            <LastWorkedInput months={answers.careerBreakMonths} onChange={(careerBreakMonths) => onChange({ careerBreakMonths })} />
           )}
         </div>
       );

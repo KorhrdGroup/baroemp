@@ -5,6 +5,7 @@ import { Check, ChevronLeft, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { REGION_LABELS, EMPLOYMENT_STATUS_LABELS } from "@/lib/labels";
 import { BirthYearPicker } from "@/features/support/birth-year-picker";
+import { LastWorkedInput } from "@/features/support/last-worked-input";
 import { SUPPORT_JOB_CATEGORY_OPTIONS } from "@/features/profile/job-category-options";
 import {
   getResumableSupportSessionAction,
@@ -528,21 +529,11 @@ export function AppSupportQuiz({
                         </div>
                       </div>
                     )}
-                    {/* 웹에 있는 덧질문: 쉰 기간이 있으면 몇 개월 */}
+                    {/* 웹에 있는 덧질문: 쉰 기간이 있으면 마지막으로 일한 때(연 · 월) → 쉰 개월 수로 바꿔 담는다 */}
                     {q.id === "careerBreak" && o.key === "yes" && on && (
-                      <label className="mt-2 flex items-center gap-3 rounded-xl bg-baro-field px-4 py-3">
-                        <span className="flex-1 text-body-2 font-medium text-slate-700">쉰 기간 (선택)</span>
-                        <input
-                          type="number"
-                          min={0}
-                          inputMode="numeric"
-                          value={answers.careerBreakMonths ?? ""}
-                          onChange={(e) => set({ careerBreakMonths: e.target.value === "" ? undefined : Number(e.target.value) })}
-                          placeholder="0"
-                          className="h-12 w-24 rounded-lg border border-slate-300 bg-white px-3 text-right text-body-1 font-semibold text-slate-900"
-                        />
-                        <span className="text-body-2 font-medium text-slate-700">개월</span>
-                      </label>
+                      <div className="mt-2 rounded-xl bg-baro-field px-4 py-4">
+                        <LastWorkedInput months={answers.careerBreakMonths} onChange={(careerBreakMonths) => set({ careerBreakMonths })} />
+                      </div>
                     )}
                   </div>
                 );
@@ -554,7 +545,7 @@ export function AppSupportQuiz({
               {[...HOUSEHOLD, ["none", "해당사항 없어요"] as [string, string]].map(([code, label]) => {
                 const on = traits.includes(code);
                 return (
-                  <button key={code} type="button" aria-pressed={on} onClick={() => toggleTrait(code)} className={cn(optionClass(on), code === "none" && "mt-4")}>
+                  <button key={code} type="button" aria-pressed={on} onClick={() => toggleTrait(code)} className={optionClass(on)}>
                     <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-md border", on ? "border-slate-800 bg-slate-800 text-white" : "border-slate-300")}>
                       {on && <Check className="size-4" aria-hidden />}
                     </span>
