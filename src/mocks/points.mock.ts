@@ -37,6 +37,8 @@ const missions = (states: PointMission["state"][]): PointMission[] =>
 
 export const mockWelcomePointAmount = () => RULES[0].amount;
 
+export const mockPointAmounts = (): Partial<Record<PointRule["reason"], number>> => Object.fromEntries(RULES.map((r) => [r.reason, r.amount]));
+
 export async function mockPointsBadge(): Promise<{ verified: boolean; balance: number }> {
   return (await verified()) ? { verified: true, balance: 11000 } : { verified: false, balance: 0 };
 }

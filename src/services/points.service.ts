@@ -3,7 +3,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { ADMIN_POINT_LABELS, POINT_NAME } from "@/lib/points/labels";
 import { POINT_USE_REASONS, pointUseLedgerLabel } from "@/lib/points/use-places";
 import { loadPointUseRequestsByIds } from "@/services/point-use.service";
-import { mockPointsBadge, mockPointsOn, mockPointsSummary, mockWelcomePointAmount } from "@/mocks/points.mock";
+import { mockPointAmounts, mockPointsBadge, mockPointsOn, mockPointsSummary, mockWelcomePointAmount } from "@/mocks/points.mock";
 
 /*
   한평생 교육포인트 (설계안 v2.2, DB 0084_points).
@@ -348,6 +348,24 @@ export async function getWelcomePointAmount(): Promise<number | null> {
     const rule = (await loadRules()).find((r) => r.reason === "phone_verified" && r.enabled && r.amount > 0);
     welcomeMemo = { at: Date.now(), value: rule?.amount ?? null };
     return welcomeMemo.value;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 활동별로 주는 포인트(켜져 있고 0보다 큰 규칙만). 홈 "다음 할 일" · 일자리 목록 직업진단 카드가 "끝내면 ○P"를 적을 때 쓴다(12/10 피드백).
+ * 금액은 관리자가 바꿀 수 있어 화면에 숫자를 박지 않는다. 10분 기억(이 서버 안에서만). 못 읽으면 null(포인트 말을 적지 않는다).
+ */
+let amountsMemo: { at: number; value: Partial<Record<PointReason, number>> } | null = null;
+export async function getPointAmounts(): Promise<Partial<Record<PointReason, number>> | null> {
+  if (mockPointsOn()) return mockPointAmounts();
+  if (amountsMemo && Date.now() - amountsMemo.at < 10 * 60 * 1000) return amountsMemo.value;
+  try {
+    const value: Partial<Record<PointReason, number>> = {};
+    for (const r of await loadRules()) if (r.enabled && r.amount > 0) value[r.reason] = r.amount;
+    amountsMemo = { at: Date.now(), value };
+    return value;
   } catch {
     return null;
   }

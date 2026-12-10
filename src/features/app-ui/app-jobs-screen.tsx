@@ -75,13 +75,15 @@ export interface AppJobsScreenProps {
   savedIds: string[];
   /** 직업진단 카드: "none" = 진단 전(진단 받기), 맨 위 추천 직업, null = 카드 없음 */
   assess: AppAssessTop | "none" | null;
+  /** 직업진단을 안 한 회원이 끝내면 받는 교육포인트(카드에 적는다). 없으면 null */
+  assessReward?: { amount: number; verified: boolean } | null;
   /** 직업진단에서 온 직종 코드의 이름 */
   codeName?: string;
   mapHref: string;
 }
 
 export function AppJobsScreen(props: AppJobsScreenProps) {
-  const { filter, defaultRegion, rows, total, near, askHere, pages, viewerId, savedIds, assess, codeName, mapHref } = props;
+  const { filter, defaultRegion, rows, total, near, askHere, pages, viewerId, savedIds, assess, assessReward = null, codeName, mapHref } = props;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   // 고른 조건을 서버 답보다 먼저 보인다(정렬 칸 · 내 조건). 답이 오면 서버 값으로 돌아간다
@@ -256,7 +258,9 @@ export function AppJobsScreen(props: AppJobsScreenProps) {
   const openFilter = () => setSheetFrom(commit(q));
   const summary = appJobsSummary(shown, codeName);
   const sortIndex = APP_JOB_SORTS.findIndex((o) => o.id === shown.sort);
-  const assessAt = assess ? assessCardIndex(list.length) : -1;
+  // 진단 전이면 카드를 목록 맨 위에 둔다(12/10 피드백: 공고를 보러 들어온 그때 진단을 권한다). 진단한 사람은 확정안대로 3번째 공고 뒤
+  const assessFirst = assess === "none";
+  const assessAt = assess && !assessFirst ? assessCardIndex(list.length) : -1;
 
   return (
     // ah-tight: 큰 글씨일 때 여백을 줄인다(globals.css, 확정안 lists.tsx 12/8 — 공고 카드 안 24→20px)
@@ -390,6 +394,7 @@ export function AppJobsScreen(props: AppJobsScreenProps) {
                 조금 더 먼 곳의 공고를 가까운 순으로 보여 드려요.
               </p>
             )}
+            {assessFirst && <AppAssessCard top={null} showing={false} signedIn={Boolean(viewerId)} reward={assessReward} onPick={pickAssess} />}
             {list.map((job, i) => (
               <Fragment key={job.id}>
                 <AppJobCard job={job} saved={saves.saved.has(job.id)} pop={saves.popped === job.id} onSave={() => saves.toggle(job.id)} />

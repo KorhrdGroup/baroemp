@@ -24,7 +24,7 @@ import {
 import { getJobCuration } from "@/services/job-curation.service";
 import { getBlockedBusinessIds } from "@/services/employer/blocked-business.service";
 import { withoutBlockedBusinesses } from "@/lib/employer/blocked";
-import { getPointsBadge, getWelcomePointAmount } from "@/services/points.service";
+import { getPointsBadge, getPointAmounts, getWelcomePointAmount } from "@/services/points.service";
 import { POINT_NAME } from "@/lib/points/labels";
 import type { CareerProfile, Job, JobCurationResult } from "@/types";
 import { ActivityStrip, AttendCard, HomeJobTabs, type HomeJobRow, type HomeJobTab } from "./app-home-parts";
@@ -467,12 +467,20 @@ async function MemberPointsLead({ userId }: { userId: string }) {
   return <PointsLead mode="next" balance={lead.balance} title="받을 수 있는 지원금도 확인해 보세요" cta="지원금 확인하기" href="/benefits" />;
 }
 
+/** 다음 할 일 단계 가운데 끝내면 교육포인트를 주는 것(point_rules 의 reason). 지원금 찾기 · 첨삭은 포인트가 없다 */
+const STEP_POINT_REASON: Partial<Record<(typeof APP_HOME_STEP_IDS)[number], "profile" | "assessment" | "resume">> = {
+  profile: "profile",
+  assessment: "assessment",
+  resume: "resume",
+};
+
 async function MemberProgress({ userId }: { userId: string }) {
   const showPoints = await pointsVisible();
-  const [data, badge, profile] = await Promise.all([
+  const [data, badge, profile, amounts] = await Promise.all([
     getMember(userId, showPoints),
     showPoints ? getBadge(userId) : Promise.resolve(null),
     getAppHomeProfile(userId),
+    showPoints ? getPointAmounts() : Promise.resolve(null),
   ]);
   const doneCount = APP_HOME_STEP_IDS.filter((id) => data.steps[id]).length;
   const nextId = APP_HOME_STEP_IDS.find((id) => !data.steps[id]);
@@ -480,6 +488,10 @@ async function MemberProgress({ userId }: { userId: string }) {
   const next = nextId ? { ...APP_STEPS[nextId], href: appStepHref(nextId, profileFilled(profile)) } : APP_STEPS_ALL_DONE;
   const total = APP_HOME_STEP_IDS.length;
   const attendance = data.attendance;
+  // 12/10 피드백: 안 해도 다 볼 수 있어 굳이 할 이유가 없다 → 이 단계를 끝내면 받는 교육포인트를 적는다(포인트를 주는 단계만).
+  // 휴대폰 인증 전에 끝낸 일도 인증하면 그때 한꺼번에 쌓인다(syncOneTimePoints) — 인증 전이면 그렇게 적는다
+  const reason = nextId ? STEP_POINT_REASON[nextId] : undefined;
+  const reward = badge && reason ? (amounts?.[reason] ?? null) : null;
 
   return (
     <>
@@ -507,6 +519,12 @@ async function MemberProgress({ userId }: { userId: string }) {
             <span className="min-w-0 flex-1">
               <span className="block text-body-1 font-semibold break-keep text-slate-900">{next.label}</span>
               <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">{next.why}</span>
+              {reward !== null && (
+                <span className="mt-2.5 flex items-center gap-1.5 text-body-2 font-semibold break-keep text-baro-blue-600">
+                  <MyCoin className="size-5 text-[0.6875rem]" />
+                  {badge?.verified ? "끝내면" : "끝내고 인증하면"} {reward.toLocaleString("ko-KR")}P
+                </span>
+              )}
             </span>
             <CardDuck stage={duckByDone(doneCount)} />
           </Link>

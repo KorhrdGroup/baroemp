@@ -120,11 +120,14 @@ export function AppAssessCard({
   top,
   showing,
   signedIn,
+  reward = null,
   onPick,
 }: {
   top: AppAssessTop | null;
   showing: boolean;
   signedIn: boolean;
+  /** 진단 전 회원이 끝내면 받는 교육포인트(윗줄에 적는다) */
+  reward?: { amount: number; verified: boolean } | null;
   onPick: (top: AppAssessTop) => void;
 }) {
   const inner = (
@@ -132,7 +135,11 @@ export function AppAssessCard({
       <AppArt name="assess" className="size-12 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="block text-body-3 font-semibold text-baro-blue-600">
-          {!top ? "어떤 일이 맞을지 모르겠다면" : showing ? "진단에서 잘 맞았던 일이에요" : "직업진단에서 잘 맞았던 일"}
+          {!top
+            ? reward
+              ? `${reward.verified ? "끝내면" : "끝내고 휴대폰 인증하면"} 교육포인트 ${n(reward.amount)}P`
+              : "어떤 일이 맞을지 모르겠다면"
+            : showing ? "진단에서 잘 맞았던 일이에요" : "직업진단에서 잘 맞았던 일"}
         </span>
         <span className="mt-0.5 block text-body-1 font-semibold break-keep text-slate-900">
           {!top ? "직업진단 받기 · 약 3~5분" : showing ? "직업진단 결과 다시 보기" : `${top.name} 공고만 보기`}
