@@ -815,6 +815,10 @@ html.app-onboard .app-onboard-cover {
  */
 /* 화면 높이(dvh)로 정한 크기도 zoom 1.2 로 커진다 — 1.2 로 나눠 확대 뒤에도 화면 높이에 맞게.
    안 그러면 키 큰 시트의 제목 · 닫기가 화면 위로 잘리고, 짧은 화면도 아래가 빈 채로 스크롤된다(12/9 리뷰) */
+/* 한 화면에 꼭 맞는 앱 화면(질문 화면처럼 아래에 붙박이 단추가 있는 곳): 화면 위에는 상태바 자리 빈칸(app-top-bar.tsx, safe-area-inset-top)이 먼저 있어
+   min-h-dvh 를 쓰면 그 빈칸만큼 문서가 화면보다 길어져, 내용이 다 보이는데도 스크롤이 생긴다(12/10 실기기). 그 빈칸을 뺀 높이로 */
+.ah-fit{min-height:calc(100dvh - env(safe-area-inset-top))}
+html[data-ah-big] :is(.ah-app,.ah-backdrop) .ah-fit{min-height:calc(100dvh/1.2 - env(safe-area-inset-top))}
 html[data-ah-big] :is(.ah-app,.ah-backdrop) .min-h-dvh{min-height:calc(100dvh/1.2)}
 html[data-ah-big] :is(.ah-app,.ah-backdrop) .h-dvh{height:calc(100dvh/1.2)}
 html[data-ah-big] :is(.ah-app,.ah-backdrop) .max-h-\[80dvh\]{max-height:calc(80dvh/1.2)}
