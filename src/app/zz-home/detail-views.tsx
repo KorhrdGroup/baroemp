@@ -172,7 +172,7 @@ export function DetailB({ v, job, row }: Props) {
   ].filter((f) => f.value);
   const card = "rounded-card bg-white p-6";
   return (
-    <div className={`${shell} bg-baro-field`}>
+    <div className={`${shell} bg-baro-field zz-tight`}>
       {/* 본 공고를 남겨, 홈 "이번 주 미션"의 공고 보기를 올린다 */}
       <RememberView id={job.id} />
       <header className="sticky top-0 z-30 flex h-14 items-center bg-baro-field pr-5 pl-2">

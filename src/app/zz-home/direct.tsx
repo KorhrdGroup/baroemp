@@ -235,7 +235,7 @@ function ApplySheet({ job, company, onClose, onApply }: { job: BossJob; company:
   const [sent, setSent] = useState(false);
   const consent = [
     ["받는 곳", `${company}(이 공고를 올린 사업자)`],
-    ["보내는 항목", "이름, 연락처, 이메일, 생년월일, 사는 지역(시 · 군 · 구까지), 고른 이력서 내용"],
+    ["보내는 항목", "이름, 연락처, 이메일, 생년월일, 사는 지역 (시 · 군 · 구까지), 고른 이력서 내용"],
     ["목적", "채용 검토와 연락"],
     ["보관", "공고 마감일로부터 6개월. 지원을 취소하면 사장님 화면에서 바로 사라져요."],
   ];

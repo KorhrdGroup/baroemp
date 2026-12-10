@@ -372,7 +372,7 @@ function SupportQuiz({ onClose }: { onClose: () => void }) {
         </ol>
       </div>
 
-      <div key={i} className="zz-swap mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pt-7 pb-6">
+      <div key={i} className="zz-swap mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pt-7 pb-6 [html[data-zz-big]_&]:pt-5">
         <p className="text-body-2 font-medium text-slate-600">
           {nth}/{inGroup.length}
         </p>
@@ -472,7 +472,7 @@ export function SupportDetail({ id, isNew }: { id: string; isNew: boolean }) {
     ["문의처", p.contact],
   ].filter((r): r is [string, string] => Boolean(r[1]));
   return (
-    <div className="zz-detail mx-auto min-h-dvh max-w-xl bg-baro-field">
+    <div className="zz-detail mx-auto min-h-dvh max-w-xl bg-baro-field zz-tight">
       <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center bg-white pt-[env(safe-area-inset-top)]">
         <BackButton fallback={`/zz-home/final/support${isNew ? "?who=new" : ""}`} label="지원금" />
       </header>

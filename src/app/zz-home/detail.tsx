@@ -64,9 +64,10 @@ export function ApplyBar({ v, star = false, jobId, sourceUrl, source, salaryType
   const save = () => toggleSave(jobId);
 
   const goSource = (className: string, text: string) => (
-    <a href={sourceUrl ?? "#"} target="_blank" rel="noopener noreferrer" className={cn("flex h-14 items-center justify-center gap-1.5 rounded-xl border border-slate-800 text-body-1 font-semibold text-slate-900", className)}>
+    <a href={sourceUrl ?? "#"} target="_blank" rel="noopener noreferrer" className={cn("flex h-14 items-center justify-center gap-1.5 rounded-xl border border-slate-800 px-3 text-body-1 font-semibold whitespace-nowrap text-slate-900", className)}>
       {text}
-      <ExternalLink className="size-5" aria-hidden />
+      {/* 큰 글자(12/10)에서는 "고용24에서 지원하기"가 단추 테두리에 붙어 그림을 뺀다 */}
+      <ExternalLink className="size-5 shrink-0 [html[data-zz-big]_&]:hidden" aria-hidden />
     </a>
   );
   const applyButton = (className: string, text: string) => (

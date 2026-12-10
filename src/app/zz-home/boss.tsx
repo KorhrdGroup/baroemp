@@ -976,7 +976,7 @@ function ShopSheet({ onClose }: { onClose: () => void }) {
               write(SHOP_KEY, JSON.stringify({ addr: v.addr.trim(), tel: v.tel.trim(), contact: v.contact.trim() }));
               close();
             }}
-            className="mt-7 h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white"
+            className="mt-7 h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white [html[data-zz-big]_&]:mt-5"
           >
             저장하기
           </button>

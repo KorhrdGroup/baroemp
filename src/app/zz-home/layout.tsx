@@ -75,6 +75,7 @@ export default function ZzHomeLayout({ children }: { children: React.ReactNode }
         html[data-zz-big] .zz-tight .p-5{padding-block:1rem;padding-left:1rem}
         html[data-zz-big] .zz-tight .p-5:not([class*="pr-"]){padding-right:1rem}
         html[data-zz-big] .zz-tight .p-6{padding:1.25rem}
+        html[data-zz-big] .zz-tight .py-6{padding-block:1.25rem}
         html[data-zz-big] .zz-tight .px-5{padding-inline:1rem}
         html[data-zz-big] .zz-tight .pl-5{padding-left:1rem}
         html[data-zz-big] .zz-tight .pt-5{padding-top:1rem}

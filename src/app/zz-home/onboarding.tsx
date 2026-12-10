@@ -134,7 +134,7 @@ export function Onboarding({ jobs, fromMy }: { jobs: Row[]; fromMy: boolean }) {
         </div>
       </header>
 
-      <div key={step} className="zz-swap flex-1 px-5 pt-7 pb-6">
+      <div key={step} className="zz-swap flex-1 px-5 pt-7 pb-6 [html[data-zz-big]_&]:pt-5">
         {step === "text" && (
           <>
             <h1 className="text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">글자 크기를 골라 주세요</h1>

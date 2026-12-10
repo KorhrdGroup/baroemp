@@ -473,7 +473,7 @@ function Quiz({ start, jump = false, onClose, onDone }: { start: Answers; jump?:
         </ol>
       </div>
 
-      <div key={i} className="zz-swap mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pt-7 pb-6">
+      <div key={i} className="zz-swap mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pt-7 pb-6 [html[data-zz-big]_&]:pt-5">
         {ai && nth === 1 && (
           <p className="mb-6 flex items-start gap-2.5 rounded-xl bg-blue-50 px-4 py-3.5 text-body-2 break-keep text-slate-800">
             <Sparkles className="mt-0.5 size-5 shrink-0 text-baro-blue" aria-hidden />

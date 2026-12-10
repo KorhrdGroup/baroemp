@@ -483,7 +483,7 @@ function PreviewSheet({ resumeId, title, onClose }: { resumeId: string; title: s
   const r = PREVIEW[resumeId] ?? PREVIEW.r1;
   const [note, setNote] = useState(false);
   const block = (name: string, children: React.ReactNode) => (
-    <section className="mt-10">
+    <section className="mt-10 [html[data-zz-big]_&]:mt-7">
       <h3 className="border-b border-slate-300 pb-2 text-body-1 font-bold text-slate-900">{name}</h3>
       <div className="mt-4 space-y-5">{children}</div>
     </section>
@@ -507,9 +507,9 @@ function PreviewSheet({ resumeId, title, onClose }: { resumeId: string; title: s
           </div>
           <div className="mx-auto w-full max-w-xl flex-1 overflow-y-auto bg-baro-field px-4 pt-4 pb-6">
             {/* 종이 한 장처럼(12/9): 흰 카드 · 그림자 · 사진 칸 · 굵은 구역 제목 */}
-            <article className="rounded-lg bg-white px-6 py-8 shadow-[0_2px_12px_rgba(15,23,42,0.08)] [html[data-zz-big]_&]:px-5">
+            <article className="rounded-lg bg-white px-6 py-8 shadow-[0_2px_12px_rgba(15,23,42,0.08)] [html[data-zz-big]_&]:px-5 [html[data-zz-big]_&]:py-6">
               <p className="text-center text-title-3 font-bold tracking-[0.3em] text-slate-900">이력서</p>
-              <div className="mt-7 flex gap-4">
+              <div className="mt-7 flex gap-4 [html[data-zz-big]_&]:mt-5">
                 {/* 사진은 올렸을 때만(12/9). 없으면 빈 사진 칸 없이 이름부터 */}
                 {photo && (
                   // eslint-disable-next-line @next/next/no-img-element

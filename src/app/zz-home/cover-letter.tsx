@@ -215,7 +215,7 @@ function ExperienceSheet({ initial, onClose, onSave }: { initial?: Exp; onClose:
                 </span>
               </div>
             </div>
-            <div key={step} className="zz-swap mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pt-8">
+            <div key={step} className="zz-swap mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pt-8 [html[data-zz-big]_&]:pt-6">
               <h3 className="text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">{f.q}</h3>
               <textarea
                 autoFocus
@@ -284,7 +284,7 @@ function ExperienceView({ exp, onClose, onEdit, onDelete }: { exp: Exp; onClose:
             ))}
           </ol>
           {/* 할 수 있는 일(12/9): 이 경험으로 자기소개서 쓰기 · 고치기 · 지우기(한 번 더 묻는다) */}
-          <Link href="/zz-home/final/cover-letter/new" className="mt-7 flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+          <Link href="/zz-home/final/cover-letter/new" className="mt-7 flex h-14 items-center justify-center gap-1.5 rounded-xl [html[data-zz-big]_&]:mt-5 bg-baro-blue text-body-1 font-semibold text-white">
             <PenLine className="size-5" aria-hidden />
             이 경험으로 자기소개서 쓰기
           </Link>
@@ -375,7 +375,7 @@ export function CoverLetterNew() {
         </ol>
       </header>
 
-      <div key={step} className="zz-swap flex-1 px-5 pt-7 pb-6">
+      <div key={step} className="zz-swap flex-1 px-5 pt-7 pb-6 [html[data-zz-big]_&]:pt-5">
         <h1 className="text-title-2 font-bold tracking-[-0.02em] break-keep text-slate-900">{STEP_TITLES[step]}</h1>
         <p className="mt-2 text-body-2 break-keep text-slate-700">{STEP_HELP[step]}</p>
 
