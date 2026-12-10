@@ -75,7 +75,7 @@ export function LastWorkedInput({
           onChange={(e) => update({ ...picked, month: e.target.value ? Number(e.target.value) : undefined })}
           className={SELECT_CLASS}
         >
-          <option value="">월 (몰라도 돼요)</option>
+          <option value="">월</option>
           {Array.from({ length: 12 }, (_, k) => k + 1).map((m) => (
             <option key={m} value={m}>
               {m}월
@@ -84,7 +84,7 @@ export function LastWorkedInput({
         </select>
       </div>
       <p className="mt-2 text-body-3 break-keep text-slate-600">
-        {months && months > 0 ? `약 ${spanText(months)} 쉬신 것으로 계산할게요.` : "대략이어도 괜찮아요. 쉰 기간은 저희가 계산해 드려요."}
+        {months && months > 0 ? `약 ${spanText(months)} 쉬신 것으로 계산할게요.` : "대략이어도 괜찮아요. 월은 몰라도 돼요."}
       </p>
     </div>
   );
