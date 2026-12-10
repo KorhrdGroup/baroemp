@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileText, KeyRound, ShieldCheck } from "lucide-react";
+import { Ban, FileText, KeyRound, ShieldCheck } from "lucide-react";
 import { MyLinkRow } from "./app-my-row";
 import { AppScreenHeader } from "./app-screen-header";
 import { AppVersionRow, LocationSection } from "./app-settings-parts";
@@ -10,6 +10,7 @@ import { AppAiConsentRow } from "@/features/ai-consent/ai-consent-setting";
   확정안대로 마이와 겹치는 것(알림 · 글자 크기 · 내 정보 · 고객센터 · 로그아웃)은 두지 않는다:
   위치(기기 위치 권한) · 계정(로그인 방식 · 휴대폰 인증 · AI 기능 사용 동의) · 약관 · 정보(이용약관 · 개인정보처리방침 · 앱 버전) · 회원 탈퇴.
   AI 기능 사용 동의(12/10, 애플 심사 5.1.2(i))는 확정안에 없던 줄 — 동의 상태와 철회.
+  차단한 사장님(12/10, 애플 심사 1.2)도 확정안에 없던 줄 — /mypage/blocked 로 간다.
 */
 
 const HEAD = "px-5 pt-5 pb-1 text-title-3 font-semibold text-slate-900";
@@ -56,6 +57,8 @@ export function AppSettings({
               value={verified === undefined ? undefined : verified ? "인증 완료" : "인증하기"}
             />
             <AppAiConsentRow initialConsentAt={aiConsentAt} />
+            {/* 구직자의 사장님 차단 관리(설계 4-2 · 정책 14, 12/10) */}
+            <MyLinkRow href="/mypage/blocked" icon={Ban} title="차단한 사장님" />
           </ul>
         </section>
 

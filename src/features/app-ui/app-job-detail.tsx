@@ -18,6 +18,7 @@ import { trackJobApplyClickAction } from "@/features/jobs/job-actions";
 import { clearJobApplicationAction, reportJobApplicationAction } from "@/features/jobs/job-application-actions";
 import { JobViewTracker } from "@/features/jobs/job-view-tracker";
 import { CancelApplyButton } from "@/features/employer/cancel-apply-button";
+import { BlockEmployerButton, UnblockEmployerButton } from "@/features/employer/block-employer-button";
 import { announcePoints } from "@/features/points/points-toast";
 import { AppScreenHeader } from "./app-screen-header";
 import { askLogin } from "./app-login-ask";
@@ -75,6 +76,12 @@ export function AppJobDetail({
       {job.hiddenLabel && (
         <p className="mx-5 mb-2 rounded-xl bg-amber-50 px-4 py-3 text-body-3 font-medium break-keep text-amber-800">
           숨김 상태인 공고예요 (사유: {job.hiddenLabel})
+        </p>
+      )}
+      {directApply?.blocked && (
+        <p role="status" className="mx-5 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-4 py-3 text-body-2 font-semibold break-keep text-amber-900">
+          차단한 사장님 공고예요
+          <UnblockEmployerButton jobId={job.id} className="inline-flex min-h-11 items-center" />
         </p>
       )}
       <div className="space-y-4 px-5 pt-2 pb-8">
@@ -164,9 +171,14 @@ export function AppJobDetail({
               {job.contactName ? ` · 담당 ${job.contactName}` : ""}
             </p>
             {!directApply.isOwner && (
-              <Link href={`/jobs/${job.id}/report`} className="inline-flex min-h-11 items-center font-semibold text-slate-500 underline">
-                거짓 공고 신고
-              </Link>
+              <p className="flex flex-wrap items-start justify-center gap-x-4">
+                <Link href={`/jobs/${job.id}/report`} className="inline-flex min-h-11 items-center font-semibold text-slate-500 underline">
+                  거짓 공고 신고
+                </Link>
+                {viewerId && !directApply.blocked && (
+                  <BlockEmployerButton jobId={job.id} inApp className="inline-flex min-h-11 items-center" />
+                )}
+              </p>
             )}
           </div>
         ) : (
@@ -266,6 +278,8 @@ function ApplyBar({
       );
     } else if (directApply.hidden) {
       action = <span className={cn(main, "bg-slate-100 text-slate-500")}>숨겨진 공고예요</span>;
+    } else if (directApply.blocked && !(directApply.myStatus && directApply.myStatus !== "cancelled")) {
+      action = <span className={cn(main, "bg-slate-100 text-slate-500")}>차단한 사장님 공고예요</span>;
     } else if (directApply.myStatus && directApply.myStatus !== "cancelled") {
       stacked = true;
       action = (

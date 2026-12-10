@@ -15,6 +15,8 @@ import { isAppRequest } from "@/lib/app-shell/is-app";
 import { EMPLOYER_SOURCE } from "@/lib/employer/constants";
 import { canApply } from "@/lib/employer/rules";
 import { getMyDirectApplication } from "@/services/employer/direct-application.service";
+import { getBlockedBusinessIds } from "@/services/employer/blocked-business.service";
+import { isBlockedJob } from "@/lib/employer/blocked";
 import { daysLeft, deadlineLabel, shortLocation } from "@/features/jobs/job-card";
 import { AppJobDetail } from "@/features/app-ui/app-job-detail";
 import { readWorkDays } from "@/features/app-ui/app-home-rows";
@@ -38,6 +40,7 @@ const HIDDEN_REASON_LABEL: Record<string, string> = {
   admin: "관리자 숨김",
   business_blocked: "사업자 차단",
   owner_withdrawn: "사장님 탈퇴",
+  pending_review: "게시 전 확인 중(보통 하루 안)",
 };
 
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -101,7 +104,18 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       requirementComparison={requirementComparison}
       applicationStatus={applicationStatus}
       inApp={await isAppRequest()}
-      directApply={isEmployerPost ? { canApply: canApply(job, new Date()), hidden: Boolean(job.hiddenReason), isOwner, myStatus: currentUser ? ((await getMyDirectApplication(currentUser.id, job.id).catch(() => null))?.status ?? null) : null } : null}
+      directApply={
+        isEmployerPost
+          ? {
+              canApply: canApply(job, new Date()),
+              hidden: Boolean(job.hiddenReason),
+              isOwner,
+              myStatus: currentUser ? ((await getMyDirectApplication(currentUser.id, job.id).catch(() => null))?.status ?? null) : null,
+              // 이 사장님을 차단한 회원이 상세를 직접 열면 "차단한 사장님 공고예요 · 차단 풀기"(설계 4-2)
+              blocked: !isOwner && isBlockedJob(job, await getBlockedBusinessIds(currentUser?.id)),
+            }
+          : null
+      }
     />
     </div>
   );
@@ -126,10 +140,11 @@ async function AppDetail({ id }: { id: string }) {
   if (job.hiddenReason && !(await canSeeHidden(user, isOwner))) notFound();
   const isEmployerPost = job.externalSource === EMPLOYER_SOURCE;
 
-  const [isBookmarked, applications, myDirect] = await Promise.all([
+  const [isBookmarked, applications, myDirect, blocked] = await Promise.all([
     user ? isJobBookmarkedAction(job.id) : Promise.resolve(false),
     user && !isEmployerPost ? getJobApplicationRepository().findAllByUser(user.id).catch(() => []) : Promise.resolve([]),
     user && isEmployerPost ? getMyDirectApplication(user.id, job.id).catch(() => null) : Promise.resolve(null),
+    isEmployerPost ? getBlockedBusinessIds(user?.id) : Promise.resolve(new Set<string>() as ReadonlySet<string>),
   ]);
 
   const salary = splitSalary(job);
@@ -178,7 +193,13 @@ async function AppDetail({ id }: { id: string }) {
       applied={applications.some((a) => a.jobId === job.id)}
       directApply={
         isEmployerPost
-          ? { canApply: canApply(job, new Date()), hidden: Boolean(job.hiddenReason), isOwner, myStatus: myDirect?.status ?? null }
+          ? {
+              canApply: canApply(job, new Date()),
+              hidden: Boolean(job.hiddenReason),
+              isOwner,
+              myStatus: myDirect?.status ?? null,
+              blocked: !isOwner && isBlockedJob(job, blocked),
+            }
           : null
       }
     />

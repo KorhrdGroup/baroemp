@@ -15,6 +15,7 @@ const MESSAGES = {
   no_consent: "개인정보 제공에 동의해야 지원할 수 있어요.",
   closed: "마감됐거나 볼 수 없는 공고예요.",
   own_job: "내가 올린 공고에는 지원할 수 없어요.",
+  blocked: "차단한 사장님의 공고예요. 차단을 풀고 지원해 주세요.",
   no_resume: "이력서를 다시 골라 주세요.",
   already: "이미 지원한 공고예요.",
 } as const;

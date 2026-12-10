@@ -8,7 +8,19 @@ import { closeEmployerJobAction, reopenEmployerJobAction } from "./employer-acti
 /* 카드 아랫줄: 얇은 선 아래 글자 단추. 지원자 칸(파랑)보다 눈에 덜 띄게 회색 글자로 둔다. */
 const ACTION = "flex h-11 items-center gap-1.5 px-3 text-body-3 font-semibold text-slate-700 disabled:opacity-50";
 
-export function EmployerJobRowActions({ jobId, isOpen, canReopen }: { jobId: string; isOpen: boolean; canReopen: boolean }) {
+export function EmployerJobRowActions({
+  jobId,
+  isOpen,
+  canReopen,
+  pending: pendingReview = false,
+}: {
+  jobId: string;
+  isOpen: boolean;
+  canReopen: boolean;
+  /** 확인 대기 공고: 고치기 · 마감은 되고, 다시 올리기는 없다. */
+  pending?: boolean;
+}) {
+  const live = isOpen || pendingReview;
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [reopening, setReopening] = useState(false);
@@ -20,13 +32,13 @@ export function EmployerJobRowActions({ jobId, isOpen, canReopen }: { jobId: str
           <Eye aria-hidden className="size-4 text-slate-500" />
           공고 보기
         </Link>
-        {isOpen && (
+        {live && (
           <Link href={`/employer/jobs/${jobId}/edit`} className={ACTION}>
             <Pencil aria-hidden className="size-4 text-slate-500" />
             수정
           </Link>
         )}
-        {isOpen ? (
+        {live ? (
           <button
             type="button"
             disabled={pending}
@@ -44,7 +56,7 @@ export function EmployerJobRowActions({ jobId, isOpen, canReopen }: { jobId: str
         ) : null}
       </div>
       {/* 다시 올리기는 새 마감일이 있어야 해서, 누르면 그 자리에 날짜 칸을 펼친다. */}
-      {!isOpen && canReopen && reopening && (
+      {!live && canReopen && reopening && (
         <div className="flex flex-wrap items-center gap-2 px-3 pb-4">
           <label className="flex items-center gap-2 text-body-3 font-semibold text-slate-700">
             새 마감일

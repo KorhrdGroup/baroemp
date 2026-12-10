@@ -5,7 +5,9 @@ import { requireUser } from "@/lib/auth/session";
 import { getBusinessByUser } from "@/services/employer/employer-business.service";
 import { listEmployerJobs, type EmployerJobListItem } from "@/services/employer/employer-job.service";
 import { formatBusinessNumber } from "@/lib/employer/business-number";
-import { canApply } from "@/lib/employer/rules";
+import { canApply, hasAgreedEmployerRules } from "@/lib/employer/rules";
+import { EMPLOYER_RULES_VERSION, PENDING_REVIEW } from "@/lib/employer/constants";
+import { EmployerRulesAgreeCard } from "@/features/employer/employer-rules-agree-card";
 import { JOB_CATEGORY_GROUPS } from "@/lib/jobs/job-category-groups";
 import { formatSalary } from "@/lib/salary";
 import { cn } from "@/lib/utils";
@@ -13,6 +15,9 @@ import { daysLeft, deadlineLabel, shortLocation } from "@/features/jobs/job-card
 import { EmployerJobRowActions } from "@/features/employer/employer-job-row-actions";
 import { EmployerHead } from "@/features/employer/employer-head";
 import type { Job } from "@/types";
+import { isAppRequest } from "@/lib/app-shell/is-app";
+import { AppBossHome } from "@/features/app-ui/app-boss-home";
+import { loadBossHome } from "@/features/app-ui/app-boss-data";
 
 export const metadata = { title: "사장님 보드 | 한평생 바로취업" };
 
@@ -32,14 +37,23 @@ const HOW_IT_WORKS: { icon: LucideIcon; title: string; body: string }[] = [
   { icon: PhoneCall, title: "연락하고 결과 알리기", body: "이력서를 보고 전화한 뒤 연락함 · 합격 · 불합격을 눌러 주면 지원자에게도 보여요." },
 ];
 
-export default async function EmployerBoardPage() {
+/** 확인 대기(게시 전 거르기에 걸림)이면서 아직 마감 전인 공고. 사장님 눈에는 "게시 중" 묶음에 둔다. */
+function isPendingLive(job: Job, now: Date): boolean {
+  return job.hiddenReason === PENDING_REVIEW && !job.closedAt && canApply({ ...job, isActive: true, hiddenReason: undefined }, now);
+}
+
+export default async function EmployerBoardPage({ searchParams }: { searchParams: Promise<{ pending?: string }> }) {
   const user = await requireUser("/employer");
+  // 앱(BaroJobApp): 사장님 모드 홈(확정안 boss.tsx BossHome, 12/10). 사업자 확인 전이어도 홈을 보여 주고 확인 카드로 안내한다. 웹 보드는 아래 그대로
+  if (await isAppRequest()) return <AppBossHome view={await loadBossHome(user.id)} />;
   const business = await getBusinessByUser(user.id);
   if (!business) redirect("/employer/register");
+  const justPending = (await searchParams).pending === "1";
   const items = await listEmployerJobs(user.id);
   const now = currentTime();
-  const open = items.filter((i) => canApply(i.job, now));
-  const closed = items.filter((i) => !canApply(i.job, now));
+  const open = items.filter((i) => canApply(i.job, now) || isPendingLive(i.job, now));
+  const closed = items.filter((i) => !canApply(i.job, now) && !isPendingLive(i.job, now));
+  const needsRules = !business.blockedAt && !hasAgreedEmployerRules(business, EMPLOYER_RULES_VERSION);
   const applicantTotal = items.reduce((n, i) => n + i.applicantCount, 0);
   const newTotal = items.reduce((n, i) => n + i.newCount, 0);
   // 새 지원자가 가장 많은 공고로 바로 보낸다.
@@ -93,6 +107,12 @@ export default async function EmployerBoardPage() {
           </p>
         }
       >
+        {needsRules && <EmployerRulesAgreeCard />}
+        {justPending && !business.blockedAt && (
+          <p role="status" className="mp-rise mt-6 rounded-card bg-amber-50 p-5 text-body-1 font-semibold break-keep text-amber-900" style={{ ["--mp-d" as string]: "60ms" }}>
+            공고를 저장했어요. 확인이 필요한 말이 있어 관리자가 확인한 뒤 게시돼요(보통 하루 안).
+          </p>
+        )}
         {business.blockedAt ? (
           <div className="mp-rise mt-6 rounded-card bg-rose-50 p-6 sm:p-9" style={{ ["--mp-d" as string]: "80ms" }}>
             <p className="text-title-3 font-bold text-rose-700">이용이 제한되었어요</p>
@@ -201,8 +221,11 @@ function JobSection({
 
 function JobRow({ item: { job, applicantCount, newCount }, now }: { item: EmployerJobListItem; now: Date }) {
   const isOpen = canApply(job, now);
+  const pending = isPendingLive(job, now);
   const left = daysLeft(job);
-  const status = job.hiddenReason
+  const status = pending
+    ? { label: "확인 중이에요(보통 하루 안)", className: "bg-amber-50 text-amber-800" }
+    : job.hiddenReason
     ? { label: "숨김 · 관리자 확인 중", className: "bg-amber-50 text-amber-800" }
     : isOpen
       ? { label: `게시 중 · ${deadlineLabel(left)}`, className: left !== null && left <= 3 ? "bg-rose-50 text-[#D04040]" : "bg-baro-blue-50 text-baro-blue-600" }
@@ -214,7 +237,7 @@ function JobRow({ item: { job, applicantCount, newCount }, now }: { item: Employ
       <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-6">
         <div className="min-w-0 flex-1">
           <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-caption-1 font-semibold", status.className)}>{status.label}</span>
-          <p className={cn("mt-2 line-clamp-2 text-body-1 leading-snug font-bold break-keep", isOpen ? "text-slate-900" : "text-slate-600")}>{job.title}</p>
+          <p className={cn("mt-2 line-clamp-2 text-body-1 leading-snug font-bold break-keep", isOpen || pending ? "text-slate-900" : "text-slate-600")}>{job.title}</p>
           <p className="mt-1 truncate text-body-3 font-medium text-slate-600">{meta}</p>
           <p className="mt-0.5 text-body-3 font-medium text-slate-500">마감일 {job.applyDeadline?.slice(0, 10) ?? "-"}</p>
         </div>
@@ -239,7 +262,7 @@ function JobRow({ item: { job, applicantCount, newCount }, now }: { item: Employ
           </span>
         </Link>
       </div>
-      <EmployerJobRowActions jobId={job.id} isOpen={isOpen} canReopen={!job.hiddenReason} />
+      <EmployerJobRowActions jobId={job.id} isOpen={isOpen} canReopen={!job.hiddenReason} pending={pending} />
     </li>
   );
 }

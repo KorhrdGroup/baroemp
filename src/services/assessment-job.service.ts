@@ -1,5 +1,7 @@
 import { findCareerProfileByUserId, getAssessmentResultRepository, getJobRepository } from "@/lib/repositories";
 import { toJobCategoryPatterns } from "@/lib/jobs/job-category-groups";
+import { withoutBlockedBusinesses } from "@/lib/employer/blocked";
+import { getBlockedBusinessIds } from "@/services/employer/blocked-business.service";
 import { isPreferredQualification, qualificationName } from "@/lib/qualification";
 import { splitRecommendationTracks } from "@/features/assessment/recommendation-tracks";
 import type { Job, JobSearchFilter, OccupationRecommendation, Region } from "@/types";
@@ -166,5 +168,9 @@ export async function getRecommendedJobsFromAssessment(
   ]);
   if (!readySection && !preparationSection) return null;
 
-  return { ready: readySection, preparation: preparationSection };
+  // 회원이 차단한 사장님의 공고는 뺀다(설계 4-2).
+  const blocked = await getBlockedBusinessIds(params.userId);
+  const clean = (section: AssessmentJobRecommendation | null) =>
+    section && blocked.size > 0 ? { ...section, jobs: withoutBlockedBusinesses(section.jobs, blocked) } : section;
+  return { ready: clean(readySection), preparation: clean(preparationSection) };
 }

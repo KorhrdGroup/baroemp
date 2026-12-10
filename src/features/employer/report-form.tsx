@@ -5,13 +5,19 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { REPORT_REASONS } from "@/lib/employer/constants";
 import { reportJobAction, type ReportState } from "./report-actions";
+import { BlockEmployerButton } from "./block-employer-button";
 
-export function ReportForm({ jobId }: { jobId: string }) {
+export function ReportForm({ jobId, inApp = false }: { jobId: string; inApp?: boolean }) {
   const [state, action, pending] = useActionState<ReportState, FormData>(reportJobAction, {});
   if (state.done) {
     return (
       <div className="rounded-card bg-white p-6 text-body-2 text-slate-700">
-        신고가 접수됐어요. 확인 뒤 조치할게요.
+        신고가 접수됐어요. 24시간 안에 확인하고 조치할게요.
+        {/* 신고 뒤 차단 제안(설계 4-2): 확인을 기다리는 동안 이 사장님 공고를 안 보이게 할 수 있다. */}
+        <p className="mt-4 rounded-xl bg-slate-50 p-4 text-body-3 break-keep text-slate-700">
+          이 사장님의 공고를 더 보고 싶지 않다면{" "}
+          <BlockEmployerButton jobId={jobId} inApp={inApp} label="이 사장님 공고 안 보기" className="text-baro-blue-600" />
+        </p>
         <Link href={`/jobs/${jobId}`} className="mt-4 block font-semibold text-baro-blue-600">공고로 돌아가기 ›</Link>
       </div>
     );

@@ -22,6 +22,8 @@ import {
   profileFilled,
 } from "@/services/app-home.service";
 import { getJobCuration } from "@/services/job-curation.service";
+import { getBlockedBusinessIds } from "@/services/employer/blocked-business.service";
+import { withoutBlockedBusinesses } from "@/lib/employer/blocked";
 import { getPointsBadge } from "@/services/points.service";
 import { isCreditUseOff } from "@/services/point-use.service";
 import type { CareerProfile, Job, JobCurationResult } from "@/types";
@@ -443,7 +445,7 @@ async function MemberJobTabs({ userId }: { userId: string }) {
     .then((m) => rows(m.items.map((i) => i.job).slice(2)))
     .catch(() => [] as HomeJobRow[]);
   const profile = await getAppHomeProfile(userId);
-  const [regional, commonAll, savedIds] = await Promise.all([
+  const [regional, commonAll, savedIds, blocked] = await Promise.all([
     loadRegionTabs(profile),
     loadCommonTabs(),
     // 공고 줄 별(찜)을 켠 채로 보이게. 못 읽으면 모두 꺼진 별로(찜 누르기는 그대로 된다)
@@ -451,23 +453,26 @@ async function MemberJobTabs({ userId }: { userId: string }) {
       .findAllByUser(userId)
       .then((list) => list.map((b) => b.jobId))
       .catch(() => [] as string[]),
+    // 차단한 사장님의 공고는 탭에서 뺀다(설계 4-2). 추천 탭 · 오늘의 추천은 맞춤 추천(job-curation)이 이미 뺀다
+    getBlockedBusinessIds(userId),
   ]);
   const common = regional ? null : commonAll;
+  const tabRows = (jobs: Job[]) => rows(withoutBlockedBusinesses(jobs, blocked));
   const tabs: HomeJobTab[] = [
     regional
-      ? { id: "region", label: "내 지역", jobs: rows(regional.latest), moreHref: "/jobs?sort=latest", moreLabel: "내 지역 공고 더 보기" }
-      : { id: "latest", label: "새 공고", jobs: rows(common?.latest ?? []), moreHref: "/jobs?sort=latest", moreLabel: "새 공고 더 보기" },
+      ? { id: "region", label: "내 지역", jobs: tabRows(regional.latest), moreHref: "/jobs?sort=latest", moreLabel: "내 지역 공고 더 보기" }
+      : { id: "latest", label: "새 공고", jobs: tabRows(common?.latest ?? []), moreHref: "/jobs?sort=latest", moreLabel: "새 공고 더 보기" },
     {
       id: "beginner",
       label: "경력 무관",
-      jobs: rows(regional ? regional.beginner : (common?.beginner ?? [])),
+      jobs: tabRows(regional ? regional.beginner : (common?.beginner ?? [])),
       moreHref: "/jobs?beginner=1&sort=latest",
       moreLabel: "경력 무관 공고 더 보기",
     },
     {
       id: "closing",
       label: "마감 임박",
-      jobs: rows(regional ? regional.closing : (common?.closing ?? [])),
+      jobs: tabRows(regional ? regional.closing : (common?.closing ?? [])),
       moreHref: "/jobs?closingSoon=1&sort=deadline",
       moreLabel: "마감 임박 공고 더 보기",
     },

@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { BottomTabBar } from "@/features/home-draft/bottom-tab-bar";
+import { BossTabBar, isBossTabRoot } from "@/features/app-ui/app-boss-tab-bar";
 
 /*
   휴대폰 아래 탭 줄 (홈 시안과 같은 것). 시안 머리글은 좁은 화면에서 메뉴 · 마이페이지를 이 탭에 맡겨,
@@ -30,6 +31,7 @@ const APP_HIDDEN_PATTERNS = [
   /^\/support$/, // 앱 고객센터
   /^\/cover-letter\/new$/, // 앱 새 자기소개서: 아래 붙은 "다음 · 자기소개서 만들기"(확정안 CoverLetterNew)
   /^\/(?:consulting|assessment)$/, // 앱 상담 신청 · 직업진단 시작: 아래 붙은 "상담 신청하기" · "직업진단 시작하기"(확정안 consulting · assessment)
+  /^\/employer(?:\/.*)?$/, // 앱 사장님 화면: 탭 첫 화면 넷은 아래에서 사장님 탭(BossTabBar)으로 따로 그리고, 나머지(공고 올리기 · 사업자 확인 · 알림 · 완료)는 감춘다
 ];
 
 /** 위 감추는 목록에 걸려도 앱에서는 탭을 두는 화면. 앱 일자리 지도는 확정안처럼 아래 탭 위까지만 지도를 그린다(12/9 9차, 웹 지도는 화면 전체라 그대로 감춤) */
@@ -38,6 +40,15 @@ const APP_SHOWN_PATTERNS = [/^\/jobs\/map$/];
 /** app = 앱 요청((site)/layout 의 isAppRequest). 앱에서만 확정안 탭(조금 높고 글자 큼 · 보던 탭 다시 누르면 맨 위로) */
 export function SiteBottomTabs({ app = false }: { app?: boolean }) {
   const pathname = usePathname();
+  // 앱 사장님 모드(확정안 boss.tsx, 12/10): 홈 · 공고 관리 · 지원자 · 더보기 첫 화면에는 구직자 탭 대신 사장님 탭. 웹 /employer 는 그대로 구직자 탭
+  if (app && isBossTabRoot(pathname)) {
+    return (
+      <div className="site-bottom-tabs draft3-theme lg:hidden" data-track-zone="사장님 하단탭">
+        <div aria-hidden className="h-[calc(4.5rem+env(safe-area-inset-bottom))]" />
+        <BossTabBar />
+      </div>
+    );
+  }
   if (HIDDEN_PATTERNS.some((p) => p.test(pathname)) && !(app && APP_SHOWN_PATTERNS.some((p) => p.test(pathname)))) return null;
   if (app && APP_HIDDEN_PATTERNS.some((p) => p.test(pathname))) return null;
   return (

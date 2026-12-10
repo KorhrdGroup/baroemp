@@ -7,7 +7,7 @@ import { Check, ChevronLeft, LocateFixed, Minus, Plus, Search, X } from "lucide-
 import { cn } from "@/lib/utils";
 import { JOB_CATEGORY_GROUPS, jobCategoryLabel, parseJobCategories } from "@/lib/jobs/job-category-groups";
 import { loadKakaoMaps, type KakaoCustomOverlay, type KakaoMap, type KakaoMaps } from "./kakao-maps";
-import { cellSize, type JobMapFilter, type JobMapGroup, type JobMapJob } from "./job-map-types";
+import { cellSize, dropBlockedMapGroups, dropBlockedMapJobs, type JobMapFilter, type JobMapGroup, type JobMapJob } from "./job-map-types";
 import { ClusterPin, JobPin, MyLocationDot } from "./job-map-pins";
 import { JobMapSheet, SHEET_PEEK_PX } from "./job-map-sheet";
 
@@ -86,6 +86,7 @@ export function JobMapScreen({
   fromList,
   categoryNames,
   initialNotice,
+  blockedBusinessIds,
 }: {
   initial: JobMapInitial;
   initialFilter: JobMapFilter;
@@ -97,7 +98,10 @@ export function JobMapScreen({
   categoryNames: Record<string, string>;
   /** 처음 열 때 한 번 띄울 알림(예: 급여 조건은 지도에 안 걸림). 같은 탭에서는 한 번만. */
   initialNotice?: string;
+  /** 회원이 "이 사장님 공고 안 보기"로 차단한 사업자 id(설계 4-2). 지도 응답은 공용 캐시라 화면에서 뺀다 */
+  blockedBusinessIds?: string[];
 }) {
+  const [blocked] = useState<ReadonlySet<string>>(() => new Set(blockedBusinessIds ?? []));
   const router = useRouter();
   const mapEl = useRef<HTMLDivElement>(null);
   const mapRef = useRef<KakaoMap | null>(null);
@@ -228,18 +232,20 @@ export function JobMapScreen({
         const res = await fetch(`/api/jobs/map?${params}`, { signal: ctrl.signal });
         if (!res.ok) throw new Error();
         const data = (await res.json()) as { groups?: JobMapGroup[]; jobs?: JobMapJob[]; total?: number; pageSize?: number };
-        if (data.groups) drawGroups(data.groups);
-        const page = data.jobs ?? [];
+        if (data.groups) drawGroups(dropBlockedMapGroups(data.groups, blocked));
+        const received = data.jobs ?? [];
+        const page = dropBlockedMapJobs(received, blocked);
         const size = data.pageSize ?? 20;
         if (offset > 0) {
           setJobs((prev) => [...prev, ...page]);
         } else {
           setJobs(page);
-          setTotal(data.total ?? 0);
+          setTotal(Math.max(0, (data.total ?? 0) - (received.length - page.length)));
         }
         const knownTotal = offset > 0 ? null : (data.total ?? 0);
-        setHasMore(page.length === size && (knownTotal === null || offset + page.length < knownTotal));
-        viewRef.current = { bbox, center, offset: offset + page.length };
+        // 더 보기 · 다음 쪽 위치는 서버가 준 줄 수(뺀 것 포함)로 센다.
+        setHasMore(received.length === size && (knownTotal === null || offset + received.length < knownTotal));
+        viewRef.current = { bbox, center, offset: offset + received.length };
       } catch (e) {
         if ((e as Error).name === "AbortError") return;
         setFetchError("공고를 불러오지 못했어요. 잠시 뒤 다시 움직여 보세요.");
@@ -247,7 +253,7 @@ export function JobMapScreen({
         if (abortRef.current === ctrl) setLoading(false);
       }
     },
-    [filter, drawGroups],
+    [filter, drawGroups, blocked],
   );
 
   // 2) 지도를 멈출 때마다(끌기 · 확대 끝) 다시 묻고, 지금 자리 · 조건을 주소에 적는다.

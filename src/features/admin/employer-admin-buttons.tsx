@@ -36,9 +36,37 @@ export function EmployerAdminButtons({
   // 사업자가 차단 중이거나 사장님이 탈퇴한 글은 여기서 되살리지 않는다(차단 풀기로만 되살아난다).
   const canUnhide = !(hidden && (blocked || ownerWithdrawn || hiddenReason === "owner_withdrawn"));
   const showJobButton = !hidden || canUnhide;
+  // 확인 대기(게시 전 거르기에 걸림): 승인 = 숨김 풀기(바로 게시), 반려 = 관리자 숨김으로 내리기.
+  const pendingReview = hiddenReason === "pending_review";
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {showJobButton && (
+      {pendingReview && !blocked && !ownerWithdrawn && (
+        <>
+          <button
+            type="button"
+            disabled={pending}
+            className="rounded border border-sky-600 bg-sky-600 px-2 py-1 text-xs text-white"
+            onClick={() => {
+              if (confirm("이 공고를 승인할까요? 바로 게시돼요.")) run(() => setJobHiddenAction(jobId, false));
+            }}
+          >
+            승인(게시)
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            className="rounded border px-2 py-1 text-xs"
+            onClick={() => {
+              if (confirm("이 공고를 반려할까요? 관리자 숨김으로 바뀌어 사장님이 고쳐도 다시 게시되지 않아요.")) {
+                run(() => setJobHiddenAction(jobId, true));
+              }
+            }}
+          >
+            반려(내리기)
+          </button>
+        </>
+      )}
+      {showJobButton && !pendingReview && (
         <button
           type="button"
           disabled={pending}

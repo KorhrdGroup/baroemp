@@ -11,6 +11,7 @@ import { DEFAULT_CENTER, REGION_CENTERS, type JobMapFilter } from "@/features/jo
 import type { Region } from "@/types";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 import { appMapSearch, resolveAppMapFilter, type AppMapSearchParams } from "@/lib/app-shell/app-job-map-view";
+import { getBlockedBusinessIds } from "@/services/employer/blocked-business.service";
 import { AppJobMap } from "@/features/app-ui/app-job-map";
 import { loadAppJobsViewer, loadCategoryCodeName } from "@/features/app-ui/app-jobs-data";
 import { getUserJobBookmarkIdsAction } from "@/features/jobs/job-actions";
@@ -122,12 +123,14 @@ export default async function JobsMapPage({ searchParams }: { searchParams: Prom
   if (await isAppRequest()) {
     const viewer = await loadAppJobsViewer();
     const appFilter = resolveAppMapFilter(sp as AppMapSearchParams, viewer.defaultRegion);
-    const [savedIds, codeName, townView] = await Promise.all([
+    const [savedIds, codeName, townView, blocked] = await Promise.all([
       viewer.userId ? getUserJobBookmarkIdsAction() : Promise.resolve<string[]>([]),
       loadCategoryCodeName(appFilter.list),
       // 지금 동네의 가운데. 같은 동네를 다시 고르면 지도를 여기로 되돌린다 — 시·군·구 가운데는 서버가 기억해 다시 묻지 않는다.
       // 희망 지역은 viewer 가 이미 읽은 프로필 값을 쓴다(프로필을 한 번만 읽는다)
       townCenter(sp, async () => asRegion(viewer.defaultRegion ?? undefined)),
+      // 차단한 사장님의 공고는 화면에서 뺀다(지도 응답은 공용 캐시라 회원별로 거르지 않는다)
+      getBlockedBusinessIds(viewer.userId),
     ]);
     const initial = savedView(sp) ?? townView;
     return (
@@ -141,12 +144,13 @@ export default async function JobsMapPage({ searchParams }: { searchParams: Prom
         codeName={codeName}
         viewerId={viewer.userId}
         savedIds={savedIds}
+        blockedBusinessIds={[...blocked]}
       />
     );
   }
 
   const user = await getCurrentUser();
-  const initial = await initialView(sp, user);
+  const [initial, blocked] = await Promise.all([initialView(sp, user), getBlockedBusinessIds(user?.id)]);
 
   // 직업진단에서 넘어온 6자리 직종 코드는 칩 목록에 없다 — 목록 화면처럼 직업 이름을 찾아 칩에 붙인다.
   const known = new Set(JOB_CATEGORY_GROUPS.map((g) => g.key));
@@ -181,6 +185,7 @@ export default async function JobsMapPage({ searchParams }: { searchParams: Prom
       listExtra={listExtra}
       fromList={one(sp.from) === "list"}
       categoryNames={categoryNames}
+      blockedBusinessIds={[...blocked]}
       initialNotice={
         listExtra.pay || listExtra.direct
           ? `${[listExtra.pay && "급여 조건", listExtra.direct && "사장님 직접 공고"].filter(Boolean).join(" · ")} 거르기는 지도에 적용되지 않아요. 목록으로 돌아가면 다시 걸려요.`

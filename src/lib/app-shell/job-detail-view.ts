@@ -113,4 +113,6 @@ export interface AppDirectApply {
   myStatus: string | null;
   hidden: boolean;
   isOwner: boolean;
+  /** 보는 회원이 이 사장님을 "공고 안 보기"로 차단함(설계 4-2) */
+  blocked?: boolean;
 }

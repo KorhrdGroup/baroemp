@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { registerBusinessAction, type RegisterState } from "./employer-actions";
+import { EmployerRulesCheck } from "./employer-rules-check";
 
 export function BusinessRegisterForm() {
   const [state, action, pending] = useActionState<RegisterState, FormData>(registerBusinessAction, {});
@@ -34,6 +35,9 @@ export function BusinessRegisterForm() {
           국세청에서 지금 영업 중인 사업자인지 확인해요. 상호와 담당자 이름은 공고에 함께 보여요.
           새 지원자가 생기면 휴대폰 인증한 번호로 알림 문자를 보내 드려요.
         </p>
+      </div>
+      <div className="mt-4">
+        <EmployerRulesCheck defaultChecked={v?.rulesAgreed} />
       </div>
       {state.error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-body-2 font-semibold text-rose-700">{state.error}</p>}
       <Button type="submit" disabled={pending} className="mt-6 h-14 w-full rounded-xl text-body-1 font-bold">

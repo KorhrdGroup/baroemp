@@ -13,6 +13,8 @@ import { SituationTabs } from "@/features/home-draft3/situation-tabs";
 import { SupportBento } from "@/features/home-draft3/support-bento";
 import { getUserJobBookmarkIdsAction } from "@/features/jobs/job-actions";
 import { getCurrentUser } from "@/lib/auth/session";
+import { withoutBlockedBusinesses } from "@/lib/employer/blocked";
+import { getBlockedBusinessIds } from "@/services/employer/blocked-business.service";
 
 /*
   셋째 시안: /draft 는 카드뿐이고 /draft2 는 목록뿐이라, 내용에 따라 형식을 고른다.
@@ -44,14 +46,19 @@ const FOCUS_RING =
  * 홈 본문(셋째 시안). 운영 홈(/)과 시안 주소(/draft3)가 같은 화면을 보이도록 한 곳에 둔다.
  */
 export async function Draft3Home() {
-  const [featuredTabs, activeCount, midlifeSupport, user] = await Promise.all([
+  const [sharedTabs, activeCount, midlifeSupport, user] = await Promise.all([
     loadFeaturedTabs(),
     loadActiveJobCount(),
     loadMidlifeSupportPrograms(),
     getCurrentUser(),
   ]);
-  // 찜 상태는 회원마다 달라 캐시에 넣지 않는다.
-  const bookmarkedIds = user ? await getUserJobBookmarkIdsAction() : [];
+  // 찜 상태 · 차단한 사장님은 회원마다 달라 캐시(공고 판은 모두가 함께 씀)에 넣지 않고 여기서 거른다.
+  const [bookmarkedIds, blocked] = await Promise.all([
+    user ? getUserJobBookmarkIdsAction() : Promise.resolve([] as string[]),
+    getBlockedBusinessIds(user?.id),
+  ]);
+  const featuredTabs =
+    blocked.size === 0 ? sharedTabs : sharedTabs.map((t) => ({ ...t, jobs: withoutBlockedBusinesses(t.jobs, blocked) }));
   return (
     <div className={`bg-white ${TWO_BLUE} ${FOCUS_RING}`}>
       <Draft3Hero activeCount={activeCount} />

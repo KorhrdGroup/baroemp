@@ -35,6 +35,8 @@ export interface AppMapJob {
   hours: string;
   /** "오늘" · "어제" · "3일 전" */
   age: string;
+  /** 사장님 직접 공고의 사업자 id — 화면이 회원이 차단한 사장님의 공고를 뺀다 */
+  employerBusinessId?: string | null;
 }
 
 /** 한 번에 받는 공고 수 상한(화면 거르기 때 가까운 순 이만큼에서 고른다) */
@@ -105,6 +107,7 @@ export async function loadAppMapJobs(q: {
           days: readWorkDays(t?.work_days),
           hours: readWorkHours(t?.work_hours),
           age: postedAgeText(t?.posted_at ?? t?.created_at),
+          employerBusinessId: j.employerBusinessId ?? null,
         };
       }),
   };

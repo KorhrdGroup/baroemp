@@ -438,3 +438,18 @@ test("실행 잠금: 표가 없으면(마이그레이션 전) no_table — 잠�
     /db down/,
   );
 });
+
+test("회원이 차단한 사장님의 공고는 고르지 않는다(다른 회원에게는 그대로)", async () => {
+  const { deps, rows } = fakeDeps({
+    targets: [target("u1"), target("u2")],
+    profiles: new Map([
+      ["u1", { name: "가", phone: "01011112222" }],
+      ["u2", { name: "나", phone: "01033334444" }],
+    ]),
+    jobsFor: async () => [job("j1", { employer_business_id: "biz-1" }), job("j2")],
+    blockedBusinessesByUser: new Map([["u1", new Set(["biz-1"])]]),
+  });
+  await runJobAlertLoop(deps);
+  const sent = [...rows.values()].filter((r) => r.status === "sent").map((r) => `${r.user_id}:${r.job_id}`);
+  assert.deepEqual(sent, ["u1:j2", "u2:j1"]);
+});

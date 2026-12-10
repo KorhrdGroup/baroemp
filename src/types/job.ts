@@ -103,8 +103,14 @@ export interface Job {
   ownerUserId?: string;
   /** 사장님 보드 글의 담당자 이름(직업안정법상 업체 표시와 함께 보인다) */
   contactName?: string;
-  /** 숨김 사유(reports · admin · business_blocked · owner_withdrawn). 마감과 구분한다. */
+  /** 사장님 보드 글이면 올린 사업자(employer_businesses.id). 구직자 차단(user_blocked_businesses)은 이 값으로 거른다. */
+  employerBusinessId?: string;
+  /** 숨김 사유(reports · admin · business_blocked · owner_withdrawn · pending_review). 마감과 구분한다. */
   hiddenReason?: string;
+  /** 게시 전 거르기에서 확인 대기로 걸린 말(0120, "종류:칸:걸린 말"). */
+  moderationFlags?: string[];
+  /** 관리자가 승인할 때의 걸린 말(0120). 다시 고쳐도 새로 걸린 말이 이 안에 있으면 확인 대기로 되돌리지 않는다. */
+  moderationApprovedFlags?: string[];
   /** STEP 4: Provider 원본 응답 스냅샷. Normalize 로직 감사/재현용. */
   rawPayload?: Record<string, unknown>;
   /** STEP 4: 외부 API에서 마지막으로 가져온 시각. */

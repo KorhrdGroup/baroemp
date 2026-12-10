@@ -10,6 +10,7 @@ import { JobApplicationStatusControl } from "./job-application-status-control";
 import { JobBookmarkButton } from "./job-bookmark-button";
 import { JobViewTracker } from "./job-view-tracker";
 import { CancelApplyButton } from "@/features/employer/cancel-apply-button";
+import { BlockEmployerButton, UnblockEmployerButton } from "@/features/employer/block-employer-button";
 import { EMPLOYER_SOURCE } from "@/lib/employer/constants";
 import type { CareerContent, Job, JobApplicationStatus } from "@/types";
 import type { JobMatchDetail } from "@/services/job-match.service";
@@ -126,6 +127,15 @@ function jobSourceLabel(source?: string): string {
   return "외부";
 }
 
+/** 사장님 직접 공고의 지원 · 신고 · 차단 상태. blocked = 보는 회원이 이 사장님을 차단함(설계 4-2). */
+export interface DirectApplyState {
+  canApply: boolean;
+  myStatus: string | null;
+  hidden: boolean;
+  isOwner: boolean;
+  blocked?: boolean;
+}
+
 export function JobDetailView({
   job,
   match,
@@ -150,7 +160,7 @@ export function JobDetailView({
   /** 앱 안에서 열었는지. 앱은 교육 판매 사이트로 바로 보내지 않고 상담 신청으로 잇는다(애플 심사 3.1.1). */
   inApp?: boolean;
   /** 사장님이 직접 올린 공고면 채운다(바로 지원 · 신고). 고용24 등 외부 공고는 null. */
-  directApply?: { canApply: boolean; myStatus: string | null; hidden: boolean; isOwner: boolean } | null;
+  directApply?: DirectApplyState | null;
 }) {
   const showRequirements = Boolean(isAuthenticated && requirementComparison && requirementComparison.length > 0);
 
@@ -198,6 +208,14 @@ export function JobDetailView({
       />
 
     <div className="bg-baro-page">
+    {directApply?.blocked && (
+      <div className="mx-auto max-w-7xl px-4.5 pt-6 lg:px-8">
+        <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-amber-50 px-5 py-4 text-body-2 font-semibold text-amber-900">
+          차단한 사장님 공고예요. 목록 · 지도 · 알림에는 나오지 않아요.
+          <UnblockEmployerButton jobId={job.id} />
+        </p>
+      </div>
+    )}
     {/* 넓은 화면은 2단: 왼쪽 본문, 오른쪽에 따라 내려오는 요약 카드(지원 · 찜 단추 포함). 머리글 폭(1280px)을 다 채운다. */}
     <div className="mx-auto max-w-7xl px-4.5 pb-10 lg:grid lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-start lg:gap-8 lg:px-8">
      <div className="max-w-3xl lg:max-w-none">
@@ -396,7 +414,10 @@ export function JobDetailView({
         <div className="mt-6 space-y-2 text-center text-body-3 font-medium text-slate-600">
           <p>사장님이 바로취업에 직접 올린 공고예요. {job.companyName}{job.contactName ? ` · 담당 ${job.contactName}` : ""}</p>
           {!directApply.isOwner && (
-            <Link href={`/jobs/${job.id}/report`} className="font-semibold text-slate-500 underline">거짓 공고 신고</Link>
+            <p className="flex flex-wrap items-start justify-center gap-x-4 gap-y-2">
+              <Link href={`/jobs/${job.id}/report`} className="font-semibold text-slate-500 underline">거짓 공고 신고</Link>
+              {isAuthenticated && !directApply.blocked && <BlockEmployerButton jobId={job.id} />}
+            </p>
           )}
         </div>
       )}
@@ -478,7 +499,7 @@ function DirectOrExternalApply({
   className,
 }: {
   job: Job;
-  directApply: { canApply: boolean; myStatus: string | null; hidden: boolean; isOwner: boolean } | null;
+  directApply: DirectApplyState | null;
   inApp: boolean;
   className: string;
 }) {
@@ -495,6 +516,9 @@ function DirectOrExternalApply({
   }
   if (directApply.hidden) {
     return <span className={cn(className, "flex items-center justify-center bg-slate-100 text-slate-500")}>숨겨진 공고예요(관리자 확인 중)</span>;
+  }
+  if (directApply.blocked && !(directApply.myStatus && directApply.myStatus !== "cancelled")) {
+    return <span className={cn(className, "flex items-center justify-center bg-slate-100 text-slate-500")}>차단한 사장님 공고예요</span>;
   }
   if (directApply.myStatus && directApply.myStatus !== "cancelled") {
     return (

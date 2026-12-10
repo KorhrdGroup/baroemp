@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { isAppRequest } from "@/lib/app-shell/is-app";
 import { ArrowLeft, Eye, Mail, Phone, UserRound } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { getOwnedJob } from "@/services/employer/employer-job.service";
@@ -10,6 +11,7 @@ import {
   type DirectApplication,
 } from "@/services/employer/direct-application.service";
 import { canApply } from "@/lib/employer/rules";
+import { PENDING_REVIEW } from "@/lib/employer/constants";
 import { kstDate } from "@/lib/utils/kst-time";
 import { cn } from "@/lib/utils";
 import type { ResumeItemSectionType } from "@/types/resume";
@@ -96,6 +98,8 @@ export default async function ApplicantsPage({
   searchParams: Promise<{ a?: string }>;
 }) {
   const { id } = await params;
+  // 앱은 지원자 탭(확정안 ApplicantsTab, 12/10)에서 이 공고만 본다
+  if (await isAppRequest()) redirect(`/employer/applicants?job=${encodeURIComponent(id)}`);
   const { a } = await searchParams;
   const user = await requireUser(`/employer/jobs/${id}/applicants`);
   const job = await getOwnedJob(user.id, id);
@@ -125,7 +129,7 @@ export default async function ApplicantsPage({
 
   const isOpen = canApply(job, new Date());
   const left = daysLeft(job);
-  const jobStatus = job.hiddenReason ? "숨김 · 관리자 확인 중" : isOpen ? `게시 중 · ${deadlineLabel(left)}` : "마감";
+  const jobStatus = job.hiddenReason === PENDING_REVIEW ? "확인 중이에요(보통 하루 안)" : job.hiddenReason ? "숨김 · 관리자 확인 중" : isOpen ? `게시 중 · ${deadlineLabel(left)}` : "마감";
 
   return (
     <div className="draft3-theme page-gray bg-baro-page">

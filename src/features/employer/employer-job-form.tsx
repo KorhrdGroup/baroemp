@@ -8,8 +8,60 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { JOB_CATEGORY_GROUPS } from "@/lib/jobs/job-category-groups";
-import { EMPLOYER_SALARY_TYPES, EMPLOYER_WORK_TYPES, type EmployerJobForm } from "@/lib/employer/job-post";
+import { EMPLOYER_SALARY_TYPES, EMPLOYER_WORK_TYPES, lowSalaryNotice, type EmployerJobForm } from "@/lib/employer/job-post";
+import { MIN_HOURLY_WAGE, WORK_HOURS_NEGOTIABLE } from "@/lib/employer/constants";
 import { saveEmployerJobAction, type JobFormState } from "./employer-actions";
+import { EmployerRulesCheck } from "./employer-rules-check";
+
+/** 안내용 최저시급(표의 가장 최근 해). 저장 막기는 서버가 그해 값으로 한다. */
+const MIN_WAGE_YEAR = Math.max(...Object.keys(MIN_HOURLY_WAGE).map(Number));
+const MIN_WAGE = MIN_HOURLY_WAGE[MIN_WAGE_YEAR];
+
+/**
+ * 급여 칸. 월급 50만 원 · 일급 3만 원 미만이면 단위를 잘못 고른 것일 수 있어 "월급이 맞나요?"를 띄운다(정책 4: 막지 않고 안내만).
+ * 시급이 최저시급보다 적은 것은 서버가 막는다.
+ */
+function SalaryField({ defaultType, defaultAmount, error }: { defaultType: string; defaultAmount: string; error: React.ReactNode }) {
+  const [type, setType] = useState(defaultType);
+  const [amount, setAmount] = useState(defaultAmount);
+  const notice = lowSalaryNotice(type, Number(amount.replace(/[,\s원]/g, "")));
+  return (
+    <div><Label htmlFor="salaryType">급여</Label>
+      <div className="flex gap-2">
+        <NativeSelect id="salaryType" name="salaryType" value={type} onChange={(e) => setType(e.target.value)} className="w-28">
+          {EMPLOYER_SALARY_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+        </NativeSelect>
+        <div className="relative flex-1">
+          <Input name="salaryAmount" aria-label="급여 금액" inputMode="numeric" className="pr-9" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="예: 12000" aria-describedby={notice ? "salary-notice" : undefined} />
+          <span aria-hidden className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-body-2 font-semibold text-slate-500">원</span>
+        </div>
+      </div>
+      {notice && <p id="salary-notice" role="status" className="mt-1.5 text-body-3 font-semibold break-keep text-amber-700">{notice}</p>}
+      <Help>
+        숫자만 써 주세요. {MIN_WAGE_YEAR}년 최저시급은 {MIN_WAGE.toLocaleString("ko-KR")}원이에요(시급은 이보다 적게 쓸 수 없어요).
+        일급 · 월급도 일한 시간으로 나눠 최저시급보다 적지 않게 정해 주세요.
+      </Help>{error}</div>
+  );
+}
+
+/** 근무 시간 칸 + "시간 협의" 단추(정책 3: 근무 시간은 필수, 정하지 않았으면 시간 협의). */
+function WorkHoursField({ defaultValue, error }: { defaultValue: string; error: React.ReactNode }) {
+  const [value, setValue] = useState(defaultValue);
+  const negotiable = value.trim() === WORK_HOURS_NEGOTIABLE;
+  return (
+    <div><Label htmlFor="workHours">근무 시간</Label>
+      <div className="flex gap-2">
+        <Input id="workHours" name="workHours" value={value} onChange={(e) => setValue(e.target.value)} placeholder="예: 09:00~13:00" className="flex-1" />
+        <button type="button" aria-pressed={negotiable}
+          onClick={() => setValue(negotiable ? "" : WORK_HOURS_NEGOTIABLE)}
+          className={negotiable
+            ? "h-11 shrink-0 rounded-full bg-baro-blue-50 px-4 text-body-3 font-semibold text-baro-blue-600"
+            : "h-11 shrink-0 rounded-full bg-slate-100 px-4 text-body-3 font-semibold text-slate-700"}>
+          {WORK_HOURS_NEGOTIABLE}
+        </button>
+      </div>{error}</div>
+  );
+}
 import { openPostcode } from "./postcode";
 
 /** 번호 붙은 묶음 카드. 한 카드에 비슷한 칸끼리 모아 어디까지 썼는지 보이게 한다. */
@@ -46,7 +98,16 @@ function Toggle({ name, label, defaultChecked }: { name: string; label: string; 
   );
 }
 
-export function EmployerJobFormView({ jobId, initial }: { jobId?: string; initial: EmployerJobForm }) {
+export function EmployerJobFormView({
+  jobId,
+  initial,
+  needsRules = false,
+}: {
+  jobId?: string;
+  initial: EmployerJobForm;
+  /** 이용 규칙에 아직 동의하지 않은 기존 사장님이면 [필수] 동의 체크를 띄운다. */
+  needsRules?: boolean;
+}) {
   const [state, action, pending] = useActionState<JobFormState, FormData>(saveEmployerJobAction, {});
   const v = state.values ?? initial;
   /* 저장이 실패할 때마다 nonce 가 바뀌어 폼이 새로 그려지고, 입력값(defaultValue)이 다시 채워진다. */
@@ -99,23 +160,16 @@ export function EmployerJobFormView({ jobId, initial }: { jobId?: string; initia
         <div className="grid gap-5 sm:grid-cols-2">
           <div><Label htmlFor="workDays">근무 요일</Label>
             <Input id="workDays" name="workDays" defaultValue={v.workDays} placeholder="예: 월~금" />{err("workDays")}</div>
-          <div><Label htmlFor="workHours">근무 시간</Label>
-            <Input id="workHours" name="workHours" defaultValue={v.workHours} placeholder="예: 09:00~13:00" />{err("workHours")}</div>
+          <WorkHoursField defaultValue={v.workHours} error={err("workHours")} />
         </div>
       </Section>
 
       <Section n={3} title="급여는 얼마인가요" delay={160}>
-        <div><Label htmlFor="salaryType">급여</Label>
-          <div className="flex gap-2">
-            <NativeSelect id="salaryType" name="salaryType" defaultValue={v.salaryType} className="w-28">
-              {EMPLOYER_SALARY_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
-            </NativeSelect>
-            <div className="relative flex-1">
-              <Input name="salaryAmount" aria-label="급여 금액" inputMode="numeric" className="pr-9" defaultValue={state.salaryRaw ?? (Number.isFinite(v.salaryAmount) && v.salaryAmount ? v.salaryAmount : "")} placeholder="예: 12000" />
-              <span aria-hidden className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-body-2 font-semibold text-slate-500">원</span>
-            </div>
-          </div>
-          <Help>숫자만 써 주세요.</Help>{err("salaryType")}{err("salaryAmount")}</div>
+        <SalaryField
+          defaultType={v.salaryType}
+          defaultAmount={state.salaryRaw ?? (Number.isFinite(v.salaryAmount) && v.salaryAmount ? String(v.salaryAmount) : "")}
+          error={<>{err("salaryType")}{err("salaryAmount")}</>}
+        />
       </Section>
 
       <Section n={4} title="지원은 이렇게 받아요" hint="지원이 오면 사장님 인증 휴대폰으로 문자가 가요." delay={200}>
@@ -129,11 +183,20 @@ export function EmployerJobFormView({ jobId, initial }: { jobId?: string; initia
           <div><Label htmlFor="deadline">마감일</Label>
             <Input id="deadline" name="deadline" type="date" defaultValue={v.deadline} />{err("deadline")}</div>
           <div><Label htmlFor="contactName">담당자 이름</Label>
-            <Input id="contactName" name="contactName" defaultValue={v.contactName} maxLength={30} />{err("contactName")}</div>
+            <Input id="contactName" name="contactName" defaultValue={v.contactName} maxLength={30} />
+            <Help>비워 두면 대표자 이름으로 올라가요.</Help>{err("contactName")}</div>
         </div>
       </Section>
 
       <div className="mp-rise pt-2" style={{ ["--mp-d" as string]: "240ms" }}>
+        <p className="mb-3 text-body-3 font-medium break-keep text-slate-600">
+          공고에는 전화번호 · 카톡 같은 연락처를 적을 수 없어요(지원은 바로 지원으로 받아요). 확인이 필요한 글은 관리자 확인 뒤 게시돼요(보통 하루 안).
+        </p>
+        {(needsRules || state.needsRules) && (
+          <div className="mb-3">
+            <EmployerRulesCheck />
+          </div>
+        )}
         {state.error && <p role="alert" className="mb-3 rounded-xl bg-rose-50 px-4 py-3 text-body-2 font-semibold text-rose-700">{state.error}</p>}
         {state.errors && Object.keys(state.errors).length > 0 && !state.error && (
           <p role="alert" className="mb-3 rounded-xl bg-rose-50 px-4 py-3 text-body-2 font-semibold text-rose-700">빨간 글씨로 표시된 칸을 고쳐 주세요.</p>
