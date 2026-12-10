@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, Eye, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Region, ResumeDetail, ResumeEducation, ResumeExperience, ResumeQualification, ResumeSkill, ResumeTraining } from "@/types";
+import type { Region, ResumeDetail, ResumeSectionCode, ResumeEducation, ResumeExperience, ResumeQualification, ResumeSkill, ResumeTraining } from "@/types";
 import { REGION_LABELS } from "@/lib/labels";
 import { formatPhoneInput } from "@/lib/utils/phone";
 import { SKILL_PICKS } from "@/lib/resume/skill-picks";
 import { calculateResumeCompleteness, isSectionFilled, resumeSectionLabel } from "@/lib/resume/completeness";
-import { appEditSections, dropEmptyNewRows, toMonth, toSaveInput } from "@/lib/app-shell/resume-view";
+import { appEditSections, dropEmptyNewRows, removedSections, toMonth, toSaveInput, withSection, withoutSection } from "@/lib/app-shell/resume-view";
 import { generateCareerSummaryAiAction, rewriteResumeSectionAiAction, saveResumeAction, sendResumeToMyEmailAction, uploadResumePhotoAction } from "@/features/resume/resume-actions";
 import { shrinkPhoto } from "@/lib/resume/shrink-photo";
 import { AppResumePrintCopy, AppResumePreviewSheet } from "./app-resume-preview";
@@ -248,6 +248,19 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
 
   /* 앱에서는 "보유 스킬"을 "할 수 있는 일"로 부른다(12/10 피드백: 중장년에게 스킬은 낯선 말). 웹 · PDF 이름은 그대로 */
   const sectionLabel = (key: string) => (key === "SKILLS" ? "할 수 있는 일" : resumeSectionLabel(key));
+  /* 항목 빼기 · 다시 담기(12/10 피드백: 처음에 골랐지만 막상 쓸 것이 없는 항목). 필수(기본정보 · 경력)는 뺄 수 없다.
+     뺀 항목은 이력서에 나오지 않고 완성도에도 세지 않는다(웹 "항목 고르기"와 같다). 적어 둔 내용은 지우지 않아 다시 담으면 돌아온다. 저장하기를 눌러야 남는다 */
+  const tplSections = detail.template?.sections;
+  const dropSection = (key: string) => {
+    setResume({ sectionCodes: withoutSection(key as ResumeSectionCode, r.sectionCodes, tplSections) });
+    setMessage({ text: `${sectionLabel(key)} 항목을 이력서에서 뺐어요. 맨 아래에서 다시 담을 수 있어요.` });
+  };
+  const addSection = (key: string) => {
+    setResume({ sectionCodes: withSection(key as ResumeSectionCode, r.sectionCodes, tplSections) });
+    setMessage(null);
+    setTimeout(() => go(key), 80);
+  };
+  const dropped = removedSections(r.sectionCodes, tplSections);
   const card = (key: string, children: React.ReactNode) => {
     const filled = isSectionFilled(key, counted);
     return (
@@ -262,10 +275,22 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
                 <Check className="size-4" strokeWidth={2.8} aria-hidden />
                 채움
               </>
-            ) : (
+            ) : MUST.has(key) ? (
               "비어 있어요"
-            )}
+            ) : null}
           </span>
+          {/* 항목 빼기: 뺄 수 있는 항목은 제목 줄 오른쪽에(비어 있으면 "비어 있어요" 자리). 필수는 뺄 수 없다 */}
+          {!MUST.has(key) && (
+            <button
+              type="button"
+              aria-label={`${sectionLabel(key)} 항목 안 쓰기`}
+              onClick={() => dropSection(key)}
+              className="-my-1 flex h-9 shrink-0 items-center gap-0.5 rounded-full bg-slate-100 pr-3 pl-2 text-body-3 font-medium text-slate-700"
+            >
+              <X className="size-4" aria-hidden />
+              이 항목 안 쓰기
+            </button>
+          )}
         </h2>
         <div className="mt-5 space-y-4">{children}</div>
       </section>
@@ -669,6 +694,22 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
           />
         </div>
         {sections.map((k) => cards[k as string]?.())}
+        {dropped.length > 0 && (
+          <section className="bg-white px-5 py-6">
+            <h2 className="text-body-1 font-semibold text-slate-900">뺀 항목</h2>
+            <p className="mt-1 text-body-2 break-keep text-slate-700">누르면 다시 담겨요. 적어 둔 내용은 그대로 있어요.</p>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {dropped.map((k) => (
+                <li key={k as string}>
+                  <button type="button" onClick={() => addSection(k as string)} className="flex h-11 items-center gap-1 rounded-full border border-dashed border-slate-400 px-4 text-body-2 font-medium text-slate-800">
+                    <Plus className="size-4" aria-hidden />
+                    {sectionLabel(k as string)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </fieldset>
 
       {/* 아래 고정 줄 높이만큼 비운다. 알림 문구가 있으면 그만큼 더(마지막 칸이 가리지 않게).

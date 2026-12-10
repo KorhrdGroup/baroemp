@@ -4,6 +4,9 @@ import type { ResumeDetail } from "@/types";
 import {
   agentShort,
   appEditSections,
+  removedSections,
+  withSection,
+  withoutSection,
   applyAutoFix,
   coverLetterDoneText,
   dropEmptyNewRows,
@@ -130,7 +133,7 @@ test("저장 값: 앱이 고치는 칸만 resume 에, 안 보이는 칸은 그�
   assert.equal(input.resume.id, "r1");
   assert.equal(input.resume.photoUrl, "https://example.com/p.jpg"); // 앱에서도 사진을 넣고 빼므로 지금 값을 그대로 보낸다
   assert.equal(toSaveInput({ ...DETAIL, resume: { ...DETAIL.resume, photoUrl: undefined } }).resume.photoUrl, ""); // 없으면 "" = 빼기
-  assert.equal("sectionCodes" in input.resume, false);
+  assert.deepEqual(input.resume.sectionCodes, []); // 앱에서도 항목을 빼고 다시 담으므로(12/10) 지금 값을 그대로 보낸다
   assert.equal(input.educations.length, 0);
   assert.equal(input.experiences.length, 1);
   assert.deepEqual(input.experiences[0], {
@@ -212,4 +215,14 @@ test("기간 · 만 나이", () => {
   assert.equal(periodText(undefined, undefined, false), "");
   assert.equal(koreanAge("1962-12-20", new Date(2026, 11, 9)), 63);
   assert.equal(koreanAge("1962-12-01", new Date(2026, 11, 9)), 64);
+});
+
+test("항목 빼기 · 다시 담기: 고른 것이 없으면 양식의 항목에서, 다시 담을 때는 기본 순서 자리로", () => {
+  const tpl = ["BASIC_INFO", "SUMMARY", "EXPERIENCE", "EDUCATION", "SKILLS"];
+  assert.deepEqual(withoutSection("EDUCATION", [], tpl), ["BASIC_INFO", "SUMMARY", "EXPERIENCE", "SKILLS"]);
+  assert.deepEqual(withoutSection("EDUCATION", ["BASIC_INFO", "EDUCATION"], tpl), ["BASIC_INFO"]);
+  assert.deepEqual(withSection("EDUCATION", ["BASIC_INFO", "EXPERIENCE", "SKILLS"], tpl), ["BASIC_INFO", "EXPERIENCE", "EDUCATION", "SKILLS"]);
+  assert.deepEqual(withSection("SKILLS", ["BASIC_INFO", "EXPERIENCE"], tpl), ["BASIC_INFO", "EXPERIENCE", "SKILLS"]);
+  assert.deepEqual(withSection("SKILLS", ["BASIC_INFO", "SKILLS"], tpl), ["BASIC_INFO", "SKILLS"]);
+  assert.deepEqual(removedSections(["BASIC_INFO", "EXPERIENCE", "SKILLS"], tpl), ["SUMMARY", "EDUCATION", "QUALIFICATION", "TRAINING"]);
 });

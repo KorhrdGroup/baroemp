@@ -1,5 +1,5 @@
 import type { AIResumeReviewResult, ResumeDetail, ResumeDetailSaveInput, ResumeSectionCode } from "@/types";
-import { resolveShownSections } from "@/lib/resume/shown-sections";
+import { DEFAULT_SECTION_ORDER, resolveShownSections } from "@/lib/resume/shown-sections";
 
 /*
   앱 이력서 탭(확정안 resume.tsx · cover-letter.tsx, 12/9 10차)이 쓰는 순수 계산. 화면 코드는 features/app-ui/app-resume*.tsx.
@@ -140,6 +140,26 @@ export function appEditSections(sectionCodes?: ResumeSectionCode[] | null, templ
   return ["BASIC_INFO", ...order.filter((c) => c !== "SUMMARY"), ...order.filter((c) => c === "SUMMARY")];
 }
 
+/** 항목 빼기: 이 이력서가 지금 싣는 항목(고른 것이 없으면 양식의 항목)에서 하나를 뺀 목록. 적어 둔 내용은 지우지 않는다 */
+export function withoutSection(code: ResumeSectionCode, sectionCodes?: ResumeSectionCode[] | null, templateSections?: ResumeSectionCode[] | null): ResumeSectionCode[] {
+  return resolveShownSections(sectionCodes, templateSections).filter((c) => c !== code);
+}
+
+/** 뺀 항목 다시 담기: 기본 순서에서 제 뒤에 오는 항목 앞에 넣는다(없으면 맨 뒤). 이미 있으면 그대로 */
+export function withSection(code: ResumeSectionCode, sectionCodes?: ResumeSectionCode[] | null, templateSections?: ResumeSectionCode[] | null): ResumeSectionCode[] {
+  const shown = resolveShownSections(sectionCodes, templateSections);
+  if (shown.includes(code)) return shown;
+  const rank = (c: ResumeSectionCode) => DEFAULT_SECTION_ORDER.indexOf(c);
+  const at = shown.findIndex((c) => rank(c) > rank(code));
+  return at < 0 ? [...shown, code] : [...shown.slice(0, at), code, ...shown.slice(at)];
+}
+
+/** 앱이 그릴 수 있는데 지금 빠져 있는 항목(다시 담기 단추) */
+export function removedSections(sectionCodes?: ResumeSectionCode[] | null, templateSections?: ResumeSectionCode[] | null): ResumeSectionCode[] {
+  const shown = resolveShownSections(sectionCodes, templateSections);
+  return APP_EDIT_SECTIONS.filter((c) => c !== "BASIC_INFO" && !shown.includes(c));
+}
+
 /** 입사 · 취득 연월은 달까지만 받는다. DB date(YYYY-MM-DD)를 month 칸에 맞게 자른다 */
 export function toMonth(value?: string): string {
   return value ? value.slice(0, 7) : "";
@@ -222,6 +242,8 @@ export function toSaveInput(input: ResumeDetail): AppResumeSaveInput {
       email: r.email ?? "",
       phone: r.phone ?? "",
       hasNoWorkExperience: r.hasNoWorkExperience ?? false,
+      // 담은 항목: 앱 고치기에서 항목을 빼고 다시 담는다(12/10). 손대지 않았으면 읽은 값 그대로
+      sectionCodes: r.sectionCodes ?? [],
       // 증명사진: 앱 고치기에서도 넣고 뺀다(웹 편집기와 같은 칸, "" = 빼기)
       photoUrl: r.photoUrl ?? "",
     },
