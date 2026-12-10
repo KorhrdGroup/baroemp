@@ -17,6 +17,7 @@ import type { JobMatchDetail } from "@/services/job-match.service";
 import type { JobRequirementComparisonItem } from "@/services/job-requirement-comparison.service";
 import { formatTelUrl } from "@/lib/utils/phone";
 import { jobPlaceText } from "@/lib/employer/job-post";
+import { JobDescription } from "./job-description";
 
 
 /**
@@ -250,7 +251,7 @@ export function JobDetailView({
 
       <Section title="상세 설명">
         <div className="rounded-card bg-white p-5 sm:p-6">
-          <p className="text-body-2-reading font-medium whitespace-pre-line text-slate-800">{job.description}</p>
+          <JobDescription text={job.description} className="text-body-2-reading font-medium text-slate-800" />
           {job.qualificationRequirements && (
             <p className="mt-3 text-body-3 font-medium whitespace-pre-line text-slate-600">
               필요 자격요건: {job.qualificationRequirements}

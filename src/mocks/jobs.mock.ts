@@ -47,7 +47,9 @@ export const mockJobs: Job[] = [
     recommendedAgeGroups: ["30s", "40s", "50s"],
     preferredQualifications: ["cert-social-worker-2"],
     tags: ["주5일", "경력우대"],
-    description: "지역 아동 대상 복지 프로그램 기획 및 운영, 사례관리 업무 담당자를 모집합니다.",
+    // 복지 일자리 공고(ssis-welfare-provider)가 조립하는 꼴. 상세 설명의 구역 · 목록 정리(job-description.tsx)를 미리보기에서 보려고 둔다.
+    description:
+      "[담당 업무]\n지역 아동 대상 복지 프로그램 기획 및 운영, 사례관리\n\n[지원 자격]\n○ 사회복지사 2급 이상 소지자(필수)\n○ 운전면허증 1종 보통 소지자(우대)\n- 프로그램 차량 운행이 있어 실제 운전이 가능한 분\n\n[모집 인원]\n2명\n\n[경력]\n무관\n\n[제출 서류]\n1) 이력서 (자유양식)\n2) 자기소개서 (자유양식)\n3) 최종학교 졸업증명서\n4) 자격증사본 (해당자에 한함)\n\n[접수 방법]\n이메일 또는 방문 접수\n\n[기타]\n· 서류 합격자에 한해 면접 일정을 개별 안내합니다.",
     requirements: "사회복지사 2급 이상 소지자",
     benefits: "4대보험, 연차, 명절 상여금",
     midlifeRecommendationScore: 4.2,
