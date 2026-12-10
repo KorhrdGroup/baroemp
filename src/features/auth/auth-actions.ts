@@ -177,7 +177,8 @@ export async function signUpAction(_prev: SignUpFormState, formData: FormData): 
       entityType: "career_profile",
       metadata: { hasPhone: Boolean(phone), marketingConsent, aiConsent, termsVersion: TERMS_VERSION, mock: true },
     });
-    redirect(afterSignUp);
+    // 가입 화면도 기록에 남기지 않는다. 가입을 마친 사람이 뒤로 가서 가입 폼을 다시 보지 않게.
+    redirect(afterSignUp, RedirectType.replace);
   }
 
   // 이메일 인증 없이 즉시 가입시킨다. 이메일 미입력 시 전화번호 기반 합성 이메일로 계정을 식별한다.
@@ -255,7 +256,8 @@ export async function signUpAction(_prev: SignUpFormState, formData: FormData): 
   });
 
   await afterAuthSuccess(user.id);
-  redirect(afterSignUp);
+  // 가입 화면도 기록에 남기지 않는다. 가입을 마친 사람이 뒤로 가서 가입 폼을 다시 보지 않게.
+  redirect(afterSignUp, RedirectType.replace);
 }
 
 export async function signInAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
