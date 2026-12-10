@@ -27,10 +27,11 @@ export function AppAssessmentFlow({ setup, prefill }: { setup: AiAssessmentSetup
     () => (prefill ? { [prefill.questionId]: { type: "SINGLE", optionId: prefill.optionId } } : undefined),
     [prefill],
   );
-  const { phase, followups, index, question, value, isClosing, firstClosingId, isLastInPhase, error, setAnswer, next, back, consentDialog } = useAiAssessment(
+  const { phase, followups, index, question, value, isClosing, firstClosingId, isLastInPhase, error, setAnswer, next, back, consentDialog, finishing } = useAiAssessment(
     setup,
     initialAnswers,
     "app",
+    1000, // 끝나면 100% 를 1초 보여 주고 넘어간다
   );
   const inFollowup = phase === "followup" || phase === "submitting";
   const view = assessStageView({ fixedCount: setup.fixedQuestions.length, followups, followupCount: setup.followupCount, inFollowup, index });
@@ -44,6 +45,8 @@ export function AppAssessmentFlow({ setup, prefill }: { setup: AiAssessmentSetup
         steps={["답하신 내용을 확인하고 있어요", "경험에 맞는 질문을 고르고 있어요", "질문을 정리하고 있어요"]}
         say={["답을 살펴보고 있어요", "딱 맞는 질문을 고르는 중이에요", "거의 다 됐어요"]}
         expectSeconds={18}
+        done={finishing}
+        doneSay="질문이 준비됐어요!"
       />
     );
   }
@@ -54,6 +57,8 @@ export function AppAssessmentFlow({ setup, prefill }: { setup: AiAssessmentSetup
         steps={["답하신 경력을 정리하고 있어요", "AI가 성향에 맞는 직업을 고르고 있어요", "필요한 자격과 공고를 확인하고 있어요", "결과를 준비하고 있어요"]}
         say={["경력을 살펴보고 있어요", "성향에 맞는 직업을 고르는 중이에요", "자격과 공고를 확인하고 있어요", "거의 다 됐어요"]}
         expectSeconds={8}
+        done={finishing}
+        doneSay="다 찾았어요!"
       />
     );
   }
