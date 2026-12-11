@@ -9,9 +9,11 @@ export function HomeHero({ name }: { name: string | null }) {
   return (
     <section
       aria-label="인사"
-      className="@container relative flex min-h-40 items-center overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-32 [html[data-ah-big]_&]:pr-28"
+      // 12/11 피드백: 옅은 하늘색 한 가지는 회색 바탕과 섞여 보여, 왼위 옅은 하늘 → 오른아래 짙은 하늘 그라데이션 + 오리 뒤 흰 빛
+      className="@container relative flex min-h-40 items-center overflow-hidden rounded-card bg-[linear-gradient(135deg,#E8F0FF_0%,#D6E4FF_55%,#BFD4FF_100%)] p-5 pr-32 [html[data-ah-big]_&]:pr-28"
     >
-      <div className="min-w-0">
+      <span aria-hidden className="pointer-events-none absolute -right-6 -bottom-10 size-48 rounded-full bg-white/55 blur-2xl" />
+      <div className="relative min-w-0">
         <p className="text-body-2 font-semibold text-baro-blue-600">{name ? `${name}님, 반가워요` : "반가워요"}</p>
         <h1 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">
           오늘도 함께
