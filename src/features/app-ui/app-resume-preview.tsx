@@ -75,7 +75,7 @@ export function AppResumePreviewSheet({
   onEdit?: (section?: string) => void;
   /** PDF로 저장: 부른 쪽이 saveAppPdf 로 연다(앱 인쇄창이면 인쇄 사본을 깔고 판이 닫힌 뒤) */
   onPrint: (detail: ResumeDetail) => void;
-  /** 내 메일로 보내기(12/10). 주면 "PDF로 저장" 자리에 이 단추가 온다 — 판은 닫지 않고 부른 쪽이 결과 팝업을 띄운다 */
+  /** 내 메일로 보내기(12/10). 주면 "PDF로 저장" 자리에 이 단추가 오고, PDF로 저장은 그 아래 글씨 단추로 남는다 — 판은 닫지 않고 부른 쪽이 결과 팝업을 띄운다 */
   onMail?: () => void;
   mailing?: boolean;
 }) {
@@ -100,6 +100,11 @@ export function AppResumePreviewSheet({
   return (
     <AppSheet page label="이력서 미리보기" onClose={onClose}>
       {(close) => {
+        const print = () => {
+          if (!detail) return;
+          onPrint(detail);
+          close();
+        };
         const editHref = (section?: string) => `/resume/${resumeId}/edit${section ? `?go=${section}` : ""}`;
         const fillLink = (section: string) => {
           const text = (
@@ -176,21 +181,24 @@ export function AppResumePreviewSheet({
                     {mailing ? "보내는 중…" : "내 메일로 보내기"}
                   </button>
                 ) : (
-                <button
-                  type="button"
-                  disabled={!detail}
-                  onClick={() => {
-                    if (!detail) return;
-                    onPrint(detail);
-                    close();
-                  }}
-                  className="flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
-                >
-                  <Download className="size-5" aria-hidden />
-                  PDF로 저장
-                </button>
+                  <button type="button" disabled={!detail} onClick={print} className="flex h-14 items-center justify-center gap-1.5 rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500">
+                    <Download className="size-5" aria-hidden />
+                    PDF로 저장
+                  </button>
                 )}
               </div>
+              {/* 메일을 쓸 때도 PDF로 저장은 남긴다(가입 메일이 없는 회원 · 메일이 안 될 때) */}
+              {onMail && (
+                <button
+                  type="button"
+                  disabled={!detail || mailing}
+                  onClick={print}
+                  className="mt-1 flex h-11 w-full items-center justify-center gap-1.5 text-body-2 font-medium text-slate-600 disabled:text-slate-400"
+                >
+                  <Download className="size-4" aria-hidden />
+                  PDF로 저장
+                </button>
+              )}
             </div>
           </>
         );

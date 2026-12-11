@@ -36,6 +36,11 @@ export interface SocialProfile {
   phone?: string;
   /** 제공자가 이메일 동의항목을 켜 둔 경우에만 온다. 없으면 합성 주소로 계정을 만들고 프로필 이메일은 비워 둔다. */
   email?: string;
+  /**
+   * 제공자가 "확인된 메일"이라고 한 것만(카카오: is_email_valid · is_email_verified 둘 다 true, 네이버: 받은 메일).
+   * 계정 app_metadata.provider_email 로 남겨 이력서 "내 메일로 보내기" 받는 곳에 쓴다(12-11).
+   */
+  verifiedEmail?: string;
   /** 애플만: 탈퇴 때 연결 해제(토큰 철회)에 쓸 refresh_token 과 그 토큰을 받은 client_id(웹/앱이 다름). */
   appleRevoke?: { clientId: string; refreshToken: string };
 }
@@ -191,6 +196,7 @@ async function fetchSocialProfile(provider: SocialProvider, accessToken: string)
       name: json.response.name,
       phone: normalizePhone(json.response.mobile),
       email: normalizeEmail(json.response.email),
+      verifiedEmail: normalizeEmail(json.response.email),
     };
   }
   const res = await fetch("https://kapi.kakao.com/v2/user/me", {
@@ -201,7 +207,14 @@ async function fetchSocialProfile(provider: SocialProvider, accessToken: string)
     id?: number;
     msg?: string;
     code?: number;
-    kakao_account?: { name?: string; phone_number?: string; email?: string; profile?: { nickname?: string } };
+    kakao_account?: {
+      name?: string;
+      phone_number?: string;
+      email?: string;
+      is_email_valid?: boolean;
+      is_email_verified?: boolean;
+      profile?: { nickname?: string };
+    };
   };
   if (!json.id) {
     console.error("[social-oauth] kakao profile fetch failed", {
@@ -219,6 +232,8 @@ async function fetchSocialProfile(provider: SocialProvider, accessToken: string)
     name: json.kakao_account?.name ?? json.kakao_account?.profile?.nickname,
     phone: normalizePhone(rawPhone),
     email: normalizeEmail(json.kakao_account?.email),
+    verifiedEmail:
+      json.kakao_account?.is_email_valid && json.kakao_account?.is_email_verified ? normalizeEmail(json.kakao_account.email) : undefined,
   };
 }
 
@@ -532,6 +547,8 @@ export async function signInWithSocialProfile(
       social_provider: profile.provider,
       social_provider_id: profile.providerId,
     },
+    // 제공자가 확인한 메일 — app_metadata 는 서비스 키로만 바뀐다(user_metadata 는 회원이 스스로 고칠 수 있어 쓰지 않는다)
+    ...(profile.verifiedEmail ? { app_metadata: { provider_email: profile.verifiedEmail } } : {}),
   });
 
   let userId = created?.user?.id;
@@ -559,6 +576,18 @@ export async function signInWithSocialProfile(
     phone: profile.phone,
     email: profile.email,
   });
+
+  // 제공자가 확인한 메일을 계정 app_metadata 에 남긴다(서비스 키로만 바뀌어 회원이 못 고친다 — 이력서 "내 메일로 보내기" 받는 곳).
+  // 이미 같으면 그대로. 실패해도 로그인은 계속
+  if (!isNewUser) {
+    const { data: current } = await admin.auth.admin.getUserById(userId);
+    const saved = current?.user?.app_metadata?.provider_email ?? null;
+    const next = profile.verifiedEmail ?? null;
+    if (current?.user && saved !== next) {
+      const { error: metaError } = await admin.auth.admin.updateUserById(userId, { app_metadata: { provider_email: next } });
+      if (metaError) console.error("[social] provider_email 저장 실패", metaError.message);
+    }
+  }
 
   /*
     프로필 이메일 정리. 가입 트리거가 auth 이메일(합성 주소)을 그대로 복사하므로,
