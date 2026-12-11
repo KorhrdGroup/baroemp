@@ -27,6 +27,13 @@ const GRADE: Record<SupportEligibilityGrade, string> = {
 };
 
 /** 기관 로고(중앙부처만), 없으면 글자. */
+/**
+ * 정부 · 공공기관이 아님을 밝히는 말(구글 플레이 "정부 정보" 정책 · 애플 2.3.1, 12/11 스토어 검수).
+ * 지원금 탭 맨 아래와 지원제도 상세의 출처 문구 아래에 같은 말로 둔다.
+ */
+export const SUPPORT_NOT_GOV_NOTE =
+  "바로취업은 정부·공공기관이 아니에요. 지원제도 정보는 각 운영기관이 공개한 자료를 모아 안내하고, 신청과 지급은 운영기관이 직접 해요.";
+
 export function OrgMark({ name, logo, className }: { name: string; logo?: string; className?: string }) {
   return logo ? (
     <Image src={logo} alt={name} width={96} height={24} className={cn("h-6 w-auto self-start", className)} />
