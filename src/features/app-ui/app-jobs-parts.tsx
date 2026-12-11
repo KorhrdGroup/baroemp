@@ -549,7 +549,14 @@ export function AppJobsFilterSheet({
               </>
             )}
           </div>
-          <div className="mx-auto flex w-full max-w-xl gap-2 border-t border-border px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="mx-auto w-full max-w-xl border-t border-border px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          {/* 0건이면 단추에 0을 띄우지 않고, 다음에 할 일을 한 줄로 알린다(12/11 피드백 1안) */}
+          {count === 0 && (
+            <p role="status" className="mb-3 text-body-2 font-medium break-keep text-slate-700">
+              지금은 맞는 공고가 없어요. 조건을 하나 빼 보세요.
+            </p>
+          )}
+          <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setDraft(clearedAppJobsFilter(draft, defaultRegion, true))}
@@ -558,18 +565,19 @@ export function AppJobsFilterSheet({
               <RotateCcw className="size-5" aria-hidden />
               처음으로
             </button>
+            {/* 0건이어도 누를 수 있다: 목록의 "조건에 맞는 공고가 없어요" 화면(처음으로 · 다른 길)으로 이어진다 */}
             <button
               type="button"
-              disabled={count === 0}
               aria-busy={count === null}
               onClick={() => {
                 onApply(draft);
                 close();
               }}
-              className="h-14 flex-1 rounded-xl bg-baro-blue text-body-1 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-600"
+              className="h-14 flex-1 rounded-xl bg-baro-blue text-body-1 font-semibold text-white"
             >
-              {count === null ? "맞는 공고 보기" : count === 0 ? "맞는 공고가 없어요" : `공고 ${n(count)}건 보기`}
+              {count === null ? "맞는 공고 보기" : count === 0 ? "이 조건으로 보기" : `공고 ${n(count)}건 보기`}
             </button>
+          </div>
           </div>
         </>
       )}

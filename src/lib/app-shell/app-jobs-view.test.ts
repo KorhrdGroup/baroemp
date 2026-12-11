@@ -21,6 +21,7 @@ import {
   categoryGroupLabel,
   clearedAppJobsFilter,
   appMatchedJobsFilter,
+  appJobsRelaxations,
   resolveAppJobsFilter,
 } from "./app-jobs-view";
 
@@ -226,4 +227,17 @@ test("정렬 칸: 추천 · 가까운 · 최신 · 마감, near 는 주소를 �
   assert.equal(clearedAppJobsFilter(f, null, false).sort, "near");
   // 모르는 정렬은 추천
   assert.equal(resolveAppJobsFilter({ sort: "nearby" }, null).sort, "recommended");
+});
+
+test("0건일 때 조건 하나 풀기: 고른 조건마다 하나씩, 동네는 한 걸음만 넓힌다", () => {
+  const f = resolveAppJobsFilter({ keyword: "요양", region: "gyeonggi", sgg: "수원시 영통구", category: "care_worker", work: "freelance", beginner: "1", sort: "deadline" }, null);
+  const r = appJobsRelaxations(f);
+  assert.deepEqual(r.map((x) => x.label), ['"요양" 검색 빼기', "경기 전체로 넓히기", "요양보호 빼기", "프리랜서 빼기", "경력 무관 빼기"]);
+  assert.deepEqual(r.find((x) => x.id === "sgg")!.filter.sgg, []);
+  assert.equal(r.find((x) => x.id === "work")!.filter.work, "");
+  // 나머지 조건 · 정렬은 그대로
+  assert.ok(r.every((x) => x.filter.sort === "deadline"));
+  assert.equal(r.find((x) => x.id === "work")!.filter.category[0], "care_worker");
+  assert.deepEqual(appJobsRelaxations(resolveAppJobsFilter({ region: "seoul" }, null)).map((x) => x.label), ["전국으로 넓히기"]);
+  assert.deepEqual(appJobsRelaxations(resolveAppJobsFilter({}, null)), []);
 });

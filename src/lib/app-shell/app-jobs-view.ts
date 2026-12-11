@@ -174,6 +174,34 @@ export function clearedAppJobsFilter(f: AppJobsFilter, defaultRegion: Region | n
   };
 }
 
+/** 0건일 때 권하는 "조건 하나 풀기"(12/11 피드백). label 은 단추 글, filter 는 그 조건만 푼 조건(정렬 · 나머지는 그대로) */
+export interface AppJobsRelax {
+  id: "keyword" | "sgg" | "region" | "category" | "work" | "beginner" | "closingSoon" | "direct" | "pay";
+  label: string;
+  filter: AppJobsFilter;
+}
+
+/**
+ * 조건에 맞는 공고가 0건일 때, 조건을 하나씩 푼 경우들(건수는 서버가 센다 — app-jobs.tsx).
+ * 동네는 시·군·구 → 시·도 전체 → 전국 차례로 한 걸음만 넓힌다. 직종은 여럿 골라도 한 번에 푼다.
+ */
+export function appJobsRelaxations(f: AppJobsFilter, codeName?: string): AppJobsRelax[] {
+  const out: AppJobsRelax[] = [];
+  if (f.keyword) out.push({ id: "keyword", label: `"${f.keyword}" 검색 빼기`, filter: { ...f, keyword: "" } });
+  if (f.region && f.sgg.length) out.push({ id: "sgg", label: `${REGION_LABELS[f.region]} 전체로 넓히기`, filter: { ...f, sgg: [] } });
+  else if (f.region) out.push({ id: "region", label: "전국으로 넓히기", filter: { ...f, region: "" } });
+  if (f.category.length) {
+    const name = f.category.length > 1 ? "직종" : appCategoryName(f.category[0], codeName);
+    out.push({ id: "category", label: `${name} 빼기`, filter: { ...f, category: [] } });
+  }
+  if (f.work) out.push({ id: "work", label: `${WORK_TYPE_LABELS[f.work]} 빼기`, filter: { ...f, work: "" } });
+  if (f.pay) out.push({ id: "pay", label: `${salaryFilterShortLabel(f.pay, f.payMin)} 빼기`, filter: { ...f, pay: "", payMin: undefined } });
+  if (f.beginner) out.push({ id: "beginner", label: "경력 무관 빼기", filter: { ...f, beginner: false } });
+  if (f.closingSoon) out.push({ id: "closingSoon", label: "마감 임박 빼기", filter: { ...f, closingSoon: false } });
+  if (f.direct) out.push({ id: "direct", label: "사장님 직접 공고 빼기", filter: { ...f, direct: false } });
+  return out;
+}
+
 /**
  * 앱 홈 "맞는 공고 N건 모두 보기" · 추천 탭 "맞는 공고 더 보기"가 여는 목록(확정안 TodayPick: 희망 직종 + 추천순, 12/9).
  * 희망 직종은 맞춤 추천 후보(job-curation getCandidateJobsForUser)처럼 앞 5개, 아는 묶음 · 6자리 코드만. 지역은 기본(희망 지역)이라 주소에 적지 않는다.
