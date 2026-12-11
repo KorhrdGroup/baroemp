@@ -77,3 +77,12 @@ export const WORK_HOURS_NEGOTIABLE = "시간 협의";
 
 /** 게시 전 거르기에서 확인 대기로 걸린 공고의 숨김 사유(jobs.hidden_reason, 0120). 관리자가 승인(숨김 풀기)하면 게시된다. */
 export const PENDING_REVIEW = "pending_review";
+
+/** 사장님이 지원자를 신고할 때 고르는 사유(DB 0126 applicant_reports.reason 과 같은 값). 12/11 스토어 검수 */
+export const APPLICANT_REPORT_REASONS = {
+  fake: "거짓 정보 · 남의 이력서",
+  abuse: "욕설 · 괴롭힘 · 위협",
+  spam: "광고 · 장난 지원",
+  other: "기타",
+} as const;
+export type ApplicantReportReason = keyof typeof APPLICANT_REPORT_REASONS;

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import type { BossApplicantDetail, BossApplicantStatus, BossApplicantSummary } from "@/lib/employer/app-view";
 import { BossConfirm, BossEmpty, BossHead, BossScreen } from "./app-boss-parts";
 import { BossResumeSheet } from "./app-boss-resume-sheet";
+import { BossApplicantSafety } from "./app-boss-applicant-safety";
 
 /*
   앱 지원자 탭(확정안 boss.tsx ApplicantsTab, 12/10). 공고별로 모아 보고, 펼치면 짧은 이력서 · 번호(복사) · 지원 결과 단추.
@@ -274,6 +275,8 @@ export function AppBossApplicants({
                                     {errors[a.id]}
                                   </p>
                                 )}
+                                {/* 지원자 신고 · 차단(스토어 검수 12/11). 구직자 쪽 거짓 공고 신고 · 차단과 짝 */}
+                                <BossApplicantSafety applicationId={a.id} name={a.name} />
                               </>
                             )}
                           </div>

@@ -3,7 +3,7 @@
 import { useState, useTransition, type ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Headphones, LogOut, MapPin, Phone, ShieldCheck, Smartphone, UserRound } from "lucide-react";
+import { Ban, ChevronRight, Headphones, LogOut, MapPin, Phone, ShieldCheck, Smartphone, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AppTextScaleRow } from "./app-text-scale";
 import { LogoutSheet, SwitchTrack } from "./app-my-parts";
@@ -180,6 +180,8 @@ export function AppBossMore({
           <h2 className="px-5 pt-5 pb-1 text-title-3 font-semibold text-slate-900">내 계정</h2>
           <ul className="pb-2">
             <MoreRow href="/mypage/account" icon={UserRound} title="내 정보" />
+            {/* 지원자 신고 · 차단(12/11 스토어 검수)에서 차단한 사람을 보고 풀 수 있는 곳 */}
+            <MoreRow href="/employer/blocked" icon={Ban} title="차단한 지원자" />
             <MoreRow href="/support" icon={Headphones} title="고객센터" />
             <li>
               <button type="button" onClick={() => setLogout(true)} className="flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left">
@@ -192,14 +194,15 @@ export function AppBossMore({
         </section>
         {/* 확정안 12/9: 마이의 사장님 모드 배너와 짝인 카드 */}
         <BossBanner to="seeker" />
-        <p className="flex flex-wrap gap-1.5 px-1 text-body-3 text-slate-500">
-          <Link href="/terms">이용약관</Link>
+        {/* 누름 영역 44px 이상(스토어 검수 12/11: 글자 링크가 18px 높이였다) */}
+        <p className="flex flex-wrap items-center gap-x-1.5 px-1 text-body-3 text-slate-500">
+          <Link href="/terms" className="inline-flex min-h-11 items-center">이용약관</Link>
           <span aria-hidden>·</span>
-          <Link href="/privacy" className="font-semibold text-slate-600">
+          <Link href="/privacy" className="inline-flex min-h-11 items-center font-semibold text-slate-600">
             개인정보처리방침
           </Link>
           <span aria-hidden>·</span>
-          <Link href="/employer/rules">사장님 이용 규칙</Link>
+          <Link href="/employer/rules" className="inline-flex min-h-11 items-center">사장님 이용 규칙</Link>
         </p>
       </div>
       {logout && <LogoutSheet note="올린 공고와 지원자는 그대로 남아 있어요. 다시 로그인하면 이어서 볼 수 있어요." onClose={() => setLogout(false)} />}
