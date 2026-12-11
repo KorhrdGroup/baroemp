@@ -14,8 +14,18 @@ import { BossConfirm } from "./app-boss-parts";
   - 차단: 한 번 더 묻고(BossConfirm), 차단하면 이 사람의 지원이 목록에서 사라지고 사장님 공고에 다시 지원할 수 없다.
     더보기 › 차단한 지원자에서 풀 수 있다.
   차단되면 화면 데이터를 새로 읽어(router.refresh) 그 지원자 줄이 목록에서 빠진다.
+  웹 사장님 보드 지원자 화면도 같은 칸을 쓴다(12/11) — 차단 풀 곳만 unblockWhere 로 바꿔 알린다.
 */
-export function BossApplicantSafety({ applicationId, name }: { applicationId: string; name: string }) {
+export function BossApplicantSafety({
+  applicationId,
+  name,
+  unblockWhere = "더보기 › 차단한 지원자",
+}: {
+  applicationId: string;
+  name: string;
+  /** 차단을 풀 수 있는 곳(앱: 더보기 › 차단한 지원자, 웹: 사장님 보드 › 차단한 지원자) */
+  unblockWhere?: string;
+}) {
   const router = useRouter();
   const [mode, setMode] = useState<"idle" | "report" | "block" | "reported">("idle");
   const [reason, setReason] = useState<ApplicantReportReason | null>(null);
@@ -88,7 +98,7 @@ export function BossApplicantSafety({ applicationId, name }: { applicationId: st
           <BossConfirm
             tone="white"
             title={`${name}님을 차단할까요?`}
-            desc="이 지원자의 지원이 목록에서 사라지고, 사장님 공고에 다시 지원할 수 없어요. 더보기 › 차단한 지원자에서 풀 수 있어요."
+            desc={`이 지원자의 지원이 목록에서 사라지고, 사장님 공고에 다시 지원할 수 없어요. ${unblockWhere}에서 풀 수 있어요.`}
             confirmLabel="차단하기"
             busy={pending}
             onCancel={() => {
