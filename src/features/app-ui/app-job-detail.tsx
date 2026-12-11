@@ -26,6 +26,8 @@ import { askLogin } from "./app-login-ask";
 import { useSavedJobs } from "./app-home-parts";
 import { AppJobWorkMap } from "./app-job-work-map";
 import { AppAppliedSheet } from "./app-applied-sheet";
+import { AppJobInsight } from "./app-job-insight";
+import type { JobInsight } from "@/lib/jobs/job-insight";
 
 /*
   앱 공고 상세(확정안 detail-views.tsx DetailB v="final" + detail.tsx ApplyBar, 12/9 6차). 웹 상세(features/jobs/job-detail-view.tsx)는 그대로.
@@ -43,8 +45,11 @@ export function AppJobDetail({
   isBookmarked,
   applied: initialApplied,
   directApply,
+  insight = null,
 }: {
   job: AppJobDetailData;
+  /** "이 일자리 합격 준비" 카드(12/11 시안). 없으면 카드를 그리지 않는다. */
+  insight?: JobInsight | null;
   viewerId: string | null;
   isBookmarked: boolean;
   /** 이 공고에 지원 기록(job_applications)이 있는지 */
@@ -166,6 +171,9 @@ export function AppJobDetail({
             </div>
           </section>
         )}
+
+        {/* 12/11 시안: 상세 설명 아래 "이 일자리 합격 준비" — 공고 글 · 같은 직종 공고 통계 · 직종별 연결 */}
+        {insight && <AppJobInsight insight={insight} signedIn={Boolean(viewerId)} />}
 
         {/* 출처 안내(웹 상세와 같은 내용). 사장님 공고는 거짓 공고 신고 */}
         {directApply ? (

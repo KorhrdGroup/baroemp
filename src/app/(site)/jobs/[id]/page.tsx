@@ -20,6 +20,7 @@ import { getBlockedBusinessIds } from "@/services/employer/blocked-business.serv
 import { isBlockedJob } from "@/lib/employer/blocked";
 import { daysLeft, deadlineLabel, shortLocation } from "@/features/jobs/job-card";
 import { AppJobDetail } from "@/features/app-ui/app-job-detail";
+import { buildJobInsight } from "@/services/job-insight.service";
 import { readWorkDays } from "@/features/app-ui/app-home-rows";
 import { appJobCardTags } from "@/lib/app-shell/app-jobs-view";
 import { appJobCoords, appJobDeadlineText, appJobHoursText, appJobSourceLabel, blankDash, type AppJobDetailData } from "@/lib/app-shell/job-detail-view";
@@ -143,11 +144,13 @@ async function AppDetail({ id }: { id: string }) {
   if (job.hiddenReason && !(await canSeeHidden(user, isOwner))) notFound();
   const isEmployerPost = job.externalSource === EMPLOYER_SOURCE;
 
-  const [isBookmarked, applications, myDirect, blocked] = await Promise.all([
+  const [isBookmarked, applications, myDirect, blocked, insight] = await Promise.all([
     user ? isJobBookmarkedAction(job.id) : Promise.resolve(false),
     user && !isEmployerPost ? getJobApplicationRepository().findAllByUser(user.id).catch(() => []) : Promise.resolve([]),
     user && isEmployerPost ? getMyDirectApplication(user.id, job.id).catch(() => null) : Promise.resolve(null),
     isEmployerPost ? getBlockedBusinessIds(user?.id) : Promise.resolve(new Set<string>() as ReadonlySet<string>),
+    // 12/11 시안 "이 일자리 합격 준비". 실패해도 상세는 그대로 연다
+    buildJobInsight(job, user?.id ?? null).catch(() => null),
   ]);
 
   const salary = splitSalary(job);
@@ -192,6 +195,7 @@ async function AppDetail({ id }: { id: string }) {
   return (
     <AppJobDetail
       job={data}
+      insight={insight}
       viewerId={user?.id ?? null}
       isBookmarked={isBookmarked}
       applied={applications.some((a) => a.jobId === job.id)}
