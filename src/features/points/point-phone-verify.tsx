@@ -91,7 +91,8 @@ export function PointPhoneVerify({
       <div className="mt-5 space-y-3">
         <label className="block">
           <span className="text-body-3 font-semibold text-slate-700">휴대전화번호</span>
-          <div className="mt-1.5 flex gap-2">
+          {/* 큰 글씨: 번호 칸이 좁아 "010-000"까지만 보였다(스토어 검수 12/11) → 칸과 단추를 두 줄로 */}
+          <div className="mt-1.5 flex gap-2 [html[data-ah-big]_&]:flex-col">
             <Input
               type="tel"
               inputMode="tel"

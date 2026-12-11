@@ -22,7 +22,7 @@ export function BossResumeSheet({ detail: d, jobTitle, onClose }: { detail: Boss
       {(close) => (
         <>
           <div className="mx-auto flex h-[calc(3.5rem+env(safe-area-inset-top))] w-full max-w-xl shrink-0 items-center justify-between pt-[env(safe-area-inset-top)] pr-2 pl-5">
-            <h2 className="min-w-0 truncate text-body-1 font-semibold text-slate-900">{d.name} 이력서</h2>
+            <h2 className="min-w-0 truncate text-body-1 font-semibold text-slate-900 [html[data-ah-big]_&]:break-keep [html[data-ah-big]_&]:whitespace-normal">{d.name} 이력서</h2>
             <button type="button" aria-label="닫기" onClick={close} className="flex size-12 shrink-0 items-center justify-center text-slate-800">
               <X className="size-6" aria-hidden />
             </button>
@@ -146,7 +146,7 @@ export function BossResumeSheet({ detail: d, jobTitle, onClose }: { detail: Boss
                       )),
                     )}
                   {d.takenDate && (
-                    <p className="mt-10 border-t border-slate-100 pt-5 text-caption-1 text-slate-500">
+                    <p className="mt-10 border-t border-slate-100 pt-5 text-body-3 break-keep text-slate-500">
                       {d.takenDate} 지원할 때의 이력서예요. 공고 마감 6개월 뒤 지워져요.
                     </p>
                   )}

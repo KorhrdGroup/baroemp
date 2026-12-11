@@ -7,6 +7,7 @@ import { canApply, canChangeApplicantStatus, snapshotPurgeAfter } from "@/lib/em
 import { DIRECT_APPLY_CONSENT_VERSION } from "@/lib/employer/constants";
 import { getBusinessByUser } from "./employer-business.service";
 import { isBusinessBlockedByUser } from "./blocked-business.service";
+import { isApplicantBlockedByBusiness } from "./blocked-applicant.service";
 
 export type DirectApplicationStatus = "submitted" | "viewed" | "contacted" | "hired" | "rejected" | "cancelled";
 
@@ -75,6 +76,8 @@ export async function submitDirectApplication(
   if (job.ownerUserId === userId) return { ok: false, reason: "own_job" };
   // 차단한 사장님 공고는 화면에서 지원 단추를 숨기지만, 옛 화면 · 직접 요청도 서버에서 막는다.
   if (job.employerBusinessId && (await isBusinessBlockedByUser(userId, job.employerBusinessId))) return { ok: false, reason: "blocked" };
+  // 사장님이 이 지원자를 차단했으면(0126) 마감된 공고처럼 막는다. 차단 사실은 지원자에게 알리지 않는다.
+  if (job.employerBusinessId && (await isApplicantBlockedByBusiness(job.employerBusinessId, userId))) return { ok: false, reason: "closed" };
   const existing = await getMyDirectApplication(userId, jobId);
   if (existing && existing.status !== "cancelled") return { ok: false, reason: "already" };
   const resume = await getResumeRepository().findById(resumeId).catch(() => null);
@@ -154,7 +157,8 @@ export async function listApplicantsForJob(ownerId: string, jobId: string): Prom
   return ((data ?? []) as Record<string, unknown>[]).map(mapApp);
 }
 
-async function ownedApplication(ownerId: string, applicationId: string): Promise<DirectApplication | null> {
+/** 이 사장님 공고에 들어온 (취소 안 된) 지원. 남의 지원 · 이용 제한이면 null. 신고 · 차단(blocked-applicant.service)도 쓴다 */
+export async function ownedApplication(ownerId: string, applicationId: string): Promise<DirectApplication | null> {
   const { data, error } = await admin().from("direct_applications").select("*").eq("id", applicationId).maybeSingle();
   if (error) throw error;
   if (!data) return null;

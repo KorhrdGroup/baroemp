@@ -71,7 +71,7 @@ export function AppLocationConsentRow({ initialOn }: { initialOn: boolean }) {
         <Switch on={on} />
       </button>
       <p className="-mt-2 px-5 pb-3 text-body-3 break-keep text-slate-600">
-        <a href={LINK} className="underline underline-offset-2">
+        <a href={LINK} className="inline-flex min-h-11 items-center underline underline-offset-2">
           위치기반서비스 이용약관 보기
         </a>
       </p>

@@ -58,7 +58,7 @@ export function AppTopBar({ signedIn = false }: { signedIn?: boolean }) {
       <header data-track-zone="상단바" className="bg-baro-field pt-[env(safe-area-inset-top)]">
         {/* 확정안 머리: 가운데 max-w-xl, 왼쪽 20px · 오른쪽 8px, 로고 18px(시안 variant-a.tsx 101-102). 종(알림함)은 알림함이 생기면 */}
         <div className="mx-auto flex h-14 max-w-xl items-center justify-between pr-2 pl-5">
-          <Link href="/" aria-label="홈">
+          <Link href="/" aria-label="홈" className="flex h-11 items-center">
             <Logo height={18} priority />
           </Link>
           {signedIn ? (

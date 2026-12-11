@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Briefcase, Check, ChevronDown, ClipboardList, Compass, FileText, HandHeart, Sparkles, ThumbsUp, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AiReportBox } from "@/features/ai-report/ai-report-box";
 import type { AIResumeReviewResult, ResumeDetail } from "@/types";
 import { agentShort, applyAutoFix, kstDotDate, fixCurrentText, reviewFixes, reviewScore, toSaveInput, type ReviewFix } from "@/lib/app-shell/resume-view";
 import { getMyResumeDetailAction, saveResumeAction } from "@/features/resume/resume-actions";
@@ -388,6 +389,11 @@ export function ReviewSheet({ open, onClose }: { open: ReviewOpen; onClose: () =
                   </ul>
                 </section>
               )}
+              {/* AI 결과 신고(스토어 정책): 점검 결과 맨 아래 */}
+              <AiReportBox
+                feature="resume_review"
+                excerpt={[...open.review.strengths.map((g) => `잘함: ${g}`), ...fixes.map((f) => `고칠 곳: ${f.title} — ${f.hint}${f.ai ? ` / AI 문장: ${f.ai}` : ""}`)].join("\n")}
+              />
             </div>
           </div>
           <div className="w-full shrink-0 bg-white shadow-[0_-1px_0_rgba(15,23,42,0.06)]">

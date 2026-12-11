@@ -286,10 +286,11 @@ export async function AppMyHome({ user }: { user: CurrentUser }) {
           </ul>
         </section>
         {/* 앱 버전은 설정 화면에 있다 */}
-        <p className="flex gap-1.5 px-1 text-body-3 text-slate-500">
-          <Link href="/terms">이용약관</Link>
+        {/* 누름 영역 44px 이상(스토어 검수 12/11) */}
+        <p className="flex items-center gap-1.5 px-1 text-body-3 text-slate-500">
+          <Link href="/terms" className="inline-flex min-h-11 items-center">이용약관</Link>
           <span aria-hidden>·</span>
-          <Link href="/privacy" className="font-semibold text-slate-600">
+          <Link href="/privacy" className="inline-flex min-h-11 items-center font-semibold text-slate-600">
             개인정보처리방침
           </Link>
         </p>
