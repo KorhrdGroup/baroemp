@@ -52,6 +52,7 @@ export const ACTIVITY_EVENT_LABELS: Record<string, string> = {
   resume_section_ai_rewritten: "이력서 문장 AI 다듬기",
   resume_exported: "이력서 내려받기",
   resume_mailed: "이력서 내 메일로 보내기",
+  resume_mail_code: "이력서 받을 메일 확인 번호",
   resume_uploaded: "이력서 올리기",
   resume_review_requested: "이력서 첨삭 요청",
   cover_letter_created: "자기소개서 만들기",

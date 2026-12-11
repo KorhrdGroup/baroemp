@@ -16,6 +16,7 @@ import { appEditSections, dropEmptyNewRows, removedSections, toMonth, toSaveInpu
 import { generateCareerSummaryAiAction, rewriteResumeSectionAiAction, saveResumeAction, uploadResumePhotoAction } from "@/features/resume/resume-actions";
 import { shrinkPhoto } from "@/lib/resume/shrink-photo";
 import { AppResumePrintCopy, AppResumePreviewSheet } from "./app-resume-preview";
+import { AppMailAddressDialog } from "./app-mail-address-dialog";
 import { APP_PDF_WORKING, saveAppPdf } from "./app-pdf";
 import { useAiConsent } from "@/features/ai-consent/ai-consent-dialog";
 
@@ -39,7 +40,21 @@ const MUST = new Set(["BASIC_INFO", "EXPERIENCE"]);
 let seq = 0;
 const newId = (p: string) => `new-${p}-${++seq}`;
 
-export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDetail: ResumeDetail; applyJob?: { id: string; companyName: string } | null; canMail?: boolean }) {
+export function AppResumeEdit({
+  initialDetail,
+  applyJob,
+  canMail,
+  mailTo: initialMailTo,
+  mailSuggest,
+}: {
+  initialDetail: ResumeDetail;
+  applyJob?: { id: string; companyName: string } | null;
+  canMail?: boolean;
+  /** 이력서를 받을 확인된 메일(lib/resume/resume-mail resumeMailRecipient). 없으면 "내 메일로 보내기"가 먼저 메일 적기 → 확인 번호를 띄운다 */
+  mailTo?: string | null;
+  /** 메일 적기 창에 미리 채울 주소(이메일 가입 회원의 로그인 메일 — 확인 전이라 받는 곳으로는 쓰지 않는다) */
+  mailSuggest?: string | null;
+}) {
   const router = useRouter();
   const [detail, setDetail] = useState(initialDetail);
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(toSaveInput(initialDetail)));
@@ -63,6 +78,9 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
   // 내 메일로 보내기: 보내는 중 · 다 보낸 뒤 팝업(받는 주소)
   const [mailing, setMailing] = useState(false);
   const [mailed, setMailed] = useState<string | null>(null);
+  const [mailTo, setMailTo] = useState<string | null>(initialMailTo ?? null);
+  // 받을 메일 적기 → 확인 번호 창(받을 메일이 없거나 "다른 메일로 받기")
+  const [askAddress, setAskAddress] = useState(false);
 
   const r = detail.resume;
   const dirty = JSON.stringify(toSaveInput(detail)) !== savedJson;
@@ -126,9 +144,17 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
   };
 
   // 내 메일로 보내기: 서버가 저장된 이력서를 보내므로 고친 것이 있으면 먼저 저장한다. 끝나면 성공 팝업 → 다음 할 일로
-  const onMail = async () => {
+  const onMail = async (to: string | null = mailTo) => {
     setMessage(null);
+    // 받을 확인된 메일이 없으면 먼저 적고 확인한다(확인되면 이어서 보낸다)
+    if (!to) {
+      setPreview(false);
+      setAskAddress(true);
+      return;
+    }
     setMailing(true);
+    // 미리보기가 닫힌 채 보낼 때(메일 확인 직후)도 보내는 중임을 보인다
+    setMessage({ text: "이력서를 PDF로 만들어 메일로 보내는 중이에요. 잠시만 기다려 주세요." });
     try {
       if (dirty) {
         try {
@@ -146,13 +172,18 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
         | { ok: false; reason: "login" | "not-found" | "no-email" | "unavailable" | "too-many" | "too-big" | "failed" };
       if (res.ok) {
         setPreview(false);
+        setMessage(null);
         setMailed(res.email);
       } else {
         setPreview(false);
+        if (res.reason === "no-email") {
+          setMessage(null);
+          setMailTo(null);
+          setAskAddress(true);
+          return;
+        }
         setMessage(
-          res.reason === "no-email"
-            ? { text: "받을 메일 주소를 찾지 못했어요. 미리보기의 'PDF로 저장'을 써 주세요.", warn: true }
-            : res.reason === "too-big"
+          res.reason === "too-big"
               ? { text: "이력서 파일이 너무 커요. 증명사진을 다시 올린 뒤 보내 주세요.", go: "BASIC_INFO", warn: true }
               : res.reason === "too-many"
               ? { text: "메일을 여러 번 보냈어요. 잠시 뒤에(많이 보냈다면 내일) 다시 해 주세요.", warn: true }
@@ -808,11 +839,35 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
             >
               {applyJob ? "이 이력서로 지원하러 가기" : "맞는 일자리 보러 가기"}
             </Link>
-            <button type="button" onClick={() => setMailed(null)} className="mt-2 flex h-12 w-full items-center justify-center rounded-xl text-body-1 font-medium text-slate-700">
-              닫기
-            </button>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMailed(null);
+                  setAskAddress(true);
+                }}
+                className="flex h-12 items-center justify-center rounded-xl text-body-2 font-medium text-slate-700"
+              >
+                다른 메일로 받기
+              </button>
+              <button type="button" onClick={() => setMailed(null)} className="flex h-12 items-center justify-center rounded-xl text-body-1 font-medium text-slate-700">
+                닫기
+              </button>
+            </div>
           </div>
         </div>
+      )}
+      {askAddress && (
+        <AppMailAddressDialog
+          current={mailTo}
+          suggest={mailSuggest}
+          onClose={() => setAskAddress(false)}
+          onDone={(email) => {
+            setAskAddress(false);
+            setMailTo(email);
+            void onMail(email);
+          }}
+        />
       )}
       {preview && (
         <AppResumePreviewSheet
@@ -820,7 +875,7 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
           title={r.title}
           detail={detail}
           onClose={() => setPreview(false)}
-          onMail={canMail ? onMail : undefined}
+          onMail={canMail ? () => void onMail() : undefined}
           mailing={mailing}
           onEdit={(section) => section && setTimeout(() => go(section), 300)}
           // 앱 웹뷰는 window.print 를 받지 않는다 — 새 앱 빌드는 앱 인쇄창(지금 값), 옛 빌드는 휴대폰 브라우저(저장된 값, app-pdf.ts)

@@ -9,7 +9,7 @@ import { officeResumeMailUrl, RESUME_PDF_MAX_BYTES } from "@/lib/resume/resume-m
   이력서를 내 메일로 보내기(12/10 피드백: "PDF로 저장"은 어르신에게 어렵다 → 바로 내 메일로. 12-11 연결).
   - 이력서 PDF 를 서버에서 만들고(resume-pdf.service) 한평생오피스로 넘기면, 오피스가 admin@korhrdcorp.co.kr 로 고정 양식 메일을 보낸다
     (오피스 POST /api/baro/resume-mail, 교육포인트 통로와 같은 공유 열쇠 BARO_POINTS_WEBHOOK_SECRET). 오피스도 하루 상한을 둔다.
-  - 받는 사람은 회원 가입 메일만(부르는 쪽 · lib/resume/resume-mail resumeMailRecipient).
+  - 받는 사람은 확인된 메일만(번호로 확인한 메일 · 소셜이 확인한 메일, 부르는 쪽 · lib/resume/resume-mail resumeMailRecipient).
   - 한 시간 5번 · 하루 20번. 보내기 "전에" 시도를 기록(activity_events resume_mailed)하고 센다 — 동시에 여러 번 눌러도 · 실패를 반복해도 센다.
     기록 · 세기를 못 하면 보내지 않는다.
   - 운영 배포에서만 보낸다(Vercel 미리보기 배포는 안 보냄). 로컬 미리보기(Mock Mode)는 보낸 것처럼 흉내만 낸다.
@@ -62,7 +62,7 @@ async function recordAttemptAndCount(userId: string, resumeId: string): Promise<
   }
 }
 
-/** 이력서를 회원 가입 메일로 PDF 첨부해 보낸다. 던지지 않는다 */
+/** 이력서를 확인된 받을 메일로 PDF 첨부해 보낸다. 던지지 않는다 */
 export async function sendResumeMail(input: { resumeId: string; userId: string; to: string; name?: string }): Promise<ResumeMailResult> {
   if (mockOnly()) {
     await new Promise((r) => setTimeout(r, 600));

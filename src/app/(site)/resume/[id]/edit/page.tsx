@@ -11,7 +11,7 @@ import { ResumeEditor } from "@/features/resume/resume-editor";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 import { AppResumeEdit } from "@/features/app-ui/app-resume-edit";
 import { resumeMailReady } from "@/services/resume-mail.service";
-import { resumeMailRecipient } from "@/lib/resume/resume-mail";
+import { resumeMailRecipient, usableMailAddress } from "@/lib/resume/resume-mail";
 
 export const metadata: Metadata = {
   title: "이력서 편집 | 한평생 바로취업",
@@ -46,7 +46,7 @@ export default async function ResumeEditPage({
 
   // 앱(웹뷰)은 확정안 이력서 고치기(features/app-ui/app-resume-edit.tsx). 웹 · 모바일웹은 아래 편집기 그대로
   if (await isAppRequest()) {
-    return <AppResumeEdit canMail={resumeMailReady() && resumeMailRecipient(user) !== null} initialDetail={detail} applyJob={showApplyLink && applyJob ? { id: applyJob.id, companyName: applyJob.companyName } : null} />;
+    return <AppResumeEdit canMail={resumeMailReady()} mailTo={resumeMailRecipient(user)} mailSuggest={usableMailAddress(user.email)} initialDetail={detail} applyJob={showApplyLink && applyJob ? { id: applyJob.id, companyName: applyJob.companyName } : null} />;
   }
 
   const ordered = [...templates].sort((a, b) => a.orderIndex - b.orderIndex);

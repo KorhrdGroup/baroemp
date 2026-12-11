@@ -67,6 +67,7 @@ export const KNOWN_ACTIVITY_EVENT_TYPES = [
   "resume_section_ai_rewritten",
   "resume_exported",
   "resume_mailed",
+  "resume_mail_code",
   "cover_letter_created",
   "cover_letter_updated",
   "cover_letter_ai_generated",

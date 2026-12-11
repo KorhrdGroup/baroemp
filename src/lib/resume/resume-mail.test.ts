@@ -2,9 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isAllowedPdfRequest, officeResumeMailUrl, resumeMailRecipient } from "./resume-mail";
 
-test("받는 주소: 로그인 메일 > 소셜이 준 메일, 가짜 · 틀린 주소는 없음", () => {
-  assert.equal(resumeMailRecipient({ email: " me@naver.com " }), "me@naver.com");
-  assert.equal(resumeMailRecipient({ email: "abc@privaterelay.appleid.com" }), "abc@privaterelay.appleid.com");
+test("받는 주소: 번호로 확인한 메일 > 소셜이 확인한 메일, 로그인 메일 · 가짜 주소는 없음", () => {
+  assert.equal(resumeMailRecipient({ mailEmail: "new@daum.net", providerEmail: "old@kakao.com" }), "new@daum.net");
+  // 로그인 메일은 확인되지 않은 값이라 쓰지 않는다(번호로 확인한 메일 · 소셜이 확인한 메일만)
+  assert.equal(resumeMailRecipient({ email: " me@naver.com " }), null);
+  assert.equal(resumeMailRecipient({ mailEmail: " me@naver.com " }), "me@naver.com");
+  assert.equal(resumeMailRecipient({ mailEmail: "abc@privaterelay.appleid.com" }), "abc@privaterelay.appleid.com");
   assert.equal(resumeMailRecipient({ email: "demo@baro.local" }), null);
   assert.equal(resumeMailRecipient({ email: "a@b.com, c@d.com" }), null);
   assert.equal(resumeMailRecipient(undefined), null);

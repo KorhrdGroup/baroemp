@@ -13,20 +13,37 @@ const FAKE_DOMAIN = /\.(local|test|invalid|example|localhost)$/i;
 /** 소셜 · 휴대폰 가입 회원에게 우리가 만들어 준 로그인용 주소(메일을 받지 못한다) — lib/auth/social-oauth isSyntheticEmail 과 같다 */
 const SYNTHETIC = /@(social|member)\.baroemp\.app$/i;
 
-function usable(email: string | null | undefined): string | null {
+/** 메일을 받을 수 있는 주소면 다듬어서, 아니면 null(틀린 모양 · 가짜 · 합성 주소) */
+export function usableMailAddress(email: string | null | undefined): string | null {
   const e = (email ?? "").trim();
   if (!e || e.length > 254 || !EMAIL.test(e) || FAKE_DOMAIN.test(e) || SYNTHETIC.test(e)) return null;
   return e;
 }
 
 /**
- * 받는 주소: 회원이 고칠 수 없는 메일만 — 이메일 가입 회원은 로그인 메일, 소셜 회원은 카카오 · 네이버 · 애플이 준 메일(provider_email).
+ * 받는 주소: 확인된 메일만 — ① 회원이 번호로 확인한 메일(mailEmail, app_metadata.mail_email)
+ * ② 소셜 회원은 카카오 · 네이버가 확인한 메일(providerEmail). 둘 다 서비스 키로만 바뀐다.
+ * 로그인 메일은 쓰지 않는다 — 이메일 가입은 메일 인증 없이 만들어져(email_confirm: true) 남의 주소일 수 있다(12-11 Opus 리뷰).
+ * 이메일 가입 회원은 처음 한 번 번호로 확인한다(창에 로그인 메일을 미리 채워 준다).
  * 이력서 기본정보 · 프로필의 이메일은 회원이 마음대로 적는 칸이라 쓰지 않는다(남의 주소로 회사 메일 스팸 막기 — 12-11 Opus 리뷰).
- * 없거나 받을 수 없는 주소면 null → 화면은 "PDF로 저장"만.
+ * 없으면 null → 화면이 "받을 메일 적기 → 확인 번호"를 띄운다.
  */
-export function resumeMailRecipient(user: { email?: string | null; providerEmail?: string | null } | null | undefined): string | null {
+export function resumeMailRecipient(
+  user: { email?: string | null; providerEmail?: string | null; mailEmail?: string | null } | null | undefined,
+): string | null {
   if (!user) return null;
-  return usable(user.email) ?? usable(user.providerEmail);
+  return usableMailAddress(user.mailEmail) ?? usableMailAddress(user.providerEmail);
+}
+
+/** 오피스의 확인 번호 메일 통로(이력서 메일 통로와 같은 곳의 /api/baro/mail-code) */
+export function officeMailCodeUrl(env: Record<string, string | undefined>): string | null {
+  const resume = officeResumeMailUrl(env);
+  if (!resume) return null;
+  try {
+    return `${new URL(resume).origin}/api/baro/mail-code`;
+  } catch {
+    return null;
+  }
 }
 
 /** 오피스의 이력서 메일 통로. OFFICE_RESUME_MAIL_URL, 없으면 OFFICE_BARO_POINTS_URL 과 같은 곳의 /api/baro/resume-mail */
