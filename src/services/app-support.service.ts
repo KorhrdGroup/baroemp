@@ -18,6 +18,7 @@ import type {
   SupportProgram,
 } from "@/types";
 import type { AppSupportResult } from "@/features/app-ui/app-support";
+import { stripUnconsentedSensitiveTraits } from "@/lib/support/sensitive-consent";
 
 /*
   앱 지원금 탭(확정안 support.tsx, 12/9 8차)에 쓰는 읽기 전용 조회. 웹 /benefits 는 쓰지 않는다.
@@ -174,6 +175,7 @@ export async function loadAppSupport() {
     result,
     examples: overview.examples.map((p) => toAppSupportCard(p, now)),
     bookmarkedIds,
-    lastAnswers: (latest?.answers ?? {}) as SupportAssessmentAnswers,
+    // 지난 답을 미리 채울 때도 따로 동의 없이 남은 장애 항목은 빼고 보여 준다(다시 고르면 동의 창)
+    lastAnswers: stripUnconsentedSensitiveTraits((latest?.answers ?? {}) as SupportAssessmentAnswers),
   };
 }

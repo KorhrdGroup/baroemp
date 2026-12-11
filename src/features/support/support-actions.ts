@@ -28,6 +28,7 @@ import {
 } from "@/services/support-assessment.service";
 import { getRelatedContentForSupportProgram, promoteSupportInterestTags } from "@/services/support-interest.service";
 import type { CareerContent, SupportAssessmentAnswers, SupportProgram } from "@/types";
+import { stripUnconsentedSensitiveTraits } from "@/lib/support/sensitive-consent";
 
 function buildSupportMetadata(program: SupportProgram, extra?: Record<string, unknown>): Record<string, unknown> {
   return {
@@ -71,7 +72,7 @@ export async function saveSupportProgressAction(input: {
   const sessionId =
     input.sessionId ??
     (await startSupportAssessment({ userId: actor.userId, anonymousId: actor.anonymousId })).id;
-  await saveSupportAssessmentAnswers(sessionId, input.answers);
+  await saveSupportAssessmentAnswers(sessionId, stripUnconsentedSensitiveTraits(input.answers));
   return { sessionId };
 }
 
@@ -85,7 +86,7 @@ export async function getResumableSupportSessionAction(input: { anonymousId?: st
     userId: actor.userId,
     anonymousId: actor.anonymousId,
   });
-  return session ? { sessionId: session.id, answers: session.answers ?? {} } : null;
+  return session ? { sessionId: session.id, answers: stripUnconsentedSensitiveTraits(session.answers ?? {}) } : null;
 }
 
 export interface SubmitSupportAssessmentInput {
@@ -116,7 +117,7 @@ export async function submitSupportAssessmentAction(
   const sessionId =
     input.sessionId ??
     (await startSupportAssessment({ userId: actor.userId, anonymousId: actor.anonymousId })).id;
-  await saveSupportAssessmentAnswers(sessionId, input.answers);
+  await saveSupportAssessmentAnswers(sessionId, stripUnconsentedSensitiveTraits(input.answers));
   const result = await completeSupportAssessment(sessionId);
 
   if (actor.userId) await recalculateLeadScore(actor.userId);

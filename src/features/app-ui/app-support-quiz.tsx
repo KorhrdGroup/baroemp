@@ -14,6 +14,8 @@ import {
   submitSupportAssessmentAction,
 } from "@/features/support/support-actions";
 import type { AgeGroup, DesiredStartTiming, EmploymentStatus, Region, SupportAssessmentAnswers } from "@/types";
+import { SensitiveTraitConsent } from "@/features/support/sensitive-trait-consent";
+import { isSensitiveTrait } from "@/lib/support/sensitive-consent";
 
 /*
   앱 지원금 찾기 질문(확정안 support.tsx SupportQuiz, 12/9 8차). 화면 전체를 덮고, 위에 묶음 세 칸 진행 막대 · 아래 큰 다음 단추.
@@ -219,6 +221,8 @@ export function AppSupportQuiz({
   const [facts, setFacts] = useState<{ id: keyof Answers; label: string; text: string }[]>([]);
   const [skip, setSkip] = useState<Set<keyof Answers>>(() => new Set());
   const [analyzing, setAnalyzing] = useState(-1);
+  /** 민감정보 따로 동의를 펼친 가구 특성 코드(장애) */
+  const [askingTrait, setAskingTrait] = useState<string | null>(null);
   const [resultId, setResultId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
@@ -434,11 +438,18 @@ export function AppSupportQuiz({
     );
 
   const traits = answers.householdTraits ?? [];
-  const toggleTrait = (code: string) =>
+  const toggleTrait = (code: string) => {
+    // 장애(민감정보)는 바로 고르지 않고 따로 동의를 먼저 받는다(lib/support/sensitive-consent)
+    if (isSensitiveTrait(code) && !traits.includes(code)) {
+      setAskingTrait(code);
+      return;
+    }
+    setAskingTrait(null);
     set({
       householdTraits:
         code === "none" ? ["none"] : traits.includes(code) ? traits.filter((x) => x !== code) : [...traits.filter((x) => x !== "none"), code],
     });
+  };
 
   return (
     // data-wizard: 웹 질문과 같은 표시. 아래 탭 줄을 감춘다(globals.css)
@@ -555,6 +566,15 @@ export function AppSupportQuiz({
                   </button>
                 );
               })}
+              {askingTrait && (
+                <SensitiveTraitConsent
+                  onCancel={() => setAskingTrait(null)}
+                  onAgree={() => {
+                    set({ householdTraits: [...traits.filter((x) => x !== "none"), askingTrait], sensitiveConsentAt: new Date().toISOString() });
+                    setAskingTrait(null);
+                  }}
+                />
+              )}
             </div>
           )}
           {q.kind === "scale" && (

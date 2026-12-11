@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
 import { ResumeSessionDialog } from "@/components/common/resume-session-dialog";
 import { ScrollMoreHint } from "@/components/common/scroll-more-hint";
+import { SensitiveTraitConsent } from "./sensitive-trait-consent";
+import { isSensitiveTrait } from "@/lib/support/sensitive-consent";
 import { AnalyzingScreen } from "@/components/common/analyzing-screen";
 import { AGE_GROUP_LABELS, EMPLOYMENT_STATUS_LABELS, DESIRED_START_TIMING_LABELS, REGION_LABELS } from "@/lib/labels";
 import {
@@ -302,55 +304,8 @@ function StepBody({
           ))}
         </div>
       );
-    case "householdTraits": {
-      const current = answers.householdTraits ?? [];
-      const noneSelected = current.length === 1 && current[0] === "none";
-      const toggle = (code: string) =>
-        onChange({
-          householdTraits: current.includes(code) ? current.filter((c) => c !== code) : [...current.filter((c) => c !== "none"), code],
-        });
-      return (
-        <div className="flex flex-col gap-2">
-          {(
-            [
-              ["single_parent", "한부모 가정이에요"],
-              ["disability", "본인 또는 가족에게 장애가 있어요"],
-              ["basic_livelihood", "기초생활수급·차상위 가구예요"],
-              ["veteran", "국가유공자·보훈 대상이에요"],
-            ] as const
-          ).map(([code, label]) => (
-            <ChipButton
-              indicator="check"
-              key={code}
-              disabled={noneSelected}
-              selected={current.includes(code)}
-              onClick={() => toggle(code)}
-            >
-              {label}
-            </ChipButton>
-          ))}
-          {/* 위 항목들과 성격이 다른 배타 선택지라 박스 밖으로 분리하되, 라디오 표시는 남긴다. */}
-          <button
-            type="button"
-            onClick={() => onChange({ householdTraits: noneSelected ? [] : ["none"] })}
-            className={cn(
-              "mt-2 flex items-center justify-center gap-2 self-center rounded-lg px-3 py-2 text-body-2 font-medium",
-              noneSelected ? "text-brand-blue-700" : "text-slate-700",
-            )}
-          >
-            <span
-              className={cn(
-                "flex size-5 shrink-0 items-center justify-center rounded-full border-2",
-                noneSelected ? "border-brand-blue-400" : "border-slate-300",
-              )}
-            >
-              {noneSelected && <span className="size-2.5 rounded-full bg-brand-blue-400" />}
-            </span>
-            해당사항 없어요
-          </button>
-        </div>
-      );
-    }
+    case "householdTraits":
+      return <HouseholdTraitsInput answers={answers} onChange={onChange} />;
     case "region":
       return (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -916,6 +871,82 @@ export function SupportFlow({
           </Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** 가구 특성(여러 개 고르기). 장애는 고를 때 민감정보 따로 동의를 펼친다 */
+function HouseholdTraitsInput({
+  answers,
+  onChange,
+}: {
+  answers: SupportAssessmentAnswers;
+  onChange: (patch: Partial<SupportAssessmentAnswers>) => void;
+}) {
+  const [asking, setAsking] = useState<string | null>(null);
+  const current = answers.householdTraits ?? [];
+  const noneSelected = current.length === 1 && current[0] === "none";
+  // 장애(민감정보)는 바로 고르지 않고 따로 동의를 먼저 받는다(lib/support/sensitive-consent)
+  const toggle = (code: string) => {
+    if (isSensitiveTrait(code) && !current.includes(code)) {
+      setAsking(code);
+      return;
+    }
+    onChange({
+      householdTraits: current.includes(code) ? current.filter((c) => c !== code) : [...current.filter((c) => c !== "none"), code],
+    });
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      {(
+        [
+          ["single_parent", "한부모 가정이에요"],
+          ["disability", "본인 또는 가족에게 장애가 있어요"],
+          ["basic_livelihood", "기초생활수급·차상위 가구예요"],
+          ["veteran", "국가유공자·보훈 대상이에요"],
+        ] as const
+      ).map(([code, label]) => (
+        <ChipButton
+          indicator="check"
+          key={code}
+          disabled={noneSelected}
+          selected={current.includes(code)}
+          onClick={() => toggle(code)}
+        >
+          {label}
+        </ChipButton>
+      ))}
+      {asking && (
+        <SensitiveTraitConsent
+          onCancel={() => setAsking(null)}
+          onAgree={() => {
+            onChange({ householdTraits: [...current.filter((c) => c !== "none"), asking], sensitiveConsentAt: new Date().toISOString() });
+            setAsking(null);
+          }}
+        />
+      )}
+      {/* 위 항목들과 성격이 다른 배타 선택지라 박스 밖으로 분리하되, 라디오 표시는 남긴다. */}
+      <button
+        type="button"
+        onClick={() => {
+      setAsking(null);
+      onChange({ householdTraits: noneSelected ? [] : ["none"] });
+    }}
+        className={cn(
+          "mt-2 flex items-center justify-center gap-2 self-center rounded-lg px-3 py-2 text-body-2 font-medium",
+          noneSelected ? "text-brand-blue-700" : "text-slate-700",
+        )}
+      >
+        <span
+          className={cn(
+            "flex size-5 shrink-0 items-center justify-center rounded-full border-2",
+            noneSelected ? "border-brand-blue-400" : "border-slate-300",
+          )}
+        >
+          {noneSelected && <span className="size-2.5 rounded-full bg-brand-blue-400" />}
+        </span>
+        해당사항 없어요
+      </button>
     </div>
   );
 }

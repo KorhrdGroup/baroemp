@@ -43,7 +43,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         termsAgreedAt: user?.termsAgreedAt,
         pathname,
         serverAction: h.has("next-action"),
-        documentRequest: isDocumentRequest(h.get("sec-fetch-dest")),
+        documentRequest: isDocumentRequest(h.get("sec-fetch-dest"), h.get("accept")),
       })
     ) {
       redirect(consentRedirectPath(requested));
