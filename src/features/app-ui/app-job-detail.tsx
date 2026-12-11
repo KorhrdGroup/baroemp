@@ -125,7 +125,8 @@ export function AppJobDetail({
             <ul className="mt-4 space-y-4">
               {facts.map(({ icon: Icon, label, value }) => (
                 <li key={label} className="flex gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field">
+                  {/* 12/11: 회색 동그라미 바탕은 빼고 아이콘만 */}
+                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center">
                     <Icon className="size-5 text-slate-600" aria-hidden />
                   </span>
                   <span className="min-w-0">
