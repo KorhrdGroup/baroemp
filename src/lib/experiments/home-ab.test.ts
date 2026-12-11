@@ -39,9 +39,9 @@ test("미리보기 ?ab= 는 꺼져 있어도 걸리고, clear 로 풀린다", ()
 });
 
 test("보일 홈: 꺼져 있으면 미리보기만 따른다", () => {
-  assert.equal(homeAbShown(undefined, 50), "a");
+  assert.equal(homeAbShown(undefined, 50), "b"); // 쿠키 없으면 기본 홈(12-11부터 B)
   assert.equal(homeAbShown("b", 50), "b");
-  assert.equal(homeAbShown("b", 0), "a");
+  assert.equal(homeAbShown("a", 0), "b"); // 꺼지면 예전 그룹과 상관없이 기본 홈
   assert.equal(homeAbShown("b-preview", 0), "b");
   assert.equal(homeAbShown("a-preview", 50), "a");
 });
