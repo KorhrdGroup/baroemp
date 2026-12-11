@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Briefcase, Check, ChevronDown, ClipboardList, Compass, FileText, HandHeart, ThumbsUp, X, type LucideIcon } from "lucide-react";
@@ -10,6 +11,7 @@ import type { AIResumeReviewResult, ResumeDetail } from "@/types";
 import { agentShort, applyAutoFix, kstDotDate, fixCurrentText, reviewFixes, reviewScore, toSaveInput, type ReviewFix } from "@/lib/app-shell/resume-view";
 import { getMyResumeDetailAction, saveResumeAction } from "@/features/resume/resume-actions";
 import { AppSheet } from "./app-sheet";
+import { AppAssessmentWaiting } from "./app-assessment-waiting";
 
 /*
   앱 AI 이력서 점검(확정안 resume.tsx ResumePickSheet · AgentSheet · ReviewSheet, 12/9 c5e476d · 32fa005).
@@ -180,6 +182,44 @@ export function AgentSheet({
         </>
       )}
     </AppSheet>
+  );
+}
+
+/** 점검이 이보다 오래 걸리면 "조금 더 걸리고 있어요" 한 줄 */
+const REVIEW_SLOW_MS = 25_000;
+
+/**
+ * AI 이력서 점검을 기다리는 화면(12/11 피드백: 단추만 "점검하는 중…"이면 멈춘 줄 안다).
+ * 직업진단 · 지원금 찾기와 같은 오리 화면 — 둘레 그림은 이력서 것, 말풍선에 고른 점검 기준 이름이 들어간다.
+ * 점검 시트(판, z-60) 위에 덮어야 해서 body 에 그린다(z-70). AI 동의 창이 끝나고 점검이 실제로 돌 때만 띄운다(app-resume-screen startReview).
+ * 점검은 시작하면 서버에서 끝까지 돌아 취소 단추는 두지 않는다.
+ */
+export function ReviewWaiting({ agentName, done }: { agentName: string; done: boolean }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), REVIEW_SLOW_MS);
+    return () => clearTimeout(t);
+  }, []);
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div className="relative z-[70]" role="dialog" aria-modal="true" aria-label="AI 이력서 점검 중">
+      <AppAssessmentWaiting
+        title="이력서를 점검하고 있어요"
+        steps={["이력서를 읽고 있어요", `${agentName} 기준으로 살펴보고 있어요`, "고칠 곳을 찾고 있어요", "고친 문장을 쓰고 있어요"]}
+        say={["이력서를 꼼꼼히 읽는 중이에요", `${agentName} 기준으로 볼게요`, "고치면 좋을 곳을 찾고 있어요", "고친 문장을 쓰는 중이에요"]}
+        doneSay="다 봤어요!"
+        orbitArt={["resume", "check", "star", "send"]}
+        expectSeconds={20}
+        done={done}
+      >
+        {slow && !done && (
+          <p role="status" className="mt-8 w-full max-w-xs text-center text-body-2 break-keep text-slate-600">
+            조금 더 걸리고 있어요. 이 화면 그대로 기다려 주세요.
+          </p>
+        )}
+      </AppAssessmentWaiting>
+    </div>,
+    document.body,
   );
 }
 
