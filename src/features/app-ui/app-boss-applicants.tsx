@@ -118,7 +118,7 @@ export function AppBossApplicants({
       <BossHead title="지원자" />
       {jobFilter && (
         <div className="px-5 pb-4">
-          <Link href="/employer/applicants" className="inline-flex h-10 items-center rounded-full border border-slate-300 bg-white px-4 text-body-2 font-medium text-slate-700">
+          <Link href="/employer/applicants" className="inline-flex h-11 items-center rounded-full border border-slate-300 bg-white px-4 text-body-2 font-medium text-slate-700">
             모든 공고 지원자 보기
           </Link>
         </div>
@@ -214,7 +214,7 @@ export function AppBossApplicants({
                                               () => show(false),
                                             );
                                           }}
-                                          className="flex h-10 shrink-0 items-center gap-1 rounded-lg bg-baro-field px-3 text-body-3 font-semibold text-slate-800"
+                                          className="flex h-11 shrink-0 items-center gap-1 rounded-lg bg-baro-field px-3 text-body-3 font-semibold text-slate-800"
                                         >
                                           <Copy className="size-4" aria-hidden />
                                           복사

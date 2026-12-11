@@ -62,14 +62,14 @@ export function BossShopSheet({
                 className={cn(BOSS_INPUT, "flex items-center gap-2 text-left")}
               >
                 <MapPin className="size-5 shrink-0 text-baro-blue" aria-hidden />
-                <span className={cn("min-w-0 flex-1 truncate", !v.address && "text-slate-400")}>{v.address || "눌러서 주소를 찾아 주세요"}</span>
+                <span className={cn("min-w-0 flex-1 truncate [html[data-ah-big]_&]:break-keep [html[data-ah-big]_&]:whitespace-normal", !v.address && "text-slate-400")}>{v.address || "눌러서 주소를 찾아 주세요"}</span>
                 <span className="shrink-0 text-body-2 font-semibold text-baro-blue-600">{v.address ? "바꾸기" : "검색"}</span>
               </button>
               {v.address && (
                 <button
                   type="button"
                   onClick={() => setV((x) => ({ ...x, address: "", sido: "", sigungu: "" }))}
-                  className="mt-1 h-10 text-body-3 font-medium text-slate-500 underline underline-offset-4"
+                  className="mt-1 h-11 text-body-3 font-medium text-slate-500 underline underline-offset-4"
                 >
                   주소 지우기
                 </button>

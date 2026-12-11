@@ -62,10 +62,11 @@ export async function AppHome() {
       <ConsultCard />
       {/* 앱에는 웹 푸터가 없어서, 약관 · 회사 정보는 여기서 연다 */}
       <footer className="pt-4 pb-10">
-        <p className="flex justify-center gap-3 text-caption-1 font-medium text-slate-500">
-          <Link href="/terms">이용약관</Link>
+        {/* 누름 영역 44px 이상(스토어 검수 12/11: 18px 높이였다) */}
+        <p className="flex items-center justify-center gap-3 text-body-3 font-medium text-slate-500">
+          <Link href="/terms" className="inline-flex min-h-11 items-center">이용약관</Link>
           <span aria-hidden>·</span>
-          <Link href="/privacy" className="font-semibold text-slate-600">
+          <Link href="/privacy" className="inline-flex min-h-11 items-center font-semibold text-slate-600">
             개인정보처리방침
           </Link>
         </p>
