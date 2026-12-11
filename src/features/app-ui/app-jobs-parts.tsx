@@ -111,7 +111,11 @@ export function AppJobCard({ job, saved, pop, onSave }: { job: AppJobRow; saved:
           )}
         >
           <Star className={cn("size-5", saved && "fill-baro-blue text-baro-blue", saved && pop && "ah-pop")} aria-hidden />
-          {saved ? "찜 완료" : "찜하기"}
+          {/* 두 글을 한 칸에 겹쳐 두고 하나만 보인다 — 찜하기 ↔ 찜 완료 사이 단추 너비가 바뀌지 않게(12/11 피드백) */}
+          <span className="grid">
+            <span className={cn("col-start-1 row-start-1", saved && "invisible")}>찜하기</span>
+            <span className={cn("col-start-1 row-start-1", !saved && "invisible")}>찜 완료</span>
+          </span>
         </button>
         <Link href={`/jobs/${job.id}`} tabIndex={-1} aria-hidden className="flex h-13 items-center justify-center rounded-xl bg-slate-100 text-body-1 font-semibold text-slate-900">
           자세히 보기

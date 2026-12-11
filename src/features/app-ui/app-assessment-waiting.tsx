@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AppArt, type AppArtName } from "./app-art";
@@ -10,8 +10,12 @@ import { DuckFigure } from "./app-home-duck";
   앱 직업진단 기다리는 화면(확정안 assessment.tsx 찾는 중 화면, 12/9 cb9dd81).
   가운데 오리가 찾아 주는 모습 — 단계가 지날 때마다 둘레에 그림이 하나씩 떠오르고, 아래 검은 말풍선 · 파란 진행 막대(%) · 단계 체크 목록.
   실제로는 서버 응답을 기다리는 것이라 막대는 시간에 따라 천천히 차고 95% 에서 멈춘다.
+  지원금 찾기도 같은 화면을 쓴다(둘레 그림만 지원금 것으로, app-support-quiz.tsx 12/11 피드백).
   응답이 오면 done 으로 100% · 모든 단계 체크 · 그림 다 뜬 모습을 1초쯤 보여 주고 넘어간다(12/10 "80%에서 바로 넘어감" 지적, 시간은 useAiAssessment holdOnDoneMs).
 */
+
+/** 둘레 그림 네 자리(왼위 · 오위 · 왼아래 · 오아래). 그림만 바꿔 쓸 수 있다 */
+const ORBIT_AT = ["left-0 top-8", "right-0 top-6", "left-1 bottom-10", "right-1 bottom-12"];
 
 const ORBIT: { art: AppArtName; at: string }[] = [
   { art: "resume", at: "left-0 top-8" },
@@ -27,6 +31,8 @@ export function AppAssessmentWaiting({
   expectSeconds,
   done = false,
   doneSay = "다 됐어요!",
+  orbitArt,
+  children,
 }: {
   title: string;
   /** 체크 목록(단계) */
@@ -38,7 +44,12 @@ export function AppAssessmentWaiting({
   done?: boolean;
   /** 끝났을 때 말풍선 */
   doneSay?: string;
+  /** 둘레에 떠오를 그림 넷(차례대로). 없으면 직업진단 그림(이력서 · 진단 · 자격증 · 가방) */
+  orbitArt?: AppArtName[];
+  /** 단계 목록 아래에 덧붙일 것(오래 걸릴 때 안내 · 닫기 등) */
+  children?: ReactNode;
 }) {
+  const orbit = orbitArt ? orbitArt.slice(0, ORBIT_AT.length).map((art, k) => ({ art, at: ORBIT_AT[k] })) : ORBIT;
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const started = Date.now();
@@ -62,7 +73,7 @@ export function AppAssessmentWaiting({
         Math.floor((elapsed / expectSeconds) * steps.length),
       );
   // 둘레 그림: 시안처럼 처음엔 비어 있다가 단계가 지날 때마다 하나씩. 단계가 그림보다 적어도(질문 만들기 3단계) 막대가 차면 마지막 그림까지 나온다.
-  const shown = done ? ORBIT.length : Math.min(ORBIT.length, Math.round((pct / 95) * ORBIT.length));
+  const shown = done ? orbit.length : Math.min(orbit.length, Math.round((pct / 95) * orbit.length));
 
   return (
     // 작은 폰 · 큰 글씨에서 넘치면 스크롤(가운데 정렬은 안쪽 my-auto 로 — justify-center 는 넘칠 때 위가 잘림)
@@ -75,7 +86,7 @@ export function AppAssessmentWaiting({
             aria-hidden
             className="absolute inset-6 rounded-full bg-blue-50"
           />
-          {ORBIT.map((p, k) =>
+          {orbit.map((p, k) =>
             k < shown ? (
               <span
                 key={p.art}
@@ -157,6 +168,7 @@ export function AppAssessmentWaiting({
             </li>
           ))}
         </ul>
+        {children}
       </div>
     </div>
   );
