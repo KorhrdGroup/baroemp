@@ -80,7 +80,7 @@ export function AppAiConsentRow({ initialConsentAt }: { initialConsentAt: string
   return (
     <li className="px-5 py-3">
       <div className="flex min-h-10 items-center gap-4">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
+        <span className="flex size-6 shrink-0 items-center justify-center text-slate-700">
           <Sparkles className="size-5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">

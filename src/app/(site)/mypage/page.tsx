@@ -587,7 +587,7 @@ export default async function MyPage() {
           <ul className="overflow-hidden rounded-card bg-white">
             <li>
               <Link href="/mypage/account" data-track="내 정보" className="flex items-center gap-4 px-5 py-5 sm:px-7">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+                <span className="flex size-6 shrink-0 items-center justify-center text-slate-600">
                   <UserRound className="size-5" />
                 </span>
                 <span className="min-w-0 flex-1">

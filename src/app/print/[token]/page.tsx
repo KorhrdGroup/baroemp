@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { Clock } from "lucide-react";
 import { StatusScreen } from "@/components/common/status-screen";
 import { getCoverLetterRepository, getProfileRepository, getResumeRepository } from "@/lib/repositories";
 import { getResumeDetail } from "@/services/resume.service";
@@ -34,7 +33,7 @@ export default async function PrintPage({ params }: { params: Promise<{ token: s
 
   if (!doc) {
     return (
-      <StatusScreen icon={Clock} title="링크가 지났어요" description={["앱에서 다시 눌러 주세요."]}>
+      <StatusScreen art="clock" title="링크가 지났어요" description={["앱에서 다시 눌러 주세요."]}>
         {null}
       </StatusScreen>
     );

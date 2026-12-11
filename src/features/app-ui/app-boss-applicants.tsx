@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Copy, FileText, Lock, Phone, UserRound } from "lucide-react";
+import { Check, Copy, FileText, Lock, Phone } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BossApplicantDetail, BossApplicantStatus, BossApplicantSummary } from "@/lib/employer/app-view";
 import { BossConfirm, BossEmpty, BossHead, BossScreen } from "./app-boss-parts";
@@ -139,9 +139,7 @@ export function AppBossApplicants({
                   return (
                     <li key={a.id} className="py-5 [html[data-ah-big]_&]:py-4">
                       <button type="button" aria-expanded={open} onClick={() => toggle(a)} className="flex w-full items-center gap-3 text-left">
-                        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-500">
-                          <UserRound className="size-6" aria-hidden />
-                        </span>
+                        {/* 12/11: 회색 사람 동그라미는 뺐다(꾸밈뿐) */}
                         <span className="min-w-0 flex-1">
                           <span className="block text-body-1 font-semibold text-slate-900">
                             {a.name} {a.age !== undefined && <span className="font-medium text-slate-600">{a.age}세</span>}

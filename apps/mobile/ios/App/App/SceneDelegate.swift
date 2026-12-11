@@ -36,7 +36,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 /// 예전에는 직접 만든 밀기(손을 뗀 뒤에야 넘어감)였는데, 미는 동안 아무 반응이 없어 "안 된다"로 보였다.
 /// 새 파일로 두면 Xcode 프로젝트 목록에도 넣어야 해서, 이미 들어 있는 이 파일에 함께 둔다.
 class BaroBridgeViewController: CAPBridgeViewController {
-    private var urlObservation: NSKeyValueObservation?
     /// 켜져 있을 때 받은 앱 링크를, 웹뷰가 하던 불러오기를 마칠 때까지 기다리는 감시
     private var loadingObservation: NSKeyValueObservation?
     /// 앱 링크로 처음 켜졌을 때 띄울 주소. 첫 화면을 불러오기 시작한 뒤(viewDidLoad) 이 주소로 바꿔 띄운다.
@@ -80,20 +79,12 @@ class BaroBridgeViewController: CAPBridgeViewController {
         super.capacitorDidLoad()
         // 앱 안 인쇄(이력서 · 자기소개서 "PDF로 저장"). 아래 BaroPrintPlugin
         bridge?.registerPluginInstance(BaroPrintPlugin())
-        guard let webView = webView else { return }
-        updateBackGesture(for: webView.url)
-        // 일자리 지도는 손가락으로 끌어 움직이는 화면이라, 왼쪽 끝에서 끌어도 지도만 움직이게 끈다(뒤로는 "목록" 단추로).
-        urlObservation = webView.observe(\.url, options: [.new]) { [weak self] webView, _ in
-            self?.updateBackGesture(for: webView.url)
-        }
-    }
-
-    private func updateBackGesture(for url: URL?) {
-        webView?.allowsBackForwardNavigationGestures = url?.path.hasPrefix("/jobs/map") != true
+        // 모든 화면에서 켠다. 예전에는 일자리 지도(/jobs/map)에서만 껐는데, 지도에서 밀어도 뒤로 가지 않아
+        // "고장"으로 보였다(12/11 피드백). 이 제스처는 화면 맨 왼쪽 끝에서 시작할 때만 잡히므로 지도는 그 밖에서 그대로 끌린다.
+        webView?.allowsBackForwardNavigationGestures = true
     }
 
     deinit {
-        urlObservation?.invalidate()
         loadingObservation?.invalidate()
     }
 }

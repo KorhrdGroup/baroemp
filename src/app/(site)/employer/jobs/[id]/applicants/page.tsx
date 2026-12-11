@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 import { ArrowLeft, Eye, Mail, Phone, UserRound } from "lucide-react";
+import { AppFlatArt } from "@/features/app-ui/app-template-art";
 import { requireUser } from "@/lib/auth/session";
 import { getOwnedJob } from "@/services/employer/employer-job.service";
 import {
@@ -163,9 +164,8 @@ export default async function ApplicantsPage({
       <div className="mx-auto max-w-5xl px-4.5 pt-10 pb-24 lg:px-8">
         {list.length === 0 ? (
           <div className="mp-rise rounded-card bg-white px-6 py-12 text-center" style={{ ["--mp-d" as string]: "120ms" }}>
-            <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
-              <UserRound aria-hidden className="size-6" />
-            </span>
+            {/* 12/11: 연한 동그라미 칸 속 아이콘 → 바탕 없는 3색 그림 */}
+            <AppFlatArt name="person" className="mx-auto size-14" />
             <p className="mt-4 text-title-3 font-bold text-slate-900">아직 지원자가 없어요</p>
             <p className="mt-1.5 text-body-2 font-medium break-keep text-slate-600">새 지원자가 오면 문자로 알려 드려요.</p>
           </div>

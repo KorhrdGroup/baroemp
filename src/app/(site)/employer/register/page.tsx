@@ -96,7 +96,7 @@ export default async function EmployerRegisterPage({ searchParams }: { searchPar
           <ul className="mt-5 space-y-5">
             {BENEFITS.map(({ icon: Icon, title, body }) => (
               <li key={title} className="flex gap-3">
-                <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
+                <span aria-hidden className="mt-0.5 flex size-6 shrink-0 items-center justify-center text-baro-blue">
                   <Icon className="size-5" />
                 </span>
                 <div>

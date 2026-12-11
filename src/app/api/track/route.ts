@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { eventSourceFromUserAgent } from "@/lib/activity/ui-event-source";
+import { HOME_AB_VARIANT_PATTERN } from "@/lib/experiments/home-ab";
 
 /**
  * 화면 이동 · 버튼 누름 · 알림 열기 기록 (UiEventTracker 가 sendBeacon 으로 보낸다).
@@ -10,6 +11,7 @@ import { eventSourceFromUserAgent } from "@/lib/activity/ui-event-source";
  * - 누구인지는 세션(JWT, getClaims)으로 정한다. 비회원은 브라우저의 anonymous_id(형식 검사).
  * - 웹 · 앱 구분은 User-Agent 로.
  * - 같은 사람 1분 120건, 비회원은 IP 당 1분 300건까지만 받는다(서버 인스턴스마다 따로 센다 — 대량 공격 방어는 아니고 실수 · 장난 막기).
+ * - A/B 그룹(variant, 예: home:b)이 오면 함께 남긴다(lib/experiments/home-ab.ts). 정해진 모양만 받는다.
  * - 무엇이 실패해도 204 로 끝낸다(기록 때문에 화면이 영향받지 않게).
  */
 
@@ -101,10 +103,13 @@ export async function POST(request: NextRequest) {
     // 알림 열기면 어느 푸시였는지도 남긴다(관리자 > 앱 푸시의 푸시별 반응).
     const campaignId =
       eventType === "push_opened" && typeof body.campaignId === "string" && CAMPAIGN_ID.test(body.campaignId) ? body.campaignId : null;
-    const withCampaign: typeof row & { push_campaign_id?: string } = campaignId ? { ...row, push_campaign_id: campaignId } : row;
-    const { error } = await admin.from("ui_events").insert(withCampaign);
-    // 열(push_campaign_id)이 아직 없으면(0108 적용 전) 푸시 번호 없이라도 열기 기록은 남긴다.
-    if (error && campaignId) await admin.from("ui_events").insert(row);
+    const variant = typeof body.variant === "string" && HOME_AB_VARIANT_PATTERN.test(body.variant) ? body.variant : null;
+    const extra: { push_campaign_id?: string; variant?: string } = {};
+    if (campaignId) extra.push_campaign_id = campaignId;
+    if (variant) extra.variant = variant;
+    const { error } = await admin.from("ui_events").insert({ ...row, ...extra });
+    // 열(push_campaign_id 0108, variant 0127)이 아직 없으면 그것 없이라도 기록은 남긴다.
+    if (error && (campaignId || variant)) await admin.from("ui_events").insert(row);
   } catch {
     /* 기록 실패는 무시한다 */
   }

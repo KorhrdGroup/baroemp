@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Ban } from "lucide-react";
+import { AppFlatArt } from "@/features/app-ui/app-template-art";
 import { requireUser } from "@/lib/auth/session";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 import { PageHead } from "@/components/layout/page-head";
@@ -65,9 +65,8 @@ function BlockedList({ items, app = false }: { items: BlockedBusinessItem[] | nu
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center rounded-card bg-white px-6 py-10 text-center">
-        <span aria-hidden className="flex size-12 items-center justify-center rounded-full bg-baro-field text-slate-500">
-          <Ban className="size-6" />
-        </span>
+        {/* 12/11: 연한 동그라미 칸 속 아이콘 → 바탕 없는 3색 그림 */}
+        <AppFlatArt name="block" className="size-14" />
         <p className="mt-4 text-body-1 font-semibold text-slate-900">차단한 사장님이 없어요</p>
         <p className="mt-1 text-body-2 break-keep text-slate-600">
           사장님 직접 공고 아래 &ldquo;이 사장님 공고 안 보기&rdquo;를 누르면 여기에 모여요.

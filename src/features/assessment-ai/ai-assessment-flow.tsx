@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, ClipboardList, Coins } from "lucide-react";
+import { Check, Coins } from "lucide-react";
+import { AppFlatArt } from "@/features/app-ui/app-template-art";
 import { POINT_NAME } from "@/lib/points/labels";
 import { QuestionRenderer, isAnswerValueFilled } from "@/features/assessment/question-renderer";
 import type { AiAssessmentSetup } from "./ai-assessment-actions";
@@ -42,9 +43,8 @@ export function WaitingScreen({ title, steps, expectSeconds, tips }: { title: st
 
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-md flex-col justify-center px-6">
-      <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue-600">
-        <ClipboardList className="size-8" aria-hidden />
-      </span>
+      {/* 12/11: 연한 동그라미 칸 속 아이콘 → 바탕 없는 3색 그림 */}
+      <AppFlatArt name="docSearch" className="mx-auto size-16" />
       <p className="mt-5 text-center text-title-3 font-bold text-slate-900" role="status" aria-live="polite">
         {title}
       </p>

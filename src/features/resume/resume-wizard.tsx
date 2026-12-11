@@ -14,6 +14,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AppTemplateArt } from "@/features/app-ui/app-template-art";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -245,8 +246,7 @@ export function ResumeWizard({
         {/* 앱(.ah-app): 자기소개서 양식 고르기(app-cover-letter-new)와 같은 줄 목록 — 카드마다 "시작하기"가 있는 큰 카드 넷은 한 화면에 둘도 안 보여 고르기 어렵다.
             뭘 골라야 할지 모르는 사람이 많아 표준 이력서를 "추천"으로 내세운다(12/10 피드백). 웹은 아래 카드 그대로 */}
         <ul className="mt-5 hidden space-y-2.5 text-left in-[.ah-app]:block">
-          {templates.map((t, idx) => {
-            const Icon = TEMPLATE_CARD_STYLES[idx % TEMPLATE_CARD_STYLES.length].icon;
+          {templates.map((t) => {
             const recommended = t.code === RECOMMENDED_TEMPLATE;
             return (
               <li key={t.id}>
@@ -255,9 +255,8 @@ export function ResumeWizard({
                   onClick={() => startWithTemplate(t)}
                   className={cn("flex w-full items-start gap-3 rounded-card border bg-white px-4 py-3.5 text-left", recommended ? "border-2 border-baro-blue" : "border-slate-200")}
                 >
-                  <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", recommended ? "bg-blue-50 text-baro-blue" : "bg-baro-field text-slate-700")}>
-                    <Icon className="size-5" aria-hidden />
-                  </span>
+                  {/* 12/11: 아이콘 칸 대신 공고 카드 직종 그림과 같은 그림(바탕 없이) */}
+                  <AppTemplateArt code={t.code} className="mt-0.5" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
                       <span className="text-body-1 font-semibold break-keep text-slate-900">{t.name}</span>

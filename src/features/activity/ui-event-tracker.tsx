@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
+import { HOME_AB_COOKIE, homeAbVariantLabel } from "@/lib/experiments/home-ab";
 
 /*
   화면 이동 · 버튼 누름 기록. 웹 · 앱 모두 (사이트 레이아웃에 한 번 넣는다). 받는 곳: /api/track → ui_events 표.
@@ -11,6 +12,7 @@ import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
     label 은 data-track → aria-label → 그 단추의 글자(짧게) 순서. 이력서 · 자기소개서 · 내 정보처럼 본인이 쓴 글이
     단추 글자가 될 수 있는 화면에서는 data-track · aria-label 만 쓴다. 입력 칸 값은 읽지 않는다.
     zone 은 가장 가까운 [data-track-zone] 또는 aria-label 이 있는 nav · header · section · form 이름.
+  - 홈 A/B 그룹(쿠키 baro-ab-home)이 있으면 모든 기록에 variant("home:a" · "home:b")를 붙인다(lib/experiments/home-ab.ts).
   - sendBeacon 으로 보낸다: 기다리지 않고, 화면을 떠나도 보내지고, 찜 · 저장 같은 서버 액션 줄에 끼지 않는다.
 */
 
@@ -28,9 +30,19 @@ type UiEventPayload = {
 /** 본인이 쓴 글(이력서 제목 · 경험 문장 · 이름)이 단추 글자로 보일 수 있는 화면. */
 const PRIVATE_TEXT_PATHS = [/^\/resume/, /^\/cover-letter/, /^\/mypage/, /^\/onboarding/, /^\/experience/, /^\/consulting/];
 
+/** 홈 A/B 그룹 쿠키를 기록용 이름으로. 없으면 undefined. */
+function homeAbVariant(): string | undefined {
+  try {
+    const hit = document.cookie.split("; ").find((c) => c.startsWith(`${HOME_AB_COOKIE}=`));
+    return homeAbVariantLabel(hit?.slice(HOME_AB_COOKIE.length + 1));
+  } catch {
+    return undefined;
+  }
+}
+
 function send(payload: UiEventPayload) {
   try {
-    const body = JSON.stringify({ ...payload, anonymousId: getOrCreateAnonymousId() || undefined });
+    const body = JSON.stringify({ ...payload, variant: homeAbVariant(), anonymousId: getOrCreateAnonymousId() || undefined });
     if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function" && navigator.sendBeacon("/api/track", body)) {
       return;
     }

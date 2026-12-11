@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Check, ChevronRight, FileEdit, GraduationCap, Headphones, RotateCcw, Sparkles } from "lucide-react";
+import { Check, ChevronRight, GraduationCap, RotateCcw, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { REGION_LABELS } from "@/lib/labels";
 import type { AssessmentResult } from "@/types";
 import { TrackedLink } from "@/features/assessment/tracked-link";
 import { appAssessResult, assessJobsHref, assessJobsKeyword, withCopula, type AssessTone } from "@/lib/app-shell/assess-view";
-import { AppArt } from "./app-art";
+import { AppFlatArt } from "./app-template-art";
 import { AssessHeader } from "./app-assessment-parts";
 import { MapCategoryIcon } from "./app-job-map-parts";
 
@@ -73,9 +73,8 @@ export function AppAssessmentResult({
                 <h1 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">맞는 직업을 찾지 못했어요</h1>
               )}
             </div>
-            <span className="flex size-18 shrink-0 items-center justify-center rounded-full bg-blue-50">
-              <AppArt name="assess" priority className="size-13" />
-            </span>
+            {/* 12/11: 연한 동그라미 칸 속 아이콘 → 바탕 없는 3색 그림 */}
+            <AppFlatArt name="magnifier" className="size-14" />
           </div>
           <p className="mt-2 text-body-1 break-keep text-slate-700">
             {top ? result.summary || "답하신 성향과 경력을 바탕으로 골랐어요." : "답변을 조금 더 넓혀서 다시 진단해 보세요."}
@@ -92,8 +91,9 @@ export function AppAssessmentResult({
                 return (
                   <li key={r.occupationId} id={`occupation-${r.occupationId}`} className="scroll-mt-16 rounded-card bg-white p-5">
                     <div className="flex items-center gap-3">
-                      <span className="relative flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
-                        <MapCategoryIcon id={r.code ?? null} className="size-8" />
+                      <span className="relative flex size-12 shrink-0 items-center justify-center">
+                        {/* 12/11: 회색 칸은 빼고 직종 그림만(순위 숫자는 정보라 둔다) */}
+                        <MapCategoryIcon id={r.code ?? null} className="size-10" />
                         <span
                           className={cn(
                             "absolute -top-1.5 -left-1.5 flex size-6 items-center justify-center rounded-full text-body-3 font-bold ring-2 ring-white",
@@ -157,12 +157,8 @@ export function AppAssessmentResult({
               {later.map((r, k) => (
                 <li key={r.occupationId} id={`occupation-${r.occupationId}`} className="scroll-mt-16 rounded-card bg-white p-5">
                   <div className="flex items-center gap-3">
-                    <span className="relative flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
-                      <MapCategoryIcon id={r.code ?? null} className="size-8" />
-                      <span className="absolute -top-1.5 -left-1.5 flex size-6 items-center justify-center rounded-full bg-amber-400 text-white ring-2 ring-white">
-                        <GraduationCap className="size-3.5" strokeWidth={2.6} aria-hidden />
-                      </span>
-                    </span>
+                    {/* 12/11: 회색 칸 · 학사모 딱지 빼고 직종 그림만(자격 이야기는 옆 "자격 따면 지원 가능" 알약이 한다) */}
+                    <MapCategoryIcon id={r.code ?? null} className="size-10 shrink-0" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-body-1 font-semibold break-keep text-slate-900">{r.name}</span>
                       <span className="mt-1 inline-flex rounded-full bg-amber-50 px-2.5 py-0.5 text-body-3 font-semibold text-amber-700">자격 따면 지원 가능</span>
@@ -235,7 +231,7 @@ export function AppAssessmentResult({
               <li>
                 <TrackedLink {...track} kind="occupation" targetId={top.id} href={assessJobsHref(top.name, top.count)} className="flex items-center gap-3 py-4">
                   <NextRowBody
-                    icon={<MapCategoryIcon id={ready[0]?.code ?? null} className="size-6" />}
+                    icon={<MapCategoryIcon id={ready[0]?.code ?? null} className="size-9" />}
                     title={`${assessJobsKeyword(top.name)} 공고 보기`}
                     sub={top.count > 0 ? `${regionLabel ? `${regionLabel} ` : ""}${top.count}건` : `${regionLabel ? `${regionLabel}에는 아직 없어 ` : ""}전국에서 찾아봐요`}
                   />
@@ -243,12 +239,12 @@ export function AppAssessmentResult({
               </li>
               <li>
                 <Link href={`/resume/new?occupation=${encodeURIComponent(top.id)}&title=${encodeURIComponent(top.name)}`} className="flex items-center gap-3 py-4">
-                  <NextRowBody icon={<FileEdit className="size-5 text-slate-700" aria-hidden />} title="이 직업으로 이력서 쓰기" sub="내 정보를 불러와 빠르게 시작해요" />
+                  <NextRowBody icon={<AppFlatArt name="resume" className="size-9" />} title="이 직업으로 이력서 쓰기" sub="내 정보를 불러와 빠르게 시작해요" />
                 </Link>
               </li>
               <li>
                 <Link href="/consulting" className="flex items-center gap-3 py-4">
-                  <NextRowBody icon={<Headphones className="size-5 text-slate-700" aria-hidden />} title="1:1 취업 상담 받기" sub="상담사가 같이 준비해 드려요" />
+                  <NextRowBody icon={<AppFlatArt name="headset" className="size-9" />} title="1:1 취업 상담 받기" sub="상담사가 같이 준비해 드려요" />
                 </Link>
               </li>
             </ul>
@@ -279,7 +275,7 @@ export function AppAssessmentResult({
 function NextRowBody({ icon, title, sub }: { icon: ReactNode; title: string; sub: string }) {
   return (
     <>
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field">{icon}</span>
+      <span className="shrink-0">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-body-1 font-semibold break-keep text-slate-900">{title}</span>
         <span className="block text-body-2 break-keep text-slate-600">{sub}</span>

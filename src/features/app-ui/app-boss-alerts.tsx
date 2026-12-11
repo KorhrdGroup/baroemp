@@ -21,8 +21,9 @@ export function AppBossAlerts({ alerts, anyOn }: { alerts: BossAlert[]; anyOn: b
               <Link href={it.href} className="flex items-start gap-3.5 rounded-card bg-white p-5">
                 <span
                   className={cn(
-                    "flex size-11 shrink-0 items-center justify-center rounded-full",
-                    it.kind === "apply" ? "bg-blue-50 text-baro-blue" : "bg-amber-50 text-amber-600",
+                    // 12/11: 색 칸 바탕은 빼고 아이콘만(종류 색은 아이콘에 남김)
+                    "mt-0.5 flex size-6 shrink-0 items-center justify-center",
+                    it.kind === "apply" ? "text-baro-blue" : "text-amber-600",
                   )}
                 >
                   {it.kind === "apply" ? <UserRound className="size-5" aria-hidden /> : <Clock className="size-5" aria-hidden />}

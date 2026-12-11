@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, UserRound } from "lucide-react";
+import { Ban } from "lucide-react";
 import { unblockApplicantAction } from "@/features/employer/applicant-safety-actions";
 import type { BlockedApplicantItem } from "@/services/employer/blocked-applicant.service";
 import { AppScreenHeader } from "./app-screen-header";
@@ -42,9 +42,7 @@ export function AppBossBlockedApplicants({ items }: { items: BlockedApplicantIte
           <ul className="mt-5 divide-y divide-slate-100 rounded-card bg-white px-5">
             {items.map((it) => (
               <li key={it.applicantUserId} className="flex min-h-16 items-center gap-3 py-3">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-500">
-                  <UserRound className="size-6" aria-hidden />
-                </span>
+                {/* 12/11: 회색 사람 동그라미는 뺐다(꾸밈뿐) */}
                 <span className="min-w-0 flex-1">
                   <span className="block text-body-1 font-semibold break-keep text-slate-900">{it.name}</span>
                   <span className="block text-body-3 text-slate-500">{new Date(it.blockedAt).toLocaleDateString("ko-KR")} 차단</span>

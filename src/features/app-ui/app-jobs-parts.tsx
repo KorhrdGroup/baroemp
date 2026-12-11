@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 import { REGION_LABELS, WORK_TYPE_LABELS } from "@/lib/labels";
 import { APP_JOB_CATEGORIES, isAppCategoryKey } from "@/lib/app-shell/app-job-categories";
 import { SIGUNGU_BY_REGION } from "@/lib/regions/sigungu-list";
-import { appCategoryName, appJobsSearch, clearedAppJobsFilter, type AppAssessTop, type AppJobsFilter } from "@/lib/app-shell/app-jobs-view";
+import { appCategoryName, appJobsSearch, appRegionLabel, clearedAppJobsFilter, type AppAssessTop, type AppJobsFilter } from "@/lib/app-shell/app-jobs-view";
+import { SALARY_FILTER_AMOUNTS, SALARY_FILTER_UNITS, salaryFilterShortLabel } from "@/lib/jobs/salary-filter";
 import { hereDistanceLabel } from "@/lib/app-shell/app-jobs-near";
 import type { Region, WorkType } from "@/types";
 import { AppArt } from "./app-art";
@@ -20,7 +21,7 @@ import { MapCategoryIcon } from "./app-job-map-parts";
 /*
   앱 일자리 목록의 조각(확정안 lists.tsx · parts.tsx 를 옮김, 12/9 5차). 화면 틀은 app-jobs-screen.tsx.
   - AppJobCard: 확정안 JobCard(v="final") — 회사 · 지역 / 제목 / 꼬리표 / 급여 · 요일 · 마감 · 시간 / 찜하기(별) · 자세히 보기
-  - AppJobsFilterSheet: 확정안 FilterSheet — 화면 전체 판에 동네 · 업무 · 근무 형태 · 더 보기를 펼치고, 고르는 대로 "공고 N건 보기"
+  - AppJobsFilterSheet: 확정안 FilterSheet — 화면 전체 판에 위쪽 탭(동네 · 직무 · 급여 · 근무 형태 · 추가 조건)으로 나눠, 고르는 대로 "공고 N건 보기"
   - AppAssessCard · AppToTop · AppJobsSearchField · AppJobsEmpty · AppJobsMore: 확정안 AssessCard · ToTop · SearchField · Empty · More
 */
 
@@ -318,10 +319,41 @@ const chip = (on: boolean) =>
 const REGIONS = Object.entries(REGION_LABELS) as [Region, string][];
 const WORK_TYPES = Object.entries(WORK_TYPE_LABELS) as [WorkType, string][];
 
+/** 조건 판 위쪽 탭(12/11). 고를 거리가 많아 한 판에 다 펼치면 길어서, 누른 탭의 선택지만 보인다 */
+const FILTER_TABS = [
+  { key: "region", label: "동네" },
+  { key: "category", label: "직무" },
+  { key: "pay", label: "급여" },
+  { key: "work", label: "근무 형태" },
+  { key: "more", label: "추가 조건" },
+] as const;
+type FilterTab = (typeof FILTER_TABS)[number]["key"];
+
+/** 고른 조건 알약 하나: 무엇을 골랐는지 · 어느 탭인지 · X 로 그 조건만 풀 때 바꿀 값 */
+type PickedPill = { key: string; text: string; tab: FilterTab; clear: Partial<AppJobsFilter> };
+
 /**
- * 조건 바꾸기(확정안 FilterSheet): 화면 전체를 덮는 판에 동네 · 업무 · 근무 형태 · 더 보기를 모두 펼쳐 두고, 고르는 대로 건수가 바뀐다.
+ * 판 맨 위 고른 조건 알약(12/11: "내가 고른 조건" 글 줄 대신). 알약을 누르면 그 탭으로, X 를 누르면 그 조건만 푼다.
+ * 추가 조건의 세 가지는 따로 풀 수 있게 알약도 따로.
+ */
+function pickedPills(f: AppJobsFilter, codeName?: string): PickedPill[] {
+  const pills: PickedPill[] = [];
+  if (f.region) pills.push({ key: "region", text: appRegionLabel(f), tab: "region", clear: { region: "", sgg: [] } });
+  if (f.category.length)
+    pills.push({ key: "category", text: f.category.map((c) => appCategoryName(c, codeName)).join(" · "), tab: "category", clear: { category: [] } });
+  if (f.pay) pills.push({ key: "pay", text: salaryFilterShortLabel(f.pay, f.payMin), tab: "pay", clear: { pay: "", payMin: undefined } });
+  if (f.work) pills.push({ key: "work", text: WORK_TYPE_LABELS[f.work], tab: "work", clear: { work: "" } });
+  if (f.beginner) pills.push({ key: "beginner", text: "경력 무관", tab: "more", clear: { beginner: false } });
+  if (f.closingSoon) pills.push({ key: "closingSoon", text: "마감 임박", tab: "more", clear: { closingSoon: false } });
+  if (f.direct) pills.push({ key: "direct", text: "사장님 직접 공고", tab: "more", clear: { direct: false } });
+  return pills;
+}
+
+/**
+ * 조건 바꾸기(확정안 FilterSheet): 화면 전체를 덮는 판. 위쪽 탭(동네 · 직무 · 급여 · 근무 형태 · 추가 조건, 12/11 "더 보기"에서 이름 바꿈)을 누르면 그 선택지만 보인다(12/11).
+ * 그 위에 고른 조건을 알약으로(누르면 그 탭, X 로 그 조건만 풀기). 고르는 대로 건수가 바뀐다.
  * 운영에 맞춘 것: 동네는 시·도를 먼저 고르고 그 아래 시·군·구(확정안은 한 시의 구만). 근무시간은 공고에 거를 값이 없어 뺐고,
- * 더 보기의 "공공 일자리만"도 거를 값이 없어 웹 검색바에 있는 경력 무관만 · 마감 임박만 · 사장님 직접 공고만으로 둔다.
+ * 추가 조건의 "공공 일자리만"도 거를 값이 없어 웹 검색바에 있는 경력 무관만 · 마감 임박만 · 사장님 직접 공고만으로 둔다.
  * 건수는 고를 때마다 서버에 묻는다(잠깐 쉬었다가, countAppJobsAction).
  */
 export function AppJobsFilterSheet({
@@ -342,6 +374,8 @@ export function AppJobsFilterSheet({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(filter);
+  const [tab, setTab] = useState<FilterTab>("region");
+  const pills = pickedPills(draft, codeName);
   const search = appJobsSearch(draft, defaultRegion);
   const [counted, setCounted] = useState(() => ({ search: total === null ? "(모름)" : appJobsSearch(filter, defaultRegion), n: total ?? 0 }));
   const count = counted.search === search ? counted.n : null;
@@ -377,10 +411,48 @@ export function AppJobsFilterSheet({
               <X className="size-6" aria-hidden />
             </button>
           </div>
-          <div className="mx-auto w-full max-w-xl flex-1 space-y-7 overflow-y-auto px-5 pt-3 pb-6">
-            <section>
-              <h3 className="text-body-1 font-semibold text-slate-900">동네</h3>
-              <div className="mt-3 flex flex-wrap gap-2">
+          {/* 고른 조건 알약(누르면 그 탭, X 는 그 조건만 풀기). 고른 게 없으면 줄째 숨긴다 */}
+          {pills.length > 0 && (
+            <ul aria-label="고른 조건" className="mx-auto flex w-full max-w-xl shrink-0 gap-2 overflow-x-auto px-5 pb-2 [scrollbar-width:none]">
+              {pills.map((p) => (
+                <li key={p.key} className="flex h-10 shrink-0 items-center rounded-full bg-baro-blue-50 pl-3.5 text-body-2 font-semibold text-baro-blue-600">
+                  <button type="button" onClick={() => setTab(p.tab)} className="whitespace-nowrap">
+                    {p.text}
+                  </button>
+                  <button type="button" aria-label={`${p.text} 빼기`} onClick={() => set(p.clear)} className="flex size-10 items-center justify-center">
+                    <X className="size-4" strokeWidth={2.4} aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {/* 위쪽 탭: 누른 탭의 선택지만 아래에 보인다. 좁은 화면 · 큰 글씨에서는 옆으로 밀어 본다 */}
+          <div role="tablist" aria-label="조건 종류" className="mx-auto flex w-full max-w-xl shrink-0 gap-1 overflow-x-auto border-b border-border px-3 [scrollbar-width:none]">
+            {FILTER_TABS.map((t) => {
+              return (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                id={`filter-tab-${t.key}`}
+                aria-selected={tab === t.key}
+                aria-controls="filter-tab-panel"
+                onClick={() => setTab(t.key)}
+                className={cn(
+                  "flex h-12 shrink-0 items-center border-b-[3px] px-3 text-body-1 whitespace-nowrap",
+                  tab === t.key ? "border-slate-900 font-semibold" : "border-transparent font-medium",
+                  tab === t.key ? "text-slate-900" : "text-slate-500",
+                )}
+              >
+                {t.label}
+              </button>
+              );
+            })}
+          </div>
+          <div id="filter-tab-panel" role="tabpanel" aria-labelledby={`filter-tab-${tab}`} className="mx-auto w-full max-w-xl flex-1 overflow-y-auto px-5 pt-5 pb-6">
+            {tab === "region" && (
+              <>
+              <div className="flex flex-wrap gap-2">
                 <button type="button" aria-pressed={!draft.region} onClick={() => set({ region: "", sgg: [] })} className={chip(!draft.region)}>
                   전국
                 </button>
@@ -402,12 +474,13 @@ export function AppJobsFilterSheet({
                   ))}
                 </div>
               )}
-            </section>
-            <section>
-              <h3 className="text-body-1 font-semibold text-slate-900">업무</h3>
-              <div className="mt-3 flex flex-wrap gap-2">
+              </>
+            )}
+            {tab === "category" && (
+              <>
+              <div className="flex flex-wrap gap-2">
                 <button type="button" aria-pressed={draft.category.length === 0} onClick={() => set({ category: [] })} className={chip(draft.category.length === 0)}>
-                  모든 업무
+                  모든 직무
                 </button>
                 {[...APP_JOB_CATEGORIES.map((c) => c.key), ...codes].map((id) => (
                   <button key={id} type="button" aria-pressed={draft.category.includes(id)} onClick={() => set({ category: [id] })} className={chip(draft.category.includes(id))}>
@@ -415,10 +488,40 @@ export function AppJobsFilterSheet({
                   </button>
                 ))}
               </div>
-            </section>
-            <section>
-              <h3 className="text-body-1 font-semibold text-slate-900">근무 형태</h3>
-              <div className="mt-3 flex flex-wrap gap-2">
+              </>
+            )}
+            {tab === "pay" && (
+              <>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" aria-pressed={!draft.pay} onClick={() => set({ pay: "", payMin: undefined })} className={chip(!draft.pay)}>
+                  모든 급여
+                </button>
+                {SALARY_FILTER_UNITS.map((u) => (
+                  <button key={u.key} type="button" aria-pressed={draft.pay === u.key} onClick={() => set({ pay: u.key, payMin: undefined })} className={chip(draft.pay === u.key)}>
+                    {u.label}
+                  </button>
+                ))}
+              </div>
+              {draft.pay && (
+                <>
+                  <h4 className="mt-5 text-body-2 font-semibold text-slate-800">최소 금액</h4>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <button type="button" aria-pressed={draft.payMin === undefined} onClick={() => set({ payMin: undefined })} className={chip(draft.payMin === undefined)}>
+                      상관없음
+                    </button>
+                    {SALARY_FILTER_AMOUNTS[draft.pay].map((a) => (
+                      <button key={a.value} type="button" aria-pressed={draft.payMin === a.value} onClick={() => set({ payMin: a.value })} className={chip(draft.payMin === a.value)}>
+                        {a.label} 이상
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              </>
+            )}
+            {tab === "work" && (
+              <>
+              <div className="flex flex-wrap gap-2">
                 <button type="button" aria-pressed={!draft.work} onClick={() => set({ work: "" })} className={chip(!draft.work)}>
                   모든 형태
                 </button>
@@ -428,10 +531,11 @@ export function AppJobsFilterSheet({
                   </button>
                 ))}
               </div>
-            </section>
-            <section>
-              <h3 className="text-body-1 font-semibold text-slate-900">더 보기</h3>
-              <div className="mt-3 flex flex-wrap gap-2">
+              </>
+            )}
+            {tab === "more" && (
+              <>
+              <div className="flex flex-wrap gap-2">
                 <button type="button" aria-pressed={draft.beginner} onClick={() => set({ beginner: !draft.beginner })} className={chip(draft.beginner)}>
                   경력 무관만
                 </button>
@@ -442,7 +546,8 @@ export function AppJobsFilterSheet({
                   사장님 직접 공고만
                 </button>
               </div>
-            </section>
+              </>
+            )}
           </div>
           <div className="mx-auto flex w-full max-w-xl gap-2 border-t border-border px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
             <button

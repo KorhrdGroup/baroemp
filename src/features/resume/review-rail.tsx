@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronUp, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AIReviewAutoFix } from "@/types";
 
@@ -120,7 +120,7 @@ function RailItemRow({
             */
             <div className="mt-2 rounded-xl bg-white p-3">
               <p className="flex items-center gap-1 text-caption-1 font-semibold text-atomic-blue-600">
-                <Sparkles className="size-3.5" /> AI가 이렇게 고쳐드릴게요
+                AI가 이렇게 고쳐드릴게요
               </p>
               <p className="mt-1 line-clamp-4 text-body-3 leading-relaxed font-medium break-keep text-slate-700">{item.fix.text}</p>
               <div className="mt-2 flex gap-2">

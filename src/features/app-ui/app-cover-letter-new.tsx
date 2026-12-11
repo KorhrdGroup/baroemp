@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Briefcase, Check, ChevronLeft, FileText, HandHeart, Plus, Sparkles, User } from "lucide-react";
+import { Check, ChevronLeft, Plus, Sparkles } from "lucide-react";
+import { AppTemplateArt } from "./app-template-art";
 import { cn } from "@/lib/utils";
 import type { CoverLetterTemplateQuestion, ExperienceBankItem } from "@/types";
 import type { QuestionCatalogEntry } from "@/lib/cover-letter/questions";
@@ -30,7 +31,6 @@ export interface AppCoverTemplate {
 }
 
 /** 양식 그림(확정안: 일반 사람 · 중장년 가방 · 돌봄 손). 관리자가 더한 양식은 문서 그림 */
-const TEMPLATE_ICON: Record<string, typeof User> = { GENERAL: User, MIDLIFE: Briefcase, CARE_WELFARE: HandHeart };
 
 const STEP_TITLES = ["어떤 자기소개서를 만들까요?", "담을 문항을 골라 주세요", "자기소개서에 넣을 내 경험 고르기"];
 const STEP_HELP = [
@@ -129,7 +129,6 @@ export function AppCoverLetterNew({
         {step === 0 && (
           <ul className="mt-5 space-y-2.5">
             {templates.map((t) => {
-              const Icon = TEMPLATE_ICON[t.code] ?? FileText;
               const recommended = t.code === recommendedCode;
               return (
                 <li key={t.id}>
@@ -142,9 +141,8 @@ export function AppCoverLetterNew({
                     }}
                     className={cn("flex w-full items-start gap-3 rounded-card border bg-white px-4 py-3.5 text-left", recommended ? "border-2 border-baro-blue" : "border-slate-200")}
                   >
-                    <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", recommended ? "bg-blue-50 text-baro-blue" : "bg-baro-field text-slate-700")}>
-                      <Icon className="size-5" aria-hidden />
-                    </span>
+                    {/* 12/11: 아이콘 칸 대신 공고 카드 직종 그림과 같은 그림(바탕 없이) */}
+                    <AppTemplateArt code={t.code} className="mt-0.5" />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
                         <span className="text-body-1 font-semibold break-keep text-slate-900">{t.name}</span>

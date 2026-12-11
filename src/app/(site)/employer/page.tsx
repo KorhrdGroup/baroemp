@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, BadgeCheck, ChevronRight, FilePlus2, MessageSquareText, PhoneCall, Send, type LucideIcon } from "lucide-react";
+import { ArrowRight, BadgeCheck, ChevronRight, MessageSquareText } from "lucide-react";
+import { AppFlatArt, type AppFlatArtName } from "@/features/app-ui/app-template-art";
 import { requireUser } from "@/lib/auth/session";
 import { getBusinessByUser } from "@/services/employer/employer-business.service";
 import { listEmployerJobs, type EmployerJobListItem } from "@/services/employer/employer-job.service";
@@ -31,10 +32,10 @@ function categoryLabel(job: Job): string {
 }
 
 /** 처음 온 사장님께 흐름을 세 걸음으로 보여 준다(공고가 하나도 없을 때만). */
-const HOW_IT_WORKS: { icon: LucideIcon; title: string; body: string }[] = [
-  { icon: FilePlus2, title: "공고 올리기", body: "하는 일 · 급여 · 근무 시간을 적으면 일자리 찾기에 \"사장님 직접\"으로 바로 올라가요." },
-  { icon: Send, title: "이력서로 지원 받기", body: "구직자가 이력서를 골라 바로 지원해요. 새 지원자가 오면 문자로 알려 드려요." },
-  { icon: PhoneCall, title: "연락하고 결과 알리기", body: "이력서를 보고 전화한 뒤 연락함 · 합격 · 불합격을 눌러 주면 지원자에게도 보여요." },
+const HOW_IT_WORKS: { icon: AppFlatArtName; title: string; body: string }[] = [
+  { icon: "docPen", title: "공고 올리기", body: "하는 일 · 급여 · 근무 시간을 적으면 일자리 찾기에 \"사장님 직접\"으로 바로 올라가요." },
+  { icon: "plane", title: "이력서로 지원 받기", body: "구직자가 이력서를 골라 바로 지원해요. 새 지원자가 오면 문자로 알려 드려요." },
+  { icon: "phoneSignal", title: "연락하고 결과 알리기", body: "이력서를 보고 전화한 뒤 연락함 · 합격 · 불합격을 눌러 주면 지원자에게도 보여요." },
 ];
 
 /** 확인 대기(게시 전 거르기에 걸림)이면서 아직 마감 전인 공고. 사장님 눈에는 "게시 중" 묶음에 둔다. */
@@ -152,9 +153,8 @@ export default async function EmployerBoardPage({ searchParams }: { searchParams
             <ol className="mt-3.5 grid gap-3 sm:grid-cols-3">
               {HOW_IT_WORKS.map(({ icon: Icon, title, body }, i) => (
                 <li key={title} className="rounded-card bg-white p-6">
-                  <span className="flex size-11 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
-                    <Icon aria-hidden className="size-5" />
-                  </span>
+                  {/* 12/11: 연한 동그라미 칸 속 아이콘 → 바탕 없는 3색 그림 */}
+                  <AppFlatArt name={Icon} className="size-11" />
                   <p className="mt-5 text-body-3 font-semibold text-baro-blue-600">{i + 1}단계</p>
                   <p className="mt-0.5 text-body-1 font-bold text-slate-900">{title}</p>
                   <p className="mt-1.5 text-body-2 font-medium break-keep text-slate-600">{body}</p>

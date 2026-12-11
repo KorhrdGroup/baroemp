@@ -133,12 +133,50 @@ const SCALES = [
   { value: APP_TEXT_SCALE_BIG, label: "크게" },
 ];
 
+/**
+ * 홈 위쪽 줄의 글씨 크기(홈 B안, A/B 테스트). 마이의 글자 크기와 같은 값을 바꾼다.
+ * 웹 머리글의 화면 크기(home-draft/screen-scale-control.tsx compact)와 같은 모양: 크기가 다른 "가" 두 글자를 알약 안에 두고
+ * 고른 글자만 흰 동그라미로 띄운다. 무엇인지는 단추 이름(글씨 보통 · 크게)이 알려 준다. 누름 영역은 tap-44 로 44px.
+ * 위쪽 줄 바탕이 연회색이라 알약은 한 단계 짙은 회색으로.
+ */
+export function AppTextScaleSwitch() {
+  const scale = useAppTextScale();
+  const items = [
+    { value: APP_TEXT_SCALE_NORMAL, label: "보통", size: "text-[13px]" },
+    { value: APP_TEXT_SCALE_BIG, label: "크게", size: "text-[17px]" },
+  ];
+  return (
+    <div role="radiogroup" aria-label="글씨 크기" className="flex items-center gap-0.5 rounded-full bg-slate-200/70 p-1">
+      {items.map((x) => {
+        const on = scale === x.value;
+        return (
+          <button
+            key={x.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            aria-label={`글씨 ${x.label}`}
+            onClick={() => chooseScale(x.value)}
+            className={cn(
+              "relative tap-44 flex size-8 items-center justify-center rounded-full leading-none font-semibold transition-colors duration-200",
+              x.size,
+              on ? "bg-white text-baro-navy shadow-chip" : "text-slate-500",
+            )}
+          >
+            가
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** 앱 마이 "글자 크기" 한 줄(확정안 TextScaleRow, 12/7 간결하게): 아이콘 · 제목, 오른쪽에 보통 · 크게 고르는 작은 칸 */
 export function AppTextScaleRow() {
   const scale = useAppTextScale();
   return (
     <div className="flex items-center gap-3 px-5 py-4">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
+      <span className="flex size-6 shrink-0 items-center justify-center text-slate-700">
         <ALargeSmall className="size-5" aria-hidden />
       </span>
       <span className="flex-1 text-body-1 font-semibold whitespace-nowrap text-slate-900">글자 크기</span>

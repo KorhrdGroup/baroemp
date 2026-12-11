@@ -23,6 +23,8 @@ import { LocationConsentHost } from "@/features/location-consent/location-consen
 import { isAppRequest } from "@/lib/app-shell/is-app";
 import { pointsVisible } from "@/lib/app-shell/points-visible";
 import { APP_TEXT_SCALE_SCRIPT } from "@/lib/app-shell/text-scale";
+import { appHomeVariant } from "@/lib/experiments/home-ab-server";
+import { homeAbShareOfB } from "@/lib/experiments/home-ab";
 import { cn } from "@/lib/utils";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
@@ -62,7 +64,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       {/* /draft3 머리글(시안 D)로 맞춘다 - 홈 시안에서 세부 화면으로 넘어가도 머리글이 바뀌지 않게. */}
       {/* 앱 안에서는 웹 머리글 대신 앱 전용 위쪽 줄(로고 · 제목 · 뒤로). 모바일웹은 그대로. */}
       {inApp ? (
-        <AppTopBar signedIn={Boolean(user)} />
+        <AppTopBar signedIn={Boolean(user)} homeVariant={await appHomeVariant()} homeAbShare={homeAbShareOfB()} />
       ) : (
         <SiteHeaderDraft look="draft3" user={user ? { name: user.name, email: user.email, role: user.role } : null} />
       )}

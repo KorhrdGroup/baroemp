@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Briefcase, Check, ChevronDown, ClipboardList, Compass, FileText, HandHeart, Sparkles, ThumbsUp, X, type LucideIcon } from "lucide-react";
+import { Briefcase, Check, ChevronDown, ClipboardList, Compass, FileText, HandHeart, ThumbsUp, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AiReportBox } from "@/features/ai-report/ai-report-box";
 import type { AIResumeReviewResult, ResumeDetail } from "@/types";
@@ -255,9 +255,7 @@ export function ReviewSheet({ open, onClose }: { open: ReviewOpen; onClose: () =
               {/* 점수: 지금 점수는 진한 파랑, 다 고치면 오를 만큼은 연한 파랑으로 막대에 같이. 안내는 한 줄 */}
               <section className="rounded-card bg-white p-5">
                 <div className="flex items-center gap-3">
-                  <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-baro-blue">
-                    <Sparkles className="size-6" aria-hidden />
-                  </span>
+                  {/* 12/11: 파란 칸 속 반짝이(AI 티)는 뺐다 */}
                   <p className="min-w-0 flex-1">
                     <span className="block text-body-3 font-semibold text-baro-blue">{open.agentName} 기준</span>
                     <span className="block truncate text-body-1 font-semibold text-slate-900">{open.title || "제목 없는 이력서"}</span>
@@ -348,8 +346,7 @@ export function ReviewSheet({ open, onClose }: { open: ReviewOpen; onClose: () =
                               )}
                               {f.ai && (
                                 <p className="mt-2 rounded-xl bg-blue-50/70 px-3.5 py-3 text-body-2 break-keep text-slate-900">
-                                  <span className="flex items-center gap-1 text-body-3 font-semibold text-baro-blue">
-                                    <Sparkles className="size-4" aria-hidden />
+                                  <span className="block text-body-3 font-semibold text-baro-blue">
                                     AI가 이렇게 고쳐 드릴게요
                                   </span>
                                   {f.ai}

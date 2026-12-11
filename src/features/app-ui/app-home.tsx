@@ -1,7 +1,7 @@
 import { cache, type ReactNode, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Briefcase, ChevronRight, GraduationCap, MessageCircle } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import { AppPushNudge } from "@/features/app-shell/app-push-setting";
 import { daysLeft, deadlineLabel, shortLocation } from "@/features/jobs/job-card";
 import { loadFeaturedTabs, loadHomeJobs } from "@/features/home-draft/load-home-data";
@@ -31,6 +31,8 @@ import { ActivityStrip, AttendCard, HomeJobTabs, type HomeJobRow, type HomeJobTa
 import { CardDuck, duckByDone } from "./app-home-duck";
 import { jobTags, readWorkDays, readWorkHours, workTimeText } from "./app-home-rows";
 import { AppArt, type AppArtName } from "./app-art";
+import { AppFlatArt, type AppFlatArtName } from "./app-template-art";
+import { HomeHero } from "./app-home-hero";
 import { countAppJobs } from "./app-jobs-data";
 import { AppLoginLink } from "./app-login-sheet";
 import { APP_STEPS, APP_STEPS_ALL_DONE, appProfileHref, appStepHref } from "./app-steps";
@@ -42,13 +44,18 @@ import { MyCoin } from "./app-my-parts";
   - 회원: 오늘의 추천(맞춤 공고 2건) → 다음 할 일(오리) · 구직활동 · 포인트 → 바로가기(직업진단 · 자기소개서 · 상담) → 출석 → 조건별로 둘러보기 → 지원금 → 자격증 → 상담
   - 로그인 전: 지원금 · 직업진단 안내 → 조건별로 둘러보기 → 가입 혜택 → 지원금 → 자격증 → 상담
   공용 공고(새 공고 · 경력 무관 · 마감 임박)는 웹 홈과 같은 읽기(load-home-data, 10분 기억)를 쓴다.
+
+  variant="b": 홈 A/B 테스트의 B안(app-home-b.tsx, lib/experiments/home-ab.ts, 12/11 피드백). A안은 그대로다.
+  - 맨 위에 대표 오리(HomeHero) · 오늘의 추천 카드의 공고 두 줄을 빼고 제목과 큰 단추만 · 가운데 "조건별로 둘러보기" 공고 묶음을 뺀다
+  - 위쪽 줄은 검색 대신 글씨 작게 · 크게(app-top-bar)
 */
 
 const LICENSES = ["요양보호사", "사회복지사", "조리사", "간호조무사", "지게차", "전기기사"];
 const TAB_SIZE = 5;
 
-export async function AppHome() {
+export async function AppHome({ variant = "a" }: { variant?: "a" | "b" } = {}) {
   const user = await getCurrentUser();
+  const b = variant === "b";
   return (
     // 확정안: 양옆 20px, 넓은 화면(태블릿)에서는 가운데 max-w-xl. ah-tight: 큰 글씨일 때 여백을 줄인다(globals.css, 확정안 12/8)
     <div className="ah-tight mx-auto min-h-full max-w-xl bg-baro-field pt-1">
@@ -56,7 +63,12 @@ export async function AppHome() {
       <div className="px-5">
         <AppPushNudge />
       </div>
-      {user ? <MemberSections userId={user.id} name={user.name?.trim() || "회원"} /> : <GuestSections />}
+      {b && (
+        <div className="px-5 pt-1 pb-4">
+          <HomeHero name={user ? user.name?.trim() || null : null} />
+        </div>
+      )}
+      {user ? <MemberSections userId={user.id} name={user.name?.trim() || "회원"} b={b} /> : <GuestSections b={b} />}
       <SupportSection />
       <LicenseSection />
       <ConsultCard />
@@ -117,7 +129,7 @@ async function loadCommonTabs() {
 
 /* ───────── 로그인 전 ───────── */
 
-async function GuestSections() {
+async function GuestSections({ b = false }: { b?: boolean }) {
   const common = await loadCommonTabs();
   const tabs: HomeJobTab[] = [
     {
@@ -156,7 +168,7 @@ async function GuestSections() {
       <div className="space-y-4 px-5 pt-1 pb-4">
         {welcome !== null ? <PointsLead mode="guest" amount={welcome} /> : <GuestStart />}
       </div>
-      <HomeJobTabs title="조건별로 둘러보기" tabs={tabs} signedIn={false} />
+      {!b && <HomeJobTabs title="조건별로 둘러보기" tabs={tabs} signedIn={false} />}
       <div className="px-5 pb-4">
         <JoinCard showPoints={await pointsVisible()} />
       </div>
@@ -276,21 +288,21 @@ export function PointsLead(
 function JoinCard({ showPoints }: { showPoints: boolean }) {
   const benefits = [
     {
-      icon: Briefcase,
+      art: "job" as AppFlatArtName,
       title: "맞춤 공고",
       why: "희망 지역 · 직종에 맞는 공고를 골라 드려요",
     },
     ...(showPoints
       ? [
           {
-            icon: GraduationCap,
+            art: "gradcap" as AppFlatArtName,
             title: "교육포인트",
             why: "활동하면 쌓이고, 교육 상담 때 혜택으로 쓸 수 있어요",
           },
         ]
       : []),
     {
-      icon: MessageCircle,
+      art: "alarm" as AppFlatArtName,
       title: "카카오톡 알림",
       why: "내 조건에 맞는 새 공고를 카톡으로 알려 드려요",
     },
@@ -309,11 +321,10 @@ function JoinCard({ showPoints }: { showPoints: boolean }) {
         <CardDuck stage={0} />
       </div>
       <ul className="mt-5 space-y-4">
-        {benefits.map(({ icon: Icon, title, why }) => (
+        {benefits.map(({ art, title, why }) => (
           <li key={title} className="flex items-start gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
-              <Icon className="size-5" aria-hidden />
-            </span>
+            {/* 12/11: 선 아이콘 칸 → 공고 카드 직종 그림과 같은 3색 그림(바탕 없이) */}
+            <AppFlatArt name={art} className="mt-0.5 size-9" />
             <span className="min-w-0">
               <span className="block text-body-1 font-semibold text-slate-900">{title}</span>
               <span className="block text-body-2 break-keep text-slate-700">{why}</span>
@@ -347,7 +358,7 @@ const getMatched = cache((userId: string) => getJobCuration(userId, "matched"));
  * 회원 구역. 셋으로 나눠 각자 준비되는 대로 보낸다(Suspense): 다음 할 일 · 출석처럼 가벼운 카드가
  * 무거운 맞춤 추천을 기다리지 않는다. 기다리는 동안은 같은 크기의 빈 카드가 자리를 잡는다.
  */
-function MemberSections({ userId, name }: { userId: string; name: string }) {
+function MemberSections({ userId, name, b = false }: { userId: string; name: string; b?: boolean }) {
   return (
     <>
       <section className="space-y-4 px-5 pt-1 pb-4">
@@ -356,15 +367,17 @@ function MemberSections({ userId, name }: { userId: string; name: string }) {
           <MemberPointsLead userId={userId} />
         </Suspense>
         <Suspense fallback={<CardSkeleton className="h-[22rem]" />}>
-          <MemberTodayPick userId={userId} name={name} />
+          <MemberTodayPick userId={userId} name={name} compact={b} />
         </Suspense>
         <Suspense fallback={<CardSkeleton className="h-[26rem]" />}>
           <MemberProgress userId={userId} />
         </Suspense>
       </section>
-      <Suspense fallback={<CardSkeleton className="mx-5 mb-4 h-[30rem]" />}>
-        <MemberJobTabs userId={userId} />
-      </Suspense>
+      {!b && (
+        <Suspense fallback={<CardSkeleton className="mx-5 mb-4 h-[30rem]" />}>
+          <MemberJobTabs userId={userId} />
+        </Suspense>
+      )}
     </>
   );
 }
@@ -400,7 +413,7 @@ function countMatched(filter: Parameters<typeof countAppJobs>[0]): Promise<numbe
 
 const matchedFilterOf = (profile: CareerProfile | null) => appMatchedJobsFilter(profile?.desiredJobCategories, profile?.region);
 
-async function MemberTodayPick({ userId, name }: { userId: string; name: string }) {
+async function MemberTodayPick({ userId, name, compact = false }: { userId: string; name: string; compact?: boolean }) {
   const matchedPromise = getMatched(userId);
   const profile = await getAppHomeProfile(userId);
   const filter = matchedFilterOf(profile);
@@ -419,6 +432,7 @@ async function MemberTodayPick({ userId, name }: { userId: string; name: string 
       hasProfile={profileFilled(profile)}
       moreHref={appJobsHref(filter, profile?.region)}
       moreTotal={total}
+      compact={compact}
     />
   );
 }
@@ -637,6 +651,7 @@ function TodayPick({
   hasProfile,
   moreHref,
   moreTotal,
+  compact = false,
 }: {
   name: string;
   result: JobCurationResult;
@@ -645,9 +660,11 @@ function TodayPick({
   moreHref: string;
   /** 그 목록의 건수(못 세면 null) */
   moreTotal: number | null;
+  /** B안: 공고 두 줄 없이 제목과 큰 단추만 */
+  compact?: boolean;
 }) {
   const jobs = result.items.map((i) => i.job);
-  const top = jobs.slice(0, 2);
+  const top = compact ? [] : jobs.slice(0, 2);
   const needsProfile = result.state === "NEEDS_PROFILE";
   return (
     <section className="@container rounded-card bg-white p-5">

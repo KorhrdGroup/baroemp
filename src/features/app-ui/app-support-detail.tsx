@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Check, ExternalLink, X } from "lucide-react";
+import { Check, ExternalLink, Phone, X } from "lucide-react";
 import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
 import { openExternalUrl } from "@/lib/app-shell/open-external";
 import { supportBenefitText, supportTargetText, tidySourceText, type AppSupportDetailProgram } from "@/lib/app-shell/support-view";
+import { supportApplyMethod, supportContactLines, supportDocumentGroups } from "@/lib/app-shell/support-format";
 import { labelEmploymentStatus } from "@/lib/labels";
+import { cn } from "@/lib/utils";
 import { SUPPORT_CATEGORY_LABELS } from "@/types";
 import type { SupportMatchDetail } from "@/services/support-eligibility.service";
 import { trackSupportApplyClickAction } from "@/features/support/support-actions";
@@ -47,9 +49,11 @@ export function AppSupportDetail({
     ["지역", regionText],
     ["지원내용", supportBenefitText(program.benefitDescription, program.description, program.supportAmountText)],
     ["신청기간", program.applicationPeriod ?? "상시"],
-    ["신청방법", program.applicationMethod],
-    ["문의처", program.contact],
   ].filter((r): r is [string, string] => Boolean(r[1]));
+  /* 12/11: 신청방법 · 문의처 · 필요서류는 원문 낱말 그대로 모양만 정리(lib/app-shell/support-format.ts) */
+  const method = supportApplyMethod(program.applicationMethod);
+  const contacts = supportContactLines(program.contact);
+  const docGroups = supportDocumentGroups(program.requiredDocuments);
 
   const apply = () => {
     // 웹 신청 단추(SupportApplyButton)와 같다: 기록은 기다리지 않고 보내 두고, 이동은 누른 그 순간에(앱은 휴대폰 브라우저로)
@@ -153,19 +157,71 @@ export function AppSupportDetail({
                 <dd className="min-w-0 flex-1 text-body-2 font-medium break-keep whitespace-pre-line text-slate-900">{tidySourceText(v)}</dd>
               </div>
             ))}
+            {method && (
+              <div className="flex gap-4 py-3">
+                <dt className="w-18 shrink-0 text-body-2 text-slate-600">신청방법</dt>
+                <dd className="min-w-0 flex-1">
+                  {method.methods.length > 0 && (
+                    <ul className="flex flex-wrap gap-1.5">
+                      {method.methods.map((m) => (
+                        <li key={m} className="rounded-md bg-baro-blue-50 px-2.5 py-1 text-body-2 font-semibold text-baro-blue-600">
+                          {m}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {method.notes.map((n) => (
+                    <p key={n} className={cn("text-body-2 font-medium break-keep text-slate-900", method.methods.length > 0 && "mt-2")}>
+                      {tidySourceText(n)}
+                    </p>
+                  ))}
+                </dd>
+              </div>
+            )}
+            {contacts.length > 0 && (
+              <div className="flex gap-4 py-3">
+                <dt className="w-18 shrink-0 text-body-2 text-slate-600">문의처</dt>
+                <dd className="min-w-0 flex-1 space-y-2">
+                  {contacts.map((c) => (
+                    <div key={c.name + (c.phone?.dial ?? "")}>
+                      <p className="text-body-2 font-medium break-keep text-slate-900">{c.name}</p>
+                      {c.phone && (
+                        // 중장년이 번호를 외워 따로 누르지 않게 바로 거는 단추(앱 도움말 전화 단추와 같은 tel: 링크)
+                        <a
+                          href={`tel:${c.phone.dial}`}
+                          className="mt-1.5 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-body-2 font-semibold text-slate-800"
+                        >
+                          <Phone className="size-4 text-baro-blue-600" aria-hidden />
+                          {c.phone.display} 전화하기
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </dd>
+              </div>
+            )}
           </dl>
         </section>
 
-        {program.requiredDocuments?.length ? (
+        {docGroups.length > 0 ? (
+          // 12/11: 쉼표로 이어진 한 덩어리를 서류 한 줄씩, "~의 경우"는 소제목으로 묶은 체크리스트(원문 낱말 그대로)
           <section className="bg-white px-5 py-6">
             <h2 className="text-title-3 font-semibold text-slate-900">필요서류</h2>
-            <ul className="mt-3 flex flex-wrap gap-2">
-              {program.requiredDocuments.map((d) => (
-                <li key={d} className="max-w-full rounded-lg bg-baro-field px-3 py-1.5 text-body-2 font-medium break-keep text-slate-800">
-                  {d}
-                </li>
+            <div className="mt-3 space-y-3">
+              {docGroups.map((g, gi) => (
+                <div key={gi} className={cn(g.label && "rounded-xl bg-baro-field px-4 py-3")}>
+                  {g.label && <p className="text-body-2 font-semibold break-keep text-baro-blue-600">{g.label}</p>}
+                  <ul className={cn("space-y-2", g.label && "mt-2")}>
+                    {g.items.map((d) => (
+                      <li key={d} className="flex items-start gap-2 text-body-2 font-medium break-keep text-slate-800">
+                        <Check className="mt-0.5 size-4.5 shrink-0 text-baro-blue-600" aria-hidden />
+                        <span className="min-w-0">{d}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
+            </div>
           </section>
         ) : null}
 
@@ -175,7 +231,7 @@ export function AppSupportDetail({
           <h2 className="text-title-3 font-semibold text-slate-900">사업 상세</h2>
           {program.description && (
             <div className="mt-3">
-              <SupportLongText text={program.description} className="text-body-2 break-keep text-slate-800" />
+              <SupportLongText text={program.description} tidy className="text-body-2 break-keep text-slate-800" />
             </div>
           )}
           <p className="mt-5 text-body-3 break-keep text-slate-500">

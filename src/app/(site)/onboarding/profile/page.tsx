@@ -5,7 +5,6 @@ import { findCareerProfileByUserId, getUserQualificationRepository } from "@/lib
 import { headers } from "next/headers";
 import { loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { OnboardingWizard } from "@/features/onboarding/onboarding-wizard";
-import { isSyntheticEmail } from "@/lib/auth/social-oauth";
 
 export const metadata: Metadata = { title: "취업 프로필 입력 | 한평생 바로취업" };
 
@@ -37,9 +36,7 @@ export default async function OnboardingProfilePage({
       /* 가입 직후로 들어왔을 때만 "가입이 완료되었어요" 환영 화면을 먼저 보여준다. 마이페이지에서 이어 할 때는 이미 회원이다. */
       justSignedUp={welcome === "1"}
       needsPhone={!profile?.phone}
-      /* 소셜 가입은 이메일이 비어 있거나 합성 주소라, 연락처 단계에서 (선택으로) 함께 묻는다. */
-      needsEmail={!profile?.email || isSyntheticEmail(profile.email)}
-      initialEmail={profile?.email && !isSyntheticEmail(profile.email) ? profile.email : undefined}
+      /* 이메일은 묻지 않는다(12/11): 이력서 연락용이라 이력서 기본 정보에서 적는다. */
       /* 방금 동의 화면에서 물었으면 마지막 단계에서 또 묻지 않는다(체크하지 않았어도). */
       needsMarketingConsent={!profile?.marketingConsent && !askedOnConsentScreen}
       heldQualificationNames={heldQualifications.map((q) => q.name)}
