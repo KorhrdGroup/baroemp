@@ -309,13 +309,18 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
   if (isFreshTestEmail(email)) {
     const anonymousId = await getAnonymousIdFromCookie();
     const recreated = await recreateFreshTestAccount({ userId: data.user.id, email, password, anonymousId });
-    if (recreated) {
+    if (recreated === "lost") {
+      // 옛 계정은 지워졌는데 새로 못 만들었다 — 지운 계정으로 로그인시키지 않는다(다음 로그인이 "비밀번호 틀림"이 되므로 다시 만들어 달라고 안내)
+      await supabase.auth.signOut();
+      return { error: "테스트 계정을 다시 만들지 못했어요. 관리자에게 계정을 다시 만들어 달라고 해 주세요." };
+    }
+    if (recreated === "recreated") {
       const again = await supabase.auth.signInWithPassword({ email, password });
-      if (again.error || !again.data.user) return { error: "테스트 계정을 다시 만들지 못했어요. 한 번 더 로그인해 주세요." };
+      if (again.error || !again.data.user) return { error: "테스트 계정을 다시 만들었어요. 한 번 더 로그인해 주세요." };
       await ensureUserProfile({ userId: again.data.user.id, email });
-      // 이 기기의 비회원 기록은 잇지 않는다(방금 지웠다) — 푸시 토큰만 새 계정으로
+      // 이 기기의 비회원 기록은 잇지 않는다(방금 지웠다) — 푸시 토큰만 새 계정으로.
+      // 기기 번호 쿠키는 지우지 않는다(브라우저 저장소에 같은 번호가 남아, 쿠키만 지우면 비회원 진단이 404가 된다)
       await relinkPushToken(again.data.user.id);
-      (await cookies()).delete("baro_anonymous_id");
       redirect(`/onboarding/profile?welcome=1&next=${encodeURIComponent(after)}`, RedirectType.replace);
     }
   }
