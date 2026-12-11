@@ -2,6 +2,15 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { JobInsight } from "@/lib/jobs/job-insight";
+import { AppFlatArt, type AppFlatArtName } from "./app-template-art";
+
+/** 연결 단추 앞 3색 그림: 상담 헤드셋 · 지원금 학사모 · 비슷한 공고 일자리 · 직업진단 이력서 */
+function linkArt(href: string): AppFlatArtName {
+  if (href.startsWith("/consulting")) return "headset";
+  if (href.startsWith("/benefits")) return "gradcap";
+  if (href.startsWith("/jobs")) return "job";
+  return "resume";
+}
 
 /*
   앱 공고 상세 "이 일자리 합격 준비" 카드(12/11 시안). 상세 설명 아래. 파란 테두리는 골라진 것처럼 보여(12/11 피드백) 머리 칸만 하늘색으로.
@@ -23,15 +32,13 @@ export function AppJobInsight({
       aria-labelledby="job-insight-title"
       className="overflow-hidden rounded-card bg-white"
     >
-      <div className="bg-[#EEF3FC] px-5 py-4">
-        <p className="text-body-3 font-semibold text-baro-blue-600">
-          바로취업 분석
-        </p>
+      {/* 12/11 피드백: 머리 칸은 진한 파랑 + 흰 글자, 제목은 한 줄로 */}
+      <div className="bg-baro-blue px-5 py-4">
         <h2
           id="job-insight-title"
-          className="mt-1 text-title-3 font-bold break-keep text-slate-900"
+          className="text-title-3 font-bold break-keep text-white"
         >
-          이 일자리 합격 준비
+          바로취업 합격 분석
         </h2>
       </div>
       <div className="p-5 pt-4">
@@ -99,8 +106,7 @@ export function AppJobInsight({
             </h3>
             <p className="mt-0.5 text-body-3 break-keep text-slate-600">
               최근 {market.periodDays}일 공고{" "}
-              {market.sampleSize.toLocaleString("ko-KR")}건 중 이 자격을 필수 ·
-              우대로 적은 비율이에요
+              {market.sampleSize.toLocaleString("ko-KR")}건 기준
             </p>
             <ul className="mt-3 space-y-3">
               {market.rows.map((r) => (
@@ -135,8 +141,9 @@ export function AppJobInsight({
 
         <Link
           href={link.href}
-          className="mt-5 flex min-h-14 items-center gap-3 rounded-xl bg-baro-blue-50 px-4 py-3"
+          className="mt-5 flex min-h-14 items-center gap-2.5 rounded-xl bg-baro-blue-50 px-3.5 py-3"
         >
+          <AppFlatArt name={linkArt(link.href)} className="size-8 shrink-0" />
           <span className="min-w-0 flex-1">
             <span className="block text-body-1 font-bold break-keep text-baro-blue-600">
               {link.label}
@@ -152,9 +159,7 @@ export function AppJobInsight({
         </Link>
 
         <p className="mt-3 text-body-3 break-keep text-slate-500">
-          공고 글에서 찾은 내용이라 실제와 다를 수 있어요. 지원 전에 원본 공고를
-          꼭 확인해 주세요.
-          {market?.isExample && " 예시 숫자는 개발 서버에서만 보이는 값이에요."}
+          공고 글로 분석했어요. 지원 전 원본 공고도 확인해 주세요.
         </p>
       </div>
     </section>

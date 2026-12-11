@@ -11,6 +11,15 @@ export const INSIGHT_REQUIREMENT_CATEGORIES = new Set(["QUALIFICATION", "DRIVING
 /** 직종 통계를 사실처럼 보여 줄 최소 공고 수. 표본이 작으면 2건 중 2건 = 100% 같은 숫자가 나와 오해를 산다. */
 export const INSIGHT_MIN_SAMPLE = 30;
 
+/** 직종 통계 칸에 보일 자격: 공고 절반 이상(50%)이 필수 · 우대로 적은 것만, 많아야 2개(12/11 피드백 — 낮은 비율은 "꼭 필요"로 오해된다) */
+export const INSIGHT_ROW_MIN_RATE = 50;
+export const INSIGHT_ROW_LIMIT = 2;
+
+/** 보일 줄만 남긴다(높은 비율 순으로 이미 정렬된 줄) */
+export function visibleMarketRows(rows: InsightMarketRow[]): InsightMarketRow[] {
+  return rows.filter((row) => row.rate >= INSIGHT_ROW_MIN_RATE).slice(0, INSIGHT_ROW_LIMIT);
+}
+
 export interface InsightQualification {
   name: string;
   level: "필수" | "우대";
@@ -76,12 +85,12 @@ export function tallyCategoryQualifications(
       counts.set(requirementId, c);
     }
   }
-  const minRate = options.minRate ?? 10;
+  const minRate = options.minRate ?? INSIGHT_ROW_MIN_RATE;
   return [...counts.entries()]
     .map(([id, c]) => ({ name: names.get(id)!, rate: Math.round((c.any / sample) * 100), requiredRate: Math.round((c.required / sample) * 100) }))
     .filter((r) => r.rate >= minRate)
     .sort((a, b) => b.rate - a.rate || b.requiredRate - a.requiredRate)
-    .slice(0, options.limit ?? 3);
+    .slice(0, options.limit ?? INSIGHT_ROW_LIMIT);
 }
 
 /**
@@ -91,8 +100,8 @@ export function tallyCategoryQualifications(
  */
 export function insightLink(jobCategory: string | undefined, mainQualification: string | undefined): InsightLink {
   const consult = (name: string): InsightLink => ({
-    label: `${name} 과정 알아보기`,
-    sub: "바로취업 상담사가 과정 · 기간 · 비용을 알려 드려요",
+    label: `${name} 과정 상담`,
+    sub: "기간 · 비용을 알려 드려요",
     href: `/consulting?about=${encodeURIComponent(name)}`,
   });
   switch (jobCategory) {
@@ -101,15 +110,15 @@ export function insightLink(jobCategory: string | undefined, mainQualification: 
     case "care_worker":
       return consult(mainQualification ?? "요양보호사");
     case "logistics_driver":
-      return { label: "면허 · 자격 따는 비용 지원 찾기", sub: "내 조건으로 받을 수 있는 지원금을 찾아 드려요", href: "/benefits?start=1" };
+      return { label: "면허 · 자격 비용 지원 찾기", sub: "받을 수 있는 지원금을 찾아 드려요", href: "/benefits?start=1" };
     case "office_admin":
-      return { label: "컴퓨터 자격 따는 비용 지원 찾기", sub: "내 조건으로 받을 수 있는 지원금을 찾아 드려요", href: "/benefits?start=1" };
+      return { label: "컴퓨터 자격 비용 지원 찾기", sub: "받을 수 있는 지원금을 찾아 드려요", href: "/benefits?start=1" };
     case "facility_cleaning":
       return { label: "비슷한 공고 더 보기", sub: "시설 · 청소 일자리를 모아 볼 수 있어요", href: "/jobs?category=facility_cleaning" };
     case "hospital_companion":
-      return { label: "나에게 맞는 일인지 직업진단 받기", sub: "3~5분이면 끝나요", href: "/assessment" };
+      return { label: "직업진단 받아 보기", sub: "3~5분이면 끝나요", href: "/assessment" };
     default:
-      return { label: "나에게 맞는 일인지 직업진단 받기", sub: "3~5분이면 끝나요", href: "/assessment" };
+      return { label: "직업진단 받아 보기", sub: "3~5분이면 끝나요", href: "/assessment" };
   }
 }
 

@@ -6,6 +6,7 @@ import { compareUserToJobRequirements } from "./job-requirement-comparison.servi
 import { labelJobCategory, labelQualification } from "@/lib/labels";
 import {
   EXAMPLE_MARKET,
+  visibleMarketRows,
   INSIGHT_MIN_SAMPLE,
   INSIGHT_REQUIREMENT_CATEGORIES,
   insightLink,
@@ -79,7 +80,8 @@ async function buildMarket(
   // 개발 서버는 예시 공고가 직종마다 1~2건뿐이라 통계가 안 나온다. 카드 모양을 보도록 예시 숫자를 쓰고 화면에 밝힌다.
   if (isUsingMockJobProvider()) {
     const ex = EXAMPLE_MARKET[category];
-    return ex ? { categoryName, periodDays: PERIOD_DAYS, sampleSize: ex.sampleSize, rows: ex.rows, isExample: true } : null;
+    const rows = ex ? visibleMarketRows(ex.rows) : [];
+    return rows.length ? { categoryName, periodDays: PERIOD_DAYS, sampleSize: ex!.sampleSize, rows, isExample: true } : null;
   }
 
   const postedSince = new Date(Date.now() - PERIOD_DAYS * 24 * 60 * 60 * 1000).toISOString();
