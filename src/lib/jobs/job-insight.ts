@@ -51,6 +51,8 @@ export interface InsightLink {
 }
 
 export interface JobInsight {
+  /** 공고 직종 코드(연결 단추 앞 직종 그림) */
+  category: string | null;
   qualifications: InsightQualification[];
   market: InsightMarket | null;
   link: InsightLink;
@@ -110,11 +112,11 @@ export function insightLink(jobCategory: string | undefined, mainQualification: 
     case "care_worker":
       return consult(mainQualification ?? "요양보호사");
     case "logistics_driver":
-      return { label: "면허 · 자격 비용 지원 찾기", sub: "받을 수 있는 지원금을 찾아 드려요", href: "/benefits?start=1" };
+      return { label: "면허 비용 지원 찾기", sub: "내게 맞는 지원금을 찾아요", href: "/benefits?start=1" };
     case "office_admin":
-      return { label: "컴퓨터 자격 비용 지원 찾기", sub: "받을 수 있는 지원금을 찾아 드려요", href: "/benefits?start=1" };
+      return { label: "컴퓨터 자격 비용 지원", sub: "내게 맞는 지원금을 찾아요", href: "/benefits?start=1" };
     case "facility_cleaning":
-      return { label: "비슷한 공고 더 보기", sub: "시설 · 청소 일자리를 모아 볼 수 있어요", href: "/jobs?category=facility_cleaning" };
+      return { label: "비슷한 공고 더 보기", sub: "시설 · 청소 일자리 모아 보기", href: "/jobs?category=facility_cleaning" };
     case "hospital_companion":
       return { label: "직업진단 받아 보기", sub: "3~5분이면 끝나요", href: "/assessment" };
     default:

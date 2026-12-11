@@ -65,7 +65,7 @@ export async function buildJobInsight(job: Job, userId: string | null): Promise<
 
   const market = await buildMarket(job, requirements, names).catch(() => null);
   const main = qualifications[0]?.name ?? market?.rows[0]?.name;
-  return { qualifications, market, link: insightLink(job.jobCategory, main) };
+  return { category: job.jobCategory ?? null, qualifications, market, link: insightLink(job.jobCategory, main) };
 }
 
 async function buildMarket(

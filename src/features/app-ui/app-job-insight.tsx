@@ -2,15 +2,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { JobInsight } from "@/lib/jobs/job-insight";
-import { AppFlatArt, type AppFlatArtName } from "./app-template-art";
-
-/** 연결 단추 앞 3색 그림: 상담 헤드셋 · 지원금 학사모 · 비슷한 공고 일자리 · 직업진단 이력서 */
-function linkArt(href: string): AppFlatArtName {
-  if (href.startsWith("/consulting")) return "headset";
-  if (href.startsWith("/benefits")) return "gradcap";
-  if (href.startsWith("/jobs")) return "job";
-  return "resume";
-}
+import { MapCategoryIcon } from "./app-job-map-parts";
 
 /*
   앱 공고 상세 "이 일자리 합격 준비" 카드(12/11 시안). 상세 설명 아래. 파란 테두리는 골라진 것처럼 보여(12/11 피드백) 머리 칸만 하늘색으로.
@@ -143,7 +135,8 @@ export function AppJobInsight({
           href={link.href}
           className="mt-5 flex min-h-14 items-center gap-2.5 rounded-xl bg-baro-blue-50 px-3.5 py-3"
         >
-          <AppFlatArt name={linkArt(link.href)} className="size-8 shrink-0" />
+          {/* 12/11 피드백: 헤드셋 대신 이 공고 직종 그림(일자리 목록 카드와 같은 3색) */}
+          <MapCategoryIcon id={insight.category} className="size-8 shrink-0" />
           <span className="min-w-0 flex-1">
             <span className="block text-body-1 font-bold break-keep text-baro-blue-600">
               {link.label}
