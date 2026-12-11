@@ -13,7 +13,7 @@ import { formatPhoneInput } from "@/lib/utils/phone";
 import { SKILL_PICKS } from "@/lib/resume/skill-picks";
 import { calculateResumeCompleteness, isSectionFilled, resumeSectionLabel } from "@/lib/resume/completeness";
 import { appEditSections, dropEmptyNewRows, removedSections, toMonth, toSaveInput, withSection, withoutSection } from "@/lib/app-shell/resume-view";
-import { generateCareerSummaryAiAction, rewriteResumeSectionAiAction, saveResumeAction, sendResumeToMyEmailAction, uploadResumePhotoAction } from "@/features/resume/resume-actions";
+import { generateCareerSummaryAiAction, rewriteResumeSectionAiAction, saveResumeAction, uploadResumePhotoAction } from "@/features/resume/resume-actions";
 import { shrinkPhoto } from "@/lib/resume/shrink-photo";
 import { AppResumePrintCopy, AppResumePreviewSheet } from "./app-resume-preview";
 import { APP_PDF_WORKING, saveAppPdf } from "./app-pdf";
@@ -130,8 +130,20 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
     setMessage(null);
     setMailing(true);
     try {
-      if (dirty) await save();
-      const res = await sendResumeToMyEmailAction(r.id);
+      if (dirty) {
+        try {
+          await save();
+        } catch (err) {
+          console.error(err);
+          setPreview(false);
+          setMessage({ text: "고친 내용을 저장하지 못해 보내지 않았어요. 저장하기를 다시 눌러 주세요.", bad: true });
+          return;
+        }
+      }
+      // 서버가 이력서를 PDF 로 찍어 보내므로 몇 초 걸린다(app/api/resume/[id]/mail)
+      const res = (await fetch(`/api/resume/${encodeURIComponent(r.id)}/mail`, { method: "POST" }).then((x) => x.json())) as
+        | { ok: true; email: string }
+        | { ok: false; reason: "login" | "not-found" | "no-email" | "unavailable" | "too-many" | "too-big" | "failed" };
       if (res.ok) {
         setPreview(false);
         setMailed(res.email);
@@ -139,8 +151,14 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
         setPreview(false);
         setMessage(
           res.reason === "no-email"
-            ? { text: "받을 이메일이 없어요. 기본정보에 이메일을 적어 주세요.", go: "BASIC_INFO", warn: true }
-            : { text: "지금은 메일로 보낼 수 없어요. 잠시 뒤 다시 해 주세요.", bad: true },
+            ? { text: "받을 메일 주소를 찾지 못했어요. 미리보기의 'PDF로 저장'을 써 주세요.", warn: true }
+            : res.reason === "too-big"
+              ? { text: "이력서 파일이 너무 커요. 증명사진을 다시 올린 뒤 보내 주세요.", go: "BASIC_INFO", warn: true }
+              : res.reason === "too-many"
+              ? { text: "메일을 여러 번 보냈어요. 잠시 뒤에(많이 보냈다면 내일) 다시 해 주세요.", warn: true }
+              : res.reason === "login"
+                ? { text: "로그인이 풀렸어요. 다시 로그인한 뒤 눌러 주세요.", bad: true }
+                : { text: "지금은 메일로 보낼 수 없어요. 잠시 뒤 다시 해 주세요.", bad: true },
         );
       }
     } catch (err) {
