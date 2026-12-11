@@ -16,7 +16,7 @@ import { PointsToast } from "@/features/points/points-toast";
 import { getCurrentUser } from "@/lib/auth/session";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { consentRedirectPath, needsTermsConsent, shouldRedirectToConsent } from "@/lib/consent/consent-gate";
+import { consentRedirectPath, isDocumentRequest, needsTermsConsent, shouldRedirectToConsent } from "@/lib/consent/consent-gate";
 import { REQUEST_PATH_HEADER } from "@/lib/consent/request-path";
 import { ConsentGate } from "@/features/consent/consent-gate";
 import { LocationConsentHost } from "@/features/location-consent/location-consent-host";
@@ -43,6 +43,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         termsAgreedAt: user?.termsAgreedAt,
         pathname,
         serverAction: h.has("next-action"),
+        documentRequest: isDocumentRequest(h.get("sec-fetch-dest")),
       })
     ) {
       redirect(consentRedirectPath(requested));

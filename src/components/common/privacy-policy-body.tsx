@@ -76,7 +76,10 @@ export function PrivacyPolicyBody({ locationTermsLink = true }: { locationTermsL
         <ol>
           <li>
             회원가입 및 관리 (필수): 이름, 이메일 주소, 비밀번호, 휴대전화번호
-            <br />※ 소셜 로그인(네이버·카카오 등) 가입 시: 이름, 휴대전화번호
+            <br />※ 소셜 로그인 가입 시: 네이버·카카오는 각 플랫폼이 제공하는 이름,
+            이메일 주소, 휴대전화번호(제공하는 경우). 애플은 애플 회원 식별값과
+            탈퇴 시 연결 해제에 쓰는 토큰만 받으며, 이름·휴대전화번호는 가입 뒤
+            이용자가 직접 입력합니다
           </li>
           <li>
             직업진단·지원금 진단 이용 시 (이용자 입력): 출생연도, 거주지역,
@@ -85,7 +88,7 @@ export function PrivacyPolicyBody({ locationTermsLink = true }: { locationTermsL
           </li>
           <li>
             이력서·자기소개서 작성 시 (이용자 입력): 학력, 경력, 자격, 자기소개
-            내용
+            내용, 증명사진(선택, 이용자가 올린 경우)
           </li>
           <li>취업 상담 신청 (필수): 이름, 연락처, 상담 희망 내용</li>
           <li>
@@ -94,14 +97,27 @@ export function PrivacyPolicyBody({ locationTermsLink = true }: { locationTermsL
             이용 사실 확인자료(이용 일시, 회원 또는 비회원 식별번호, 이용 목적 —
             위치 좌표는 포함하지 않음)
           </li>
+          <li>
+            서비스 이용 과정에서 자동으로 생성·수집되는 정보: 서비스 이용 기록(방문
+            화면, 누른 기능, 이용 일시), 이용 환경(웹·iOS·Android 구분), IP 주소·접속
+            로그, 비회원 식별번호(브라우저·앱에 저장되는 무작위 번호)
+          </li>
+          <li>
+            앱 알림 허용 시 (선택): 푸시 알림 토큰(기기별 알림 수신용 식별값),
+            기기 종류(iOS·Android), 앱 버전
+          </li>
         </ol>
       </Article>
       <Article heading="제 6조(개인정보 수집 방법)">
         <p>회사는 다음과 같은 방법으로 개인정보를 수집합니다.</p>
         <ol>
           <li>
-            홈페이지 회원가입 시 이용자 직접 입력 또는 외부 플랫폼(네이버·카카오
-            등) 연동
+            홈페이지·앱 회원가입 시 이용자 직접 입력 또는 외부 플랫폼(네이버·카카오·애플)
+            연동
+          </li>
+          <li>
+            서비스 이용 과정에서 자동 생성(이용 기록·이용 환경·접속 로그), 앱에서 알림을
+            허용할 때 기기의 알림 기능으로 생성(푸시 알림 토큰)
           </li>
           <li>
             직업진단·지원금 진단·이력서 작성 등 서비스 이용 과정에서 이용자 직접
@@ -122,6 +138,11 @@ export function PrivacyPolicyBody({ locationTermsLink = true }: { locationTermsL
           <li>직업 추천, 맞춤 채용정보·정부 지원제도 안내 등 진단 결과 제공</li>
           <li>취업 상담 신청 처리 및 답변 제공</li>
           <li>공지사항 전달 등 서비스 운영</li>
+          <li>
+            앱 푸시 알림 발송(서비스 공지, 교육포인트 적립 등 서비스 알림. 광고성
+            알림은 제15조에 따라 수신에 동의한 경우에만)
+          </li>
+          <li>본인 확인 및 휴대전화 인증, 서비스 안내 문자·알림톡 발송</li>
           <li>불만 처리 및 서비스 개선</li>
           <li>
             현재 위치에서 가까운 채용공고 찾기, 일자리 지도를 현재 위치로 옮기기
@@ -163,6 +184,24 @@ export function PrivacyPolicyBody({ locationTermsLink = true }: { locationTermsL
             받은 경우에만 위탁하며, 국외 이전에 관한 사항은 제25조 제4항과
             같습니다)
           </li>
+        </ul>
+        <ul>
+          <li>수탁업체: Google LLC (Firebase Cloud Messaging, 미국)</li>
+          <li>위탁 업무: 앱 푸시 알림 발송 (푸시 알림 토큰, 알림 내용)</li>
+          <li>보유 기간: 서비스 이용 기간 또는 위탁 계약 종료 시까지</li>
+        </ul>
+        <ul>
+          <li>수탁업체: 네이버클라우드㈜ (SENS 문자 발송)</li>
+          <li>위탁 업무: 휴대전화 인증번호, 서비스 안내 문자 발송 (휴대전화번호, 발송 내용)</li>
+          <li>보유 기간: 발송 완료 후 위탁 계약에서 정한 기간까지</li>
+        </ul>
+        <ul>
+          <li>수탁업체: 알리고 (카카오 알림톡 발송 대행)</li>
+          <li>
+            위탁 업무: 맞춤 채용공고·서비스 안내 카카오 알림톡 발송, 알림톡을 받을 수 없을 때 문자로 대신 발송
+            (이름, 휴대전화번호, 발송 내용)
+          </li>
+          <li>보유 기간: 발송 완료 후 위탁 계약에서 정한 기간까지</li>
         </ul>
         <p>
           위탁받은 업체는 위탁 목적 이외의 용도로 개인정보를 이용하거나
@@ -451,6 +490,15 @@ export function PrivacyPolicyBody({ locationTermsLink = true }: { locationTermsL
             {/* 항목은 앱 AI 동의 시트와 같은 글(components/common/ai-overseas-transfer.tsx) */}
             <AiOverseasTransferList />
           </li>
+          <li>
+            앱 푸시 알림 발송을 위한 국외 처리위탁: 이전받는 자는 Google LLC(미국,
+            Firebase Cloud Messaging · 연락처 https://support.google.com/policies),
+            이전 항목은 푸시 알림 토큰·기기 종류·알림 내용, 이전 일시와 방법은 알림을
+            보낼 때마다 네트워크로 암호화해 전송, 이용 목적은 앱 푸시 알림 전달,
+            보유·이용 기간은 알림 전달 후 수탁자 정책에 따른 기간까지입니다.
+            이용자는 기기 설정 또는 앱 설정에서 알림을 끄면 이전을 거부할 수 있으며,
+            이 경우 앱 푸시 알림을 받을 수 없습니다.
+          </li>
         </ol>
       </Article>
       <Article heading="제 26조(개인정보 보호 책임자)">
@@ -501,12 +549,14 @@ export function PrivacyPolicyBody({ locationTermsLink = true }: { locationTermsL
         </ol>
       </Article>
       <Article heading="부칙">
-        <p>공고일자: 2026년 12월 10일 / 시행일자: 2026년 12월 10일</p>
+        <p>공고일자: 2026년 12월 11일 / 시행일자: 2026년 12월 18일</p>
         <p>
-          (변경 내용: 제8조 처리 위탁에 Anthropic, PBC 추가, 제25조 제4항 AI 기능
-          관련 국외 이전 사항 추가)
+          (변경 내용: 제5조·제6조 애플 로그인, 증명사진, 서비스 이용 기록·이용 환경·IP 주소,
+          앱 푸시 알림 토큰 추가, 제7조 푸시 알림·문자 발송 목적 추가, 제8조 처리
+          위탁에 Google LLC(Firebase Cloud Messaging)·네이버클라우드㈜·알리고 추가, 제25조 제5항 푸시 알림 국외 이전 추가)
         </p>
-        <p>이전 방침: 2026년 8월 27일 시행</p>
+        <p>이전 방침: 2026년 12월 10일 시행 (제8조 처리 위탁에 Anthropic, PBC 추가, 제25조 제4항 AI 기능 관련 국외 이전 사항 추가)</p>
+        <p>그 이전 방침: 2026년 8월 27일 시행</p>
       </Article>
     </>
   );

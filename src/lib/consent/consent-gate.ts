@@ -63,11 +63,27 @@ export interface ConsentRedirectInput {
   pathname: string;
   /** 서버 액션 요청(next-action 머리글) — 액션 응답을 다른 화면으로 바꾸지 않는다(로그아웃 · 탈퇴 · 동의 저장이 막히지 않게) */
   serverAction?: boolean;
+  /**
+   * 브라우저가 화면을 통째로 여는 요청인지(Sec-Fetch-Dest: document — isDocumentRequest).
+   * 아니면(서버 액션 redirect 뒤 Next 가 안에서 다시 그려 오는 요청 · 새로 고침 조각 요청) 서버에서 보내지 않는다.
+   * 그때 /consent 로 보내면 브라우저가 /consent 조각을 1초에 열 번씩 끝없이 되풀이하며 하얀 화면이 된다
+   * (12-11 이메일 로그인 직후 재현). 대신 그려진 화면의 ConsentGate 가 전체 새로 불러오기로 /consent 에 보낸다.
+   * 값을 안 넘기면(undefined) 예전처럼 보낸다.
+   */
+  documentRequest?: boolean;
+}
+
+/**
+ * Sec-Fetch-Dest 머리글로 화면을 통째로 여는 요청인지 본다. 머리글이 없는 옛 브라우저는 통째로 여는 것으로 본다(예전대로 서버에서 보냄).
+ * 화면 코드의 headers() 에서는 rsc · next-router-state-tree 머리글이 지워져 보여 이 값을 쓴다(proxy 에서도 같다, 12-11 확인).
+ */
+export function isDocumentRequest(secFetchDest: string | null | undefined): boolean {
+  return !secFetchDest || secFetchDest === "document";
 }
 
 /** 동의 화면으로 보내야 하는지 */
 export function shouldRedirectToConsent(input: ConsentRedirectInput): boolean {
-  if (!input.signedIn || input.serverAction) return false;
+  if (!input.signedIn || input.serverAction || input.documentRequest === false) return false;
   if (!needsTermsConsent(input.termsAgreedAt)) return false;
   return !isConsentExemptPath(input.pathname);
 }

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { prepareMemberAssessmentCleanup } from "@/services/member-assessment-cleanup.service";
+import { listResumeIdsForUser, removeResumePhotos } from "@/services/resume-photo-cleanup.service";
 import { requireSessionUser } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -56,10 +57,13 @@ export async function withdrawAction(input?: { reason?: string; detail?: string 
   // 기기 번호 쿠키는 지우지 않는다: 브라우저 저장소에 같은 번호가 남아, 쿠키만 지우면 탈퇴 뒤 비회원 진단이 404가 된다.
   const anonymousId = (await cookies()).get("baro_anonymous_id")?.value || undefined;
   const cleanup = await prepareMemberAssessmentCleanup(admin, { userId: user.id, anonymousId });
+  // 증명사진 파일은 저장소에 따로 있어 DB 와 함께 지워지지 않는다 — 이력서 id 를 먼저 읽어 두고, 계정을 지운 뒤 지운다.
+  const resumeIds = await listResumeIdsForUser(admin, user.id);
 
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) return { error: "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해주세요." };
   await cleanup.run();
+  await removeResumePhotos(admin, resumeIds);
 
   // 계정이 사라졌으므로 이 브라우저의 세션 쿠키도 정리한다.
   const supabase = await createServerSupabaseClient();
