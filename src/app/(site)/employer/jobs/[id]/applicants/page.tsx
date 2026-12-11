@@ -18,6 +18,7 @@ import type { ResumeItemSectionType } from "@/types/resume";
 import { daysLeft, deadlineLabel } from "@/features/jobs/job-card";
 import { ApplicantStatusButtons } from "@/features/employer/applicant-status-buttons";
 import { EmployerHead } from "@/features/employer/employer-head";
+import { BossApplicantSafety } from "@/features/app-ui/app-boss-applicant-safety";
 
 /* 지원 상태 꼬리표. 새 지원만 진한 파랑으로 띄우고, 합격은 초록, 나머지는 옅게. */
 const STATUS: Record<string, { label: string; className: string }> = {
@@ -386,6 +387,9 @@ function ApplicantDetail({ app, jobId }: { app: DirectApplication; jobId: string
           </p>
         </div>
       )}
+      {/* 지원자 신고 · 차단(12/11 스토어 검수, 앱 지원자 칸과 같은 칸). 차단하면 이 지원이 목록에서 빠진다.
+          key: 지원자를 바꿔도(?a= 만 바뀜) 같은 칸이 남아 앞사람에게 쓰던 신고 글이 다음 사람 신고로 가지 않게 새로 만든다 */}
+      <BossApplicantSafety key={app.id} applicationId={app.id} name={s?.name ?? "지원자"} unblockWhere="사장님 보드 › 차단한 지원자" />
     </div>
   );
 }

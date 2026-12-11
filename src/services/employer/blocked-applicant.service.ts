@@ -56,7 +56,7 @@ export async function reportApplicant(
   if (error) throw error;
   notifyOpsAfterResponse(
     `applicant-report:${app.applicantUserId}`,
-    `[바로취업] 사장님이 지원자를 신고했어요(${APPLICANT_REPORT_REASONS[reason]}) — 관리자 화면에서 확인해 주세요.`,
+    `[바로취업] 사장님이 지원자를 신고했어요(${APPLICANT_REPORT_REASONS[reason]}) — 관리자 › 신고 확인에서 24시간 안에 확인해 주세요.`,
     1,
   );
   return { ok: true };

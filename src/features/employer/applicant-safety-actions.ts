@@ -36,7 +36,11 @@ export async function reportApplicantAction(input: {
     if (!r.ok && r.reason !== "already") return { ok: false, error: r.reason === "invalid" ? "신고 사유를 골라 주세요." : "신고할 수 없는 지원이에요." };
     if (input.alsoBlock === true) {
       const b = await blockApplicant(user.id, applicationId);
-      if (!b.ok) return { ok: false, error: "신고는 받았지만 차단하지 못했어요. 다시 시도해 주세요." };
+      if (!b.ok)
+        return {
+          ok: false,
+          error: b.reason === "no_business" ? "신고는 받았어요. 차단은 사업자 확인 뒤에 할 수 있어요." : "신고는 받았지만 차단하지 못했어요. 다시 시도해 주세요.",
+        };
     }
   } catch (e) {
     console.error("[employer] 지원자 신고 실패", e);

@@ -177,6 +177,13 @@ export default async function EmployerBoardPage({ searchParams }: { searchParams
             )}
           </>
         )}
+        {/* 지원자 이력서 맨 아래 "차단하기"로 막은 사람을 풀어 주는 곳(12/11 스토어 검수) */}
+        <p className="mt-11 text-right">
+          <Link href="/employer/blocked" className="inline-flex min-h-11 items-center gap-1 text-body-3 font-semibold text-slate-600">
+            차단한 지원자
+            <ChevronRight aria-hidden className="size-4" />
+          </Link>
+        </p>
       </div>
     </div>
   );

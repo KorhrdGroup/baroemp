@@ -54,7 +54,7 @@ export async function reportJob(
   // 알림은 응답 뒤(after)에 신고 저장과 따로 간다(실패해도 신고는 접수됨, notifyOps 는 오류를 던지지 않는다).
   notifyOpsAfterResponse(
     `job-report:${jobId}`,
-    `[바로취업] 사장님 공고 신고 접수(${REPORT_REASONS[reason]}) · 처리 안 된 신고 ${count ?? 0}건${hidden ? " · 자동 숨김됨" : ""} — 관리자 › 사장님 공고에서 24시간 안에 확인해 주세요.`,
+    `[바로취업] 사장님 공고 신고 접수(${REPORT_REASONS[reason]}) · 처리 안 된 신고 ${count ?? 0}건${hidden ? " · 자동 숨김됨" : ""} — 관리자 › 신고 확인에서 24시간 안에 확인해 주세요.`,
   );
   return { ok: true, hidden };
 }

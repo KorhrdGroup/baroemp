@@ -16,6 +16,8 @@ import { normalizePhone, phoneMatchCandidates } from "@/lib/utils/phone";
 import { logActivityEvent } from "@/lib/activity/event-logger";
 import { ensureUserProfile, applyAcquisitionTouch } from "@/services/auth-identity.service";
 import { linkAnonymousCareraDataToUserSafe } from "./anonymous-merge";
+import { isFreshTestEmail } from "@/lib/auth/fresh-test-account";
+import { recreateFreshTestAccount } from "@/services/fresh-test-account.service";
 import { readAcquisitionCookiesServer } from "@/lib/acquisition/acquisition-cookies";
 
 /** 로그인 뒤 가는 곳(앱은 홈, 웹은 마이페이지) */
@@ -301,6 +303,21 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error || !data.user) {
     return { error: "이메일 또는 비밀번호가 올바르지 않습니다." };
+  }
+
+  // 첫 사용자 테스트 계정(fresh…@baro.local): 로그인할 때마다 계정을 새로 만들어 가입 직후 화면으로 보낸다.
+  if (isFreshTestEmail(email)) {
+    const anonymousId = await getAnonymousIdFromCookie();
+    const recreated = await recreateFreshTestAccount({ userId: data.user.id, email, password, anonymousId });
+    if (recreated) {
+      const again = await supabase.auth.signInWithPassword({ email, password });
+      if (again.error || !again.data.user) return { error: "테스트 계정을 다시 만들지 못했어요. 한 번 더 로그인해 주세요." };
+      await ensureUserProfile({ userId: again.data.user.id, email });
+      // 이 기기의 비회원 기록은 잇지 않는다(방금 지웠다) — 푸시 토큰만 새 계정으로
+      await relinkPushToken(again.data.user.id);
+      (await cookies()).delete("baro_anonymous_id");
+      redirect(`/onboarding/profile?welcome=1&next=${encodeURIComponent(after)}`, RedirectType.replace);
+    }
   }
 
   await ensureUserProfile({ userId: data.user.id, email });
