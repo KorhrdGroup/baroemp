@@ -3,7 +3,8 @@
 import { useOptimistic, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Ellipsis, Lightbulb, PenLine, Plus, Trash2, X } from "lucide-react";
+import { ChevronRight, Ellipsis, PenLine, Plus, Trash2, X } from "lucide-react";
+import { AppFlatArt } from "./app-template-art";
 import { cn } from "@/lib/utils";
 import type { ExperienceBankItem } from "@/types";
 import { coverLetterDoneText, experienceLeft, kstDotDate } from "@/lib/app-shell/resume-view";
@@ -227,9 +228,8 @@ export function ExperienceBank({ initialItems }: { initialItems: ExperienceBankI
       {items.length === 0 ? (
         // 확정안에 없는 빈 모양: 흰 카드가 텅 비어 보이지 않게 첫 경험을 권한다
         <button type="button" onClick={() => setAdding(true)} className="flex min-h-18 w-full items-center gap-3.5 rounded-card bg-white px-6 py-4.5 text-left [html[data-ah-big]_&]:px-5">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
-            <Lightbulb className="size-5" strokeWidth={2.2} aria-hidden />
-          </span>
+          {/* 12/11: 회색 칸 속 전구 → 3색 전구 그림(바탕 없이) */}
+          <AppFlatArt name="idea" className="size-9" />
           <span className="min-w-0 flex-1 text-body-1 font-medium break-keep text-slate-700">아직 적어 둔 경험이 없어요. 첫 경험을 적어 볼까요?</span>
           <ChevronRight className="size-5 shrink-0 text-slate-500" aria-hidden />
         </button>
@@ -240,9 +240,7 @@ export function ExperienceBank({ initialItems }: { initialItems: ExperienceBankI
             return (
               <li key={e.id}>
                 <button type="button" onClick={() => setOpen(e)} className="flex min-h-18 w-full items-center gap-3.5 px-6 py-4.5 text-left [html[data-ah-big]_&]:px-5">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
-                    <Lightbulb className="size-5" strokeWidth={2.2} aria-hidden />
-                  </span>
+                  {/* 12/11: 경험마다 붙던 전구 칸은 뺐다(꾸밈뿐) */}
                   <span className="min-w-0 flex-1">
                     {/* 큰 글씨(확정안 12/9): 경험 이름이 "…"로 잘리지 않게 줄을 바꾼다 */}
                     <span className="block truncate text-body-1 font-semibold text-slate-900 [html[data-ah-big]_&]:break-keep [html[data-ah-big]_&]:whitespace-normal [html[data-ah-big]_&]:[overflow-wrap:anywhere]">{e.title}</span>

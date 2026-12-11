@@ -77,6 +77,15 @@ ART.GENERAL = ART.STANDARD;
   손님 홈 가입 혜택 · 직업진단 다음 할 일 · 포인트 휴대폰 인증.
 */
 const FLAT: Record<string, React.ReactNode> = {
+  // 경험뱅크 비었을 때: 전구(유리 연회색 · 받침 진회색 · 파란 빛)
+  idea: (
+    <>
+      <path d="M12 2.5a7 7 0 0 0-4 12.7V17h8v-1.8a7 7 0 0 0-4-12.7z" fill={SOFT} />
+      <rect x="8.5" y="18" width="7" height="3.5" rx="1.2" fill={INK} />
+      <path d="M12 0.8v1.2M3.5 4.5l1 .8M20.5 4.5l-1 .8M2 10.5h1.3M22 10.5h-1.3" stroke={POINT} strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M9.5 15v-4.5l1.25 1.2L12 10.5l1.25 1.2 1.25-1.2V15" stroke={INK} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
   job: ART.EXPERIENCED,
   resume: ART.STANDARD,
   // 교육포인트: 학사모
@@ -110,6 +119,14 @@ const FLAT: Record<string, React.ReactNode> = {
         strokeLinecap="round"
       />
       <circle cx="19" cy="5" r="3" fill={POINT} />
+    </>
+  ),
+  // 사업자 확인: 방패(연회색) + 파란 체크
+  shieldCheck: (
+    <>
+      <path d="M12 2.2 4 5.2v6.1c0 5 3.4 9.1 8 10.5 4.6-1.4 8-5.5 8-10.5V5.2z" fill={SOFT} />
+      <path d="M12 2.2v19.6c4.6-1.4 8-5.5 8-10.5V5.2z" fill={INK} opacity="0.18" />
+      <path d="m8.3 12 2.6 2.6 4.9-5.2" stroke={POINT} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </>
   ),
   // 상담: 헤드셋
@@ -154,7 +171,7 @@ const FLAT: Record<string, React.ReactNode> = {
 };
 
 export type AppFlatArtName =
-  "job" | "resume" | "gradcap" | "alarm" | "headset" | "phoneCheck";
+  "job" | "resume" | "gradcap" | "alarm" | "headset" | "phoneCheck" | "idea" | "shieldCheck";
 
 export function AppFlatArt({
   name,

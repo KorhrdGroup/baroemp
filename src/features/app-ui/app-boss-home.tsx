@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Bell, ChevronRight, Plus, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Bell, ChevronRight, Plus, ShieldAlert } from "lucide-react";
+import { AppFlatArt } from "./app-template-art";
 import { BOSS_CATEGORIES } from "@/lib/employer/app-view";
 import { MapCategoryIcon } from "./app-job-map-parts";
 import { BossHead, BossScreen } from "./app-boss-parts";
@@ -55,9 +56,8 @@ export function AppBossHome({ view }: { view: BossHomeView }) {
           </div>
         ) : business ? (
           <div className="flex items-center gap-4 rounded-card bg-white p-6">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
-              <ShieldCheck className="size-6" aria-hidden />
-            </span>
+            {/* 12/11: 파란 칸 속 방패 → 3색 방패 그림(바탕 없이) */}
+            <AppFlatArt name="shieldCheck" className="size-10 shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="block text-body-1 font-semibold break-keep text-slate-900">{business.name}</span>
               <span className="mt-0.5 block text-body-2 text-slate-600">
@@ -67,9 +67,8 @@ export function AppBossHome({ view }: { view: BossHomeView }) {
           </div>
         ) : (
           <Link href="/employer/register" className="flex items-center gap-4 rounded-card bg-white p-6">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
-              <ShieldCheck className="size-6" aria-hidden />
-            </span>
+            {/* 12/11: 파란 칸 속 방패 → 3색 방패 그림(바탕 없이) */}
+            <AppFlatArt name="shieldCheck" className="size-10 shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="block text-title-3 font-semibold text-slate-900">사업자 확인하기</span>
               <span className="mt-0.5 block text-body-2 break-keep text-slate-600">공고를 올리려면 사업자 확인이 필요해요</span>
@@ -122,9 +121,7 @@ export function AppBossHome({ view }: { view: BossHomeView }) {
               {newest.map((a) => (
                 <li key={a.id}>
                   <Link href={`/employer/applicants?job=${a.jobId}`} className="flex items-center gap-3 py-3.5">
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-field text-body-1 font-bold text-slate-700">
-                      {a.name.slice(0, 1)}
-                    </span>
+                    {/* 12/11: 이름 첫 글자 동그라미는 뺐다(바로 옆 이름과 같은 말) */}
                     <span className="min-w-0 flex-1">
                       <span className="block text-body-1 font-semibold text-slate-900">
                         {a.name}

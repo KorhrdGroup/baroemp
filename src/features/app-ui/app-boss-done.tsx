@@ -47,9 +47,8 @@ export function AppBossDone({ view }: { view: BossDoneView }) {
           <p className="px-1 text-body-2 font-semibold text-slate-700">구직자에게 이렇게 보여요</p>
           <div className="mt-2 rounded-card border border-slate-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,23,42,0.06)]">
             <div className="flex items-start gap-3">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
-                <MapCategoryIcon id={job.categoryKey} className="size-8" />
-              </span>
+              {/* 12/11: 회색 칸 빼고 일자리 목록 카드와 같은 직종 그림만 */}
+              <MapCategoryIcon id={job.categoryKey} className="size-8 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block text-body-3 font-medium text-slate-600">{job.categoryLabel}</span>
                 <span className="mt-0.5 block text-body-1 font-semibold break-keep text-slate-900">{job.title}</span>

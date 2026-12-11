@@ -98,7 +98,7 @@ export function JobAlertPanel({
 
       {/* 카카오톡 공고 알림 */}
       <div className="flex items-center gap-4 p-5 sm:px-7 sm:py-6">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+        <span className="flex size-6 shrink-0 items-center justify-center text-slate-600">
           <MessageCircle className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
@@ -150,7 +150,7 @@ export function JobAlertPanel({
 
       {/* 교육 과정 · 이벤트 소식 (광고성 정보 수신 동의) */}
       <div className="flex items-center gap-4 border-t border-slate-100 p-5 sm:px-7 sm:py-6">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+        <span className="flex size-6 shrink-0 items-center justify-center text-slate-600">
           <Megaphone className="size-5" />
         </span>
         <div className="min-w-0 flex-1">

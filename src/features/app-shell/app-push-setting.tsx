@@ -80,7 +80,7 @@ export function AppPushSetting() {
 
   return (
     <div className="flex items-center gap-4 rounded-card bg-white p-5 sm:px-7 sm:py-6">
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
+      <span className="flex size-6 shrink-0 items-center justify-center text-slate-600">
         <Smartphone className="size-5" />
       </span>
       <div className="min-w-0 flex-1">

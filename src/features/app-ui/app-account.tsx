@@ -204,7 +204,7 @@ function MarketingRow({ initial }: { initial: boolean }) {
       onClick={toggle}
       className="@container flex w-full items-center gap-4 px-5 py-4 text-left"
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700 @max-[19em]:hidden">
+      <span className="flex size-6 shrink-0 items-center justify-center text-slate-700 @max-[19em]:hidden">
         <Megaphone className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">

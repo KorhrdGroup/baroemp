@@ -76,9 +76,7 @@ export function AppBossMore({
       <div className="space-y-4 px-5 pt-4 pb-6">
         <section className="rounded-card bg-white p-5">
           <div className="flex items-center gap-4">
-            <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-500">
-              <UserRound className="size-7" aria-hidden />
-            </span>
+            {/* 12/11: 회색 사람 동그라미는 뺐다(꾸밈뿐) */}
             <span className="min-w-0 flex-1">
               <span className="block text-title-3 font-semibold break-keep text-slate-900">{view.title}</span>
               <span className="mt-0.5 block text-body-2 text-slate-600">{view.subtitle}</span>

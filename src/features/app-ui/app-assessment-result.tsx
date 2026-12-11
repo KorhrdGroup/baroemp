@@ -93,8 +93,9 @@ export function AppAssessmentResult({
                 return (
                   <li key={r.occupationId} id={`occupation-${r.occupationId}`} className="scroll-mt-16 rounded-card bg-white p-5">
                     <div className="flex items-center gap-3">
-                      <span className="relative flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
-                        <MapCategoryIcon id={r.code ?? null} className="size-8" />
+                      <span className="relative flex size-12 shrink-0 items-center justify-center">
+                        {/* 12/11: 회색 칸은 빼고 직종 그림만(순위 숫자는 정보라 둔다) */}
+                        <MapCategoryIcon id={r.code ?? null} className="size-10" />
                         <span
                           className={cn(
                             "absolute -top-1.5 -left-1.5 flex size-6 items-center justify-center rounded-full text-body-3 font-bold ring-2 ring-white",
@@ -158,12 +159,8 @@ export function AppAssessmentResult({
               {later.map((r, k) => (
                 <li key={r.occupationId} id={`occupation-${r.occupationId}`} className="scroll-mt-16 rounded-card bg-white p-5">
                   <div className="flex items-center gap-3">
-                    <span className="relative flex size-12 shrink-0 items-center justify-center rounded-2xl bg-baro-field">
-                      <MapCategoryIcon id={r.code ?? null} className="size-8" />
-                      <span className="absolute -top-1.5 -left-1.5 flex size-6 items-center justify-center rounded-full bg-amber-400 text-white ring-2 ring-white">
-                        <GraduationCap className="size-3.5" strokeWidth={2.6} aria-hidden />
-                      </span>
-                    </span>
+                    {/* 12/11: 회색 칸 · 학사모 딱지 빼고 직종 그림만(자격 이야기는 옆 "자격 따면 지원 가능" 알약이 한다) */}
+                    <MapCategoryIcon id={r.code ?? null} className="size-10 shrink-0" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-body-1 font-semibold break-keep text-slate-900">{r.name}</span>
                       <span className="mt-1 inline-flex rounded-full bg-amber-50 px-2.5 py-0.5 text-body-3 font-semibold text-amber-700">자격 따면 지원 가능</span>
