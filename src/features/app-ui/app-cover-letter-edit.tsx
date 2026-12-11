@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, Download, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AiReportBox } from "@/features/ai-report/ai-report-box";
 import type { CoverLetterDetail, CoverLetterSection, ExperienceBankItem } from "@/types";
 import { questionHeading } from "@/lib/cover-letter/questions";
 import { canMakeDraft, charCountText, coverSavePayload, experiencePool, reviewLines, writtenCount } from "@/lib/app-shell/cover-letter-view";
@@ -338,6 +339,13 @@ export function AppCoverLetterEdit({
                 ) : (
                   <p className="mt-1.5 text-body-2 text-slate-900">따로 고칠 곳을 찾지 못했어요.</p>
                 )}
+                {/* AI 결과 신고(스토어 정책). 문항을 바꾸면 새로 그려져 닫힌 상태로 돌아간다 */}
+                <AiReportBox
+                  key={`${ai.k}-${ai.kind}`}
+                  feature={ai.kind === "draft" ? "cover_letter_draft" : "cover_letter_review"}
+                  excerpt={ai.kind === "draft" ? ai.text : ai.items.map((r) => `${r.good ? "잘함" : "보완"}: ${r.text}`).join("\n")}
+                  className="mt-2"
+                />
               </div>
             )}
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, Eye, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AiReportBox } from "@/features/ai-report/ai-report-box";
 import type { Region, ResumeDetail, ResumeSectionCode, ResumeEducation, ResumeExperience, ResumeQualification, ResumeSkill, ResumeTraining } from "@/types";
 import { REGION_LABELS } from "@/lib/labels";
 import { formatPhoneInput } from "@/lib/utils/phone";
@@ -51,6 +52,8 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
   const photoInput = useRef<HTMLInputElement>(null);
   const locked = saving || preSaving;
   const [aiTarget, setAiTarget] = useState<string | null>(null);
+  // 마지막 AI 결과(그 칸 아래에 "AI 결과 신고"를 둔다, 스토어 정책). where: "intro" 또는 경력 줄 id
+  const [aiOut, setAiOut] = useState<{ where: string; text: string } | null>(null);
   const [message, setMessage] = useState<{ text: string; bad?: boolean; warn?: boolean; go?: string } | null>(null);
   const [preview, setPreview] = useState(false);
   // 앱 인쇄창(새 앱 빌드)으로 찍을 인쇄 전용 사본. 지금 적은 값(웹 편집기 인쇄와 같다)
@@ -191,6 +194,7 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
         const res = await consent.withAiConsent(() => generateCareerSummaryAiAction(r.id));
         if (!res) return;
         setResume({ summary: res.summary });
+        setAiOut({ where: "intro", text: res.summary });
         setMessage({ text: "AI가 문장을 만들었어요. 확인하고 저장해 주세요." });
       } catch {
         setMessage({ text: "문장을 만들지 못했어요. 잠시 뒤 다시 해 주세요.", bad: true });
@@ -228,6 +232,7 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
         );
         if (!res) return;
         patchRow("experiences", targetId, { responsibilities: res.rewrittenText });
+        setAiOut({ where: targetId, text: res.rewrittenText });
         setMessage({ text: "AI가 다듬었어요. 확인하고 저장해 주세요." });
       } catch {
         setMessage({ text: "다듬지 못했어요. 잠시 뒤 다시 해 주세요.", bad: true });
@@ -423,6 +428,7 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
             <>
               <p className="text-body-2 break-keep text-slate-700">위에 적은 경력으로 AI가 소개 문장을 만들어 드려요.</p>
               {aiButton("내 경력으로 문장 만들기", "intro", makeIntro)}
+              {aiOut?.where === "intro" && <AiReportBox key={aiOut.text} feature="resume_summary" excerpt={aiOut.text} />}
             </>
           ) : (
             <p className="rounded-xl bg-baro-field px-4 py-3 text-body-2 break-keep text-slate-700">위 경력을 먼저 적으면, 그 내용으로 AI가 소개 문장을 만들어 드려요. 직접 적으셔도 돼요.</p>
@@ -463,6 +469,7 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
                 <textarea value={c.responsibilities ?? ""} onChange={(e) => patchRow("experiences", c.id, { responsibilities: e.target.value })} rows={3} placeholder="예: 어르신 식사 · 목욕 · 이동 돕기" className={area} />
               </label>
               {c.responsibilities?.trim() && aiButton("AI 다듬기", c.id, () => polish(c))}
+              {aiOut?.where === c.id && <AiReportBox key={aiOut.text} feature="resume_rewrite" excerpt={aiOut.text} />}
             </>
           ))}
           {addButton("경력 더하기", () => {
