@@ -34,3 +34,15 @@ test("직종 통계 칸: 50% 미만은 빼고 많아야 2개", () => {
   assert.deepEqual(visibleMarketRows([row("a", 94), row("b", 72), row("c", 61), row("d", 21)]).map((r) => r.name), ["a", "b"]);
   assert.deepEqual(visibleMarketRows([row("a", 49), row("b", 21)]), []);
 });
+
+test("직종 코드(550102 등)를 묶음으로 바꿔 직종 이름 · 단추를 고른다", async () => {
+  const { findJobCategoryGroup } = await import("./job-category-groups");
+  assert.equal(findJobCategoryGroup("550102")?.key, "care_worker");
+  assert.equal(findJobCategoryGroup("231100")?.key, "social_worker");
+  assert.equal(findJobCategoryGroup("624102")?.key, "logistics_driver");
+  assert.equal(findJobCategoryGroup("5501")?.key, "care_worker"); // 사장님 공고는 앞자리만
+  assert.equal(findJobCategoryGroup("care_worker")?.label, "요양보호사");
+  assert.equal(findJobCategoryGroup("999999"), undefined);
+  assert.equal(findJobCategoryGroup(undefined), undefined);
+  assert.equal(insightLink(findJobCategoryGroup("550102")?.key, undefined).href, `/consulting?about=${encodeURIComponent("요양보호사")}`);
+});

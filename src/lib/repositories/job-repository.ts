@@ -48,8 +48,9 @@ export interface JobRepository extends CrudRepository<Job, JobInput, JobSearchFi
    * 시장 통계·경력 갭 표본(services/market-requirement.service.ts). 직종 하나에서
    * 게시 중 공고를 최신순으로 먼저, 모자라면 postedSince 이후 마감 공고로 채워 최대 limit 건.
    * 통계·매칭에 쓰는 열만 읽는다(raw_payload 같은 큰 열은 비어 있다). limit 는 1~1000.
+   * categoryPrefixes 를 주면 jobCategory 대신 그 앞자리들로 시작하는 직종 전부(직종 묶음 — 합격 분석 카드, 12-11).
    */
-  findMarketSample(params: { jobCategory: string; postedSince: string; limit: number }): Promise<Job[]>;
+  findMarketSample(params: MarketSampleParams): Promise<Job[]>;
   /**
    * 직종 하나의 게시 중 공고를 id 순으로 한 쪽씩(직업 분류 재계산 배치용). afterId 다음부터 limit 건.
    * 분류에 쓰는 열(제목 · 회사 · 본문 · 분류 결과)만 읽는다. limit 는 1~1000.
@@ -155,9 +156,20 @@ function compareLatestFirst(a: Job, b: Job): number {
  * findMarketSample 의 고르는 규칙(mock 구현 · 단위 테스트용). Supabase 구현과 같은 규칙:
  * 게시 중(isActive · published) 공고를 최신순으로 먼저, 모자라면 postedSince 이후(게시일 없으면 등록일) 마감 공고를 최신순으로 채운다.
  */
-export function selectMarketSample(jobs: Job[], params: { jobCategory: string; postedSince: string; limit: number }): Job[] {
+export interface MarketSampleParams {
+  jobCategory: string;
+  postedSince: string;
+  limit: number;
+  /** 주면 jobCategory 대신 이 앞자리들로 시작하는 직종 전부 */
+  categoryPrefixes?: string[];
+}
+
+export function selectMarketSample(jobs: Job[], params: MarketSampleParams): Job[] {
   const limit = Math.max(1, Math.min(1000, Math.floor(params.limit)));
-  const inCategory = jobs.filter((job) => job.jobCategory === params.jobCategory);
+  const prefixes = params.categoryPrefixes?.filter(Boolean);
+  const inCategory = jobs.filter((job) =>
+    prefixes?.length ? prefixes.some((p) => (job.jobCategory ?? "").startsWith(p)) : job.jobCategory === params.jobCategory,
+  );
   const active = inCategory.filter((job) => job.isActive && job.status === "published").sort(compareLatestFirst).slice(0, limit);
   if (active.length >= limit) return active;
   const since = new Date(params.postedSince).getTime();
