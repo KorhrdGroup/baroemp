@@ -33,7 +33,7 @@ import { AppPointRequestCard, UseAmountTags } from "./app-point-use-parts";
   오피스 학점연계 신청 1건에 들어간다. 포인트는 자격증 수와 상관없이 고른 금액 한 번만 쓴다.
   시안과 다른 것:
   - sessionStorage 대신 서버 액션(requestPointUseAction) → DB 함수가 포인트를 잠그고 관리자 상담 신청에 넣는다(DB 0115).
-  - 잔액은 운영 값. 쓸 수 없는 곳은 고를 수 없게: 학점은행제 스위치(POINT_USE_CREDIT_OFF)면 "준비 중". 같은 곳에 처리 전 신청이 있어도
+  - 잔액은 운영 값. 쓸 수 없는 곳은 고를 수 없게: 학점은행제 스위치(POINT_USE_CREDIT_OFF)면 목록에서 숨긴다(아래 blockedReason 은 숨김 판정에도 쓴다). 같은 곳에 처리 전 신청이 있어도
     또 신청할 수 있다(12/10 사용자, DB 0124) — "신청 중 N건 · 또 신청할 수 있어요"로 알려만 준다.
   - 가진 포인트보다 큰 금액이면 신청 단추를 끈다(시안은 1만P 미만에서도 눌렸다). 실패하면 코드별 한국어 문구를 단추 위에 띄운다.
   - 큰 글씨: 시안 data-zz-big → data-ah-big, 여백은 ah-tight. 다 쓴 화면의 바뀜 움직임(zz-swap)은 운영에 없어 뺐다.
@@ -198,7 +198,8 @@ export function AppPointsUse({
             <p className="mt-3 rounded-xl bg-baro-field px-4 py-3 text-body-2 break-keep text-slate-700">1만P부터 쓸 수 있어요. 1P는 1원이에요.</p>
           </section>
           <div role="radiogroup" aria-label="쓰는 곳" className="space-y-3">
-            {USE_PLACES.map((p) => {
+            {/* 닫은 곳(학점은행제 스위치)은 줄째 숨긴다 — "준비 중" 표시는 애플 심사 2.1(미완성 기능)에 걸린다 */}
+            {USE_PLACES.filter((p) => !blockedReason(p.id)).map((p) => {
               const on = pick === p.id;
               const why = blockedReason(p.id);
               return (

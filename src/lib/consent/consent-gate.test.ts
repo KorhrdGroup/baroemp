@@ -4,6 +4,7 @@ import {
   allConsentsChecked,
   consentRedirectPath,
   isConsentExemptPath,
+  isDocumentRequest,
   NO_CHOICES,
   needsTermsConsent,
   optionalConsentsToSave,
@@ -86,6 +87,18 @@ test("shouldRedirectToConsent: 로그인 · 동의 없음 · 예외 아님 · �
   assert.equal(shouldRedirectToConsent({ ...base, pathname: "/consent" }), false);
   assert.equal(shouldRedirectToConsent({ ...base, pathname: "/mypage/account" }), false);
   assert.equal(shouldRedirectToConsent({ ...base, serverAction: true }), false);
+  // 서버 액션 redirect 뒤 안에서 다시 그려 오는 요청(Sec-Fetch-Dest: empty) — 여기서 보내면 하얀 화면 무한 반복(12-11)
+  assert.equal(shouldRedirectToConsent({ ...base, documentRequest: false }), false);
+  assert.equal(shouldRedirectToConsent({ ...base, documentRequest: true }), true);
+});
+
+test("isDocumentRequest: 화면을 통째로 열 때와 머리글이 없는 옛 브라우저만 참", () => {
+  assert.equal(isDocumentRequest("document"), true);
+  assert.equal(isDocumentRequest(null), true);
+  assert.equal(isDocumentRequest(undefined), true);
+  assert.equal(isDocumentRequest(""), true);
+  assert.equal(isDocumentRequest("empty"), false);
+  assert.equal(isDocumentRequest("iframe"), false);
 });
 
 test("consentRedirectPath: 돌아올 곳을 인코딩해 넘기고, 동의 화면이 다시 풀어 쓸 수 있다", () => {

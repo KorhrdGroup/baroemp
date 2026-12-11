@@ -150,6 +150,13 @@ export async function setPrimaryResumeAction(resumeId: string): Promise<void> {
 export async function deleteResumeAction(resumeId: string): Promise<void> {
   await requireOwnResume(resumeId);
   await deleteResume(resumeId);
+  // 증명사진 파일은 저장소에 따로 있어 행과 함께 지워지지 않는다(공개 주소로 계속 열리지 않게). 실패해도 삭제는 끝난 것으로 둔다.
+  const { createAdminSupabaseClient } = await import("@/lib/supabase/admin");
+  const admin = createAdminSupabaseClient();
+  if (admin) {
+    const { removeResumePhotos } = await import("@/services/resume-photo-cleanup.service");
+    await removeResumePhotos(admin, [resumeId]);
+  }
   // 목록은 서버 컴포넌트라 캐시를 비워야 삭제 결과가 화면에 반영된다.
   revalidatePath("/resume");
   revalidatePath("/mypage");

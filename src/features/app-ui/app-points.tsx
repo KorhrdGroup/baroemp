@@ -17,7 +17,7 @@ import { appProfileHref } from "./app-steps";
   앱 문구: 이전에는 애플 심사(3.1.1) 때문에 "교육 상담 때 혜택"으로만 적었다. 12/8 사용자 결정("시안대로, 애플 위험 감수")에 따라
   확정안처럼 쓰는 곳(자격증 발급비 · 학점은행제 수강료)을 적는다.
   12/9 교육포인트 쓰기 1단계: 잔액 카드 아래 "교육포인트 쓰기"(→ /mypage/points/use, 앱 전용) · "사용 신청" 목록(확정안 RequestCard).
-  웹 화면은 쓰기가 없어 "곧 열려요" 그대로. 학점은행제 스위치(POINT_USE_CREDIT_OFF)면 쓰는 곳 문구에서 학점은행제를 "준비 중"으로.
+  웹 화면은 쓰기가 없어 "곧 열려요" 그대로. 학점은행제 스위치(POINT_USE_CREDIT_OFF)면 쓰는 곳 문구에서 학점은행제를 뺀다(애플 심사 2.1 — "준비 중" 표시 없이).
 */
 
 const n = (v: number) => v.toLocaleString("ko-KR");
@@ -180,7 +180,7 @@ function PointsBody({
         {/* 확정안 문구. 학점은행제를 닫았으면(POINT_USE_CREDIT_OFF) 자격증만 쓴다고 적는다 */}
         <p className="mt-2 text-body-2 break-keep text-slate-600">
           {creditOff
-            ? "자격증 발급비를 1만P부터 낼 수 있어요. 학점은행제 수강료는 준비 중이에요. 1P는 1원이에요."
+            ? "자격증 발급비를 1만P부터 낼 수 있어요. 1P는 1원이에요."
             : "자격증 발급비 · 학점은행제 수강료를 1만P부터 낼 수 있어요. 1P는 1원이에요."}
         </p>
         {summary.expiringSoon > 0 && (

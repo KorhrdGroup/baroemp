@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSessionUser, isAdminRole } from "@/lib/auth/session";
+import { decorateAdPush, isAdQuietHour } from "@/lib/push/ad-push-rules";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { isPushConfigured, listPushTokens, sendPushToTokens, type PushTokenRow } from "@/lib/push/fcm";
 import { normalizePhone } from "@/lib/utils/phone";
@@ -14,9 +15,17 @@ import { sanitizeNextPath } from "@/lib/auth/redirect";
  *  - all: 앱을 설치하고 알림을 허용한 모든 기기(공지용 — 화면에서 한 번 더 확인받는다)
  */
 export type PushTarget = "me" | "member" | "all";
+/**
+ * notice: 서비스 공지 · 안내(동의 없이 보낼 수 있는 것).
+ * ad: 광고 · 홍보 — 마케팅 수신에 동의한 회원 기기에만 가고, 제목 앞에 "(광고)", 내용 끝에 수신 거부 방법을 붙인다
+ * (정보통신망법 제50조 · 애플 심사 4.5.4: 광고성 푸시는 동의한 사람에게만, 끄는 방법과 함께).
+ */
+export type PushKind = "notice" | "ad";
 
 export interface SendPushInput {
   target: PushTarget;
+  /** 없으면 공지 */
+  kind?: PushKind;
   title: string;
   body: string;
   url?: string;
@@ -29,9 +38,15 @@ export async function sendAdminPushAction(input: SendPushInput): Promise<{ ok: b
   if (!isAdminRole(user.role)) return { ok: false, message: "관리자만 사용할 수 있습니다." };
   if (!isPushConfigured()) return { ok: false, message: "서버에 FIREBASE_SERVICE_ACCOUNT 가 없습니다(Vercel 환경변수)." };
 
-  const title = input.title.trim().slice(0, 60);
-  const body = input.body.trim().slice(0, 200);
-  if (!title || !body) return { ok: false, message: "제목과 내용을 입력하세요." };
+  const isAd = input.kind === "ad";
+  const titleRaw = input.title.trim().slice(0, 60);
+  const bodyRaw = input.body.trim().slice(0, 200);
+  if (!titleRaw || !bodyRaw) return { ok: false, message: "제목과 내용을 입력하세요." };
+  // 광고: 밤 9시 ~ 아침 8시(한국 시간)에는 보내지 않는다. 제목 앞 "(광고)", 내용 끝 수신 거부 방법(lib/push/ad-push-rules)
+  if (isAd && isAdQuietHour(new Date())) {
+    return { ok: false, message: "광고 알림은 밤 9시부터 아침 8시까지 보낼 수 없어요. 아침 8시 이후에 보내 주세요." };
+  }
+  const { title, body } = isAd ? decorateAdPush(titleRaw, bodyRaw) : { title: titleRaw, body: bodyRaw };
   const urlRaw = (input.url ?? "").trim();
   // 우리 사이트 안 경로만 된다(앱도 같은 검사로 따라간다). 틀린 주소를 홈으로 몰래 바꾸지 않고 알려 준다.
   if (urlRaw && sanitizeNextPath(urlRaw, "") !== urlRaw) {
@@ -75,6 +90,19 @@ export async function sendAdminPushAction(input: SendPushInput): Promise<{ ok: b
   }
   if (!rows) return { ok: false, message: "기기 목록을 읽지 못했어요." };
 
+  // 광고는 마케팅 수신에 동의한 회원의 기기에만(로그인 안 한 기기 · 동의 안 한 회원은 뺀다)
+  let skipped = 0;
+  if (isAd) {
+    const consented = await marketingConsentedIds(admin, rows.map((r) => r.userId).filter((id): id is string => Boolean(id)));
+    if (!consented) return { ok: false, message: "마케팅 수신 동의를 확인하지 못해 보내지 않았어요. 잠시 뒤 다시 해 주세요." };
+    const before = rows.length;
+    rows = rows.filter((r) => r.userId && consented.has(r.userId));
+    skipped = before - rows.length;
+    if (rows.length === 0) {
+      return { ok: false, message: `${who}: 마케팅 수신에 동의한 회원의 기기가 없어 보내지 않았어요(동의 안 함 · 로그인 안 함 ${skipped}대).` };
+    }
+  }
+
   // 2) 발송 기록을 먼저 만들어 번호를 알림에 싣는다(앱이 알림을 열 때 이 번호를 남겨 "어느 푸시를 열었는지" 센다).
   //    기록을 못 남겨도(표가 아직 없는 등) 발송은 그대로 한다 — 그 푸시는 통계에서 "어느 푸시인지 모름"으로 잡힌다.
   const campaignId = rows.length > 0 ? await createCampaign(admin, { title, body, url, target: input.target, sentBy: user.id }) : null;
@@ -97,7 +125,9 @@ export async function sendAdminPushAction(input: SendPushInput): Promise<{ ok: b
       message: `${who}: 알림을 받을 기기가 없어요. 앱을 설치하고 알림을 허용한 뒤, 그 기기에서 로그인해 있어야 해요.`,
     };
   }
-  const extra = result.removed > 0 ? ` · 앱을 지운 기기 ${result.removed}대 정리` : "";
+  const extra =
+    (result.removed > 0 ? ` · 앱을 지운 기기 ${result.removed}대 정리` : "") +
+    (skipped > 0 ? ` · 광고 수신 동의 없어 뺀 기기 ${skipped}대` : "");
   return {
     ok: result.sent > 0,
     message: `${who}: ${result.sent}대 보냄${result.failed ? ` · ${result.failed}대 실패` : ""}${extra}`,
@@ -105,6 +135,21 @@ export async function sendAdminPushAction(input: SendPushInput): Promise<{ ok: b
 }
 
 type AdminClient = NonNullable<ReturnType<typeof createAdminSupabaseClient>>;
+
+/** 마케팅 수신에 동의한 회원 번호(100명씩 읽는다). 읽기에 실패하면 null — 광고는 보내지 않는다 */
+async function marketingConsentedIds(admin: AdminClient, userIds: string[]): Promise<Set<string> | null> {
+  const ids = [...new Set(userIds)];
+  const out = new Set<string>();
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await admin.from("profiles").select("id").in("id", ids.slice(i, i + 100)).eq("marketing_consent", true);
+    if (error) {
+      console.error("[push] marketing consent lookup failed", { code: error.code });
+      return null;
+    }
+    for (const r of data ?? []) out.add(r.id as string);
+  }
+  return out;
+}
 
 /** 발송 기록 한 건을 만든다. 실패하면 null(발송은 막지 않는다). */
 async function createCampaign(
