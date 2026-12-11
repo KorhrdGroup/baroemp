@@ -1,11 +1,21 @@
 import { after } from "next/server";
 import { getUserJobBookmarkIdsAction } from "@/features/jobs/job-actions";
 import { recordLocationUse } from "@/features/location-consent/location-consent.server";
-import { appJobsPagesOf, resolveAppJobsFilter, type AppJobsFilter, type AppJobsSearchParams } from "@/lib/app-shell/app-jobs-view";
+import { appJobsPagesOf, appJobsRelaxations, resolveAppJobsFilter, type AppJobsFilter, type AppJobsSearchParams } from "@/lib/app-shell/app-jobs-view";
+import type { GeoPoint } from "@/lib/app-shell/app-jobs-near";
 import { pointsVisible } from "@/lib/app-shell/points-visible";
 import { getPointAmounts, getPointsBadge } from "@/services/points.service";
-import { AppJobsScreen } from "./app-jobs-screen";
-import { loadAppAssess, loadAppJobs, loadAppJobsViewer, loadAppNearJobs, loadCategoryCodeName, type AppNearInfo } from "./app-jobs-data";
+import { AppJobsScreen, type AppJobsRelaxView } from "./app-jobs-screen";
+import {
+  countAppJobs,
+  loadAppAssess,
+  loadAppJobs,
+  loadAppJobsViewer,
+  loadAppNearJobs,
+  loadCategoryCodeName,
+  type AppJobsViewer,
+  type AppNearInfo,
+} from "./app-jobs-data";
 
 /*
   앱 일자리 목록(확정안 ListFinal, 12/9 5차)의 서버 쪽. (site)/jobs/page.tsx 가 앱 요청일 때만 부른다 — 웹 목록 · GuestGate · 2쪽 로그인은 그대로 웹에만.
@@ -30,6 +40,28 @@ function mapHrefOf(sp: AppJobsSearchParams, filter: AppJobsFilter): string {
   }
   params.set("from", "list");
   return `/jobs/map?${params}`;
+}
+
+/** 0건일 때 보여 줄 "이렇게 바꾸면 있어요" 공고 수(12/11 피드백) */
+const RELAX_PREVIEW = 6;
+
+/**
+ * 조건에 맞는 공고가 0건일 때: 조건을 하나씩 푼 건수를 세어(0건이 아닌 것만, 많은 차례로 셋) 권하고,
+ * 맨 앞 것으로 찾은 공고 몇 건을 지금 정렬 그대로 미리 보인다. 어느 것을 풀어도 없으면 null(빈 화면 그대로).
+ */
+async function loadRelax(filter: AppJobsFilter, viewer: AppJobsViewer, here: GeoPoint | null, codeName?: string): Promise<AppJobsRelaxView | null> {
+  const relax = appJobsRelaxations(filter, codeName);
+  if (!relax.length) return null;
+  const counts = await Promise.all(relax.map((r) => countAppJobs(r.filter).catch(() => 0)));
+  const options = relax
+    .map((r, i) => ({ ...r, count: counts[i] }))
+    .filter((o) => o.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 3);
+  const top = options[0];
+  if (!top) return null;
+  const got = here ? await loadAppNearJobs(top.filter, here, 1, viewer.userId) : await loadAppJobs(top.filter, viewer, 1);
+  return { options, rows: got.rows.slice(0, RELAX_PREVIEW) };
 }
 
 export async function AppJobs({ sp }: { sp: AppJobsSearchParams }) {
@@ -59,6 +91,7 @@ export async function AppJobs({ sp }: { sp: AppJobsSearchParams }) {
     loadAppAssess(viewer),
     loadCategoryCodeName(filter),
   ]);
+  const relax = first.total === 0 ? await loadRelax(filter, viewer, here, codeName).catch(() => null) : null;
   // 직업진단을 아직 안 한 회원: 카드에 "끝내면 ○P"를 적는다(12/10 피드백). 금액 · 인증 여부를 못 읽으면 포인트 말 없이
   let assessReward: { amount: number; verified: boolean } | null = null;
   if (assess === "none" && viewer.userId && (await pointsVisible())) {
@@ -73,6 +106,7 @@ export async function AppJobs({ sp }: { sp: AppJobsSearchParams }) {
       rows={first.rows}
       total={first.total}
       near={first.near ?? null}
+      relax={relax}
       askHere={askHere}
       pages={pages}
       viewerId={viewer.userId}

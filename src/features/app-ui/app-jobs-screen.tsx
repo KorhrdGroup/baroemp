@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Map as MapIcon, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronRight, Map as MapIcon, Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   APP_JOB_SORTS,
@@ -18,6 +18,7 @@ import {
   isShowingAssessTop,
   pickAssessTop,
   type AppAssessTop,
+  type AppJobsRelax,
   type AppJobSort,
   type AppJobsFilter,
 } from "@/lib/app-shell/app-jobs-view";
@@ -60,6 +61,12 @@ const SEARCH_DELAY_MS = 450;
 /** 알림 한 줄이 떠 있는 시간 */
 const NOTICE_MS = 3000;
 
+/** 0건일 때: 조건 하나를 풀면 있는 건수(많은 차례, 셋까지)와 맨 앞 것으로 찾은 공고 몇 건(12/11 피드백, app-jobs.tsx loadRelax) */
+export interface AppJobsRelaxView {
+  options: (AppJobsRelax & { count: number })[];
+  rows: AppJobRow[];
+}
+
 export interface AppJobsScreenProps {
   filter: AppJobsFilter;
   defaultRegion: Region | null;
@@ -67,6 +74,8 @@ export interface AppJobsScreenProps {
   total: number;
   /** "가까운" 정렬일 때만: 반경 안 공고 수와 반경(더 보기 · 목록 끝 말). 다른 정렬은 null */
   near: AppNearInfo | null;
+  /** 조건에 맞는 공고가 0건일 때만: 조건 하나 풀기 안내. 풀어도 없으면 null */
+  relax?: AppJobsRelaxView | null;
   /** 주소는 "가까운"인데 서버에 위치가 없어 추천순으로 그렸다 — 화면이 위치를 다시 묻는다 */
   askHere: boolean;
   /** 더 보기로 본 쪽 수(주소 n). rows 는 앞에서부터 이만큼 */
@@ -83,7 +92,7 @@ export interface AppJobsScreenProps {
 }
 
 export function AppJobsScreen(props: AppJobsScreenProps) {
-  const { filter, defaultRegion, rows, total, near, askHere, pages, viewerId, savedIds, assess, assessReward = null, codeName, mapHref } = props;
+  const { filter, defaultRegion, rows, total, near, relax = null, askHere, pages, viewerId, savedIds, assess, assessReward = null, codeName, mapHref } = props;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   // 고른 조건을 서버 답보다 먼저 보인다(정렬 칸 · 내 조건). 답이 오면 서버 값으로 돌아간다
@@ -382,6 +391,54 @@ export function AppJobsScreen(props: AppJobsScreenProps) {
               alt={{ label: "추천순으로 보기", onClick: () => go({ ...latest.current, sort: "recommended" }) }}
               onReset={reset}
             />
+          ) : relax && total === 0 ? (
+            // 0건: 같은 말("없어요")을 또 하지 않고, 조건 하나를 풀면 몇 건인지 단추로 권한 뒤 맨 앞 것의 공고를 미리 보인다(12/11 피드백).
+            // 미리 보이는 공고는 지금 고른 정렬(추천 · 가까운 · 최신 · 마감) 그대로
+            <div key={key} className="ah-swap space-y-4 px-5 pt-4 pb-8">
+              <section className="rounded-card bg-white p-5">
+                <h3 className="text-body-1 font-bold break-keep text-slate-900">조건을 하나 빼면 공고가 있어요</h3>
+                <ul className="mt-3 space-y-2">
+                  {relax.options.map((o) => (
+                    <li key={o.id}>
+                      <button
+                        type="button"
+                        onClick={() => go(o.filter)}
+                        className="flex h-14 w-full items-center gap-2 rounded-xl border border-slate-200 pr-3 pl-4 text-left text-body-1 font-semibold text-slate-800"
+                      >
+                        <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                        <span className="shrink-0 text-baro-blue-600">{n(o.count)}건</span>
+                        <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" onClick={reset} className="mt-2 h-11 w-full text-body-2 font-medium text-slate-600">
+                  조건 모두 풀기
+                </button>
+              </section>
+              {relax.rows.length > 0 && (
+                <>
+                  <div className="px-1 pt-2">
+                    <h3 className="text-title-3 font-bold tracking-[-0.02em] text-slate-900">이런 공고는 어때요?</h3>
+                    <p className="mt-1 text-body-2 break-keep text-slate-600">
+                      {relax.options[0].label} · {n(relax.options[0].count)}건
+                    </p>
+                  </div>
+                  {relax.rows.map((job) => (
+                    <AppJobCard key={job.id} job={job} saved={saves.saved.has(job.id)} pop={saves.popped === job.id} onSave={() => saves.toggle(job.id)} />
+                  ))}
+                  {relax.options[0].count > relax.rows.length && (
+                    <button
+                      type="button"
+                      onClick={() => go(relax.options[0].filter)}
+                      className="h-14 w-full rounded-xl bg-baro-blue text-body-1 font-semibold text-white"
+                    >
+                      {n(relax.options[0].count)}건 모두 보기
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
           ) : (
             <AppJobsEmpty text="조건에 맞는 공고가 없어요" onReset={reset} />
           )
