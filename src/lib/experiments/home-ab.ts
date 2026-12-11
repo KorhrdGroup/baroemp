@@ -1,7 +1,7 @@
 /*
   앱 홈 A/B 테스트 — 앱(바로취업 앱)으로 홈(/)을 연 사람을 A(지금 홈) · B(새 홈)로 나눈다.
 
-  켜고 끄기: 환경변수 HOME_AB_B_PERCENT (0~100, B 를 보여줄 비율). 없거나 0 이면 꺼짐 — 모두 A.
+  켜고 끄기: 환경변수 HOME_AB_B_PERCENT (0~100, B 를 보여줄 비율). 없거나 0 이면 꺼짐 — 모두 기본 홈(APP_HOME_DEFAULT, 12-11부터 B).
   - 처음 홈을 열 때 proxy 가 비율대로 A 나 B 를 뽑아 쿠키(baro-ab-home)에 180일 남긴다. 같은 사람은 계속 같은 홈을 본다.
   - 비율을 바꿔도 이미 뽑힌 사람은 그대로다(새로 오는 사람만 새 비율). 처음부터 다시 나누려면 쿠키 이름을 바꾼다.
   - 끄면(0) 홈을 열 때 뽑아 둔 쿠키를 지운다 — 기록에 그룹 표시가 더 붙지 않는다.
@@ -14,6 +14,12 @@
 */
 
 export const HOME_AB_COOKIE = "baro-ab-home";
+
+/**
+ * 테스트를 하지 않을 때(HOME_AB_B_PERCENT 0) 앱 홈. 12-11 B안으로 출시하기로 해 "b".
+ * 테스트를 켜면 proxy 가 모두에게 그룹 쿠키를 주므로 이 값은 쓰이지 않는다. ?ab=a 미리보기로 A안을 볼 수 있다.
+ */
+export const APP_HOME_DEFAULT: "a" | "b" = "b";
 export const HOME_AB_MAX_AGE = 60 * 60 * 24 * 180;
 
 export type HomeAbValue = "a" | "b" | "a-preview" | "b-preview";
@@ -59,12 +65,12 @@ function pick(share: number, rand: () => number): "a" | "b" {
   return rand() * 100 < share ? "b" : "a";
 }
 
-/** 홈에 무엇을 보일지. 꺼져 있으면 미리보기만 따른다. */
+/** 홈에 무엇을 보일지. 꺼져 있으면 미리보기만 따르고, 아니면 기본 홈(APP_HOME_DEFAULT). */
 export function homeAbShown(cookie: string | null | undefined, share: number): "a" | "b" {
   const v = parseHomeAb(cookie);
-  if (!v) return "a";
+  if (!v) return APP_HOME_DEFAULT;
   if (v.endsWith("-preview")) return v.startsWith("b") ? "b" : "a";
-  return share > 0 && (v === "a" || v === "b") ? v : "a";
+  return share > 0 && (v === "a" || v === "b") ? v : APP_HOME_DEFAULT;
 }
 
 /** 기록에 붙일 그룹 이름(ui_events.variant). 쿠키가 없으면 없음. */
