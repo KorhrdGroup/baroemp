@@ -6,6 +6,7 @@ import { getSupabaseAnonKey, getSupabaseUrl, hasPublicSupabaseConfig } from "@/l
 import { PRINT_LINK_HOST } from "@/lib/print-link/print-origin";
 import { SITE_ORIGIN } from "@/lib/site-config";
 import { REQUEST_PATH_HEADER } from "@/lib/consent/request-path";
+import { HOME_AB_COOKIE, HOME_AB_MAX_AGE, homeAbShareOfB, nextHomeAbCookie } from "@/lib/experiments/home-ab";
 
 /**
  * Next.js 16 Proxy (구 middleware).
@@ -20,11 +21,14 @@ import { REQUEST_PATH_HEADER } from "@/lib/consent/request-path";
  *   (Next.js 공식 가이드: Proxy에서 DB 조회를 하지 않는다).
  * - 로그인 상태로 /login, /signup 접근 시 next 파라미터 또는 기본 페이지로 되돌린다.
  * - UTM 유입 정보를 first/last-touch 쿠키에 캡처한다 (회원가입 시 user_acquisition에 반영).
+ * - 앱으로 홈(/)을 열면 홈 A/B 그룹을 정해 쿠키에 남긴다 (lib/experiments/home-ab.ts).
  */
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   // 지금 경로를 화면 쪽에 넘긴다 — (site)/layout 이 필수 동의 화면(/consent)으로 보낼 때 돌아올 곳으로 쓴다. 바깥에서 보낸 같은 머리글은 덮어쓴다.
   request.headers.set(REQUEST_PATH_HEADER, `${pathname}${request.nextUrl.search}`);
+  // 홈 A/B: 응답을 만들기 전에 요청 쿠키부터 바꿔, 처음 연 그 화면부터 뽑힌 홈이 보이게 한다.
+  const homeAb = applyHomeAb(request);
   let response = NextResponse.next({ request });
 
   const legacy = legacySupportRedirect(request);
@@ -36,6 +40,7 @@ export async function proxy(request: NextRequest) {
   if (!hasPublicSupabaseConfig()) {
     // Supabase 환경변수가 없는 개발 초기 상태 - Auth 검사를 건너뛴다 (Mock Mode 호환).
     captureAcquisitionTouch(request, response);
+    homeAb?.(response);
     return response;
   }
 
@@ -78,6 +83,7 @@ export async function proxy(request: NextRequest) {
   */
   if (isAuthPath(pathname) && user && !(await supabase.auth.getUser()).data.user) {
     captureAcquisitionTouch(request, response);
+    homeAb?.(response);
     return response;
   }
 
@@ -88,7 +94,26 @@ export async function proxy(request: NextRequest) {
   }
 
   captureAcquisitionTouch(request, response);
+  homeAb?.(response);
   return response;
+}
+
+/**
+ * 앱 홈 A/B 그룹. 앱(UA 에 BaroJobApp)으로 홈(/)을 열 때만 본다.
+ * 쿠키를 바꿔야 하면 요청 쿠키를 지금 바꾸고(같은 요청의 화면이 읽는다), 응답에 같은 값을 붙이는 함수를 돌려준다.
+ */
+function applyHomeAb(request: NextRequest): ((response: NextResponse) => void) | null {
+  if (request.nextUrl.pathname !== "/") return null;
+  if (!(request.headers.get("user-agent") ?? "").includes("BaroJobApp")) return null;
+  const next = nextHomeAbCookie(request.cookies.get(HOME_AB_COOKIE)?.value, request.nextUrl.searchParams.get("ab"), homeAbShareOfB());
+  if (next === "keep") return null;
+  if (next === null) {
+    request.cookies.delete(HOME_AB_COOKIE);
+    return (response) => response.cookies.delete(HOME_AB_COOKIE);
+  }
+  request.cookies.set(HOME_AB_COOKIE, next);
+  // 브라우저 쪽 기록(ui-event-tracker)이 읽어야 해서 httpOnly 를 켜지 않는다. 그룹 이름일 뿐 개인 정보는 없다.
+  return (response) => response.cookies.set(HOME_AB_COOKIE, next, { path: "/", maxAge: HOME_AB_MAX_AGE, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
 }
 
 /**

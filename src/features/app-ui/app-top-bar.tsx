@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useSyncExternalStore } from "react";
 import { ChevronLeft, Search, User } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { MY_POINT_TITLE } from "@/lib/points/labels";
+import { HOME_AB_COOKIE, homeAbShown } from "@/lib/experiments/home-ab";
 import { AppLoginLink } from "./app-login-sheet";
+import { AppTextScaleSwitch } from "./app-text-scale";
 
 /*
   앱 전용 위쪽 줄. 웹의 큰 머리글(메뉴 · 로그인 단추) 대신:
@@ -48,10 +51,20 @@ const TITLES: [RegExp, string][] = [
   [/^\/marketing-consent/, "마케팅 수신 동의"],
 ];
 
-/** signedIn: 홈 위쪽 줄 오른쪽을 로그인 전에는 "로그인" 글자로(확정안 12/7), 회원은 검색 · 마이 */
-export function AppTopBar({ signedIn = false }: { signedIn?: boolean }) {
+const noSubscribe = () => () => {};
+function readHomeAbCookie(): string | undefined {
+  return document.cookie.split("; ").find((c) => c.startsWith(`${HOME_AB_COOKIE}=`))?.slice(HOME_AB_COOKIE.length + 1);
+}
+
+/**
+ * signedIn: 홈 위쪽 줄 오른쪽을 로그인 전에는 "로그인" 글자로(확정안 12/7), 회원은 검색 · 마이
+ * homeVariant · homeAbShare: 홈 A/B(lib/experiments/home-ab.ts). B 홈은 검색 대신 글씨 작게 · 크게를 둔다.
+ * 레이아웃은 화면을 옮겨도 다시 그려지지 않아, 홈에 올 때마다 쿠키를 다시 읽는다(처음 연 화면이 홈이 아니어도 맞게).
+ */
+export function AppTopBar({ signedIn = false, homeVariant = "a", homeAbShare = 0 }: { signedIn?: boolean; homeVariant?: "a" | "b"; homeAbShare?: number }) {
   const pathname = usePathname();
   const router = useRouter();
+  const homeB = useSyncExternalStore(noSubscribe, () => homeAbShown(readHomeAbCookie(), homeAbShare) === "b", () => homeVariant === "b");
 
   if (pathname === "/") {
     return (
@@ -61,7 +74,20 @@ export function AppTopBar({ signedIn = false }: { signedIn?: boolean }) {
           <Link href="/" aria-label="홈" className="flex h-11 items-center">
             <Logo height={18} priority />
           </Link>
-          {signedIn ? (
+          {homeB ? (
+            <div className="flex items-center gap-1">
+              <AppTextScaleSwitch />
+              {signedIn ? (
+                <Link href="/mypage" aria-label="마이" className="flex size-11 items-center justify-center rounded-full text-slate-800">
+                  <User className="size-6" strokeWidth={2} />
+                </Link>
+              ) : (
+                <AppLoginLink href="/login" className="flex h-12 items-center px-2 text-body-2 font-medium text-slate-800">
+                  로그인
+                </AppLoginLink>
+              )}
+            </div>
+          ) : signedIn ? (
             <div className="flex items-center gap-1">
               <Link href="/jobs" aria-label="일자리 검색" className="flex size-11 items-center justify-center rounded-full text-slate-800">
                 <Search className="size-6" strokeWidth={2} />
