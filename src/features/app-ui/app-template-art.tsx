@@ -77,6 +77,22 @@ ART.GENERAL = ART.STANDARD;
   손님 홈 가입 혜택 · 직업진단 다음 할 일 · 포인트 휴대폰 인증.
 */
 const FLAT: Record<string, React.ReactNode> = {
+  // 12/11 남은 후보 14곳(동의 창 · 완료 창 · 오류 화면 · 웹 빈 화면 등). 연한 동그라미 칸 대신 바탕 없는 3색 그림
+  clock: (<><circle cx="12" cy="12" r="9" fill={SOFT} /><path d="M12 7v5l3.5 2.2" stroke={INK} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /><circle cx="12" cy="12" r="1.6" fill={POINT} /></>),
+  chatDots: (<><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z" fill={SOFT} /><circle cx="8.5" cy="9.5" r="1.3" fill={INK} /><circle cx="12" cy="9.5" r="1.3" fill={INK} /><circle cx="15.5" cy="9.5" r="1.3" fill={POINT} /></>),
+  pin: (<><ellipse cx="12" cy="20.5" rx="5" ry="1.6" fill={INK} opacity="0.35" /><path d="M12 2.5a7 7 0 0 0-7 7c0 5 7 11 7 11s7-6 7-11a7 7 0 0 0-7-7z" fill={SOFT} /><circle cx="12" cy="9.5" r="2.8" fill={POINT} /></>),
+  clipCheck: (<><rect x="4.5" y="4" width="15" height="18" rx="2.5" fill={SOFT} /><rect x="8.5" y="2" width="7" height="4" rx="1.3" fill={INK} /><path d="m8.5 13 2.5 2.5 4.8-5" stroke={POINT} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" /></>),
+  warn: (<><path d="M10.3 3.6a2 2 0 0 1 3.4 0l8 13.8A2 2 0 0 1 20 20.4H4a2 2 0 0 1-1.7-3z" fill={SOFT} /><path d="M12 8.5v5" stroke={INK} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /><circle cx="12" cy="16.8" r="1.4" fill={POINT} /></>),
+  docSearch: (<><rect x="3.5" y="3" width="13" height="17" rx="2.2" fill={SOFT} /><path d="M7 8h6M7 11.5h6M7 15h3.5" stroke={INK} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><circle cx="16" cy="15" r="3.6" fill="white" stroke={POINT} strokeWidth="2" /><path d="m18.6 17.6 2.6 2.6" stroke={POINT} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></>),
+  mailCheck: (<><rect x="2.5" y="5" width="17" height="13" rx="2.2" fill={SOFT} /><path d="m3.5 6.5 7.5 5.5 7.5-5.5" stroke={INK} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" /><circle cx="18.5" cy="17" r="4.3" fill={POINT} /><path d="m16.6 17 1.4 1.4 2.6-2.8" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" /></>),
+  chatCheck: (<><path d="M3 6a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H9l-4 3.5V15a3 3 0 0 1-2-2.8z" fill={SOFT} /><path d="M7 7.5h7M7 10.5h4.5" stroke={INK} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><circle cx="17.5" cy="17" r="4.3" fill={POINT} /><path d="m15.6 17 1.4 1.4 2.6-2.8" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" /></>),
+  magnifier: (<><circle cx="10" cy="10" r="6.5" fill={SOFT} stroke={INK} strokeWidth="2" /><path d="m15 15 5.5 5.5" stroke={INK} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /><path d="M7 9a3.2 3.2 0 0 1 3-3" stroke={POINT} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" /></>),
+  docPlus: (<><path d="M5 4a2 2 0 0 1 2-2h7l5 5v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" fill={SOFT} /><path d="M14 2v5h5" fill={INK} opacity="0.35" /><path d="M12 10.5v7M8.5 14h7" stroke={POINT} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></>),
+  docPen: (<><rect x="3.5" y="3" width="14" height="18" rx="2.2" fill={SOFT} /><path d="M7 8h7M7 11.5h7M7 15h4" stroke={INK} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><path d="m14.5 19.5 1-3.6 5.2-5.2a1.6 1.6 0 0 1 2.3 2.3l-5.2 5.2z" fill={POINT} /></>),
+  plane: (<><path d="M21 3 3 10.5l6.5 2.5L21 3z" fill={SOFT} /><path d="M21 3 9.5 13l2.5 7.5z" fill={INK} opacity="0.55" /><path d="M2.5 17.5h3.5M4 21h4" stroke={POINT} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></>),
+  phoneSignal: (<><rect x="3.5" y="2" width="11" height="20" rx="2.5" fill={SOFT} /><rect x="7" y="18.3" width="4" height="1.6" rx="0.8" fill={INK} /><path d="M17 7.5a3.6 3.6 0 0 1 0 5M19.6 5.3a7 7 0 0 1 0 9.4" stroke={POINT} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" fill="none" /><path d="M6.5 6.5h5" stroke={INK} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></>),
+  person: (<><path d="M4 21a8 8 0 0 1 16 0z" fill={SOFT} /><circle cx="12" cy="8" r="4.3" fill={INK} /></>),
+  block: (<><circle cx="12" cy="12" r="9" fill={SOFT} /><path d="m6.2 6.2 11.6 11.6" stroke={INK} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></>),
   // 경험뱅크 비었을 때: 전구(유리 연회색 · 받침 진회색 · 파란 빛)
   idea: (
     <>
@@ -171,7 +187,9 @@ const FLAT: Record<string, React.ReactNode> = {
 };
 
 export type AppFlatArtName =
-  "job" | "resume" | "gradcap" | "alarm" | "headset" | "phoneCheck" | "idea" | "shieldCheck";
+  "job" | "resume" | "gradcap" | "alarm" | "headset" | "phoneCheck" | "idea" | "shieldCheck"
+  | "chatDots" | "pin" | "clipCheck" | "warn" | "docSearch" | "mailCheck" | "chatCheck" | "magnifier"
+  | "docPlus" | "docPen" | "plane" | "phoneSignal" | "person" | "block" | "clock";
 
 export function AppFlatArt({
   name,

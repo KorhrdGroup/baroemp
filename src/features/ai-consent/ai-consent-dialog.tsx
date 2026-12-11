@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Sparkles } from "lucide-react";
+import { AppFlatArt } from "@/features/app-ui/app-template-art";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AI_OVERSEAS_TRANSFER_INTRO, AiOverseasTransferList } from "@/components/common/ai-overseas-transfer";
@@ -84,9 +84,8 @@ function WebAiConsentDialog({ onDone }: { onDone: (agreed: boolean) => void }) {
         }}
       >
         <DialogHeader className="items-center gap-3 text-center sm:text-center">
-          <span className="mb-1 flex size-12 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
-            <Sparkles className="size-6" aria-hidden />
-          </span>
+          {/* 12/11: 연한 동그라미 칸 속 아이콘 → 바탕 없는 3색 그림 */}
+          <AppFlatArt name="chatDots" className="mb-1 size-14" />
           <DialogTitle className="text-title-3 font-bold break-keep text-slate-900">{AI_CONSENT_TITLE}</DialogTitle>
           <DialogDescription asChild>
             <div className="space-y-2 text-left text-body-2 leading-relaxed font-medium break-keep text-slate-700">

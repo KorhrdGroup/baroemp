@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { SearchX } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { StatusScreen, statusPrimaryClass, statusSecondaryClass } from "@/components/common/status-screen";
 import { siteConfig } from "@/lib/site-config";
@@ -21,7 +20,7 @@ export default function NotFound() {
         </div>
       </header>
       <StatusScreen
-        icon={SearchX}
+        art="magnifier"
         title="페이지를 찾을 수 없어요"
         description={["주소가 바뀌었거나 없어진 화면이에요.", "아래 단추로 다시 찾아보세요."]}
       >

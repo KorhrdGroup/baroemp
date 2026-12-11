@@ -1,7 +1,8 @@
 "use client";
 
 import { type ReactNode, useState, useTransition } from "react";
-import { Check, ChevronDown, ClipboardCheck } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
+import { AppFlatArt } from "@/features/app-ui/app-template-art";
 import { AiOverseasTransferDetails } from "@/components/common/ai-overseas-transfer";
 import { signOutAction } from "@/features/auth/auth-actions";
 import {
@@ -278,9 +279,8 @@ export function ConsentView({ next, variant, shown, docs }: { next: string; vari
       <div className="mx-auto max-w-lg px-4.5 pt-10 pb-20">
         <div className="rounded-card bg-white px-5 py-7 sm:px-8">
           <div className="flex flex-col items-center gap-3 text-center">
-            <span className="flex size-12 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
-              <ClipboardCheck className="size-6" aria-hidden />
-            </span>
+            {/* 12/11: 연한 동그라미 칸 속 아이콘 → 바탕 없는 3색 그림 */}
+            <AppFlatArt name="clipCheck" className="size-14" />
             <h1 className="text-title-2 font-bold break-keep text-slate-900">약관에 동의해 주세요</h1>
             <p className="text-body-2 leading-relaxed font-medium break-keep text-slate-600">
               한평생 바로취업을 쓰려면 이용약관과 개인정보 수집·이용에 동의가 필요해요.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { AppFlatArt } from "@/features/app-ui/app-template-art";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,9 +54,8 @@ export function ConsultingRequestForm({
   if (submitted) {
     return (
       <div className="flex flex-col items-center rounded-card bg-white px-6 py-16 text-center">
-        <span className="flex size-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-          <CheckCircle2 className="size-7" />
-        </span>
+        {/* 12/11: 연한 동그라미 칸 속 아이콘 → 바탕 없는 3색 그림 */}
+        <AppFlatArt name="chatCheck" className="size-16" />
         <h3 className="mt-5 text-title-3 font-bold text-slate-900">상담 신청을 받았어요</h3>
         <p className="mt-2 max-w-md text-body-2-reading font-medium text-slate-600">
           담당 컨설턴트가 확인한 뒤 남겨주신 연락처로 연락드릴게요.

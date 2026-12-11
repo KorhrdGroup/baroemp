@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FileText, PenLine, Plus } from "lucide-react";
+import { FileText, PenLine } from "lucide-react";
+import { AppFlatArt } from "@/features/app-ui/app-template-art";
 import { cn } from "@/lib/utils";
 import { sectionCountClass } from "@/lib/ui-classes";
 import { requireUser } from "@/lib/auth/session";
@@ -51,9 +52,8 @@ function SectionHeader({ title, count, description }: { title: string; count: nu
 function NewCard({ href, label, hint, locked, lockedMessage }: { href: string; label: string; hint: string; locked: boolean; lockedMessage: string }) {
   const inner = (
     <>
-      <span className="flex size-14 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue-600">
-        <Plus className="size-6" strokeWidth={2.4} />
-      </span>
+      {/* 12/11: 연한 동그라미 칸 속 아이콘 → 바탕 없는 3색 그림 */}
+      <AppFlatArt name="docPlus" className="size-14" />
       <span className="mt-4 text-body-1 font-semibold text-slate-900">{label}</span>
       <span className="mt-1 px-6 text-center text-body-3 font-medium break-keep text-slate-600">
         {locked ? lockedMessage : hint}

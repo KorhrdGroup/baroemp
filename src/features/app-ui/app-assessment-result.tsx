@@ -6,7 +6,6 @@ import { REGION_LABELS } from "@/lib/labels";
 import type { AssessmentResult } from "@/types";
 import { TrackedLink } from "@/features/assessment/tracked-link";
 import { appAssessResult, assessJobsHref, assessJobsKeyword, withCopula, type AssessTone } from "@/lib/app-shell/assess-view";
-import { AppArt } from "./app-art";
 import { AppFlatArt } from "./app-template-art";
 import { AssessHeader } from "./app-assessment-parts";
 import { MapCategoryIcon } from "./app-job-map-parts";
@@ -74,9 +73,8 @@ export function AppAssessmentResult({
                 <h1 className="mt-1 text-title-2 leading-[1.35] font-bold tracking-[-0.02em] break-keep text-slate-900">맞는 직업을 찾지 못했어요</h1>
               )}
             </div>
-            <span className="flex size-18 shrink-0 items-center justify-center rounded-full bg-blue-50">
-              <AppArt name="assess" priority className="size-13" />
-            </span>
+            {/* 12/11: 연한 동그라미 칸 속 아이콘 → 바탕 없는 3색 그림 */}
+            <AppFlatArt name="magnifier" className="size-14" />
           </div>
           <p className="mt-2 text-body-1 break-keep text-slate-700">
             {top ? result.summary || "답하신 성향과 경력을 바탕으로 골랐어요." : "답변을 조금 더 넓혀서 다시 진단해 보세요."}

@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { TriangleAlert } from "lucide-react";
 import { StatusScreen, statusPrimaryClass, statusSecondaryClass } from "@/components/common/status-screen";
 
 /**
@@ -17,7 +16,7 @@ export default function SiteError({ error, retry }: { error: Error & { digest?: 
 
   return (
     <StatusScreen
-      icon={TriangleAlert}
+      art="warn"
       title="잠시 문제가 생겼어요"
       description={["화면을 불러오지 못했어요.", "다시 시도해도 안 되면 잠시 후에 다시 들어와 주세요."]}
     >

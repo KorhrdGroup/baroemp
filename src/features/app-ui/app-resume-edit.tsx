@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AppFlatArt } from "./app-template-art";
 import { Check, ChevronLeft, Eye, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AiReportBox } from "@/features/ai-report/ai-report-box";
@@ -775,9 +776,8 @@ export function AppResumeEdit({ initialDetail, applyJob, canMail }: { initialDet
       {mailed && (
         <div role="dialog" aria-modal="true" aria-labelledby="mailed-title" className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 px-6">
           <div className="w-full max-w-sm rounded-card bg-white p-6 text-center">
-            <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-blue-50 text-baro-blue">
-              <Check className="size-7" strokeWidth={2.8} aria-hidden />
-            </span>
+            {/* 12/11: 연한 동그라미 칸 속 아이콘 → 바탕 없는 3색 그림 */}
+            <AppFlatArt name="mailCheck" className="mx-auto size-16" />
             <h2 id="mailed-title" className="mt-4 text-title-3 font-bold text-slate-900">메일로 보냈어요</h2>
             <p className="mt-2 text-body-2 break-keep text-slate-700">
               <span className="font-semibold wrap-anywhere text-slate-900">{mailed}</span>

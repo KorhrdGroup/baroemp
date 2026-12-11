@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import { AppFlatArt, type AppFlatArtName } from "@/features/app-ui/app-template-art";
 import { cn } from "@/lib/utils";
 
 /**
@@ -7,13 +7,14 @@ import { cn } from "@/lib/utils";
  * 훅을 쓰지 않아 서버(not-found) · 클라이언트(error) 양쪽에서 그대로 쓴다. 누를 것은 부르는 쪽이 children 으로 넣는다.
  */
 export function StatusScreen({
-  icon: Icon,
+  art,
   title,
   description,
   children,
   className,
 }: {
-  icon: LucideIcon;
+  /** 12/11: 연한 동그라미 칸 속 아이콘 → 바탕 없는 3색 그림 */
+  art: AppFlatArtName;
   title: string;
   /** 문장마다 한 줄. 문장 가운데서 줄이 바뀌지 않게 문장 단위로 나눠 받는다. */
   description: string[];
@@ -24,9 +25,7 @@ export function StatusScreen({
   return (
     <div className={cn("draft3-theme page-gray flex flex-1 items-center justify-center bg-baro-page px-4.5 py-16 sm:py-24", className)}>
       <div className="w-full max-w-md rounded-card bg-white px-6 py-10 text-center sm:px-10 sm:py-12">
-        <span aria-hidden className="mx-auto flex size-16 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue">
-          <Icon className="size-8" />
-        </span>
+        <AppFlatArt name={art} className="mx-auto size-16" />
         <h1 className="mt-6 text-title-2 font-extrabold tracking-[-0.02em] break-keep text-slate-900">{title}</h1>
         <p className="mt-3 text-body-2-reading font-medium break-keep text-slate-600">
           {/* 문장마다 줄을 바꾼다. 좁은 화면에서 한 문장이 두 줄이 되면 두 줄 길이를 비슷하게 맞춘다. */}
