@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import { Flag } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AI_REPORT_DETAIL_MAX, AI_REPORT_REASONS, type AiReportFeature, type AiReportReason } from "@/lib/ai/report";
-import { reportAiOutputAction } from "./ai-report-actions";
 
 /*
   AI 결과 신고(12/11 스토어 검수: 구글 플레이 "AI 생성 콘텐츠" 정책 — 앱을 떠나지 않고 그 자리에서 불쾌한 AI 결과를 신고할 수 있어야 한다).
@@ -50,9 +49,19 @@ export function AiReportBox({ feature, excerpt, className }: { feature: AiReport
     }
     setError(null);
     start(async () => {
-      const r = await reportAiOutputAction({ feature, reason, detail, excerpt });
-      if (r.ok) setDone(true);
-      else setError(r.error);
+      // 서버 액션이 아니라 일반 요청으로 보낸다 — 화면의 다른 작업(이력서 저장 등)을 기다리지 않고 바로 나가게(api/ai-report 설명)
+      try {
+        const res = await fetch("/api/ai-report", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ feature, reason, detail, excerpt }),
+        });
+        const r = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+        if (r?.ok) setDone(true);
+        else setError(r?.error ?? "잠시 문제가 생겼어요. 다시 시도해 주세요.");
+      } catch {
+        setError("인터넷 연결을 확인하고 다시 시도해 주세요.");
+      }
     });
   };
 
