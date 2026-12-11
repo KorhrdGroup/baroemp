@@ -4,6 +4,7 @@ import {
   allConsentsChecked,
   consentRedirectPath,
   isConsentExemptPath,
+  isDocumentRequest,
   NO_CHOICES,
   needsTermsConsent,
   optionalConsentsToSave,
@@ -86,6 +87,20 @@ test("shouldRedirectToConsent: 로그인 · 동의 없음 · 예외 아님 · �
   assert.equal(shouldRedirectToConsent({ ...base, pathname: "/consent" }), false);
   assert.equal(shouldRedirectToConsent({ ...base, pathname: "/mypage/account" }), false);
   assert.equal(shouldRedirectToConsent({ ...base, serverAction: true }), false);
+  // 서버 액션 redirect 뒤 안에서 다시 그려 오는 요청(Sec-Fetch-Dest: empty) — 여기서 보내면 하얀 화면 무한 반복(12-11)
+  assert.equal(shouldRedirectToConsent({ ...base, documentRequest: false }), false);
+  assert.equal(shouldRedirectToConsent({ ...base, documentRequest: true }), true);
+});
+
+test("isDocumentRequest: Sec-Fetch-Dest 가 있으면 document 만, 없으면 Accept 에 text/html 이 있을 때만", () => {
+  assert.equal(isDocumentRequest("document"), true);
+  assert.equal(isDocumentRequest("empty", "text/html"), false);
+  assert.equal(isDocumentRequest("iframe"), false);
+  // 머리글이 없는 옛 WebKit(iOS 16.3 이하)
+  assert.equal(isDocumentRequest(null, "text/html,application/xhtml+xml,*/*;q=0.8"), true);
+  assert.equal(isDocumentRequest(null, "text/x-component"), false); // 서버 액션 · 액션 redirect 뒤 안쪽 요청
+  assert.equal(isDocumentRequest(undefined, "*/*"), false); // 화면 안 이동
+  assert.equal(isDocumentRequest("", null), false);
 });
 
 test("consentRedirectPath: 돌아올 곳을 인코딩해 넘기고, 동의 화면이 다시 풀어 쓸 수 있다", () => {

@@ -30,6 +30,8 @@ export interface SupportAssessmentAnswers {
   incomeBand?: "low" | "middle" | "high" | "unknown";
   /** 가구 특성 (한부모/장애/기초수급 등 우선지원 대상 확인용, 선택) */
   householdTraits?: string[];
+  /** 민감정보(장애 여부) 따로 동의 시각 — 없으면 서버가 장애 항목을 지우고 저장한다(lib/support/sensitive-consent) */
+  sensitiveConsentAt?: string;
 }
 
 export type SupportAssessmentSessionStatus = "in_progress" | "completed";

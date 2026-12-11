@@ -11,7 +11,7 @@ import { AppSheet } from "./app-sheet";
 /*
   홈 교육포인트 쓰는 곳 시트(확정안 variant-b.tsx UseSheet final · FinalUse, 12/9 1단계). 홈 "내 교육포인트" 칸을 누르면 뜬다.
   내 교육포인트 · 지금 쓸 수 있는 양(1만P 단위) · 두 곳 줄마다 "쓰기"(→ 쓰기 화면, 그 곳을 고른 채 ?start=).
-  1만P 미만이면 "쓰기"는 회색 글자로만. 학점은행제를 닫았으면(POINT_USE_CREDIT_OFF) 그 줄 "쓰기" 자리에 "준비 중".
+  1만P 미만이면 "쓰기"는 회색 글자로만. 학점은행제를 닫았으면(POINT_USE_CREDIT_OFF) 그 줄을 숨긴다.
   아래 "내역 보기"는 운영에 더한 것 — 칸이 예전처럼 내역으로 가던 길을 시트 안에 남긴다.
 */
 
@@ -48,8 +48,8 @@ export function AppPointsUseSheet({ points, creditOff, onClose }: { points: numb
             <p className="mt-1 text-body-2 text-slate-700">{n(pointsToNextUnit(points))}P 더 모으면 쓸 수 있어요</p>
           )}
           <ul className="mt-4 divide-y divide-border rounded-card border border-border px-5">
-            {USE_PLACES.map((p) => {
-              const closed = p.id === "credit" && creditOff;
+            {/* 닫은 곳(학점은행제 스위치)은 줄째 숨긴다 — "준비 중" 표시는 애플 심사 2.1(미완성 기능)에 걸린다 */}
+            {USE_PLACES.filter((p) => !(p.id === "credit" && creditOff)).map((p) => {
               return (
                 <li key={p.id} className="flex items-center gap-4 py-4">
                   <AppArt name={p.art} className="size-12 shrink-0" />
@@ -59,7 +59,7 @@ export function AppPointsUseSheet({ points, creditOff, onClose }: { points: numb
                     <UseAmountTags amounts={p.amounts} className="mt-1.5" />
                   </span>
                   {/* 연한 파랑 채운 단추(확정안 12/4): 홈 출석(테두리 알약)과 갈리게 */}
-                  {usable && !closed ? (
+                  {usable ? (
                     <Link
                       href={`/mypage/points/use?start=${p.id}`}
                       className="flex h-11 shrink-0 items-center rounded-xl bg-baro-blue-50 px-4 text-body-2 font-semibold text-baro-blue"
@@ -68,7 +68,7 @@ export function AppPointsUseSheet({ points, creditOff, onClose }: { points: numb
                     </Link>
                   ) : (
                     <span className="flex h-11 shrink-0 items-center rounded-xl bg-slate-100 px-4 text-body-2 font-medium whitespace-nowrap text-slate-500">
-                      {closed ? "준비 중" : "쓰기"}
+                      쓰기
                     </span>
                   )}
                 </li>

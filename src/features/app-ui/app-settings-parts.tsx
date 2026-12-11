@@ -5,6 +5,7 @@ import { Info, LocateFixed } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ensureLocationConsent } from "@/features/location-consent/location-consent-ask";
 import { AppLocationConsentRow } from "@/features/location-consent/location-consent-setting";
+import { canReadDeviceLocation, deviceLocationPermission, readDeviceLocation } from "@/lib/app-shell/device-location";
 
 /*
   앱 설정(app-settings.tsx)에서 기기에 물어야 하는 줄: 위치 정보 사용(기기 위치 권한) · 앱 버전(@capacitor/app).
@@ -18,22 +19,16 @@ const noop = () => () => {};
 
 type Geo = "unknown" | "granted" | "denied" | "prompt" | "busy";
 
-/** 위치 권한 읽기. 권한 조회(permissions API)가 없는 웹뷰는 "unknown" — 눌러 보면 휴대폰이 알려 준 결과로 바뀐다 */
+/** 위치 권한 읽기(앱은 네이티브 권한, 웹은 permissions API). 알 수 없으면 "unknown" — 눌러 보면 휴대폰이 알려 준 결과로 바뀐다 */
 async function readGeo(): Promise<Geo> {
-  try {
-    const s = await navigator.permissions?.query({ name: "geolocation" as PermissionName });
-    if (!s) return "unknown";
-    return s.state === "granted" ? "granted" : s.state === "denied" ? "denied" : "prompt";
-  } catch {
-    return "unknown";
-  }
+  return deviceLocationPermission();
 }
 
 const SETTINGS_PATH = "휴대폰 설정 > 한평생 바로취업 > 위치";
 
 /** "위치" 칸 전체. 이 기기에서 위치를 쓸 수 없으면 칸째 그리지 않는다 */
 export function LocationSection({ headClass, consentOn }: { headClass: string; /** 서버가 읽은 위치기반서비스 동의(첫 그림용) */ consentOn: boolean }) {
-  const supported = useSyncExternalStore(noop, () => "geolocation" in navigator, () => true);
+  const supported = useSyncExternalStore(noop, canReadDeviceLocation, () => true);
   const [geo, setGeo] = useState<Geo>("unknown");
   const [hint, setHint] = useState<string | null>(null);
 
@@ -83,19 +78,17 @@ export function LocationSection({ headClass, consentOn }: { headClass: string; /
   };
 
   const askDevice = () => {
-    navigator.geolocation.getCurrentPosition(
-      () => setGeo("granted"),
-      (e) => {
-        if (e.code === e.PERMISSION_DENIED) {
-          setGeo("denied");
-          setHint(`${SETTINGS_PATH}에서 켤 수 있어요.`);
-        } else {
-          setGeo("prompt");
-          setHint("지금은 위치를 찾지 못했어요. 잠시 뒤 다시 눌러 주세요.");
-        }
-      },
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 },
-    );
+    // 앱은 네이티브 위치(허용 창 하나), 웹은 브라우저 위치 — lib/app-shell/device-location
+    void readDeviceLocation({ enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 }).then((loc) => {
+      if (loc.ok) setGeo("granted");
+      else if (loc.reason === "denied") {
+        setGeo("denied");
+        setHint(`${SETTINGS_PATH}에서 켤 수 있어요.`);
+      } else {
+        setGeo("prompt");
+        setHint("지금은 위치를 찾지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+      }
+    });
   };
 
   const on = geo === "granted";

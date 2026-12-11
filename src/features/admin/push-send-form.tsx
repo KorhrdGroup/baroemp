@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { cn } from "@/lib/utils";
-import { sendAdminPushAction, type PushTarget } from "./push-actions";
+import { sendAdminPushAction, type PushKind, type PushTarget } from "./push-actions";
+import { decorateAdPush } from "@/lib/push/ad-push-rules";
 
 /*
   관리자 > 앱 푸시. 2026-12-03 디자인 시안(AppPush · 정석형) 기준.
@@ -48,12 +49,17 @@ export function PushSendForm({
   dateLabel: string;
 }) {
   const [target, setTarget] = useState<PushTarget>("me");
+  const [kind, setKind] = useState<PushKind>("notice");
   const [member, setMember] = useState("");
   const [title, setTitle] = useState("한평생 바로취업");
   const [body, setBody] = useState("");
   const [link, setLink] = useState("/");
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
+  // 미리보기도 실제로 나가는 모양 그대로(광고면 "(광고)" · 수신 거부 줄까지)
+  const shownTitle = title || "제목";
+  const shownBody = body || "내용을 입력하면 여기에 보여요";
+  const preview = kind === "ad" ? decorateAdPush(shownTitle, shownBody) : { title: shownTitle, body: shownBody };
 
   const countOf = (t: PushTarget) => (t === "me" ? `${stats.mine}대` : t === "all" ? `${stats.total.toLocaleString("ko-KR")}대` : "검색");
   const who = target === "me" ? "내 기기에" : target === "all" ? `전체 ${stats.total.toLocaleString("ko-KR")}대에` : "찾은 회원에게";
@@ -76,9 +82,17 @@ export function PushSendForm({
   const send = () => {
     if (!ready || pending) return;
     // 전체 발송은 되돌릴 수 없어 한 번 더 묻는다.
-    if (target === "all" && !window.confirm(`앱 알림을 허용한 기기 ${stats.total.toLocaleString("ko-KR")}대 전체에 보냅니다. 보낼까요?`)) return;
+    if (
+      target === "all" &&
+      !window.confirm(
+        kind === "ad"
+          ? `광고 알림은 마케팅 수신에 동의한 회원의 기기에만 갑니다(제목에 "(광고)"가 붙어요). 보낼까요?`
+          : `앱 알림을 허용한 기기 ${stats.total.toLocaleString("ko-KR")}대 전체에 공지를 보냅니다. 광고 · 홍보 내용이면 "광고"를 골라 주세요. 보낼까요?`,
+      )
+    )
+      return;
     setResult(null);
-    start(async () => setResult(await sendAdminPushAction({ target, title, body, url: link, member })));
+    start(async () => setResult(await sendAdminPushAction({ target, kind, title, body, url: link, member })));
   };
 
   return (
@@ -126,6 +140,43 @@ export function PushSendForm({
               className="h-12 rounded-xl bg-[#F5F6F8] px-4 text-[15px] outline-none focus:ring-2 focus:ring-[#93B4F5]"
             />
           )}
+        </div>
+
+        <div className="flex flex-col gap-2.5">
+          <span className="text-[13px] font-semibold text-[#6B7684]">어떤 알림인가요</span>
+          <div className="grid grid-cols-2 gap-1 rounded-[14px] bg-[#F2F3F5] p-1">
+            {(
+              [
+                { id: "notice", label: "공지 · 안내", sub: "서비스 소식 · 점검 · 새 기능" },
+                { id: "ad", label: "광고 · 홍보", sub: "마케팅 동의한 회원에게만" },
+              ] as const
+            ).map((k) => {
+              const on = kind === k.id;
+              return (
+                <button
+                  key={k.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    setKind(k.id);
+                    setResult(null);
+                  }}
+                  className={cn(
+                    "flex flex-col gap-0.5 rounded-[10px] px-3.5 py-3 text-left transition focus-visible:outline-2 focus-visible:outline-[#2563EB]",
+                    on && "bg-white shadow-sm",
+                  )}
+                >
+                  <span className={cn("text-[15px] font-bold", on ? "text-[#191F28]" : "text-[#6B7684]")}>{k.label}</span>
+                  <span className="text-xs text-[#8B95A1]">{k.sub}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs leading-relaxed text-[#8B95A1]">
+            {kind === "ad"
+              ? `제목 앞에 "(광고)", 내용 끝에 수신 거부 방법이 붙어요. 밤 9시 ~ 아침 8시에는 보낼 수 없어요. 이벤트 · 강의 · 할인 홍보는 꼭 광고로 보내 주세요(애플 심사 · 정보통신망법).`
+              : "새 공고 · 할인 · 이벤트를 알리는 내용은 공지가 아니라 광고예요. 광고를 공지로 보내면 앱 심사에서 반려될 수 있어요."}
+          </p>
         </div>
 
         <label className="flex flex-col gap-2.5">
@@ -213,10 +264,10 @@ export function PushSendForm({
               <img src="/apple-icon.png" alt="" className="size-9 flex-none rounded-[10px]" />
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <div className="flex justify-between gap-2 text-[13px]">
-                  <b className="truncate text-[#191A1C]">{title || "제목"}</b>
+                  <b className="truncate text-[#191A1C]">{preview.title}</b>
                   <span className="flex-none text-[#6B7079]">지금</span>
                 </div>
-                <p className="line-clamp-4 text-[13px] leading-snug break-keep text-[#33363D]">{body || "내용을 입력하면 여기에 보여요"}</p>
+                <p className="line-clamp-4 text-[13px] leading-snug break-keep whitespace-pre-line text-[#33363D]">{preview.body}</p>
               </div>
             </div>
           </div>

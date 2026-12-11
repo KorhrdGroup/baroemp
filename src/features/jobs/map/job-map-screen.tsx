@@ -11,6 +11,7 @@ import { cellSize, dropBlockedMapGroups, dropBlockedMapJobs, type JobMapFilter, 
 import { ClusterPin, JobPin, MyLocationDot } from "./job-map-pins";
 import { JobMapSheet, SHEET_PEEK_PX } from "./job-map-sheet";
 import { ensureLocationConsent, hasLocationConsentNow, LOCATION_DECLINED_NOTICE, noteLocationUse } from "@/features/location-consent/location-consent-ask";
+import { canReadDeviceLocation, deviceLocationPermission, readDeviceLocation } from "@/lib/app-shell/device-location";
 
 /*
   일자리 지도 화면(/jobs/map). 웹 · 앱(아이폰 · 안드로이드 — 앱은 사이트를 그대로 띄운다) 모두 이 화면 하나.
@@ -313,7 +314,7 @@ export function JobMapScreen({
     (quiet = false) => {
       const map = mapRef.current;
       if (!maps || !map) return;
-      if (!navigator.geolocation) {
+      if (!canReadDeviceLocation()) {
         if (!quiet) showNotice("이 기기에서는 위치를 쓸 수 없어요.");
         return;
       }
@@ -324,28 +325,27 @@ export function JobMapScreen({
           if (!quiet) showNotice(LOCATION_DECLINED_NOTICE);
           return;
         }
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const here = new maps.LatLng(pos.coords.latitude, pos.coords.longitude);
-            if (myDotRef.current) {
-              myDotRef.current.ov.setPosition(here);
-            } else {
-              const el = document.createElement("div");
-              const ov = new maps.CustomOverlay({ position: here, content: el, zIndex: 3 });
-              ov.setMap(map);
-              myDotRef.current = { el, ov };
-              setMyDot(myDotRef.current);
-            }
-            if (map.getLevel() > 5) map.setLevel(5);
-            map.panTo(here);
-            // 위치 이용사실 확인자료(좌표 없이 용도만, 하루 한 번)
-            noteLocationUse("job_map");
-          },
-          () => {
+        // 앱은 네이티브 위치(허용 창 하나), 웹은 브라우저 위치 — lib/app-shell/device-location
+        void readDeviceLocation({ enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 }).then((loc) => {
+          if (!loc.ok) {
             if (!quiet) showNotice("위치 권한을 허용하면 내 주변 공고를 볼 수 있어요.");
-          },
-          { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 },
-        );
+            return;
+          }
+          const here = new maps.LatLng(loc.lat, loc.lng);
+          if (myDotRef.current) {
+            myDotRef.current.ov.setPosition(here);
+          } else {
+            const el = document.createElement("div");
+            const ov = new maps.CustomOverlay({ position: here, content: el, zIndex: 3 });
+            ov.setMap(map);
+            myDotRef.current = { el, ov };
+            setMyDot(myDotRef.current);
+          }
+          if (map.getLevel() > 5) map.setLevel(5);
+          map.panTo(here);
+          // 위치 이용사실 확인자료(좌표 없이 용도만, 하루 한 번)
+          noteLocationUse("job_map");
+        });
       });
     },
     [maps, showNotice],
@@ -353,15 +353,13 @@ export function JobMapScreen({
 
   // 3) 지역 단서 없이 열렸고 위치 권한이 이미 있으면 내 위치로(묻는 창은 띄우지 않는다).
   useEffect(() => {
-    if (!maps || !initial.isDefault || !navigator.permissions?.query) return;
+    if (!maps || !initial.isDefault) return;
     // 주소에 자리가 적혀 있으면(공고를 보고 뒤로 온 경우) 그 자리를 지킨다 — 내 위치로 튀지 않게.
     if (viewFromLocation()) return;
-    navigator.permissions
-      .query({ name: "geolocation" as PermissionName })
-      .then((s) => {
-        if (s.state === "granted") locate(true);
-      })
-      .catch(() => {});
+    // 앱은 네이티브 권한, 웹은 permissions API(lib/app-shell/device-location) — 묻는 창은 띄우지 않는다
+    void deviceLocationPermission().then((state) => {
+      if (state === "granted") locate(true);
+    });
   }, [maps, initial.isDefault, locate]);
 
   const zoom = (d: number) => {
