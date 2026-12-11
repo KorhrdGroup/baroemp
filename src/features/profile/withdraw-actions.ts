@@ -1,6 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { prepareMemberAssessmentCleanup } from "@/services/member-assessment-cleanup.service";
 import { requireSessionUser } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -49,8 +51,15 @@ export async function withdrawAction(input?: { reason?: string; detail?: string 
     },
   }).catch(() => {});
 
+  // 진단 기록은 회원 열만 비워진 채(SET NULL) 남아 같은 기기로 다시 가입하면 되살아난다 → 지울 기록을 골라 두고,
+  // 계정이 실제로 지워진 뒤에 지운다(이 기기에서 비회원으로 남긴 진단도 함께). 실패해도 탈퇴는 계속한다.
+  // 기기 번호 쿠키는 지우지 않는다: 브라우저 저장소에 같은 번호가 남아, 쿠키만 지우면 탈퇴 뒤 비회원 진단이 404가 된다.
+  const anonymousId = (await cookies()).get("baro_anonymous_id")?.value || undefined;
+  const cleanup = await prepareMemberAssessmentCleanup(admin, { userId: user.id, anonymousId });
+
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) return { error: "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해주세요." };
+  await cleanup.run();
 
   // 계정이 사라졌으므로 이 브라우저의 세션 쿠키도 정리한다.
   const supabase = await createServerSupabaseClient();
