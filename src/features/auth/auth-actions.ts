@@ -11,7 +11,7 @@ import { validateSignup } from "./signup-validation";
 import { readSignupConsents } from "./signup-consents";
 import { grantAiConsent } from "@/features/ai-consent/ai-consent.server";
 import { getProfileRepository } from "@/lib/repositories/profile-repository";
-import { TERMS_VERSION } from "@/lib/consent/consent-gate";
+import { TERMS_VERSION, consentRedirectPath, needsTermsConsent } from "@/lib/consent/consent-gate";
 import { normalizePhone, phoneMatchCandidates } from "@/lib/utils/phone";
 import { logActivityEvent } from "@/lib/activity/event-logger";
 import { ensureUserProfile, applyAcquisitionTouch } from "@/services/auth-identity.service";
@@ -321,16 +321,20 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
       // 이 기기의 비회원 기록은 잇지 않는다(방금 지웠다) — 푸시 토큰만 새 계정으로.
       // 기기 번호 쿠키는 지우지 않는다(브라우저 저장소에 같은 번호가 남아, 쿠키만 지우면 비회원 진단이 404가 된다)
       await relinkPushToken(again.data.user.id);
-      redirect(`/onboarding/profile?welcome=1&next=${encodeURIComponent(after)}`, RedirectType.replace);
+      // 새로 만든 계정은 약관 동의 전 — 새 소셜 회원과 똑같이 동의 화면부터 바로 띄우고, 동의 뒤 가입 직후 화면으로
+      // (예전: 가입 직후 화면이 잠깐 그려졌다가 동의 화면으로 넘어갔다, 12-11). consent=1 = 동의 화면에서 알림톡 수신을 이미 물었다
+      redirect(consentRedirectPath(`/onboarding/profile?welcome=1&consent=1&next=${encodeURIComponent(after)}`), RedirectType.replace);
     }
   }
 
   await ensureUserProfile({ userId: data.user.id, email });
 
-  await supabase
+  const { data: touched } = await supabase
     .from("profiles")
     .update({ last_active_at: new Date().toISOString() })
-    .eq("id", data.user.id);
+    .eq("id", data.user.id)
+    .select("terms_agreed_at")
+    .maybeSingle();
 
   await logActivityEvent({
     userId: data.user.id,
@@ -341,8 +345,13 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
 
   await afterAuthSuccess(data.user.id);
 
+  // 필수 약관 동의 전이면 곧바로 동의 화면으로(마이페이지를 한 번 그렸다가 다시 넘어가는 깜빡임 · 옛 기기 하얀 화면 반복을 막는다, 12-11).
+  // 칸을 못 읽으면(undefined) 예전처럼 보낸다.
+  const termsAgreedAt = touched ? ((touched as { terms_agreed_at?: string | null }).terms_agreed_at ?? null) : undefined;
   // 로그인 화면을 기록에서 바꿔치기한다: 앱에서 밀어 뒤로 가면 로그인 화면으로 갔다가 곧바로 되돌려져 "제자리"처럼 보였다
-  redirect(after, RedirectType.replace);
+  // 가려던 곳이 이미 동의 화면이면(동의 화면에서 로그인으로 왔을 때) 한 번 더 감싸지 않는다 — 감싸면 원래 가려던 곳을 잃는다
+  const toConsent = needsTermsConsent(termsAgreedAt) && !after.startsWith("/consent");
+  redirect(toConsent ? consentRedirectPath(after) : after, RedirectType.replace);
 }
 
 export async function signOutAction(): Promise<void> {

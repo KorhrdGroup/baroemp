@@ -1,5 +1,6 @@
 import { APP_HERE_COOKIE, APP_HERE_MAX_AGE, formatHereCookie, parseHereCookie, type GeoPoint } from "@/lib/app-shell/app-jobs-near";
 import { ensureLocationConsent, hasLocationConsentNow } from "@/features/location-consent/location-consent-ask";
+import { readDeviceLocation } from "@/lib/app-shell/device-location";
 
 /*
   앱 일자리 목록 "가까운" 정렬의 기기 쪽(브라우저에서만 부른다): 휴대폰 위치를 묻고, 짧게 사는 쿠키에 둔다.
@@ -34,17 +35,10 @@ export type HereResult = "ok" | "declined" | "denied" | "failed";
 /** 위치기반서비스 동의를 확인(없으면 동의 창)한 뒤 휴대폰에 지금 위치를 묻는다(정확도 낮게, 10초). 처음이면 휴대폰이 허용 창을 띄운다 */
 export async function askHere(): Promise<HereResult> {
   if (!(await ensureLocationConsent())) return "declined";
-  return new Promise((resolve) => {
-    if (!("geolocation" in navigator)) {
-      resolve("failed");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => resolve(writeHere({ lat: pos.coords.latitude, lng: pos.coords.longitude }) ? "ok" : "failed"),
-      (e) => resolve(e.code === e.PERMISSION_DENIED ? "denied" : "failed"),
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 },
-    );
-  });
+  // 앱은 네이티브 위치(허용 창 하나), 웹은 브라우저 위치 — lib/app-shell/device-location
+  const loc = await readDeviceLocation({ enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 });
+  if (!loc.ok) return loc.reason === "denied" ? "denied" : "failed";
+  return writeHere({ lat: loc.lat, lng: loc.lng }) ? "ok" : "failed";
 }
 
 /** 위치기반서비스 동의를 하지 않았을 때 띄우는 말(동네를 직접 고르는 흐름은 그대로) */

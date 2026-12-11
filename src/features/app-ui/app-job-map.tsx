@@ -35,6 +35,7 @@ import { useSavedJobs } from "./app-home-parts";
 import { AppJobsEmpty } from "./app-jobs-parts";
 import type { AppMapJob } from "./app-job-map-data";
 import { MAP_CATEGORIES, MapCategoryIcon, MapClusterPin, MapFeedItem, MapJobPin, MapTownSheet } from "./app-job-map-parts";
+import { canReadDeviceLocation, deviceLocationPermission, readDeviceLocation } from "@/lib/app-shell/device-location";
 
 /*
   앱 일자리 지도 — 확정안(draft/app-home lists.tsx ListC 지도 + map.tsx MapScreen look="c", 12/9 9차). (site)/jobs/map/page.tsx 가 앱 요청일 때만 그린다.
@@ -635,7 +636,7 @@ export function AppJobMap({
     (quiet = false) => {
       const map = mapRef.current;
       if (!maps || !map) return;
-      if (!navigator.geolocation) {
+      if (!canReadDeviceLocation()) {
         if (!quiet) showNotice("이 기기에서는 위치를 쓸 수 없어요.");
         return;
       }
@@ -646,27 +647,26 @@ export function AppJobMap({
           if (!quiet) showNotice(LOCATION_DECLINED_NOTICE);
           return;
         }
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const here = new maps.LatLng(pos.coords.latitude, pos.coords.longitude);
-            if (myDotRef.current) myDotRef.current.ov.setPosition(here);
-            else {
-              const el = document.createElement("div");
-              const ov = new maps.CustomOverlay({ position: here, content: el, zIndex: 0 });
-              ov.setMap(map);
-              myDotRef.current = { el, ov };
-              setMyDot(myDotRef.current);
-            }
-            if (map.getLevel() > 5) map.setLevel(5);
-            map.panTo(here);
-            // 위치 이용사실 확인자료(좌표 없이 용도만, 하루 한 번)
-            noteLocationUse("job_map");
-          },
-          () => {
+        // 앱은 네이티브 위치(허용 창 하나), 웹은 브라우저 위치 — lib/app-shell/device-location
+        void readDeviceLocation({ enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 }).then((loc) => {
+          if (!loc.ok) {
             if (!quiet) showNotice("위치 권한을 허용하면 내 주변 공고를 볼 수 있어요.");
-          },
-          { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 },
-        );
+            return;
+          }
+          const here = new maps.LatLng(loc.lat, loc.lng);
+          if (myDotRef.current) myDotRef.current.ov.setPosition(here);
+          else {
+            const el = document.createElement("div");
+            const ov = new maps.CustomOverlay({ position: here, content: el, zIndex: 0 });
+            ov.setMap(map);
+            myDotRef.current = { el, ov };
+            setMyDot(myDotRef.current);
+          }
+          if (map.getLevel() > 5) map.setLevel(5);
+          map.panTo(here);
+          // 위치 이용사실 확인자료(좌표 없이 용도만, 하루 한 번)
+          noteLocationUse("job_map");
+        });
       });
     },
     [maps, showNotice],
@@ -674,13 +674,11 @@ export function AppJobMap({
 
   // 동네 단서 없이 열렸고 위치 권한이 이미 있으면 내 위치로(묻는 창은 띄우지 않는다). 주소에 자리가 있으면(뒤로 옴) 그 자리를 지킨다
   useEffect(() => {
-    if (!maps || !initial.isDefault || !navigator.permissions?.query || viewFromLocation()) return;
-    navigator.permissions
-      .query({ name: "geolocation" as PermissionName })
-      .then((s) => {
-        if (s.state === "granted") locate(true);
-      })
-      .catch(() => {});
+    if (!maps || !initial.isDefault || viewFromLocation()) return;
+    // 앱은 네이티브 권한, 웹은 permissions API(lib/app-shell/device-location) — 묻는 창은 띄우지 않는다
+    void deviceLocationPermission().then((state) => {
+      if (state === "granted") locate(true);
+    });
   }, [maps, initial.isDefault, locate]);
 
   const zoom = (d: number) => {
