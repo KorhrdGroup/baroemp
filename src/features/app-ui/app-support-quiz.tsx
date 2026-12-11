@@ -15,6 +15,7 @@ import {
 } from "@/features/support/support-actions";
 import type { AgeGroup, DesiredStartTiming, EmploymentStatus, Region, SupportAssessmentAnswers } from "@/types";
 import { SensitiveTraitConsent } from "@/features/support/sensitive-trait-consent";
+import { AppAssessmentWaiting } from "./app-assessment-waiting";
 import { isSensitiveTrait } from "@/lib/support/sensitive-consent";
 
 /*
@@ -177,6 +178,12 @@ const PROFILE_FACTS: { id: keyof Answers; label: string; text: (a: Partial<Answe
 const CONFIRM_WAIT_MS = 1200;
 
 const ANALYZE = ["입력하신 조건을 정리하고 있어요", "조건에 맞는 지원제도를 찾고 있어요", "자격 요건을 확인하고 있어요", "결과를 준비하고 있어요"];
+/* 찾는 중 화면의 오리 말풍선(단계마다) · 둘레 그림(지원금 주머니 · 내일배움카드 · 서류 · 체크). 직업진단 기다리는 화면과 같은 모양(12/11 피드백) */
+const ANALYZE_SAY = ["조건을 살펴보고 있어요", "받을 수 있는 지원금을 찾는 중이에요", "자격이 되는지 확인할게요", "거의 다 찾았어요"];
+const ANALYZE_ART = ["pouch", "learncard", "cert", "check"] as const;
+/* 0.7초마다 한 줄씩 체크 · 다 되면 100%를 잠깐 보이고 결과로 */
+const ANALYZE_STEP_MS = 700;
+const ANALYZE_HOLD_MS = 800;
 
 /** 출생연도 → 연령대(웹 support-flow 와 같은 규칙. 계산은 출생연도 만 나이를 먼저 쓴다) */
 function ageGroupOf(birthYear: number, thisYear: number): AgeGroup {
@@ -291,12 +298,17 @@ export function AppSupportQuiz({
     if (analyzing < 0) return;
     if (analyzing >= ANALYZE.length) {
       if (resultId && !doneSent.current) {
-        doneSent.current = true;
-        onDone(resultId);
+        // 100% · 모든 단계 체크 · "찾았어요!"를 잠깐 보이고 넘어간다(직업진단과 같은 까닭: 95%에서 바로 넘어가 보이지 않게)
+        const t = setTimeout(() => {
+          if (doneSent.current) return;
+          doneSent.current = true;
+          onDone(resultId);
+        }, ANALYZE_HOLD_MS);
+        return () => clearTimeout(t);
       }
       return;
     }
-    const t = setTimeout(() => setAnalyzing((x) => x + 1), 700);
+    const t = setTimeout(() => setAnalyzing((x) => x + 1), ANALYZE_STEP_MS);
     return () => clearTimeout(t);
   }, [analyzing, resultId, onDone]);
 
@@ -349,38 +361,31 @@ export function AppSupportQuiz({
 
   if (analyzing >= 0)
     return (
-      <div data-wizard="true" className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white px-8" role="dialog" aria-modal="true" aria-label="지원금 찾기">
-        <h2 className="text-title-2 font-bold text-slate-900">지원제도를 찾고 있어요</h2>
-        <ul className="mt-8 w-full max-w-xs space-y-4">
-          {ANALYZE.map((t, k) => (
-            <li
-              key={t}
-              className={cn(
-                "flex items-center gap-3 text-body-1 transition-colors",
-                k < analyzing ? "text-slate-900" : k === analyzing ? "font-semibold text-slate-900" : "text-slate-400",
-              )}
-            >
-              <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full", k < analyzing ? "bg-slate-800 text-white" : "border border-slate-300")}>
-                {k < analyzing && <Check className="size-4" aria-hidden />}
-              </span>
-              {t}
-            </li>
-          ))}
-        </ul>
-        {(slow || stalled) && (
-          <div role="alert" className="mt-10 w-full max-w-xs text-center">
-            <p className="text-body-2 break-keep text-slate-700">
-              생각보다 오래 걸리고 있어요. 닫고 잠시 뒤 지원금 탭을 다시 열어 주세요.
-            </p>
-            <button
-              type="button"
-              onClick={onClose}
-              className="mt-4 flex h-12 w-full items-center justify-center rounded-xl border border-slate-300 text-body-1 font-medium text-slate-800"
-            >
-              닫기
-            </button>
-          </div>
-        )}
+      <div data-wizard="true" role="dialog" aria-modal="true" aria-label="지원금 찾기">
+        <AppAssessmentWaiting
+          title="지원제도를 찾고 있어요"
+          steps={ANALYZE}
+          say={ANALYZE_SAY}
+          doneSay="찾았어요!"
+          orbitArt={[...ANALYZE_ART]}
+          expectSeconds={(ANALYZE.length * ANALYZE_STEP_MS) / 1000}
+          done={analyzing >= ANALYZE.length && Boolean(resultId)}
+        >
+          {(slow || stalled) && (
+            <div role="alert" className="mt-10 w-full max-w-xs text-center">
+              <p className="text-body-2 break-keep text-slate-700">
+                생각보다 오래 걸리고 있어요. 닫고 잠시 뒤 지원금 탭을 다시 열어 주세요.
+              </p>
+              <button
+                type="button"
+                onClick={onClose}
+                className="mt-4 flex h-12 w-full items-center justify-center rounded-xl border border-slate-300 text-body-1 font-medium text-slate-800"
+              >
+                닫기
+              </button>
+            </div>
+          )}
+        </AppAssessmentWaiting>
       </div>
     );
 

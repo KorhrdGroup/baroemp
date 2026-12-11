@@ -13,8 +13,12 @@ import { AppSheet } from "./app-sheet";
 import { CoverLetterSection, ExperienceBank, NewRow, type AppCoverLetterRow } from "./app-resume-docs";
 import { AppResumePrintCopy, AppResumePreviewSheet } from "./app-resume-preview";
 import { APP_PDF_WORKING, saveAppPdf } from "./app-pdf";
-import { AgentSheet, ResumePickSheet, ReviewSheet, type AppAgent, type AppResumeItem, type ReviewOpen } from "./app-resume-review";
+import { AgentSheet, ResumePickSheet, ReviewSheet, ReviewWaiting, type AppAgent, type AppResumeItem, type ReviewOpen } from "./app-resume-review";
 import { useAiConsent } from "@/features/ai-consent/ai-consent-dialog";
+import { isAiConsentRequired } from "@/lib/ai/ai-consent";
+
+/** 점검이 끝나면 100% 를 보이는 시간 */
+const REVIEW_HOLD_MS = 800;
 
 /*
   앱 이력서 탭 화면(확정안 resume.tsx ResumeHome · ResumeMenu, 12/9 c821884 · 17a2ee6 · 05cbe78). 데이터는 app-resume.tsx 가 모아 준다.
@@ -60,6 +64,8 @@ export function AppResumeScreen({
   const [checkId, setCheckId] = useState<string | null>(null); // 점검할 이력서(없으면 대표 = 맨 앞)
   const checking = list.find((r) => r.id === checkId) ?? list[0];
   const [result, setResult] = useState<ReviewOpen | null>(null);
+  // AI 점검이 도는 동안의 오리 화면(동의 창이 끝난 뒤에만). done = 결과가 와서 100% 를 잠깐 보이는 중
+  const [waiting, setWaiting] = useState<{ agentName: string; done: boolean } | null>(null);
   const [preview, setPreview] = useState<AppResumeItem | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   // 앱 인쇄창(새 앱 빌드)으로 찍을 인쇄 전용 사본
@@ -85,17 +91,31 @@ export function AppResumeScreen({
   /** 점검. 동의 창에서 취소하면 false — 점검 창은 그대로 둔다 */
   const startReview = async (resumeId: string, agentId: string | undefined): Promise<boolean> => {
     const r = list.find((x) => x.id === resumeId);
-    if (agentId && agentId !== r?.templateId) await changeResumeTemplateAction(resumeId, agentId);
-    const review = await consent.withAiConsent(() => reviewResumeAiAction(resumeId));
-    if (!review) {
-      if (agentId && agentId !== r?.templateId) router.refresh(); // 기준은 이미 바꿨다
-      return false;
+    const picked = agents.find((a) => a.id === (agentId ?? r?.templateId));
+    try {
+      if (agentId && agentId !== r?.templateId) await changeResumeTemplateAction(resumeId, agentId);
+      // 서버는 동의가 없으면 점검 없이 곧바로 "동의 필요"를 돌려준다 — 그때는 오리 화면을 내려 동의 창이 가리지 않게 하고, 동의 뒤 다시 부를 때 다시 띄운다
+      const review = await consent.withAiConsent(async () => {
+        setWaiting({ agentName: picked ? agentShort(picked).name : "고른", done: false });
+        const res = await reviewResumeAiAction(resumeId);
+        if (isAiConsentRequired(res)) setWaiting(null);
+        return res;
+      });
+      if (!review) {
+        if (agentId && agentId !== r?.templateId) router.refresh(); // 기준은 이미 바꿨다
+        return false;
+      }
+      const detail = await getMyResumeDetailAction(resumeId).catch(() => null);
+      const agent = agents.find((a) => a.id === (agentId ?? detail?.resume.templateId));
+      // 100% · "다 봤어요!"를 잠깐 보이고 결과로(직업진단 · 지원금 찾기와 같다)
+      setWaiting((w) => (w ? { ...w, done: true } : w));
+      await new Promise((ok) => setTimeout(ok, REVIEW_HOLD_MS));
+      setResult({ resumeId, title: r?.title ?? "", agentName: agent ? agentShort(agent).name : "AI", review, detail });
+      if (agentId && agentId !== r?.templateId) router.refresh(); // 바뀐 기준을 목록에도
+      return true;
+    } finally {
+      setWaiting(null);
     }
-    const detail = await getMyResumeDetailAction(resumeId).catch(() => null);
-    const agent = agents.find((a) => a.id === (agentId ?? detail?.resume.templateId));
-    setResult({ resumeId, title: r?.title ?? "", agentName: agent ? agentShort(agent).name : "AI", review, detail });
-    if (agentId && agentId !== r?.templateId) router.refresh(); // 바뀐 기준을 목록에도
-    return true;
   };
 
   return (
@@ -211,6 +231,7 @@ export function AppResumeScreen({
       )}
       {pickResume && <ResumePickSheet resumes={list} value={checking?.id} onClose={() => setPickResume(false)} onPick={setCheckId} />}
       {result && <ReviewSheet open={result} onClose={() => setResult(null)} />}
+      {waiting && <ReviewWaiting agentName={waiting.agentName} done={waiting.done} />}
       {consent.dialog}
       {preview && (
         <AppResumePreviewSheet

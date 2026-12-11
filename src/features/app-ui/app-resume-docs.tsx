@@ -402,8 +402,16 @@ function ExperienceView({ exp, onClose, onEdit, onDeleted }: { exp: ExperienceBa
     <AppSheet label={exp.title} locked={deleting} onClose={onClose} className="max-h-[85dvh] overflow-y-auto px-5 pt-7 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       {(close) => (
         <>
-          <p className="text-body-3 font-medium text-slate-600">내 경험</p>
-          <h2 className="mt-1 text-title-3 font-semibold break-keep text-slate-900">{exp.title}</h2>
+          {/* 오른쪽 위 X: 내용이 길어 아래 단추까지 내려가지 않아도 닫게(다른 앱 시트와 같은 자리 · 크기) */}
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-body-3 font-medium text-slate-600">내 경험</p>
+              <h2 className="mt-1 text-title-3 font-semibold break-keep text-slate-900">{exp.title}</h2>
+            </div>
+            <button type="button" aria-label="닫기" onClick={close} disabled={deleting} className="-mt-2 -mr-2 flex size-11 shrink-0 items-center justify-center text-slate-700">
+              <X className="size-6" aria-hidden />
+            </button>
+          </div>
           <ol className="mt-5 space-y-4">
             {EXP_FIELDS.slice(1).map((f, i) => (
               <li key={f.key}>
