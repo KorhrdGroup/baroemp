@@ -95,7 +95,6 @@ interface Answers {
   heldQualifications: string[];
   isOpenToTraining?: boolean;
   phone: string;
-  email: string;
   marketingConsent: boolean;
 }
 
@@ -206,8 +205,6 @@ export function OnboardingWizard({
   careerProfile,
   next,
   needsPhone,
-  needsEmail,
-  initialEmail,
   needsMarketingConsent,
   heldQualificationNames = [],
   justSignedUp = false,
@@ -218,17 +215,14 @@ export function OnboardingWizard({
   justSignedUp?: boolean;
   /** 가입 때 연락처를 비워둔 사용자에게만 묻는다. */
   needsPhone: boolean;
-  /** 이메일이 비어 있으면(소셜 가입 등) 연락처 단계에서 함께 묻는다. 선택 입력. */
-  needsEmail: boolean;
-  /** 소셜 제공자가 준 이메일 등 미리 채울 값. */
-  initialEmail?: string;
   /** 가입 때 수신동의를 하지 않은 사용자에게만 묻는다. */
   needsMarketingConsent: boolean;
   /** Career DB(user_qualifications)에 이미 등록된 보유 자격. 자격 스텝을 미리 채운다. */
   heldQualificationNames?: string[];
 }) {
   // 연락처도 동의도 이미 받은 사용자에게는 알림 단계 자체를 만들지 않는다.
-  const askContact = needsPhone || needsEmail || needsMarketingConsent;
+  // 이메일은 여기서 묻지 않는다(12/11 피드백): 이력서에 적히는 연락용이라 이력서 기본 정보에서 적는다(그 칸이 따로 있다).
+  const askContact = needsPhone || needsMarketingConsent;
   const steps = askContact ? STEPS : STEPS.filter((s) => s.id !== "contact");
   const groups = GROUPS.filter((g) => steps.some((s) => s.group === g.key));
 
@@ -253,7 +247,6 @@ export function OnboardingWizard({
     heldQualifications: heldQualificationNames,
     isOpenToTraining: careerProfile?.isOpenToTraining,
     phone: "",
-    email: initialEmail ?? "",
     marketingConsent: false,
   });
   const [submitting, setSubmitting] = useState(false);
@@ -332,7 +325,6 @@ export function OnboardingWizard({
         heldQualifications: answers.heldQualifications,
         isOpenToTraining: answers.isOpenToTraining,
         phone: askContact ? answers.phone : undefined,
-        email: needsEmail ? answers.email : undefined,
         marketingConsent: needsMarketingConsent ? answers.marketingConsent : undefined,
       });
       // 성공하면 서버에서 redirect하므로 여기로 돌아오지 않는다.
@@ -528,7 +520,7 @@ export function OnboardingWizard({
         )}
 
         <div className="mt-6">
-          <StepBody answers={answers} step={step} needsPhone={needsPhone} needsEmail={needsEmail} needsMarketingConsent={needsMarketingConsent} onChange={update} />
+          <StepBody answers={answers} step={step} needsPhone={needsPhone} needsMarketingConsent={needsMarketingConsent} onChange={update} />
         </div>
 
         {error && <p className="mt-6 text-center text-body-3 font-medium text-red-500">{error}</p>}
@@ -553,17 +545,12 @@ function StepBody({
   step,
   answers,
   needsPhone,
-  needsEmail,
   needsMarketingConsent,
   onChange,
 }: {
   step: StepConfig;
   answers: Answers;
   needsPhone: boolean;
-  /** 이메일이 비어 있으면(소셜 가입 등) 연락처 단계에서 함께 묻는다. 선택 입력. */
-  needsEmail: boolean;
-  /** 소셜 제공자가 준 이메일 등 미리 채울 값. */
-  initialEmail?: string;
   needsMarketingConsent: boolean;
   onChange: (patch: Partial<Answers>) => void;
 }) {
@@ -774,23 +761,6 @@ function StepBody({
                 className={cn(TEXT_INPUT_CLASS, "mt-2")}
                 placeholder="010-1234-5678"
               />
-            </label>
-          )}
-          {needsEmail && (
-            <label className="block">
-              <span className="text-body-2 font-semibold text-slate-800">
-                이메일 <span className="font-medium text-slate-600">(선택)</span>
-              </span>
-              <input
-                type="email"
-                autoComplete="email"
-                inputMode="email"
-                value={answers.email}
-                onChange={(e) => onChange({ email: e.target.value })}
-                className={cn(TEXT_INPUT_CLASS, "mt-2")}
-                placeholder="example@email.com"
-              />
-              <span className="mt-1.5 block text-body-3 font-medium break-keep text-slate-600">이력서에 적히는 연락용 이메일이에요. 나중에 채워도 괜찮아요.</span>
             </label>
           )}
           {needsMarketingConsent && (
