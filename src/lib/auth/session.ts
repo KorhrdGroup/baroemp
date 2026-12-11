@@ -27,6 +27,8 @@ export interface CurrentUser {
    * 소셜 회원의 email 은 합성 주소(…@social.baroemp.app)라 메일을 받을 수 없다. 회원이 고칠 수 없는 값이라 "내 메일로 보내기"에 쓴다.
    */
   providerEmail?: string;
+  /** 회원이 확인 번호로 확인한 받을 메일(auth app_metadata.mail_email, 12-11 이력서 "내 메일로 보내기"). 서비스 키로만 바뀐다 */
+  mailEmail?: string;
   /**
    * 이용약관 동의 시각(profiles.terms_agreed_at, 0121). null = 아직 동의 안 함 → (site) 화면을 열면 /consent 로 보낸다.
    * undefined = 칸을 못 읽음(0121 적용 전 · Mock 세션) — 동의 화면으로 보내지 않는다(lib/consent/consent-gate.ts).
@@ -85,6 +87,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     socialProvider: SOCIAL_PROVIDERS.find((p) => p === user.user_metadata?.social_provider),
     // app_metadata 만 읽는다(서비스 키로만 바뀐다). user_metadata 는 회원이 스스로 고칠 수 있다
     providerEmail: typeof user.app_metadata?.provider_email === "string" ? user.app_metadata.provider_email : undefined,
+    mailEmail: typeof user.app_metadata?.mail_email === "string" ? user.app_metadata.mail_email : undefined,
     termsAgreedAt: consentRow ? ((consentRow.terms_agreed_at as string | null) ?? null) : undefined,
     locationConsentAt: consentRow ? ((consentRow.location_consent_at as string | null) ?? null) : undefined,
   };
