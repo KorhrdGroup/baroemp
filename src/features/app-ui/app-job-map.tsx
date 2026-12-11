@@ -36,6 +36,7 @@ import { AppJobsEmpty } from "./app-jobs-parts";
 import type { AppMapJob } from "./app-job-map-data";
 import { MAP_CATEGORIES, MapCategoryIcon, MapClusterPin, MapFeedItem, MapJobPin, MapTownSheet } from "./app-job-map-parts";
 import { canReadDeviceLocation, deviceLocationPermission, readDeviceLocation } from "@/lib/app-shell/device-location";
+import { SWIPE_DECIDE_PX, SWIPE_EDGE_PX, isHorizontalRightSwipe, isSwipeBack } from "@/lib/app-shell/swipe-back";
 
 /*
   앱 일자리 지도 — 확정안(draft/app-home lists.tsx ListC 지도 + map.tsx MapScreen look="c", 12/9 9차). (site)/jobs/map/page.tsx 가 앱 요청일 때만 그린다.
@@ -608,6 +609,51 @@ export function AppJobMap({
     else router.push(appJobsHref(f.list, defaultRegion));
   };
 
+  /* ---------- 판을 오른쪽으로 밀어 뒤로(12-11 요청 — 지도는 끌어 움직이는 곳이라 흰 판에서만) ---------- */
+  // 미는 동안 판 위치는 상태 대신 판 요소에 바로 적는다 — 손가락이 움직일 때마다 지도 화면 전체를 다시 그리지 않게(12-11 Opus 리뷰)
+  const sheetRef = useRef<HTMLElement>(null);
+  const floatRowRef = useRef<HTMLDivElement>(null);
+  const swipe = useRef<{ id: number; x: number; y: number; t: number; horizontal: boolean | null } | null>(null);
+  const setSheetShift = (px: number) => {
+    const el = sheetRef.current;
+    if (!el) return;
+    el.style.transition = px ? "none" : "";
+    el.style.transform = px ? `translateX(${px}px)` : "";
+  };
+  const goBack = () => {
+    // 아이폰 왼쪽 끝 밀기와 같게 앞 화면으로. 앞 화면이 없으면(링크로 바로 열림) 목록으로
+    if (window.history.length > 1) router.back();
+    else goList();
+  };
+  const findTouch = (list: React.TouchList, id: number) => Array.from(list).find((t) => t.identifier === id);
+  const onSheetTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    // 손가락 둘 · 왼쪽 끝(아이폰 기본 뒤로 가기 몫) · 판 위에 떠 있는 단추 줄(목록 · 크게/작게 · 내 위치)은 받지 않는다
+    const onFloatRow = floatRowRef.current?.contains(e.target as Node) ?? false;
+    if (swipe.current) setSheetShift(0); // 미는 중에 다른 손가락이 닿으면 판을 제자리로
+    swipe.current = e.touches.length === 1 && t.clientX > SWIPE_EDGE_PX && !onFloatRow ? { id: t.identifier, x: t.clientX, y: t.clientY, t: Date.now(), horizontal: null } : null;
+  };
+  const onSheetTouchMove = (e: React.TouchEvent) => {
+    const s = swipe.current;
+    if (!s) return;
+    const t = findTouch(e.touches, s.id);
+    if (!t) return;
+    const dx = t.clientX - s.x;
+    const dy = t.clientY - s.y;
+    if (s.horizontal === null && (Math.abs(dx) > SWIPE_DECIDE_PX || Math.abs(dy) > SWIPE_DECIDE_PX)) s.horizontal = isHorizontalRightSwipe(dx, dy);
+    // 미는 동안 판이 손가락을 조금 따라온다(뒤로 간다는 느낌)
+    if (s.horizontal) setSheetShift(Math.min(Math.max(0, dx), 160) * 0.5);
+  };
+  const onSheetTouchEnd = (e: React.TouchEvent) => {
+    const s = swipe.current;
+    if (!s) return;
+    const t = findTouch(e.changedTouches, s.id);
+    if (!t) return; // 다른 손가락을 뗐다
+    swipe.current = null;
+    setSheetShift(0);
+    if (s.horizontal && isSwipeBack(t.clientX - s.x, t.clientY - s.y, Date.now() - s.t)) goBack();
+  };
+
   /* ---------- 알림 · 내 위치 ---------- */
   const showNotice = useCallback((text: string, ms = 3000) => {
     setNotice(text);
@@ -697,7 +743,7 @@ export function AppJobMap({
     const move = (ev: PointerEvent) => {
       const dy = ev.clientY - start.y;
       moved = Math.max(moved, Math.abs(dy));
-      if (moved <= 5) return;
+      if (moved <= 5 || swipe.current?.horizontal) return;
       last = Math.min(snaps.full, Math.max(snaps.peek, start.h - dy));
       setDragH(last);
     };
@@ -854,12 +900,20 @@ export function AppJobMap({
         className={cn(
           "absolute inset-x-0 bottom-0 z-30 flex flex-col bg-white",
           filled ? "rounded-none" : "rounded-t-[20px] shadow-[0_-6px_20px_rgba(0,0,0,0.12)]",
-          dragH === null && "transition-[height,border-radius] duration-200",
+          dragH === null && "transition-[height,border-radius,transform] duration-200",
         )}
+        ref={sheetRef}
         style={{ height: sheetH }}
+        onTouchStart={onSheetTouchStart}
+        onTouchMove={onSheetTouchMove}
+        onTouchEnd={onSheetTouchEnd}
+        onTouchCancel={() => {
+          swipe.current = null;
+          setSheetShift(0);
+        }}
       >
         {/* 판 위에 붙어 뜨는 줄: 가운데 "목록" · 오른쪽 크게/작게 · 내 위치 */}
-        <div className={cn("pointer-events-none absolute inset-x-0 bottom-full grid grid-cols-[1fr_auto_1fr] items-end gap-2 px-4 pb-3", snap === "full" && dragH === null && "hidden")}>
+        <div ref={floatRowRef} className={cn("pointer-events-none absolute inset-x-0 bottom-full grid grid-cols-[1fr_auto_1fr] items-end gap-2 px-4 pb-3", snap === "full" && dragH === null && "hidden")}>
           <span />
           <div className="pointer-events-auto">
             <button type="button" onClick={goList} className="flex h-12 items-center gap-1.5 rounded-full bg-slate-800 px-5 text-body-1 font-semibold text-white shadow-lg">

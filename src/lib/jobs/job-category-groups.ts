@@ -34,6 +34,23 @@ export const JOB_CATEGORY_GROUPS: JobCategoryGroup[] = [
 
 const BY_KEY = new Map(JOB_CATEGORY_GROUPS.map((g) => [g.key, g]));
 
+/**
+ * 묶음 key 나 워크넷 직종코드(예: 550102)로 묶음을 찾는다. 코드는 가장 길게 맞는 앞자리 묶음.
+ * 공고 job_category 에는 코드가 들어 있어 key 로만 비교하면 아무것도 안 맞는다(12-11 합격 분석 카드).
+ */
+export function findJobCategoryGroup(value: string | undefined | null): JobCategoryGroup | undefined {
+  if (!value) return undefined;
+  const byKey = BY_KEY.get(value);
+  if (byKey) return byKey;
+  let best: { group: JobCategoryGroup; length: number } | undefined;
+  for (const group of JOB_CATEGORY_GROUPS) {
+    for (const prefix of group.prefixes) {
+      if (value.startsWith(prefix) && (!best || prefix.length > best.length)) best = { group, length: prefix.length };
+    }
+  }
+  return best?.group;
+}
+
 /** 쉼표로 이어 온 직종 값을 낱개로 가른다. */
 export function parseJobCategories(value: string | undefined): string[] {
   return value ? value.split(",").filter(Boolean) : [];

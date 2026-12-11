@@ -1,5 +1,5 @@
 import type { Job, JobInput, JobMatchSignal, JobSearchFilter, JobSearchResult } from "@/types";
-import type { JobRepository } from "../job-repository";
+import type { JobRepository, MarketSampleParams } from "../job-repository";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { throwDataSourceError } from "@/lib/data/errors";
 import { unwrapList, unwrapMaybe } from "./query-helpers";
@@ -585,13 +585,15 @@ function clampPageLimit(limit: number): number {
  */
 function createJobAnalysisQueries(client: NonNullable<ReturnType<typeof createAdminSupabaseClient>>) {
   return {
-    async findMarketSample({ jobCategory, postedSince, limit }: { jobCategory: string; postedSince: string; limit: number }): Promise<Job[]> {
+    async findMarketSample({ jobCategory, postedSince, limit, categoryPrefixes }: MarketSampleParams): Promise<Job[]> {
       const max = clampPageLimit(limit);
+      // 직종 묶음이면 앞자리로(idx_jobs_active_category_pattern — 62% 같은 큰 묶음도 20ms 안팎, 12-11 확인)
+      const prefixes = (categoryPrefixes ?? []).filter((p) => /^[0-9A-Za-z]+$/.test(p));
+      const prefixFilter = prefixes.map((p) => `job_category.like.${p}%`).join(",");
+      const activeQuery = client.from("jobs").select(MARKET_SAMPLE_COLUMNS);
+      const closedQuery = client.from("jobs").select(MARKET_SAMPLE_COLUMNS);
       /* 게시 중 공고 최신순. is_active · published 조건이 idx_jobs_active_latest(부분 색인)를 타게 해 큰 직종도 수십 ms. */
-      const activeResult = await client
-        .from("jobs")
-        .select(MARKET_SAMPLE_COLUMNS)
-        .eq("job_category", jobCategory)
+      const activeResult = await (prefixes.length ? activeQuery.or(prefixFilter) : activeQuery.eq("job_category", jobCategory))
         .eq("is_active", true)
         .eq("status", "published")
         .order("posted_at", { ascending: false, nullsFirst: false })
@@ -601,10 +603,7 @@ function createJobAnalysisQueries(client: NonNullable<ReturnType<typeof createAd
       if (active.length >= max) return active.map((row) => mapRow(row));
 
       /* 게시 중 공고가 모자란 작은 직종은 기간 안 마감 공고로 채운다(예전 범위: 활성 + 최근 N일). 게시일이 없으면 등록일로 본다. */
-      const closedResult = await client
-        .from("jobs")
-        .select(MARKET_SAMPLE_COLUMNS)
-        .eq("job_category", jobCategory)
+      const closedResult = await (prefixes.length ? closedQuery.or(prefixFilter) : closedQuery.eq("job_category", jobCategory))
         .eq("is_active", false)
         .or(`posted_at.gte.${postedSince},and(posted_at.is.null,created_at.gte.${postedSince})`)
         .order("posted_at", { ascending: false, nullsFirst: false })
