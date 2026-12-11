@@ -1,7 +1,7 @@
 import { cache, type ReactNode, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Briefcase, ChevronRight, GraduationCap, MessageCircle } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import { AppPushNudge } from "@/features/app-shell/app-push-setting";
 import { daysLeft, deadlineLabel, shortLocation } from "@/features/jobs/job-card";
 import { loadFeaturedTabs, loadHomeJobs } from "@/features/home-draft/load-home-data";
@@ -31,6 +31,7 @@ import { ActivityStrip, AttendCard, HomeJobTabs, type HomeJobRow, type HomeJobTa
 import { CardDuck, duckByDone } from "./app-home-duck";
 import { jobTags, readWorkDays, readWorkHours, workTimeText } from "./app-home-rows";
 import { AppArt, type AppArtName } from "./app-art";
+import { AppFlatArt, type AppFlatArtName } from "./app-template-art";
 import { HomeHero } from "./app-home-hero";
 import { countAppJobs } from "./app-jobs-data";
 import { AppLoginLink } from "./app-login-sheet";
@@ -287,21 +288,21 @@ export function PointsLead(
 function JoinCard({ showPoints }: { showPoints: boolean }) {
   const benefits = [
     {
-      icon: Briefcase,
+      art: "job" as AppFlatArtName,
       title: "맞춤 공고",
       why: "희망 지역 · 직종에 맞는 공고를 골라 드려요",
     },
     ...(showPoints
       ? [
           {
-            icon: GraduationCap,
+            art: "gradcap" as AppFlatArtName,
             title: "교육포인트",
             why: "활동하면 쌓이고, 교육 상담 때 혜택으로 쓸 수 있어요",
           },
         ]
       : []),
     {
-      icon: MessageCircle,
+      art: "alarm" as AppFlatArtName,
       title: "카카오톡 알림",
       why: "내 조건에 맞는 새 공고를 카톡으로 알려 드려요",
     },
@@ -320,11 +321,10 @@ function JoinCard({ showPoints }: { showPoints: boolean }) {
         <CardDuck stage={0} />
       </div>
       <ul className="mt-5 space-y-4">
-        {benefits.map(({ icon: Icon, title, why }) => (
+        {benefits.map(({ art, title, why }) => (
           <li key={title} className="flex items-start gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
-              <Icon className="size-5" aria-hidden />
-            </span>
+            {/* 12/11: 선 아이콘 칸 → 공고 카드 직종 그림과 같은 3색 그림(바탕 없이) */}
+            <AppFlatArt name={art} className="mt-0.5 size-9" />
             <span className="min-w-0">
               <span className="block text-body-1 font-semibold text-slate-900">{title}</span>
               <span className="block text-body-2 break-keep text-slate-700">{why}</span>

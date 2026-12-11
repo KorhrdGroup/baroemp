@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Check, ChevronRight, FileEdit, GraduationCap, Headphones, RotateCcw, Sparkles } from "lucide-react";
+import { Check, ChevronRight, GraduationCap, RotateCcw, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { REGION_LABELS } from "@/lib/labels";
 import type { AssessmentResult } from "@/types";
 import { TrackedLink } from "@/features/assessment/tracked-link";
 import { appAssessResult, assessJobsHref, assessJobsKeyword, withCopula, type AssessTone } from "@/lib/app-shell/assess-view";
 import { AppArt } from "./app-art";
+import { AppFlatArt } from "./app-template-art";
 import { AssessHeader } from "./app-assessment-parts";
 import { MapCategoryIcon } from "./app-job-map-parts";
 
@@ -235,7 +236,7 @@ export function AppAssessmentResult({
               <li>
                 <TrackedLink {...track} kind="occupation" targetId={top.id} href={assessJobsHref(top.name, top.count)} className="flex items-center gap-3 py-4">
                   <NextRowBody
-                    icon={<MapCategoryIcon id={ready[0]?.code ?? null} className="size-6" />}
+                    icon={<MapCategoryIcon id={ready[0]?.code ?? null} className="size-9" />}
                     title={`${assessJobsKeyword(top.name)} 공고 보기`}
                     sub={top.count > 0 ? `${regionLabel ? `${regionLabel} ` : ""}${top.count}건` : `${regionLabel ? `${regionLabel}에는 아직 없어 ` : ""}전국에서 찾아봐요`}
                   />
@@ -243,12 +244,12 @@ export function AppAssessmentResult({
               </li>
               <li>
                 <Link href={`/resume/new?occupation=${encodeURIComponent(top.id)}&title=${encodeURIComponent(top.name)}`} className="flex items-center gap-3 py-4">
-                  <NextRowBody icon={<FileEdit className="size-5 text-slate-700" aria-hidden />} title="이 직업으로 이력서 쓰기" sub="내 정보를 불러와 빠르게 시작해요" />
+                  <NextRowBody icon={<AppFlatArt name="resume" className="size-9" />} title="이 직업으로 이력서 쓰기" sub="내 정보를 불러와 빠르게 시작해요" />
                 </Link>
               </li>
               <li>
                 <Link href="/consulting" className="flex items-center gap-3 py-4">
-                  <NextRowBody icon={<Headphones className="size-5 text-slate-700" aria-hidden />} title="1:1 취업 상담 받기" sub="상담사가 같이 준비해 드려요" />
+                  <NextRowBody icon={<AppFlatArt name="headset" className="size-9" />} title="1:1 취업 상담 받기" sub="상담사가 같이 준비해 드려요" />
                 </Link>
               </li>
             </ul>
@@ -279,7 +280,7 @@ export function AppAssessmentResult({
 function NextRowBody({ icon, title, sub }: { icon: ReactNode; title: string; sub: string }) {
   return (
     <>
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field">{icon}</span>
+      <span className="shrink-0">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-body-1 font-semibold break-keep text-slate-900">{title}</span>
         <span className="block text-body-2 break-keep text-slate-600">{sub}</span>

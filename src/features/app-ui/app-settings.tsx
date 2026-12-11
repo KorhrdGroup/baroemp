@@ -45,7 +45,7 @@ export function AppSettings({
           <h2 className={HEAD}>계정</h2>
           <ul className="divide-y divide-slate-100 pb-1">
             <li className="flex min-h-16 items-center gap-4 px-5 py-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
+              <span className="flex size-6 shrink-0 items-center justify-center text-slate-700">
                 <KeyRound className="size-5" aria-hidden />
               </span>
               <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">

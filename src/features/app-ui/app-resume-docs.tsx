@@ -24,13 +24,38 @@ import { AppSheet } from "./app-sheet";
   저장 · 지우기는 웹 경험뱅크와 같은 액션(create · update · deleteExperienceBankItemAction, 본인 것만).
 */
 
-/** 새로 만들기 줄(위 작은 파란 글씨 · 아래 굵은 이름 · ›). 더하기 그림은 회색. 상한이면 잠그고 이유를 위 줄에 */
-export function NewRow({ href, top, title, locked = false, lockedText }: { href: string; top: string; title: string; locked?: boolean; lockedText?: string }) {
+/* 새로 만들기 그림(12/11): 공고 카드 직종 그림(app-job-map-parts MapCategoryIcon)과 같은 3색 · 바탕 없이 그림만 */
+const INK = "#4A515E";
+const SOFT = "#CED3DA";
+const POINT = "#2469FF";
+const NEW_ART = {
+  // 이력서: 종이 + 파란 더하기
+  resume: (
+    <>
+      <rect x="3.5" y="2.5" width="14" height="18" rx="2.5" fill={SOFT} />
+      <rect x="6.5" y="6" width="5" height="5" rx="1.2" fill={INK} />
+      <path d="M6.5 14h8M6.5 17h5" stroke={INK} strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="17.5" cy="17.5" r="5" fill={POINT} />
+      <path d="M17.5 15v5M15 17.5h5" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" />
+    </>
+  ),
+  // 자기소개서: 글 줄이 있는 종이 + 파란 연필
+  cover: (
+    <>
+      <rect x="3.5" y="2.5" width="14" height="18" rx="2.5" fill={SOFT} />
+      <path d="M6.5 7h8M6.5 10.5h8M6.5 14h4.5" stroke={INK} strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M13.2 20.8l.7-3.3 6.4-6.4a1.7 1.7 0 0 1 2.4 2.4l-6.4 6.4z" fill={POINT} />
+    </>
+  ),
+};
+
+/** 새로 만들기 줄(위 작은 파란 글씨 · 아래 굵은 이름 · ›). 상한이면 잠그고 이유를 위 줄에 */
+export function NewRow({ art, href, top, title, locked = false, lockedText }: { art: keyof typeof NEW_ART; href: string; top: string; title: string; locked?: boolean; lockedText?: string }) {
   const inner = (
     <>
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
-        <Plus className="size-6" aria-hidden />
-      </span>
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden className="size-9 shrink-0">
+        {NEW_ART[art]}
+      </svg>
       <span className="min-w-0 flex-1">
         <span className={cn("block text-body-3 font-semibold text-balance break-keep", locked ? "text-slate-600" : "text-baro-blue-600")}>{locked ? lockedText : top}</span>
         <span className="block text-body-1 font-semibold text-slate-900">{title}</span>
@@ -96,9 +121,6 @@ export function CoverLetterSection({ letters, atLimit, limitText }: { letters: A
             <li key={l.id} className="rounded-card bg-white p-6">
               {/* 이력서 카드와 같은 모양. 자기소개서는 보라 그림 */}
               <div className="flex items-start gap-3">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-violet-600">
-                  <PenLine className="size-6" strokeWidth={2.2} aria-hidden />
-                </span>
                 <span className="min-w-0 flex-1">
                   <span className={cn("inline-flex rounded-full px-2 py-0.5 text-body-3 font-semibold", chip.done ? "bg-blue-50 text-baro-blue" : "bg-slate-100 text-slate-700")}>{chip.text}</span>
                   <span className={cn("mt-1.5 block text-body-1 font-semibold break-keep", l.title ? "text-slate-900" : "text-slate-600")}>{l.title || "제목 없는 자기소개서"}</span>
@@ -119,7 +141,7 @@ export function CoverLetterSection({ letters, atLimit, limitText }: { letters: A
           );
         })}
         <li>
-          <NewRow href="/cover-letter/new" top="경험뱅크에서 골라 채워요" title="새 자기소개서 만들기" locked={atLimit} lockedText={limitText} />
+          <NewRow art="cover" href="/cover-letter/new" top="경험뱅크에서 골라 채워요" title="새 자기소개서 만들기" locked={atLimit} lockedText={limitText} />
         </li>
       </ul>
       {menu && <CoverLetterMenu title={menu.title || "제목 없는 자기소개서"} onClose={() => setMenu(null)} onDelete={() => remove(menu.id)} />}

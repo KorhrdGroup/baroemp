@@ -3,7 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ellipsis, Eye, FileCheck2, FileText, Star, Trash2 } from "lucide-react";
+import { Ellipsis, Eye, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ExperienceBankItem, ResumeDetail } from "@/types";
 import { agentShort, kstDotDate, mainFirst, resumeDoneText } from "@/lib/app-shell/resume-view";
@@ -160,9 +160,6 @@ export function AppResumeScreen({
                 <li key={r.id} className="rounded-card bg-white p-6">
                   {/* 왼쪽 그림 · 상태 딱지(쓰는 중 회색, 완성 파랑) · 대표 파랑. 막대는 뺐다(남은 % 는 딱지에) */}
                   <div className="flex items-start gap-3">
-                    <span className={cn("flex size-12 shrink-0 items-center justify-center rounded-2xl", chip.done ? "bg-blue-50 text-baro-blue" : "bg-slate-100 text-slate-700")}>
-                      {chip.done ? <FileCheck2 className="size-6" strokeWidth={2.2} aria-hidden /> : <FileText className="size-6" strokeWidth={2.2} aria-hidden />}
-                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-1.5 text-body-3 font-semibold">
                         {r.isPrimary && <span className="rounded-full bg-baro-blue px-2 py-0.5 text-white [html[data-ah-big]_&]:whitespace-nowrap">대표</span>}
@@ -200,7 +197,7 @@ export function AppResumeScreen({
               );
             })}
             <li>
-              <NewRow href="/resume/new" top="내 정보를 불러와 빠르게" title="새 이력서 만들기" locked={resumeAtLimit} lockedText={resumeLimitText} />
+              <NewRow art="resume" href="/resume/new" top="내 정보를 불러와 빠르게" title="새 이력서 만들기" locked={resumeAtLimit} lockedText={resumeLimitText} />
             </li>
           </ul>
         </section>

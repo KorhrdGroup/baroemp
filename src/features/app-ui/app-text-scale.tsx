@@ -176,7 +176,7 @@ export function AppTextScaleRow() {
   const scale = useAppTextScale();
   return (
     <div className="flex items-center gap-3 px-5 py-4">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
+      <span className="flex size-6 shrink-0 items-center justify-center text-slate-700">
         <ALargeSmall className="size-5" aria-hidden />
       </span>
       <span className="flex-1 text-body-1 font-semibold whitespace-nowrap text-slate-900">글자 크기</span>

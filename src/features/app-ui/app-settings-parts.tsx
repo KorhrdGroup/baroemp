@@ -112,7 +112,7 @@ export function LocationSection({ headClass, consentOn }: { headClass: string; /
             onClick={onClick}
             className="@container flex w-full items-center gap-4 px-5 py-4 text-left"
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700 @max-[19em]:hidden">
+            <span className="flex size-6 shrink-0 items-center justify-center text-slate-700 @max-[19em]:hidden">
               <LocateFixed className="size-5" aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
@@ -159,7 +159,7 @@ export function AppVersionRow() {
   if (!version) return null;
   return (
     <li className="flex min-h-16 items-center gap-4 px-5 py-3">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
+      <span className="flex size-6 shrink-0 items-center justify-center text-slate-700">
         <Info className="size-5" aria-hidden />
       </span>
       <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">

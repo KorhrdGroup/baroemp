@@ -15,7 +15,7 @@ export const MY_ROW_CLASS = "flex min-h-16 w-full items-center gap-4 px-5 py-3 t
 export function MyRowBody({ icon: Icon, title, value }: { icon: Icon; title: string; value?: string }) {
   return (
     <>
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-baro-field text-slate-700">
+      <span className="flex size-6 shrink-0 items-center justify-center text-slate-700">
         <Icon className="size-5" aria-hidden />
       </span>
       <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">

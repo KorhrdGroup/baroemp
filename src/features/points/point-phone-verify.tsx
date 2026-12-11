@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck } from "lucide-react";
+import { AppFlatArt } from "@/features/app-ui/app-template-art";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { sendPointPhoneCodeAction, verifyPointPhoneAction } from "./points-actions";
@@ -69,9 +69,8 @@ export function PointPhoneVerify({
   return (
     <section className="rounded-2xl bg-white p-5 lg:p-6" aria-labelledby="point-verify-title">
       <div className="flex items-start gap-3">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-baro-blue-50 text-baro-blue-600">
-          <ShieldCheck className="size-6" aria-hidden />
-        </span>
+        {/* 12/11: 방패 아이콘 칸 → 공고 카드 직종 그림과 같은 3색 그림(휴대폰 + 체크) */}
+        <AppFlatArt name="phoneCheck" className="size-10" />
         <div className="min-w-0">
           <h2 id="point-verify-title" className="text-title-3 font-bold text-slate-900">
             {forEmployer ? "휴대폰 인증" : <>휴대폰 인증하고 {POINT_NAME} 받기</>}
