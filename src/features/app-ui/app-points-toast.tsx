@@ -12,13 +12,15 @@ import { POINTS_EARNED_EVENT } from "@/features/points/points-toast";
 const SHOW_MS = 2600;
 
 export function AppPointsToast() {
-  const [shown, setShown] = useState<{ amount: number; label: string; n: number } | null>(null);
+  // 한꺼번에 여러 건이 오면(가입 축하 + 오늘 출석) 뒤엣것이 앞엣것을 덮지 않게 차례로 보여 준다(12-14: 알림은 다 떠야 한다)
+  const [queue, setQueue] = useState<{ amount: number; label: string; n: number }[]>([]);
+  const shown = queue[0] ?? null;
 
   useEffect(() => {
     let n = 0;
     const onEarned = (e: Event) => {
       const { amount, label } = (e as CustomEvent<{ amount: number; label: string }>).detail;
-      setShown({ amount, label, n: ++n });
+      setQueue((q) => [...q, { amount, label, n: ++n }].slice(-4));
       try {
         navigator.vibrate?.(30);
       } catch {
@@ -29,11 +31,12 @@ export function AppPointsToast() {
     return () => window.removeEventListener(POINTS_EARNED_EVENT, onEarned);
   }, []);
 
+  const shownN = shown?.n;
   useEffect(() => {
-    if (!shown) return;
-    const t = setTimeout(() => setShown(null), SHOW_MS);
+    if (shownN === undefined) return;
+    const t = setTimeout(() => setQueue((q) => q.slice(1)), SHOW_MS);
     return () => clearTimeout(t);
-  }, [shown]);
+  }, [shownN]);
 
   return (
     <div

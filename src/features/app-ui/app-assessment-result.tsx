@@ -9,6 +9,7 @@ import { appAssessResult, assessJobsHref, assessJobsKeyword, withCopula, type As
 import { AppFlatArt } from "./app-template-art";
 import { AssessHeader } from "./app-assessment-parts";
 import { MapCategoryIcon } from "./app-job-map-parts";
+import { AssessmentKakaoButton } from "@/features/assessment/assessment-kakao-button";
 
 /*
   앱 직업진단 결과(확정안 assessment.tsx Result, 12/9 10차). (site)/assessment/result/[sessionId]/page.tsx 가 앱 요청일 때만 그린다. 웹 결과는 그대로.
@@ -33,11 +34,14 @@ export function AppAssessmentResult({
   result,
   jobCounts,
   userName,
+  kakaoPhoneTail = null,
 }: {
   sessionId: string;
   result: AssessmentResult;
   jobCounts: Record<string, { total: number; highMatchCount: number }>;
   userName?: string;
+  /** 본인 결과 · 번호가 있으면 끝 4자리 → "카카오톡으로 결과 받기"(알림톡 UP_0030) */
+  kakaoPhoneTail?: string | null;
 }) {
   const { ready, later } = appAssessResult(result.recommendations, jobCounts);
   const regionLabel = result.extractedProfile.region ? REGION_LABELS[result.extractedProfile.region] : undefined;
@@ -79,6 +83,7 @@ export function AppAssessmentResult({
           <p className="mt-2 text-body-1 break-keep text-slate-700">
             {top ? result.summary || "답하신 성향과 경력을 바탕으로 골랐어요." : "답변을 조금 더 넓혀서 다시 진단해 보세요."}
           </p>
+          {top && kakaoPhoneTail && <AssessmentKakaoButton sessionId={sessionId} occupationId={top.id} phoneTail={kakaoPhoneTail} className="mt-4" />}
         </section>
 
         {ready.length > 0 && (

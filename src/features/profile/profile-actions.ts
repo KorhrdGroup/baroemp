@@ -72,7 +72,7 @@ export async function updateProfileAction(
   await recalculateLeadScore(user.id);
 
   // 교육포인트: 희망조건을 여기서 처음 채운 경우(웹 "희망직무 설정하기")에도 3,000P 를 바로(온보딩 저장과 같은 기준, 12/10 Opus 점검)
-  await syncOneTimePoints(user.id);
+  await syncOneTimePoints(user.id, { note: true });
   revalidatePath("/mypage");
   revalidatePath("/mypage/profile");
   return { success: true };

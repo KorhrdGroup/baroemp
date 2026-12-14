@@ -42,6 +42,7 @@ export const ACTIVITY_EVENT_LABELS: Record<string, string> = {
   assessment_answered: "직업진단 문항 답변",
   assessment_section_completed: "직업진단 단계 완료",
   assessment_completed: "직업진단 완료",
+  assessment_result_kakao: "직업진단 결과 카카오톡으로 받기",
   assessment_result_viewed: "직업진단 결과 보기",
   occupation_result_clicked: "결과 직업 누름",
   resume_created: "이력서 만들기",

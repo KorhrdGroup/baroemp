@@ -286,7 +286,7 @@ export async function finalizeAssessmentResult(
   if (session.userId) {
     await recalculateLeadScore(session.userId);
     // 교육포인트: 직업진단 완료(1회). 휴대폰 인증 전이면 적립 안 됨 — 인증할 때 한꺼번에 준다.
-    await syncOneTimePoints(session.userId);
+    await syncOneTimePoints(session.userId, { note: true });
   }
 
 }

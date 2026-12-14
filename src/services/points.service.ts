@@ -1,4 +1,7 @@
 import "server-only";
+import { cookies } from "next/headers";
+import { POINT_NOTE_COOKIE, parsePointNotes, serializePointNotes } from "@/lib/points/point-note";
+import { pointsVisible } from "@/lib/app-shell/points-visible";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { ADMIN_POINT_LABELS, POINT_NAME } from "@/lib/points/labels";
 import { POINT_USE_REASONS, pointUseLedgerLabel } from "@/lib/points/use-places";
@@ -92,6 +95,31 @@ async function loadRules(): Promise<PointRule[]> {
   return (data ?? []) as PointRule[];
 }
 
+/**
+ * 출석이 "첫 주 금액"인가 — 번호가 처음 인증된 때(탈퇴 뒤 재가입이면 예전 인증 시각)부터 7일 안. DB grant_points 와 같은 계산.
+ * 아직 인증 전이면 true(인증하면 첫 주 금액부터 받는다). 앱 홈 출석 카드 · 포인트 받는 방법 목록이 같이 쓴다.
+ */
+export async function attendanceFirstWeek(userId: string, phone?: { phone: string; verified_at: string } | null): Promise<boolean> {
+  const db = admin();
+  let p = phone;
+  if (p === undefined) {
+    const { data } = await db.from("point_phones").select("phone, verified_at").eq("user_id", userId).maybeSingle();
+    p = (data as { phone: string; verified_at: string } | null) ?? null;
+  }
+  if (!p) return true;
+  const { data: claim } = await db
+    .from("point_onetime_claims")
+    .select("claimed_at")
+    .eq("phone", p.phone)
+    .eq("reason", "phone_verified")
+    .order("claimed_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  const claimed = (claim as { claimed_at?: string } | null)?.claimed_at;
+  const first = Math.min(Date.parse(p.verified_at), claimed ? Date.parse(claimed) : Infinity);
+  return first > Date.now() - 7 * 24 * 60 * 60 * 1000;
+}
+
 /** 이미 한 1회성 활동(인증 전에 했어도 인정). */
 async function doneOneTimeReasons(userId: string): Promise<Set<PointReason>> {
   const db = admin();
@@ -141,16 +169,54 @@ export async function grantPoints(userId: string, reason: PointReason, ref = "")
   }
 }
 
-/** 이미 한 1회성 활동을 모두 적립(인증 직후 · 각 활동 직후). 준 포인트 합계. */
-export async function syncOneTimePoints(userId: string): Promise<number> {
+/**
+ * 쌓인 포인트를 다음 화면에서 알리게 쪽지(쿠키)를 남긴다(lib/points/point-note). 서버 액션 · 라우트에서만 쓸 수 있고,
+ * 화면을 그리는 중에는 쿠키를 못 쓰므로 조용히 넘어간다(알림만 빠지고 적립은 그대로).
+ */
+export async function notePointsEarned(amount: number, label: string): Promise<void> {
+  if (!(amount > 0)) return;
+  try {
+    // 포인트를 숨긴 곳(웹 기본)에는 읽을 화면이 없다 — 남기지 않는다(서버 액션에서 쿠키를 쓰면 화면을 한 번 더 그려 보낸다, Opus 리뷰)
+    if (!(await pointsVisible())) return;
+    const jar = await cookies();
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const notes = [...parsePointNotes(jar.get(POINT_NOTE_COOKIE)?.value), { id, amount, label }];
+    jar.set(POINT_NOTE_COOKIE, serializePointNotes(notes), {
+      path: "/",
+      maxAge: 600,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
+  } catch {
+    // 렌더 중 호출 등 — 알림만 빠진다
+  }
+}
+
+/** 1회성 활동의 알림 이름(포인트 화면의 미션 이름과 같게) */
+const ONE_TIME_NOTE_LABEL: Partial<Record<PointReason, string>> = {
+  profile: "희망 조건 입력",
+  assessment: "직업진단 완료",
+  resume: "이력서 등록",
+};
+
+/**
+ * 이미 한 1회성 활동을 모두 적립(인증 직후 · 각 활동 직후). 준 포인트 합계.
+ * note: 쌓였으면 다음 화면에서 알림이 뜨게 쪽지를 남긴다(화면이 금액을 직접 받아 알리는 곳은 끈다 — 두 번 뜨지 않게).
+ */
+export async function syncOneTimePoints(userId: string, options: { note?: boolean } = {}): Promise<number> {
   try {
     // 미인증 회원이면 조회 없이 끝낸다(진단 · 이력서 저장을 늦추지 않게).
     if (!(await isPointPhoneVerified(userId))) return 0;
     const done = await doneOneTimeReasons(userId);
     let total = 0;
+    const labels: string[] = [];
     for (const reason of ONE_TIME_ORDER) {
-      if (done.has(reason)) total += await grantPoints(userId, reason);
+      if (!done.has(reason)) continue;
+      const granted = await grantPoints(userId, reason);
+      total += granted;
+      if (granted > 0) labels.push(ONE_TIME_NOTE_LABEL[reason] ?? POINT_NAME);
     }
+    if (options.note && total > 0) await notePointsEarned(total, labels.join(" · "));
     return total;
   } catch (error) {
     console.error("[points] 1회성 적립 동기화 실패", error);
@@ -167,12 +233,15 @@ export async function isPointPhoneVerified(userId: string): Promise<boolean> {
 export async function registerPointPhone(
   userId: string,
   phone: string,
+  options: { note?: boolean } = {},
 ): Promise<{ ok: true; granted: number } | { ok: false; error: string }> {
   const { data, error } = await admin().rpc("register_point_phone", { p_user: userId, p_phone: phone });
   if (error) return { ok: false, error: "인증 정보를 저장하지 못했습니다. 잠시 후 다시 시도해주세요." };
   if (data === "taken") return { ok: false, error: "이미 다른 계정에서 인증한 번호입니다." };
   if (data === "too_soon") return { ok: false, error: "인증 번호는 30일에 한 번만 바꿀 수 있습니다." };
   const granted = (await grantPoints(userId, "phone_verified")) + (await syncOneTimePoints(userId));
+  // 가입 때 바로 인증한 경우: 가입 액션은 다음 화면으로 넘어가기만 해서 알림을 띄울 곳이 없다 → 쪽지로(12-14)
+  if (options.note) await notePointsEarned(granted, "가입 축하");
   return { ok: true, granted };
 }
 
@@ -235,7 +304,7 @@ export async function getPointsSummary(userId: string): Promise<PointsSummary> {
   const db = admin();
   const [rules, phoneRow, ledger, balance] = await Promise.all([
     loadRules(),
-    db.from("point_phones").select("phone").eq("user_id", userId).maybeSingle(),
+    db.from("point_phones").select("phone, verified_at").eq("user_id", userId).maybeSingle(),
     db
       .from("point_ledger")
       .select("id, amount, reason, ref_key, remaining, expires_at, created_at")
@@ -291,10 +360,16 @@ export async function getPointsSummary(userId: string): Promise<PointsSummary> {
     if (earned.has(reason)) return "done";
     return done.has(reason) ? "waiting" : "todo";
   };
+  // 출석은 인증 뒤 첫 7일이면 첫 주 금액(1,000P)으로 보인다 — 실제 적립(grant_points)과 같게(12-14 안드로이드 테스트: 200P 로 보임)
+  const firstWeekRule = enabled.get("attendance_first_week");
+  const attendanceAmount =
+    enabled.has("attendance") && firstWeekRule && (await attendanceFirstWeek(userId, (phoneRow.data as { phone: string; verified_at: string } | null) ?? null).catch(() => false))
+      ? firstWeekRule.amount
+      : enabled.get("attendance")?.amount;
   const missions: PointMission[] = MISSION_ORDER.filter((r) => enabled.has(r)).map((reason) => ({
     reason,
     label: enabled.get(reason)!.label,
-    amount: enabled.get(reason)!.amount,
+    amount: reason === "attendance" ? (attendanceAmount ?? enabled.get(reason)!.amount) : enabled.get(reason)!.amount,
     state: missionState(reason),
   }));
   if (!verified) {

@@ -26,6 +26,8 @@ import { askLogin } from "./app-login-ask";
 import { useSavedJobs } from "./app-home-parts";
 import { AppJobWorkMap } from "./app-job-work-map";
 import { AppAppliedSheet } from "./app-applied-sheet";
+import { AppApplyRecordedSheet, canAskJobAlert } from "./app-job-alert-offer";
+import type { JobAlertOffer } from "@/services/job-alert.service";
 import { AppJobInsight } from "./app-job-insight";
 import type { JobInsight } from "@/lib/jobs/job-insight";
 
@@ -46,8 +48,11 @@ export function AppJobDetail({
   applied: initialApplied,
   directApply,
   insight = null,
+  alertOffer = null,
 }: {
   job: AppJobDetailData;
+  /** 지원한 뒤 권할 카카오톡 공고 알림(이미 켰거나 받을 수 없으면 null) */
+  alertOffer?: JobAlertOffer | null;
   /** "이 일자리 합격 준비" 카드(12/11 시안). 없으면 카드를 그리지 않는다. */
   insight?: JobInsight | null;
   viewerId: string | null;
@@ -80,7 +85,7 @@ export function AppJobDetail({
     <div className="ah-detail ah-tight mx-auto min-h-dvh max-w-xl bg-baro-field">
       <JobViewTracker jobId={job.id} />
       {/* 바로 지원하기를 마치고 돌아왔을 때(?applied=1) 지원 완료 안내 · 쌓인 포인트 */}
-      {directApply && <AppAppliedSheet companyName={job.company} />}
+      {directApply && <AppAppliedSheet companyName={job.company} alertOffer={alertOffer} />}
       <AppScreenHeader fallback="/jobs" />
       {job.hiddenLabel && (
         <p className="mx-5 mb-2 rounded-xl bg-amber-50 px-4 py-3 text-body-3 font-medium break-keep text-amber-800">
@@ -204,7 +209,14 @@ export function AppJobDetail({
         )}
       </div>
 
-      <ApplyBar job={job} viewerId={viewerId} isBookmarked={isBookmarked} initialApplied={initialApplied} directApply={directApply} />
+      <ApplyBar
+        job={job}
+        viewerId={viewerId}
+        isBookmarked={isBookmarked}
+        initialApplied={initialApplied}
+        directApply={directApply}
+        alertOffer={alertOffer}
+      />
     </div>
   );
 }
@@ -216,12 +228,14 @@ function ApplyBar({
   isBookmarked,
   initialApplied,
   directApply,
+  alertOffer,
 }: {
   job: AppJobDetailData;
   viewerId: string | null;
   isBookmarked: boolean;
   initialApplied: boolean;
   directApply: AppDirectApply | null;
+  alertOffer: JobAlertOffer | null;
 }) {
   const router = useRouter();
   const saves = useSavedJobs(viewerId, isBookmarked ? [job.id] : []);
@@ -229,6 +243,8 @@ function ApplyBar({
   const [applied, setApplied] = useState(initialApplied);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  /** 지원 기록 뒤 카카오톡 공고 알림을 묻는 시트(쌓인 포인트도 그 안에) */
+  const [recorded, setRecorded] = useState<{ points: number; offer: JobAlertOffer } | null>(null);
   const isPhone = Boolean(job.sourceUrl?.startsWith("tel:"));
 
   /** 손님: 로그인 시트. 시트를 띄울 수 없으면(서버가 본 로그인 상태와 잠깐 엇갈린 때) 로그인 화면으로(찜 useSavedJobs 와 같다) */
@@ -248,7 +264,9 @@ function ApplyBar({
       try {
         const { pointsGranted } = await reportJobApplicationAction({ jobId: job.id, status: "applied" });
         setApplied(true);
-        if (pointsGranted) announcePoints(pointsGranted, "지원 기록");
+        // 공고 알림을 물을 때는 포인트를 시트 안에 적는다(알림과 시트가 겹치지 않게). 묻지 않으면 늘 하던 알림
+        if (canAskJobAlert(alertOffer)) setRecorded({ points: pointsGranted ?? 0, offer: alertOffer });
+        else if (pointsGranted) announcePoints(pointsGranted, "지원 기록");
       } catch {
         setError("지원 기록을 남기지 못했어요. 잠시 뒤 다시 눌러 주세요.");
       }
@@ -365,6 +383,7 @@ function ApplyBar({
 
   return (
     <>
+      {recorded && <AppApplyRecordedSheet offer={recorded.offer} points={recorded.points} onClose={() => setRecorded(null)} />}
       {/* 아래 고정 줄이 본문 끝을 가리지 않게. 지원 기록 안내 줄 · 오류 줄이 붙으면 그만큼 더(12/9 리뷰) */}
       <div aria-hidden className={cn(
           note && error

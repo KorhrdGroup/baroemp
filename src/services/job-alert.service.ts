@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getAlimtalkProvider, type JobAlertMessage } from "@/lib/alimtalk";
-import { labelRegion } from "@/lib/labels";
+import { labelRegion, REGION_LABELS } from "@/lib/labels";
 import { toJobCategoryPatterns } from "@/lib/jobs/job-category-groups";
 import { normalizePhone } from "@/lib/utils/phone";
 import { kstMidnightDaysAgo, kstToday } from "@/lib/utils/kst-time";
@@ -85,6 +85,42 @@ export async function saveJobAlertSettings(
     { onConflict: "user_id" },
   );
   if (error) throw new Error(error.message);
+}
+
+/** 지원한 뒤 "카카오톡 공고 알림도 받으시겠어요?"에 쓸 값. 받을 수 없거나 이미 켠 회원이면 null */
+export interface JobAlertOffer {
+  region: string;
+  regionLabel: string;
+  regionSigungu?: string;
+  jobCategories: string[];
+}
+
+/**
+ * 공고 알림을 권할지 · 무엇으로 켤지. 이미 켰거나 · 알림톡을 받을 휴대폰 번호가 없으면(크론이 profiles.phone 으로 보낸다) 권하지 않는다.
+ * 지역은 저장된 알림 지역 → 희망 조건 지역 → 지금 본 공고의 지역 순(전국은 빼고).
+ */
+export async function getJobAlertOffer(userId: string, fallbackRegion?: string | null): Promise<JobAlertOffer | null> {
+  const admin = createAdminSupabaseClient();
+  if (!admin) return null;
+  const [settings, profile, career] = await Promise.all([
+    getJobAlertSettings(userId),
+    admin.from("profiles").select("phone").eq("id", userId).maybeSingle(),
+    admin.from("career_profiles").select("region").eq("user_id", userId).maybeSingle(),
+  ]);
+  if (settings.enabled) return null;
+  if (!normalizePhone((profile.data as { phone?: string | null } | null)?.phone)) return null;
+  // 17개 지역 코드만 받는다(옛 값이면 문구가 깨지고 크론도 못 찾는다). 예전에 "전국"으로 저장한 사람은 그대로 전국(Opus 리뷰)
+  const known = (r?: string | null): string | undefined => (r && Object.hasOwn(REGION_LABELS, r) ? r : undefined);
+  const saved = settings.region === "all" ? "all" : known(settings.region);
+  const region = saved ?? known((career.data as { region?: string | null } | null)?.region) ?? known(fallbackRegion);
+  if (!region) return null;
+  return {
+    region,
+    regionLabel: region === "all" ? "전국" : labelRegion(region as Region),
+    // 저장된 시군구는 같은 지역일 때만 이어 쓴다
+    regionSigungu: settings.region === region ? settings.regionSigungu : undefined,
+    jobCategories: settings.jobCategories,
+  };
 }
 
 /** 지역별 시군구 목록. 공고가 실제로 있는 시군구만 보여준다. */
