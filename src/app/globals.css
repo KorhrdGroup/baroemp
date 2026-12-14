@@ -368,6 +368,17 @@
   body:has([data-wizard="true"]) .site-bottom-tabs {
     display: none;
   }
+
+  /*
+   * 글자를 칠 때(자판이 올라와 있을 때)는 아래 탭 줄을 감춘다. 안드로이드는 자판 위로 탭 줄이 따라 올라와
+   * 입력 칸을 가렸다(12-14 회원가입). 표시는 site-bottom-tabs.tsx 의 useKeyboardOpen 이 html 에 단다.
+   * 탭 줄(nav)만 감추고 아래 빈칸은 둔다(같이 감추면 화면이 64~72px 튄다). 자판이 뜨는 터치 기기에서만(Opus 리뷰)
+   */
+  @media (hover: none) and (pointer: coarse) {
+    html[data-keyboard="open"] .site-bottom-tabs nav {
+      display: none;
+    }
+  }
 }
 
 /*
