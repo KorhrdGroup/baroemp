@@ -5,6 +5,7 @@ import { findCareerProfileByUserId, getUserQualificationRepository } from "@/lib
 import { headers } from "next/headers";
 import { loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { OnboardingWizard } from "@/features/onboarding/onboarding-wizard";
+import { isAppRequest } from "@/lib/app-shell/is-app";
 
 export const metadata: Metadata = { title: "취업 프로필 입력 | 한평생 바로취업" };
 
@@ -17,10 +18,11 @@ export default async function OnboardingProfilePage({
   const next = sanitizeNextPath(nextParam, loginLandingPath((await headers()).get("user-agent")));
   const user = await requireUser(`/onboarding/profile?next=${encodeURIComponent(next)}`);
 
-  const [profile, careerProfile, heldQualifications] = await Promise.all([
+  const [profile, careerProfile, heldQualifications, inApp] = await Promise.all([
     getProfileRepository().findById(user.id),
     findCareerProfileByUserId(user.id),
     getUserQualificationRepository().findByUserId(user.id),
+    isAppRequest(),
   ]);
 
   /*
@@ -35,6 +37,7 @@ export default async function OnboardingProfilePage({
       next={next}
       /* 가입 직후로 들어왔을 때만 "가입이 완료되었어요" 환영 화면을 먼저 보여준다. 마이페이지에서 이어 할 때는 이미 회원이다. */
       justSignedUp={welcome === "1"}
+      inApp={inApp}
       needsPhone={!profile?.phone}
       /* 이메일은 묻지 않는다(12/11): 이력서 연락용이라 이력서 기본 정보에서 적는다. */
       /* 방금 동의 화면에서 물었으면 마지막 단계에서 또 묻지 않는다(체크하지 않았어도). */
