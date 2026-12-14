@@ -463,7 +463,7 @@ async function MemberTodayRow({ userId }: { userId: string }) {
           href: appJobsHref(filter, profile?.region),
         };
   return (
-    <Link href={row.href} className="flex items-center gap-3 px-5 py-4 active:bg-slate-50">
+    <Link href={row.href} className="flex items-center gap-3 rounded-card bg-white px-5 py-4 active:bg-slate-50">
       <AppArt name="briefcase" className="size-12 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="block text-body-3 font-semibold text-baro-blue-600">오늘의 추천</span>
