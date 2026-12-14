@@ -208,11 +208,14 @@ export function OnboardingWizard({
   needsMarketingConsent,
   heldQualificationNames = [],
   justSignedUp = false,
+  inApp = false,
 }: {
   careerProfile: CareerProfile | null;
   next: string;
   /** 가입 직후 진입인지. 그때만 질문 앞에 환영 화면을 보여준다. 마이페이지에서 이어서 할 때는 바로 질문으로 간다. */
   justSignedUp?: boolean;
+  /** 앱이면 위쪽 줄이 없어(상태 표시줄 자리만) 환영 화면을 화면 높이 전체로 잡는다 */
+  inApp?: boolean;
   /** 가입 때 연락처를 비워둔 사용자에게만 묻는다. */
   needsPhone: boolean;
   /** 가입 때 수신동의를 하지 않은 사용자에게만 묻는다. */
@@ -354,9 +357,13 @@ export function OnboardingWizard({
       // 위 여백 2.5rem: 화면이 짧은 안드로이드에서 가운데 맞춤이 넘쳐 그림이 맨 위에 붙었다(12-14).
       // 상태 표시줄 자리는 앱 위쪽 줄(app-top-bar SELF_HEADED)이 이미 비워 두므로 여기서 또 더하지 않는다(Opus 재리뷰)
       // 아래 여백은 고정 단추 줄 높이만큼만(예전 pb-48 은 너무 커서 내용을 위로 밀었다)
+      // 높이: 웹은 사이트 머리(4rem)를 뺀다. 앱은 머리가 없는데 4rem 을 빼면 가운데가 2rem 위로 올라가 보였다(12-14 안드로이드)
       <div
         data-wizard="true"
-        className="draft3-theme flex min-h-[calc(100dvh-4rem)] flex-col bg-white pt-10 pb-[calc(9.5rem+env(safe-area-inset-bottom))]"
+        className={cn(
+          "draft3-theme flex flex-col bg-white pt-10 pb-[calc(9.5rem+env(safe-area-inset-bottom))]",
+          inApp ? "min-h-[calc(100dvh-env(safe-area-inset-top))]" : "min-h-[calc(100dvh-4rem)]",
+        )}
       >
         {/*
           앱 첫 실행 온보딩(features/app-shell/app-launch.tsx)과 같은 틀: 둥근 그림 + 제목 + 설명 + 큰 버튼.
