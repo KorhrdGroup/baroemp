@@ -109,8 +109,8 @@ export async function saveOnboardingProfileAction(
   });
 
   await recalculateLeadScore(user.id);
-  // 교육포인트: 희망조건 입력(1회, 값이 하나라도 있을 때).
-  await syncOneTimePoints(user.id);
+  // 교육포인트: 희망조건 입력(1회, 값이 하나라도 있을 때). 다음 화면에서 알림이 뜨게 쪽지를 남긴다(12-14: 3,000P 알림이 없었음)
+  await syncOneTimePoints(user.id, { note: true });
   revalidatePath("/mypage");
   // 끝낸(건너뛴) 내 정보 입력 화면은 방문 기록에 남기지 않는다. 남기면 뒤로 가기(앱은 화면 밀기)로 질문이 다시 뜬다.
   redirect(next, RedirectType.replace);

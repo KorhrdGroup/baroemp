@@ -280,7 +280,7 @@ export async function saveResumeDetail(
       metadata: { completeness: completenessResult.score },
     });
     // 교육포인트: 이력서 등록(필수 항목이 채워져 "완성"된 첫 이력서, 1회).
-    await syncOneTimePoints(detail.resume.userId);
+    await syncOneTimePoints(detail.resume.userId, { note: true });
   }
 
   await mergeResumeToCareerProfile(resumeId);

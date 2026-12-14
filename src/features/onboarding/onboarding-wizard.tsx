@@ -351,7 +351,13 @@ export function OnboardingWizard({
 
   if (showWelcome) {
     return (
-      <div data-wizard="true" className="draft3-theme flex min-h-[calc(100vh-4rem)] flex-col bg-white pb-48">
+      // 위 여백 2.5rem: 화면이 짧은 안드로이드에서 가운데 맞춤이 넘쳐 그림이 맨 위에 붙었다(12-14).
+      // 상태 표시줄 자리는 앱 위쪽 줄(app-top-bar SELF_HEADED)이 이미 비워 두므로 여기서 또 더하지 않는다(Opus 재리뷰)
+      // 아래 여백은 고정 단추 줄 높이만큼만(예전 pb-48 은 너무 커서 내용을 위로 밀었다)
+      <div
+        data-wizard="true"
+        className="draft3-theme flex min-h-[calc(100dvh-4rem)] flex-col bg-white pt-10 pb-[calc(9.5rem+env(safe-area-inset-bottom))]"
+      >
         {/*
           앱 첫 실행 온보딩(features/app-shell/app-launch.tsx)과 같은 틀: 둥근 그림 + 제목 + 설명 + 큰 버튼.
           그림은 앱 홈의 3D 오리(public/app-home, 공고 완료 화면 app-boss-done.tsx 와 같은 오리)가 손을 흔들며 맞는다.

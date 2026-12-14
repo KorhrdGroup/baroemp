@@ -12,7 +12,7 @@ import { AppTextScaleHost } from "@/features/app-ui/app-text-scale";
 import { AppPullRefresh } from "@/features/app-ui/app-pull-refresh";
 import { UiEventTracker } from "@/features/activity/ui-event-tracker";
 import { PointsCheckIn } from "@/features/points/points-checkin";
-import { PointsToast } from "@/features/points/points-toast";
+import { PointNotesFromCookie, PointsToast } from "@/features/points/points-toast";
 import { getCurrentUser } from "@/lib/auth/session";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -97,6 +97,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           <PointsCheckIn userId={user?.id ?? null} />
           {/* 적립 알림: 앱은 확정안 카드 모양(아래 탭 위), 웹은 알약 모양 그대로 */}
           {inApp ? <AppPointsToast /> : <PointsToast />}
+          {/* 서버가 적립하고 남긴 쪽지(가입 축하 · 희망 조건 · 진단 · 이력서)를 알린다 — 12-14 안드로이드 테스트: 3,000P 알림이 없었음 */}
+          <PointNotesFromCookie />
         </>
       )}
       {/* 앱 큰 글씨: 화면을 옮기거나 값을 바꿀 때 확대를 맞추고, 큰 글씨면 낱말 묶음을 붙인다(app-ui/app-text-scale.tsx). 웹에는 두지 않는다. */}
