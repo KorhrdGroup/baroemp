@@ -14,6 +14,7 @@ import {
 } from "@/lib/app-shell/activity-view";
 import type { CareerProfile, Job, JobSearchFilter } from "@/types";
 import { mockAttendance, mockPointsOn } from "@/mocks/points.mock";
+import { attendanceFirstWeek } from "./points.service";
 
 /*
   앱 홈(확정안, 12/7) 회원 데이터. 화면은 features/app-ui/app-home.tsx.
@@ -175,23 +176,7 @@ async function loadAttendance(userId: string): Promise<AttendanceState> {
   const p = phone.data as { phone: string; verified_at: string } | null;
   let firstWeek = false;
   if (base?.enabled && firstWeekRule?.enabled) {
-    if (p) {
-      // 번호가 처음 인증된 때(탈퇴 뒤 재가입이면 예전 인증 시각): grant_points 와 같은 계산
-      const { data: claim } = await db
-        .from("point_onetime_claims")
-        .select("claimed_at")
-        .eq("phone", p.phone)
-        .eq("reason", "phone_verified")
-        .order("claimed_at", { ascending: true })
-        .limit(1)
-        .maybeSingle();
-      const claimed = (claim as { claimed_at?: string } | null)?.claimed_at;
-      const first = Math.min(Date.parse(p.verified_at), claimed ? Date.parse(claimed) : Infinity);
-      firstWeek = first > Date.now() - 7 * DAY_MS;
-    } else {
-      // 아직 인증 전: 인증하면 첫 주 금액부터 받는다
-      firstWeek = true;
-    }
+    firstWeek = await attendanceFirstWeek(userId, p);
   }
   const amount = !base?.enabled ? 0 : firstWeek ? Number(firstWeekRule?.amount ?? base.amount) : Number(base.amount ?? 0);
   return { verified: Boolean(p), checkedToday, streak, amount, firstWeek };

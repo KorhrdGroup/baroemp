@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { AppSheet } from "./app-sheet";
+import { AppJobAlertOfferBlock, canAskJobAlert, markJobAlertAsked, PointsLine } from "./app-job-alert-offer";
+import type { JobAlertOffer } from "@/services/job-alert.service";
 
 /*
   앱 바로 지원하기를 마친 뒤 공고 상세로 돌아오면 띄우는 안내 시트(12/10).
@@ -12,8 +15,9 @@ import { AppSheet } from "./app-sheet";
   - 교육포인트가 쌓였으면 시트 안에 함께 적는다(따로 알림을 띄우면 시트와 겹친다).
   주소의 applied · pts 는 읽자마자 지운다 — 새로고침 · 뒤로 가기로 다시 뜨지 않게. pts 는 안내 문구일 뿐(적립은 서버에서 끝났다).
 */
-export function AppAppliedSheet({ companyName }: { companyName: string }) {
-  const [shown, setShown] = useState<{ points: number } | null>(null);
+export function AppAppliedSheet({ companyName, alertOffer = null }: { companyName: string; alertOffer?: JobAlertOffer | null }) {
+  const [shown, setShown] = useState<{ points: number; ask: JobAlertOffer | null } | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -26,12 +30,22 @@ export function AppAppliedSheet({ companyName }: { companyName: string }) {
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     // 주소를 읽은 뒤 한 번 여는 것이라 effect 안에서 상태를 바꾼다
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setShown({ points: Number.isInteger(pts) && pts > 0 && pts <= 100_000 ? pts : 0 });
+    setShown({ points: Number.isInteger(pts) && pts > 0 && pts <= 100_000 ? pts : 0, ask: canAskJobAlert(alertOffer) ? alertOffer : null });
+    // 주소를 읽는 것은 처음 한 번뿐(권할 값이 나중에 바뀌어도 다시 열지 않는다)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!shown) return null;
   return (
-    <AppSheet label="지원 완료" onClose={() => setShown(null)} className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+    <AppSheet
+      label="지원 완료"
+      locked={busy}
+      onClose={() => {
+        // 알림을 물은 채로 닫았으면 물은 것으로(7일 동안 다시 묻지 않는다)
+        if (shown.ask) markJobAlertAsked();
+        setShown(null);
+      }}
+      className="px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       {(close) => (
         <>
           <div className="flex justify-end">
@@ -47,20 +61,21 @@ export function AppAppliedSheet({ companyName }: { companyName: string }) {
               <br />
               사장님이 확인하면 <span className="font-semibold text-slate-900">마이 › 지원한 공고</span>에서 진행 상황을 볼 수 있어요.
             </p>
-            {shown.points > 0 && (
-              <p className="mt-4 flex items-center gap-2 rounded-xl bg-baro-blue-50 px-4 py-3 text-body-2 font-semibold text-baro-blue-600">
-                <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-baro-blue text-label-1 font-bold text-white">
-                  P
-                </span>
-                교육포인트 {shown.points.toLocaleString("ko-KR")}P가 쌓였어요
-              </p>
-            )}
+            {shown.points > 0 && <PointsLine points={shown.points} />}
           </div>
-          <div className="mt-6 flex flex-col gap-2">
-            <Link href="/mypage/jobs?tab=applied" className="flex h-14 items-center justify-center rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
+          {/* 12-14: 지원한 뒤 카카오톡 공고 알림을 권한다(이미 켰거나 번호가 없거나 최근에 물었으면 안 보인다) */}
+          {shown.ask && (
+            <div className="mt-5">
+              <AppJobAlertOfferBlock offer={shown.ask} onBusy={setBusy} onFinish={() => setShown((s) => (s ? { ...s, ask: null } : s))} />
+            </div>
+          )}
+          {/* 알림을 켜는 중에는 링크로 떠나지 못하게(떠나면 실패해도 모른다, Opus 재리뷰) */}
+          <div className={cn("mt-6 flex flex-col gap-2", busy && "pointer-events-none opacity-60")}>
+            {/* 링크로 떠나면 시트가 닫히지 않고 사라진다 → 물은 것으로 여기서 적는다(Opus 리뷰) */}
+            <Link href="/mypage/jobs?tab=applied" onClick={() => shown.ask && markJobAlertAsked()} className="flex h-14 items-center justify-center rounded-xl bg-baro-blue text-body-1 font-semibold text-white">
               지원한 공고 보기
             </Link>
-            <Link href="/jobs" className="flex h-14 items-center justify-center rounded-xl border border-slate-200 bg-white text-body-1 font-semibold text-slate-800">
+            <Link href="/jobs" onClick={() => shown.ask && markJobAlertAsked()} className="flex h-14 items-center justify-center rounded-xl border border-slate-200 bg-white text-body-1 font-semibold text-slate-800">
               다른 공고 더 보기
             </Link>
           </div>

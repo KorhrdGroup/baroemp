@@ -21,6 +21,7 @@ import { isBlockedJob } from "@/lib/employer/blocked";
 import { daysLeft, deadlineLabel, shortLocation } from "@/features/jobs/job-card";
 import { AppJobDetail } from "@/features/app-ui/app-job-detail";
 import { buildJobInsight } from "@/services/job-insight.service";
+import { getJobAlertOffer } from "@/services/job-alert.service";
 import { readWorkDays } from "@/features/app-ui/app-home-rows";
 import { appJobCardTags } from "@/lib/app-shell/app-jobs-view";
 import { appJobCoords, appJobDeadlineText, appJobHoursText, appJobSourceLabel, blankDash, type AppJobDetailData } from "@/lib/app-shell/job-detail-view";
@@ -144,13 +145,16 @@ async function AppDetail({ id }: { id: string }) {
   if (job.hiddenReason && !(await canSeeHidden(user, isOwner))) notFound();
   const isEmployerPost = job.externalSource === EMPLOYER_SOURCE;
 
-  const [isBookmarked, applications, myDirect, blocked, insight] = await Promise.all([
+  const [isBookmarked, applications, myDirect, blocked, insight, alertOffer] = await Promise.all([
     user ? isJobBookmarkedAction(job.id) : Promise.resolve(false),
     user && !isEmployerPost ? getJobApplicationRepository().findAllByUser(user.id).catch(() => []) : Promise.resolve([]),
     user && isEmployerPost ? getMyDirectApplication(user.id, job.id).catch(() => null) : Promise.resolve(null),
     isEmployerPost ? getBlockedBusinessIds(user?.id) : Promise.resolve(new Set<string>() as ReadonlySet<string>),
     // 12/11 시안 "이 일자리 합격 준비". 실패해도 상세는 그대로 연다
     buildJobInsight(job, user?.id ?? null).catch(() => null),
+    // 12-14: 지원한 뒤 권할 카카오톡 공고 알림(이미 켰거나 번호가 없으면 null). 실패해도 상세는 그대로
+    // 공고 지역은 실제 위치가 적힌 공고일 때만 대신 쓴다(지역 없는 공고는 저장소가 "seoul"로 채워 구분이 안 된다, Opus 리뷰)
+    user ? getJobAlertOffer(user.id, job.regionSigungu || job.address ? job.region : null).catch(() => null) : Promise.resolve(null),
   ]);
 
   const salary = splitSalary(job);
@@ -196,6 +200,7 @@ async function AppDetail({ id }: { id: string }) {
     <AppJobDetail
       job={data}
       insight={insight}
+      alertOffer={alertOffer}
       viewerId={user?.id ?? null}
       isBookmarked={isBookmarked}
       applied={applications.some((a) => a.jobId === job.id)}

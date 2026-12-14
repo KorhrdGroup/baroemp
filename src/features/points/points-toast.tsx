@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Coins } from "lucide-react";
+import { mergePointNotes, parsePointNotes, POINT_NOTE_COOKIE, unseenPointNotes } from "@/lib/points/point-note";
 
 /*
   포인트가 쌓였을 때 화면 아래에 잠깐 뜨는 알림(웹 · 앱 공통).
@@ -17,6 +18,53 @@ export const CHECK_IN_LABEL = "오늘 출석";
 export function announcePoints(amount: number, label: string) {
   if (typeof window === "undefined" || !(amount > 0)) return;
   window.dispatchEvent(new CustomEvent(EVENT, { detail: { amount, label } }));
+}
+
+const SEEN_NOTES_KEY = "baro:pts-note-seen";
+
+/** 서버가 남긴 적립 쪽지(쿠키, lib/points/point-note)를 읽어 한 번 알리고 지운다 */
+export function flushPointNotes() {
+  if (typeof document === "undefined") return;
+  const found = document.cookie.match(new RegExp(`(?:^|; )${POINT_NOTE_COOKIE}=([^;]*)`));
+  if (!found) return;
+  document.cookie = `${POINT_NOTE_COOKIE}=; Max-Age=0; Path=/; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+  // 이미 알린 쪽지 id 는 이 탭에 적어 둔다(지운 사이 다른 요청이 옛 쪽지를 다시 실어 보내도 두 번 뜨지 않게)
+  let seen: string[] = [];
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(SEEN_NOTES_KEY) ?? "[]") as unknown;
+    seen = Array.isArray(stored) ? stored.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    seen = [];
+  }
+  const fresh = unseenPointNotes(parsePointNotes(found[1]), new Set(seen));
+  try {
+    const ids = fresh.flatMap((n) => (n.id ? [n.id] : []));
+    if (ids.length) sessionStorage.setItem(SEEN_NOTES_KEY, JSON.stringify([...seen, ...ids].slice(-20)));
+  } catch {
+    /* 저장소 못 씀 */
+  }
+  const note = mergePointNotes(fresh);
+  if (note) announcePoints(note.amount, note.label);
+}
+
+/**
+ * 서버 쪽지 알림(사이트 레이아웃에 하나). 서버 액션은 화면을 옮기기도(온보딩 · 진단 결과) 결과만 돌려주기도(이력서 저장 · 내 정보 저장) 해서
+ * 언제 쪽지가 생기는지 화면이 알 수 없다 → 처음 · 다시 볼 때 · 잠깐마다 쿠키를 들여다본다(쿠키 읽기는 가볍다).
+ */
+export function PointNotesFromCookie() {
+  useEffect(() => {
+    flushPointNotes();
+    const timer = window.setInterval(flushPointNotes, 1500);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") flushPointNotes();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+  return null;
 }
 
 /**
