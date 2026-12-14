@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { BottomTabBar } from "@/features/home-draft/bottom-tab-bar";
 import { BossTabBar, isBossTabRoot } from "@/features/app-ui/app-boss-tab-bar";
@@ -38,9 +39,64 @@ const APP_HIDDEN_PATTERNS = [
 /** 위 감추는 목록에 걸려도 앱에서는 탭을 두는 화면. 앱 일자리 지도는 확정안처럼 아래 탭 위까지만 지도를 그린다(12/9 9차, 웹 지도는 화면 전체라 그대로 감춤) */
 const APP_SHOWN_PATTERNS = [/^\/jobs\/map$/];
 
+/** 자판이 뜨는 칸인지: 글 칸 · 여러 줄 칸 · 직접 고치는 칸. 체크 · 라디오 · 버튼 · 고르기(select)는 자판이 안 뜬다 */
+/** 자판 대신 고르기 창 · 달력이 뜨거나 아무것도 안 뜨는 칸(날짜 계열은 달력을 닫아도 커서가 남아 탭이 안 돌아왔다, Opus 리뷰) */
+const NO_KEYBOARD_INPUT = new Set([
+  "checkbox", "radio", "button", "submit", "reset", "range", "file", "color", "image", "hidden",
+  "date", "month", "time", "week", "datetime-local",
+]);
+function opensKeyboard(el: Element | null): boolean {
+  if (!el) return false;
+  if (el instanceof HTMLTextAreaElement) return !el.readOnly && !el.disabled;
+  if (el instanceof HTMLInputElement) return !el.readOnly && !el.disabled && !NO_KEYBOARD_INPUT.has(el.type);
+  return el instanceof HTMLElement && el.isContentEditable;
+}
+
+/**
+ * 글 칸에 커서가 있는 동안 html[data-keyboard="open"] 을 단다 → globals.css 가 아래 탭 줄을 감춘다.
+ * 안드로이드는 자판이 올라오면 화면이 줄면서 고정된 탭 줄이 자판 바로 위로 따라 올라와 입력 칸을 가렸다(12-14).
+ * 칸에서 칸으로 옮길 때 잠깐 빠졌다 들어오는 것은 다음 틱에 다시 보고 판단한다.
+ */
+function syncKeyboardFlag() {
+  const root = document.documentElement;
+  if (opensKeyboard(document.activeElement)) root.dataset.keyboard = "open";
+  else delete root.dataset.keyboard;
+}
+
+function useKeyboardOpen(pathname: string) {
+  // 화면이 바뀌면 한 번 더 본다: 커서가 있던 칸이 통째로 사라질 때 "빠짐" 신호가 안 오는 브라우저가 있어 탭이 숨은 채 남을 수 있다(Opus 리뷰)
+  useEffect(() => {
+    syncKeyboardFlag();
+  }, [pathname]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sync = syncKeyboardFlag;
+    const onFocusIn = () => {
+      clearTimeout(timer);
+      sync();
+    };
+    const onFocusOut = () => {
+      clearTimeout(timer);
+      timer = setTimeout(sync, 50);
+    };
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    sync();
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+      delete root.dataset.keyboard;
+    };
+  }, []);
+}
+
 /** app = 앱 요청((site)/layout 의 isAppRequest). 앱에서만 확정안 탭(조금 높고 글자 큼 · 보던 탭 다시 누르면 맨 위로) */
 export function SiteBottomTabs({ app = false }: { app?: boolean }) {
   const pathname = usePathname();
+  useKeyboardOpen(pathname);
   // 앱 사장님 모드(확정안 boss.tsx, 12/10): 홈 · 공고 관리 · 지원자 · 더보기 첫 화면에는 구직자 탭 대신 사장님 탭. 웹 /employer 는 그대로 구직자 탭
   if (app && isBossTabRoot(pathname)) {
     return (
