@@ -28,9 +28,9 @@ test("근무 요일 · 시간 한 줄", () => {
 });
 
 test("꼬리표: 경력 무관 · 근무 형태 · 공공 · 자격", () => {
-  assert.deepEqual(jobTags({ beginner: true, workTypeLabel: "파트타임", companyName: "수원시청", jobCategory: "550102" }), [
+  assert.deepEqual(jobTags({ beginner: true, workTypeLabel: "시간제", companyName: "수원시청", jobCategory: "550102" }), [
     "경력 무관",
-    "파트타임",
+    "시간제",
     "공공 일자리",
     "요양보호사 자격 필요",
   ]);

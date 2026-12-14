@@ -352,7 +352,7 @@ function ApplicantDetail({ app, jobId }: { app: DirectApplication; jobId: string
             </Block>
           )}
           {s.skills.length > 0 && (
-            <Block title="스킬">
+            <Block title="할 수 있는 일">
               <ul className="flex flex-wrap gap-1.5">
                 {s.skills.map((k) => (
                   <li key={k.id} className="rounded-full bg-slate-100 px-3 py-1 text-body-3 font-semibold text-slate-700">

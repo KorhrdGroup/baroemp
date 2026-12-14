@@ -4,6 +4,7 @@
   (회원이 스스로 누르는 "취업 성공" 기록이 충분히 쌓이기 전까지).
 */
 import type { RequirementLevel } from "@/types";
+import type { RelatedCert } from "./related-certs";
 
 /** 공고 · 직종 통계에 "자격 · 면허"로 보여 줄 요구조건 종류. 경험 · 성향은 자격이 아니라 뺀다. */
 export const INSIGHT_REQUIREMENT_CATEGORIES = new Set(["QUALIFICATION", "DRIVING", "COMPUTER"]);
@@ -56,6 +57,8 @@ export interface JobInsight {
   qualifications: InsightQualification[];
   market: InsightMarket | null;
   link: InsightLink;
+  /** 이 일과 관련된 한평생직업훈련 과정(없으면 빈 목록 — 칸을 숨긴다) */
+  certs: RelatedCert[];
 }
 
 export function levelLabel(level: RequirementLevel): "필수" | "우대" | null {

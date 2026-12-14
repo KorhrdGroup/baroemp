@@ -125,6 +125,22 @@ export async function getAppSupportResultGroups(
 }
 
 /**
+ * 앱 홈 지원금 카드(12/14): 마지막 지원금 찾기 결과에서 가능성 높음 → 있음 차례로 몇 장. "확인 필요"는 해당하지 않을 수 있어 홈에 올리지 않는다.
+ * 지원금 찾기를 한 적이 없으면 null, 했지만 맞는 제도가 없으면 빈 배열.
+ */
+export async function getHomeSupportCards(userId: string, limit = 4): Promise<AppSupportCard[] | null> {
+  const latest = await findLatestCompletedSupportSession({ userId });
+  if (!latest) return null;
+  const { categories } = await getAppSupportResultGroups(latest);
+  const items = categories.flatMap((c) => c.items).sort((a, b) => b.matchResult.score - a.matchResult.score);
+  const now = new Date();
+  return (["HIGH", "MEDIUM"] as const)
+    .flatMap((grade) => items.filter((i) => i.matchResult.grade === grade))
+    .slice(0, limit)
+    .map(({ program, matchResult }) => toAppSupportCard(program, now, matchResult));
+}
+
+/**
  * 앱 지원금 탭 한 화면 분량. 회원은 계정, 손님은 이 기기 비회원 번호(쿠키)로 마지막으로 마친 지원금 찾기를 찾고,
  * 있으면 웹 결과 화면과 같은 계산(getAppSupportResultGroups)으로 결과를, 없으면 소개(예시 카드)를 그린다.
  */

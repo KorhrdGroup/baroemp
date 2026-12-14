@@ -77,7 +77,7 @@ const FIX_TITLES: Record<string, string> = {
   EDUCATION: "학력 채우기",
   QUALIFICATION: "자격증 채우기",
   TRAINING: "교육·훈련 채우기",
-  SKILLS: "보유 스킬 채우기",
+  SKILLS: "할 수 있는 일 채우기",
 };
 const APP_SECTIONS = ["BASIC_INFO", "SUMMARY", "EXPERIENCE", "EDUCATION", "QUALIFICATION", "TRAINING", "SKILLS"];
 

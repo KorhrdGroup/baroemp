@@ -18,6 +18,7 @@ import {
   type InsightQualification,
   type JobInsight,
 } from "@/lib/jobs/job-insight";
+import { relatedCerts } from "@/lib/jobs/related-certs";
 import type { Job } from "@/types";
 
 const PERIOD_DAYS = 90;
@@ -71,7 +72,7 @@ export async function buildJobInsight(job: Job, userId: string | null): Promise<
   const group = findJobCategoryGroup(job.jobCategory);
   const market = await buildMarket(group).catch(() => null);
   const main = qualifications[0]?.name ?? market?.rows[0]?.name;
-  return { category: job.jobCategory ?? null, qualifications, market, link: insightLink(group?.key, main) };
+  return { category: job.jobCategory ?? null, qualifications, market, link: insightLink(group?.key, main), certs: relatedCerts(job.title, group?.key) };
 }
 
 async function buildMarket(group: JobCategoryGroup | undefined): Promise<InsightMarket | null> {

@@ -91,7 +91,7 @@ test("내 조건 한 줄: 고르지 않은 직종은 '모든 직종', 근무시�
   assert.deepEqual(appJobsSummary(resolveAppJobsFilter({}, "seoul")), ["서울 전체", "모든 직종"]);
   assert.deepEqual(
     appJobsSummary(resolveAppJobsFilter({ region: "gyeonggi", sgg: "수원시 영통구", category: "care_worker", work: "part_time", beginner: "1", closingSoon: "1" }, null)),
-    ["수원시 영통구", "요양보호", "파트타임", "경력 무관", "마감 임박"],
+    ["수원시 영통구", "요양보호", "시간제", "경력 무관", "마감 임박"],
   );
   assert.deepEqual(appJobsSummary(resolveAppJobsFilter({ category: "550102" }, null), "요양보호사(재가)"), ["전국", "요양보호사(재가)"]);
 });
@@ -110,8 +110,8 @@ test("직종 이름 · 카드 꼬리표", () => {
   assert.equal(categoryGroupLabel("550102"), "요양보호");
   assert.equal(categoryGroupLabel("999999"), "");
   assert.equal(categoryGroupLabel(null), "");
-  assert.deepEqual(appJobCardTags({ workTypeLabel: "파트타임", jobCategory: "550102", companyName: "수원시청", beginner: true }), [
-    "파트타임",
+  assert.deepEqual(appJobCardTags({ workTypeLabel: "시간제", jobCategory: "550102", companyName: "수원시청", beginner: true }), [
+    "시간제",
     "요양보호",
     "공공 일자리",
     "경력 무관",

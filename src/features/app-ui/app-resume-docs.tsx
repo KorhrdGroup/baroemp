@@ -142,7 +142,7 @@ export function CoverLetterSection({ letters, atLimit, limitText }: { letters: A
           );
         })}
         <li>
-          <NewRow art="cover" href="/cover-letter/new" top="경험뱅크에서 골라 채워요" title="새 자기소개서 만들기" locked={atLimit} lockedText={limitText} />
+          <NewRow art="cover" href="/cover-letter/new" top="적어 둔 내 경험에서 골라 채워요" title="새 자기소개서 만들기" locked={atLimit} lockedText={limitText} />
         </li>
       </ul>
       {menu && <CoverLetterMenu title={menu.title || "제목 없는 자기소개서"} onClose={() => setMenu(null)} onDelete={() => remove(menu.id)} />}
@@ -217,7 +217,7 @@ export function ExperienceBank({ initialItems }: { initialItems: ExperienceBankI
     <section>
       <div className="flex items-center justify-between px-1 pb-1.5">
         <h3 className="text-title-3 font-bold tracking-[-0.01em] text-slate-900">
-          내 경험뱅크 <span className="font-medium text-slate-600">{items.length}</span>
+          내 경험 모음 <span className="font-medium text-slate-600">{items.length}</span>
         </h3>
         <button type="button" onClick={() => setAdding(true)} className="-mr-1 flex h-10 items-center gap-0.5 px-1 text-body-2 font-medium text-slate-700">
           <Plus className="size-4" aria-hidden />

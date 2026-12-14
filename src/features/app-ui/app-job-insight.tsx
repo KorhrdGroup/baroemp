@@ -9,6 +9,7 @@ import { MapCategoryIcon } from "./app-job-map-parts";
   - 이 공고가 적은 자격 · 면허(필수/우대) + 로그인 회원은 "있어요 / 아직 없어요"
   - 같은 직종 최근 공고에서 많이 요구한 자격(막대). 숫자는 공고를 센 값이고 "취업률"은 쓰지 않는다
   - 직종별 연결: 사회복지 · 돌봄은 상담(과정 알아보기), 나머지는 지원금 · 비슷한 공고 · 직업진단
+  - 더 있으면 좋은 자격증(12/14, 필수 자격이 아니라는 뜻을 제목에 담는다): 한평생직업훈련 과정 상세로. 관련 과정이 없는 직종은 칸을 숨긴다
   AI 티 나는 장식 아이콘 칸은 쓰지 않는다(12/11 결정).
 */
 export function AppJobInsight({
@@ -18,7 +19,7 @@ export function AppJobInsight({
   insight: JobInsight;
   signedIn: boolean;
 }) {
-  const { qualifications, market, link } = insight;
+  const { qualifications, market, link, certs } = insight;
   return (
     <section
       aria-labelledby="job-insight-title"
@@ -150,6 +151,41 @@ export function AppJobInsight({
             aria-hidden
           />
         </Link>
+
+        {certs.length > 0 && (
+          <div className="mt-6">
+            <h3 className="text-body-1 font-bold break-keep text-slate-900">
+              더 있으면 좋은 자격증
+            </h3>
+            <p className="mt-0.5 text-body-3 break-keep text-slate-600">
+              한평생직업훈련 과정이에요
+            </p>
+            <ul className="mt-2 divide-y divide-slate-100">
+              {certs.map((c) => (
+                <li key={c.href}>
+                  {/* 다른 사이트라 새 창으로. 앱에서는 휴대폰 기본 브라우저로 열려 보던 공고가 그대로 남는다 */}
+                  <a
+                    href={c.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex min-h-13 items-center gap-2 py-2.5"
+                  >
+                    <span className="min-w-0 flex-1 text-body-1 font-semibold break-keep text-slate-900">
+                      {c.name}
+                    </span>
+                    <span className="shrink-0 text-body-3 font-medium text-slate-600">
+                      과정 보기
+                    </span>
+                    <ChevronRight
+                      className="size-5 shrink-0 text-slate-400"
+                      aria-hidden
+                    />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <p className="mt-3 text-body-3 break-keep text-slate-500">
           공고 글로 분석했어요. 지원 전 원본 공고도 확인해 주세요.

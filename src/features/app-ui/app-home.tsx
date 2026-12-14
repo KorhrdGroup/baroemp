@@ -1,11 +1,9 @@
 import { cache, type ReactNode, Suspense } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import { AppPushNudge } from "@/features/app-shell/app-push-setting";
 import { daysLeft, deadlineLabel, shortLocation } from "@/features/jobs/job-card";
 import { loadFeaturedTabs, loadHomeJobs } from "@/features/home-draft/load-home-data";
-import { SUPPORT_HIGHLIGHTS } from "@/features/home-draft/support-highlights-data";
 import { getCurrentUser } from "@/lib/auth/session";
 import { appJobsHref, appMatchedJobsFilter } from "@/lib/app-shell/app-jobs-view";
 import { pointsVisible } from "@/lib/app-shell/points-visible";
@@ -32,9 +30,11 @@ import { CardDuck, duckByDone } from "./app-home-duck";
 import { jobTags, readWorkDays, readWorkHours, workTimeText } from "./app-home-rows";
 import { AppArt, type AppArtName } from "./app-art";
 import { AppFlatArt, type AppFlatArtName } from "./app-template-art";
-import { HomeHero } from "./app-home-hero";
+import { HERO_TITLE, HeroBox, HomeHero } from "./app-home-hero";
 import { countAppJobs } from "./app-jobs-data";
 import { AppLoginLink } from "./app-login-sheet";
+import { GradeBadge, OrgMark } from "./app-support-parts";
+import { getHomeSupportCards } from "@/services/app-support.service";
 import { APP_STEPS, APP_STEPS_ALL_DONE, appProfileHref, appStepHref } from "./app-steps";
 import { MyCoin } from "./app-my-parts";
 
@@ -46,7 +46,7 @@ import { MyCoin } from "./app-my-parts";
   공용 공고(새 공고 · 경력 무관 · 마감 임박)는 웹 홈과 같은 읽기(load-home-data, 10분 기억)를 쓴다.
 
   variant="b": 홈 A/B 테스트의 B안(app-home-b.tsx, lib/experiments/home-ab.ts, 12/11 피드백). A안은 그대로다.
-  - 맨 위에 대표 오리(HomeHero) · 오늘의 추천 카드의 공고 두 줄을 빼고 제목과 큰 단추만 · 가운데 "조건별로 둘러보기" 공고 묶음을 뺀다
+  - 다음 할 일 카드를 오늘의 추천 위로(12/14) · 맨 위 오리 카드(HomeHero)는 로그인 전에만, 대신 가입 카드의 알 칸을 뺀다(오리는 한 화면에 하나) · 오늘의 추천은 출석과 한 카드의 한 줄로 · 가운데 "조건별로 둘러보기" 공고 묶음을 뺀다
   - 위쪽 줄은 검색 대신 글씨 작게 · 크게(app-top-bar)
 */
 
@@ -63,13 +63,14 @@ export async function AppHome({ variant = "a" }: { variant?: "a" | "b" } = {}) {
       <div className="px-5">
         <AppPushNudge />
       </div>
-      {b && (
-        <div className="px-5 pt-1 pb-4">
-          <HomeHero name={user ? user.name?.trim() || null : null} />
-        </div>
-      )}
       {user ? <MemberSections userId={user.id} name={user.name?.trim() || "회원"} b={b} /> : <GuestSections b={b} />}
-      <SupportSection />
+      {user ? (
+        <Suspense fallback={<CardSkeleton className="mx-5 mb-4 h-66" />}>
+          <MemberSupport userId={user.id} />
+        </Suspense>
+      ) : (
+        <SupportIntro />
+      )}
       <LicenseSection />
       <ConsultCard />
       {/* 앱에는 웹 푸터가 없어서, 약관 · 회사 정보는 여기서 연다 */}
@@ -166,11 +167,12 @@ async function GuestSections({ b = false }: { b?: boolean }) {
   return (
     <>
       <div className="space-y-4 px-5 pt-1 pb-4">
+        {b && <HomeHero />}
         {welcome !== null ? <PointsLead mode="guest" amount={welcome} /> : <GuestStart />}
       </div>
       {!b && <HomeJobTabs title="조건별로 둘러보기" tabs={tabs} signedIn={false} />}
       <div className="px-5 pb-4">
-        <JoinCard showPoints={await pointsVisible()} />
+        <JoinCard showPoints={await pointsVisible()} showEgg={!b} />
       </div>
     </>
   );
@@ -285,7 +287,7 @@ export function PointsLead(
 }
 
 /** 가입 혜택 카드: 회원의 다음 할 일 카드와 같은 하늘색 칸 · 둥지 속 알 + 가입하면 생기는 것 + 가입 단추 */
-function JoinCard({ showPoints }: { showPoints: boolean }) {
+function JoinCard({ showPoints, showEgg }: { showPoints: boolean; showEgg: boolean }) {
   const benefits = [
     {
       art: "job" as AppFlatArtName,
@@ -310,16 +312,19 @@ function JoinCard({ showPoints }: { showPoints: boolean }) {
   return (
     <div className="rounded-card bg-white p-5">
       <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">가입하면 이렇게 도와 드려요</h2>
+      {/* B안은 맨 위에 오리가 있어 알을 두지 않는다 */}
       {/* 큰 글씨: 글 칸이 좁아 "할 일을 / 마치면"처럼 쪼개져, 오리 쪽 여백을 겹치지 않는 만큼 줄인다(확정안 12/8) */}
-      <div className="relative mt-3 flex min-h-32 items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28 [html[data-ah-big]_&]:pr-24">
-        <span className="min-w-0 flex-1">
-          <span className="block text-body-1 font-semibold break-keep text-slate-900">할 일을 마치면 알이 깨어나요</span>
-          <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">
-            직업진단 · 이력서처럼 취업 준비를 할수록 오리가 자라요
+      {showEgg && (
+        <div className="relative mt-3 flex min-h-32 items-start overflow-hidden rounded-card bg-[#EEF3FC] p-5 pr-28 [html[data-ah-big]_&]:pr-24">
+          <span className="min-w-0 flex-1">
+            <span className="block text-body-1 font-semibold break-keep text-slate-900">할 일을 마치면 알이 깨어나요</span>
+            <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">
+              직업진단 · 이력서처럼 취업 준비를 할수록 오리가 자라요
+            </span>
           </span>
-        </span>
-        <CardDuck stage={0} />
-      </div>
+          <CardDuck stage={0} />
+        </div>
+      )}
       <ul className="mt-5 space-y-4">
         {benefits.map(({ art, title, why }) => (
           <li key={title} className="flex items-start gap-3">
@@ -366,11 +371,13 @@ function MemberSections({ userId, name, b = false }: { userId: string; name: str
         <Suspense fallback={null}>
           <MemberPointsLead userId={userId} />
         </Suspense>
-        <Suspense fallback={<CardSkeleton className="h-[22rem]" />}>
-          <MemberTodayPick userId={userId} name={name} compact={b} />
-        </Suspense>
+        {!b && (
+          <Suspense fallback={<CardSkeleton className="h-[22rem]" />}>
+            <MemberTodayPick userId={userId} name={name} />
+          </Suspense>
+        )}
         <Suspense fallback={<CardSkeleton className="h-[26rem]" />}>
-          <MemberProgress userId={userId} />
+          <MemberProgress userId={userId} b={b} />
         </Suspense>
       </section>
       {!b && (
@@ -413,7 +420,7 @@ function countMatched(filter: Parameters<typeof countAppJobs>[0]): Promise<numbe
 
 const matchedFilterOf = (profile: CareerProfile | null) => appMatchedJobsFilter(profile?.desiredJobCategories, profile?.region);
 
-async function MemberTodayPick({ userId, name, compact = false }: { userId: string; name: string; compact?: boolean }) {
+async function MemberTodayPick({ userId, name }: { userId: string; name: string }) {
   const matchedPromise = getMatched(userId);
   const profile = await getAppHomeProfile(userId);
   const filter = matchedFilterOf(profile);
@@ -432,8 +439,38 @@ async function MemberTodayPick({ userId, name, compact = false }: { userId: stri
       hasProfile={profileFilled(profile)}
       moreHref={appJobsHref(filter, profile?.region)}
       moreTotal={total}
-      compact={compact}
     />
+  );
+}
+
+/**
+ * B안의 오늘의 추천(12/14): 다음 할 일보다 힘을 빼려고 출석과 한 카드 안의 한 줄로. 숫자는 눌러서 열리는 목록의 건수 하나만 쓴다
+ * (맞춤 추천 8건을 따로 적지 않아 무거운 맞춤 추천도 부르지 않는다).
+ */
+async function MemberTodayRow({ userId }: { userId: string }) {
+  const [profile, lead] = await Promise.all([getAppHomeProfile(userId), getPointsLead(userId)]);
+  // 위 교육포인트 카드가 같은 안내(내 정보 입력)를 하면 두지 않는다(MemberTodayPick 과 같다)
+  if ((lead?.kind === "verify" || lead?.kind === "profile") && !profileFilled(profile)) return null;
+  const canMatch = Boolean(profile?.region || (profile?.desiredJobCategories ?? []).length);
+  const filter = matchedFilterOf(profile);
+  const total = canMatch ? await withinMs(countMatched(filter), 1500) : null;
+  const row = !canMatch
+    ? { title: "희망 지역 · 직종 고르기", href: appProfileHref(profileFilled(profile)) }
+    : total === 0
+      ? { title: "일자리 둘러보기", href: "/jobs" }
+      : {
+          title: total === null ? "맞는 공고 모두 보기" : `맞는 공고 ${total.toLocaleString("ko-KR")}건 보기`,
+          href: appJobsHref(filter, profile?.region),
+        };
+  return (
+    <Link href={row.href} className="flex items-center gap-3 px-5 py-4 active:bg-slate-50">
+      <AppArt name="briefcase" className="size-12 shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-body-3 font-semibold text-baro-blue-600">오늘의 추천</span>
+        <span className="block text-body-1 font-semibold break-keep text-slate-900">{row.title}</span>
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
+    </Link>
   );
 }
 
@@ -489,7 +526,7 @@ const STEP_POINT_REASON: Partial<Record<(typeof APP_HOME_STEP_IDS)[number], "pro
   resume: "resume",
 };
 
-async function MemberProgress({ userId }: { userId: string }) {
+async function MemberProgress({ userId, b }: { userId: string; b: boolean }) {
   const showPoints = await pointsVisible();
   const [data, badge, profile, amounts] = await Promise.all([
     getMember(userId, showPoints),
@@ -507,6 +544,18 @@ async function MemberProgress({ userId }: { userId: string }) {
   // 휴대폰 인증 전에 끝낸 일도 인증하면 그때 한꺼번에 쌓인다(syncOneTimePoints) — 인증 전이면 그렇게 적는다
   const reason = nextId ? STEP_POINT_REASON[nextId] : undefined;
   const reward = badge && reason ? (amounts?.[reason] ?? null) : null;
+  // 출석 규칙을 꺼 두었으면(금액 0) 카드를 두지 않는다
+  const attend = attendance && attendance.amount > 0 && (
+    <AttendCard
+      key={`${attendance.checkedToday}-${attendance.streak}`}
+      userId={userId}
+      verified={attendance.verified}
+      checkedToday={attendance.checkedToday}
+      streak={attendance.streak}
+      amount={attendance.amount}
+      firstWeek={attendance.firstWeek}
+    />
+  );
 
   return (
     <>
@@ -527,40 +576,73 @@ async function MemberProgress({ userId }: { userId: string }) {
               />
             ))}
           </ol>
-          <Link
-            href={next.href}
-            className="relative mt-3 flex min-h-32 items-start rounded-card bg-[#EEF3FC] p-5 pr-28 active:bg-[#E3EBFA] [html[data-ah-big]_&]:pr-24"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block text-body-1 font-semibold break-keep text-slate-900">{next.label}</span>
-              <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">{next.why}</span>
-              {reward !== null && (
-                <span className="mt-2.5 flex items-center gap-1.5 text-body-2 font-semibold break-keep text-baro-blue-600">
-                  <MyCoin className="size-5 text-[0.6875rem]" />
-                  {badge?.verified ? "끝내면" : "끝내고 인증하면"} {reward.toLocaleString("ko-KR")}P
+          {b ? (
+            // B안(12/14): 로그인 전 맨 위 오리 카드와 같은 상자
+            <div className="mt-3">
+              <HeroBox
+                href={next.href}
+                eyebrow={!nextId ? "축하해요" : doneCount ? "잘하고 있어요" : "먼저 해 볼까요?"}
+                cta={
+                  !nextId
+                    ? "맞는 공고 보기"
+                    : reward !== null
+                      ? `${badge?.verified ? "끝내면" : "끝내고 인증하면"} ${reward.toLocaleString("ko-KR")}P`
+                      : "시작하기"
+                }
+                stage={duckByDone(doneCount)}
+              >
+                <span className={HERO_TITLE}>
+                  {nextId === "review" ? (
+                    <>
+                      이력서
+                      <br />
+                      첨삭 받기
+                    </>
+                  ) : (
+                    next.label
+                  )}
                 </span>
-              )}
-            </span>
-            <CardDuck stage={duckByDone(doneCount)} />
-          </Link>
+              </HeroBox>
+            </div>
+          ) : (
+            <Link
+              href={next.href}
+              className="relative mt-3 flex min-h-32 items-start rounded-card bg-[#EEF3FC] p-5 pr-28 active:bg-[#E3EBFA] [html[data-ah-big]_&]:pr-24"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block text-body-1 font-semibold break-keep text-slate-900">{next.label}</span>
+                <span className="mt-1 block text-body-2 text-balance break-keep text-slate-700">{next.why}</span>
+                {reward !== null && (
+                  <span className="mt-2.5 flex items-center gap-1.5 text-body-2 font-semibold break-keep text-baro-blue-600">
+                    <MyCoin className="size-5 text-[0.6875rem]" />
+                    {badge?.verified ? "끝내면" : "끝내고 인증하면"} {reward.toLocaleString("ko-KR")}P
+                  </span>
+                )}
+              </span>
+              <CardDuck stage={duckByDone(doneCount)} />
+            </Link>
+          )}
         </div>
         {/* key: 새 잔액을 받으면 새로 그려 화면에서 더해 둔 값을 지운다 */}
         <ActivityStrip key={badge?.balance ?? -1} activity={data.recentActivity} points={badge ? badge.balance : null} />
       </div>
 
-      <ServiceGrid />
-
-      {/* 출석 규칙을 꺼 두었으면(금액 0) 카드를 두지 않는다 */}
-      {attendance && attendance.amount > 0 && (
-        <AttendCard
-          key={`${attendance.checkedToday}-${attendance.streak}`}
-          userId={userId}
-          verified={attendance.verified}
-          checkedToday={attendance.checkedToday}
-          streak={attendance.streak}
-          amount={attendance.amount}
-          firstWeek={attendance.firstWeek}
-        />
+      {/* B안(12/14): 매일 보는 오늘의 추천 · 출석을 한 카드 두 줄로. 가운데 줄은 두 줄이 다 있을 때만 생긴다 */}
+      {b ? (
+        <>
+          <div className="overflow-hidden rounded-card bg-white empty:hidden [&>*+*]:relative [&>*+*]:before:absolute [&>*+*]:before:inset-x-5 [&>*+*]:before:top-0 [&>*+*]:before:h-px [&>*+*]:before:bg-border">
+            <Suspense fallback={<div aria-hidden className="h-20" />}>
+              <MemberTodayRow userId={userId} />
+            </Suspense>
+            {attend}
+          </div>
+          <ServiceGrid />
+        </>
+      ) : (
+        <>
+          <ServiceGrid />
+          {attend}
+        </>
       )}
     </>
   );
@@ -651,7 +733,6 @@ function TodayPick({
   hasProfile,
   moreHref,
   moreTotal,
-  compact = false,
 }: {
   name: string;
   result: JobCurationResult;
@@ -660,11 +741,9 @@ function TodayPick({
   moreHref: string;
   /** 그 목록의 건수(못 세면 null) */
   moreTotal: number | null;
-  /** B안: 공고 두 줄 없이 제목과 큰 단추만 */
-  compact?: boolean;
 }) {
   const jobs = result.items.map((i) => i.job);
-  const top = compact ? [] : jobs.slice(0, 2);
+  const top = jobs.slice(0, 2);
   const needsProfile = result.state === "NEEDS_PROFILE";
   return (
     <section className="@container rounded-card bg-white p-5">
@@ -748,88 +827,100 @@ function TodayPick({
 /* ───────── 공통 아래 구역 ───────── */
 
 /**
- * 지원금 카드(웹 홈 home-draft3/support-bento 를 옮김): 맨 앞 국민내일배움카드는 옅은 파랑 바탕에 배움카드 그림,
- * 나머지는 흰 카드에 기관 로고 · 제목 · 금액. 금액은 핵심(숫자 · 전액 · 무료)만 파랑.
+ * 소개 카드: 아직 지원금 찾기를 안 한 사람에게 "이런 지원금이 있어요"로 보여 준다(12/14). 받을 수 있다고 말하지 않고 누가 받는지를 함께 적는다.
+ * 모두 운영 support_programs 에 있는 전국 · 개인 대상 제도이고, 금액 · 대상은 그 원문에서 확인했다(12/14). 사업주 대상 · 없어진 제도는 넣지 않는다.
  */
-const LEAD_SUPPORT = "support-002";
+const SUPPORT_INTRO = [
+  { id: "1b398b52-c7e7-43a6-8fd4-53dc70271027", title: "국민내일배움카드", org: "고용노동부", who: "직업훈련을 받고 싶은 분", amount: "최대 500만원" },
+  { id: "2014867b-0438-449a-9f23-574aec7c2ac2", title: "국민취업지원제도", org: "고용노동부", who: "소득이 적은 69세 이하 구직자", amount: "월 최대 100만원" },
+  { id: "e89d5c50-a855-4fa6-8039-32a7e10aaa54", title: "구직급여(실업급여)", org: "고용노동부", who: "회사 사정 등으로 일을 그만둔 분", amount: "평균임금의 60%" },
+  { id: "77f6835b-0d9e-4ec5-b1c5-a522d60e1af6", title: "중장년내일센터", org: "고용노동부", who: "40세 이상 구직자 · 재직자", amount: "경력 상담 · 재취업 지원" },
+];
 
-/**
- * 카드 → 실제 지원제도 상세(/benefits/{id}, 확정안 카드마다 그 제도 상세). support_programs 의 같은 제도 번호(12/9 운영 DB 에서 이름으로 확인, 공공서비스 동기화가 번호를 지킨다).
- * 같은 제도가 운영에 없는 카드(중장년 취업성공패키지 — 2021년 국민취업지원제도로 합쳐져 같은 이름이 없다)는 지원금 탭으로.
- */
-const SUPPORT_DETAIL_ID: Record<string, string> = {
-  "support-002": "1b398b52-c7e7-43a6-8fd4-53dc70271027", // 국민내일배움카드
-  "support-003": "3a3cacfa-f9c2-414b-b278-f2d1db571b9d", // 고령자 계속고용장려금
-  "support-004": "bd6c3b3d-874c-4ffa-bd72-6197d0d2dd9a", // 여성새로일하기센터 운영지원
-};
-
-/** 카드 링크. 상세로 가는 카드는 손님이면 상세 대신 로그인 시트(확정안 outside.tsx supportDetail), 로그인하면 그 상세로 */
-function SupportLink({ id, className, children }: { id: string; className: string; children: ReactNode }) {
-  const detailId = SUPPORT_DETAIL_ID[id];
-  if (!detailId) {
-    return (
-      <Link href="/benefits" className={className}>
-        {children}
-      </Link>
-    );
-  }
-  const href = `/benefits/${detailId}`;
+/** 지원금 찾기를 마친 회원은 자기 결과(가능성 높음 · 있음)를, 나머지는 소개 카드를 본다 */
+async function MemberSupport({ userId }: { userId: string }) {
+  const found = await getHomeSupportCards(userId).catch(() => null);
+  if (!found?.length) return <SupportIntro searched={found !== null} />;
   return (
-    <AppLoginLink href={href} reason="supportDetail" next={href} className={className}>
-      {children}
-    </AppLoginLink>
+    <SupportShell title="받을 가능성 있는 지원금">
+      {found.map((c) => (
+        <li key={c.id} className="w-72 max-w-full shrink-0">
+          <Link href={`/benefits/${c.id}`} className="flex h-full min-h-44 flex-col rounded-card border border-border p-5 active:bg-slate-50">
+            <OrgMark name={c.orgName} logo={c.logo} />
+            <span className="mt-3 line-clamp-2 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{c.title}</span>
+            <span className="mt-auto flex items-center justify-between gap-2 pt-3">
+              {c.grade && <GradeBadge grade={c.grade} />}
+              <span className="min-w-0 truncate text-body-3 text-slate-600">{c.period}</span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </SupportShell>
   );
 }
 
-function SupportSection() {
-  const lead = SUPPORT_HIGHLIGHTS.find((s) => s.id === LEAD_SUPPORT) ?? SUPPORT_HIGHLIGHTS[0];
-  const rest = SUPPORT_HIGHLIGHTS.filter((s) => s.id !== lead.id).slice(0, 3);
+/** searched: 지원금 찾기를 했지만 맞는 제도가 없던 회원. 질문부터 다시 하지 않고 결과 화면(조건 바꿔서 다시 찾기)으로 보낸다 */
+function SupportIntro({ searched = false }: { searched?: boolean }) {
+  return (
+    <SupportShell
+      title="이런 지원금이 있어요"
+      footer={
+        <AppLoginLink
+          href={searched ? "/benefits" : "/benefits?start=1"}
+          reason="support"
+          next="/benefits?start=1"
+          className="mx-5 mt-4 flex min-h-13 items-center justify-center gap-1 rounded-xl bg-slate-100 px-4 py-2 text-center text-body-1 font-semibold break-keep text-slate-800 active:bg-slate-200"
+        >
+          {searched ? "조건 바꿔서 다시 찾기" : "내게 맞는 지원금 찾기"}
+          <ChevronRight className="size-5 shrink-0" aria-hidden />
+        </AppLoginLink>
+      }
+    >
+      {SUPPORT_INTRO.map((s, i) => {
+        const href = `/benefits/${s.id}`;
+        const lead = i === 0;
+        return (
+          <li key={s.id} className="w-72 max-w-full shrink-0">
+            {/* 손님은 상세 대신 로그인 시트(확정안 outside.tsx supportDetail), 로그인하면 그 상세로 */}
+            <AppLoginLink
+              href={href}
+              reason="supportDetail"
+              next={href}
+              className={cn("relative flex h-full min-h-44 flex-col overflow-hidden rounded-card p-5", lead ? "bg-baro-blue-50" : "border border-border")}
+            >
+              {lead && <AppArt name="learncard" className="absolute right-3 bottom-3 size-24 [html[data-ah-big]_&]:size-15" />}
+              <OrgMark name={s.org} logo={resolveOrganizationLogo(s.org)} />
+              <span className="relative mt-3 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{s.title}</span>
+              <span className="relative mt-0.5 text-body-2 break-keep text-slate-600">{s.who}</span>
+              <span className="relative mt-auto pt-3 text-title-3 font-semibold break-keep text-slate-900">
+                <AmountText amount={s.amount} />
+              </span>
+            </AppLoginLink>
+          </li>
+        );
+      })}
+    </SupportShell>
+  );
+}
+
+function SupportShell({ title, footer, children }: { title: string; footer?: ReactNode; children: ReactNode }) {
   return (
     <section className="mx-5 mb-4 overflow-hidden rounded-card bg-white pt-4 pb-5">
       <div className="flex items-center justify-between px-5">
-        <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">신청할 수 있는 지원금</h2>
-        <Link href="/benefits" className="flex h-11 items-center gap-0.5 text-body-2 font-medium text-slate-700">
+        <h2 className="text-title-3 font-semibold tracking-[-0.02em] text-slate-900">{title}</h2>
+        <Link href="/benefits" className="flex h-11 shrink-0 items-center gap-0.5 text-body-2 font-medium text-slate-700">
           더 보기
           <ChevronRight className="size-4" aria-hidden />
         </Link>
       </div>
-      <ul className="scrollbar-hidden mt-2 flex gap-3 overflow-x-auto px-5">
-        <li className="w-72 shrink-0">
-          <SupportLink id={lead.id} className="relative flex h-full min-h-44 flex-col overflow-hidden rounded-card bg-baro-blue-50 p-5">
-            <AppArt name="learncard" className="absolute right-3 bottom-3 size-24" />
-            <OrgMark org={lead.org} />
-            <span className="relative mt-3 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{lead.title}</span>
-            <span className="relative mt-auto pt-3 text-title-2 font-bold tracking-[-0.02em] text-baro-blue">{lead.amount}</span>
-          </SupportLink>
-        </li>
-        {rest.map((s) => (
-          <li key={s.id} className="w-60 shrink-0">
-            <SupportLink id={s.id} className="flex h-full flex-col rounded-card border border-border p-5">
-              <OrgMark org={s.org} />
-              <span className="mt-3 text-body-1 leading-[1.4] font-semibold break-keep text-slate-900">{s.title}</span>
-              <span className="mt-auto pt-3 text-title-3 font-semibold text-slate-900">
-                <AmountText amount={s.amount} />
-              </span>
-            </SupportLink>
-          </li>
-        ))}
-      </ul>
+      <ul className="scrollbar-hidden mt-2 flex gap-3 overflow-x-auto px-5">{children}</ul>
+      {footer}
     </section>
   );
 }
 
-/** 기관 로고(중앙부처만 있다). 없으면 기관 이름 글자로 */
-function OrgMark({ org }: { org: string }) {
-  const logo = resolveOrganizationLogo(org);
-  return logo ? (
-    <Image src={logo} alt={org} width={96} height={24} className="relative h-6 w-auto self-start" />
-  ) : (
-    <span className="relative text-body-3 font-semibold text-slate-700">{org}</span>
-  );
-}
-
 /* 금액 글에서 핵심만 파랗게(웹 support-bento 와 같은 규칙): "최대 195만원" → 195만원, "교육비 전액" → 전액 */
-const KEY_PART = /(\d[\d,]*만원|전액|무료)/;
+const KEY_PART = /(\d[\d,]*만원|\d+%|전액|무료)/;
 
 function AmountText({ amount }: { amount: string }) {
   const [before, key, after] = amount.split(KEY_PART);

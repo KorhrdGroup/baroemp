@@ -537,9 +537,11 @@ function UseDone({ request }: { request: Done }) {
   const note = cert
     ? "추후 발급 받게 될 자격증은 한국직업능력연구원 정식 등록 자격증으로 이력서 기재가 가능합니다."
     : "학점은행제도를 통한 학위는 교육부 장관 명의로 발급되며, 대학교 학위와 동등한 효력을 갖습니다.";
+  // 아이폰은 "10,000원"을 쉼표 뒤에서 끊어 줄을 바꾼다(12/14) → 금액은 한 덩어리로
+  const won = <span className="whitespace-nowrap">{n(request.amount)}원이</span>;
   const how = cert
-    ? ["포인트 인증한 휴대폰 번호로 담당자가 연락 드려요", "취업 희망 분야와 자격증 종류를 결정해요", `수강 후 발급비에서 ${n(request.amount)}원이 할인돼요`]
-    : ["포인트 인증한 휴대폰 번호로 담당자가 연락 드려요", "최종학력 및 취업분야에 맞춰 과정을 안내 받아요", `과정 수강료에서 ${n(request.amount)}원이 할인돼요`];
+    ? ["포인트 인증한 휴대폰 번호로 담당자가 연락 드려요", "취업 희망 분야와 자격증 종류를 결정해요", <>수강 후 발급비에서 {won} 할인돼요</>]
+    : ["포인트 인증한 휴대폰 번호로 담당자가 연락 드려요", "최종학력 및 취업분야에 맞춰 과정을 안내 받아요", <>과정 수강료에서 {won} 할인돼요</>];
   return (
     <div className="ah-tight mx-auto flex min-h-dvh max-w-xl flex-col bg-white px-5 pt-10">
       <AppArt name="headset" priority className="ah-grow size-24" />
@@ -553,7 +555,7 @@ function UseDone({ request }: { request: Done }) {
       <h2 className="mt-6 text-body-1 font-semibold text-slate-900">이렇게 진행돼요</h2>
       <ol className="mt-3 space-y-2.5">
         {how.map((h, i) => (
-          <li key={h} className="flex items-start gap-3 text-body-1 break-keep text-slate-800">
+          <li key={i} className="flex items-start gap-3 text-body-1 break-keep text-slate-800">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-baro-field text-body-2 font-semibold text-slate-700">{i + 1}</span>
             <span className="pt-0.5">{h}</span>
           </li>

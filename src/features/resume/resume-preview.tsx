@@ -217,7 +217,7 @@ export function ResumePreview({ detail }: { detail: ResumeDetail }) {
         if (skills.length === 0) return null;
         return (
           <div key={section} className="mb-8">
-            <SectionTitle>보유 스킬</SectionTitle>
+            <SectionTitle>할 수 있는 일</SectionTitle>
             <p className="text-label-1 text-slate-800">{skills.map((s) => s.name).join(" · ")}</p>
           </div>
         );

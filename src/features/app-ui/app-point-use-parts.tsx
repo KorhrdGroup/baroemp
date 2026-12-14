@@ -41,7 +41,7 @@ export function AppPointRequestCard({
         <p className="mt-0.5 text-body-1 font-semibold break-keep text-slate-900">{request.certNames.join(", ")}</p>
       )}
       <p className={cn("mt-1 text-title-2 font-bold", request.status === "requested" || request.status === "used" ? "text-slate-900" : "text-slate-500")}>
-        {n(request.amount)}P {title}
+        <span className="whitespace-nowrap">{n(request.amount)}P</span> {title}
       </p>
       <p className="mt-2 text-body-2 break-keep text-slate-600">
         {kstDotDate(request.createdAt)} 신청 · {pointUseStatusNote(request.status)}

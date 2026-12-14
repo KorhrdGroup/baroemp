@@ -125,7 +125,7 @@ export function AppResumeEdit({
         const left = calculateResumeCompleteness(saved).missing;
         const applyNote = applyJob ? ` 이제 ${applyJob.companyName}에 지원할 수 있어요.` : "";
         if (left.length > 0) {
-          const names = left.slice(0, 3).map((m) => sectionLabel(String(m.section))).join(" · ");
+          const names = left.slice(0, 3).map((m) => resumeSectionLabel(String(m.section))).join(" · ");
           setMessage({
             text: `저장했어요 · 완성도 ${saved.resume.completeness}%. 아직 ${names}${left.length > 3 ? ` 등 ${left.length}곳` : ""}이 비어 있어요.${applyNote}`,
             go: String(left[0].section),
@@ -301,14 +301,12 @@ export function AppResumeEdit({
   const area = "mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3 text-body-1 text-slate-900 placeholder:text-slate-400";
   const label = "block text-body-2 font-medium text-slate-700";
 
-  /* 앱에서는 "보유 스킬"을 "할 수 있는 일"로 부른다(12/10 피드백: 중장년에게 스킬은 낯선 말). 웹 · PDF 이름은 그대로 */
-  const sectionLabel = (key: string) => (key === "SKILLS" ? "할 수 있는 일" : resumeSectionLabel(key));
   /* 항목 빼기 · 다시 담기(12/10 피드백: 처음에 골랐지만 막상 쓸 것이 없는 항목). 필수(기본정보 · 경력)는 뺄 수 없다.
      뺀 항목은 이력서에 나오지 않고 완성도에도 세지 않는다(웹 "항목 고르기"와 같다). 적어 둔 내용은 지우지 않아 다시 담으면 돌아온다. 저장하기를 눌러야 남는다 */
   const tplSections = detail.template?.sections;
   const dropSection = (key: string) => {
     setResume({ sectionCodes: withoutSection(key as ResumeSectionCode, r.sectionCodes, tplSections) });
-    setMessage({ text: `${sectionLabel(key)} 항목을 이력서에서 뺐어요. 맨 아래에서 다시 담을 수 있어요.` });
+    setMessage({ text: `${resumeSectionLabel(key)} 항목을 이력서에서 뺐어요. 맨 아래에서 다시 담을 수 있어요.` });
   };
   const addSection = (key: string) => {
     setResume({ sectionCodes: withSection(key as ResumeSectionCode, r.sectionCodes, tplSections) });
@@ -322,7 +320,7 @@ export function AppResumeEdit({
       // 큰 글씨: 머리의 "남은 곳" 알약이 한 줄에 덜 들어가 머리가 길어진다 — 구역으로 내려갈 때 제목이 머리 밑에 숨지 않게 더 띄운다
       <section key={key} id={`sec-${key}`} className="scroll-mt-40 bg-white px-5 py-7 [html[data-ah-big]_&]:scroll-mt-48 [html[data-ah-big]_&]:py-6">
         <h2 className="flex items-center gap-1.5 text-title-3 font-semibold text-slate-900">
-          {sectionLabel(key)}
+          {resumeSectionLabel(key)}
           {MUST.has(key) && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-body-3 font-semibold text-rose-600">필수</span>}
           {/* 채움은 제목 옆 라벨로(12/10: 오른쪽 "이 항목 안 쓰기" 옆에 있으면 헷갈린다). 필수인데 비어 있으면 오른쪽에 "비어 있어요" */}
           {filled && (
@@ -336,7 +334,7 @@ export function AppResumeEdit({
           {!MUST.has(key) && (
             <button
               type="button"
-              aria-label={`${sectionLabel(key)} 항목 안 쓰기`}
+              aria-label={`${resumeSectionLabel(key)} 항목 안 쓰기`}
               onClick={() => dropSection(key)}
               className="-my-1 flex h-9 shrink-0 items-center gap-0.5 rounded-full bg-slate-100 pr-3 pl-2 text-body-3 font-medium text-slate-700"
             >
@@ -717,7 +715,7 @@ export function AppResumeEdit({
               <span className="text-body-3 text-slate-600">남은 곳</span>
               {missing.map((m) => (
                 <button key={m.section} type="button" onClick={() => go(String(m.section))} className="rounded-full bg-slate-100 px-2.5 py-1 text-body-3 font-semibold text-slate-800">
-                  {sectionLabel(String(m.section))}
+                  {resumeSectionLabel(String(m.section))}
                 </button>
               ))}
             </div>
@@ -758,7 +756,7 @@ export function AppResumeEdit({
                 <li key={k as string}>
                   <button type="button" onClick={() => addSection(k as string)} className="flex h-11 items-center gap-1 rounded-full border border-dashed border-slate-400 px-4 text-body-2 font-medium text-slate-800">
                     <Plus className="size-4" aria-hidden />
-                    {sectionLabel(k as string)}
+                    {resumeSectionLabel(k as string)}
                   </button>
                 </li>
               ))}
