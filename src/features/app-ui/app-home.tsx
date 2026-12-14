@@ -218,7 +218,7 @@ function GuestStart() {
 }
 
 /*
-  교육포인트 강조 카드(12/10 피드백). 홈 맨 위에 둔다.
+  교육포인트 강조 카드(12/10 피드백). 홈 맨 위에 둔다(B안 회원은 다음 할 일 아래, 12/14).
   - guest: 가입하면 받는 포인트 → 가입(로그인 시트)
   - verify: 회원인데 휴대폰 인증 전 → 인증 카드가 있는 내 교육포인트
   - next: 첫 포인트를 받은 뒤 → 희망 조건을 안 적었으면 적기, 적었으면 지원금 찾기. 둘 다 했으면 카드를 두지 않는다(MemberPointsLead)
@@ -367,14 +367,16 @@ function MemberSections({ userId, name, b = false }: { userId: string; name: str
   return (
     <>
       <section className="space-y-4 px-5 pt-1 pb-4">
-        {/* 교육포인트 강조 카드. 있을 수도 없을 수도 있어 자리를 미리 잡지 않는다 */}
-        <Suspense fallback={null}>
-          <MemberPointsLead userId={userId} />
-        </Suspense>
         {!b && (
-          <Suspense fallback={<CardSkeleton className="h-[22rem]" />}>
-            <MemberTodayPick userId={userId} name={name} />
-          </Suspense>
+          <>
+            {/* 교육포인트 강조 카드. 있을 수도 없을 수도 있어 자리를 미리 잡지 않는다. B안은 다음 할 일 아래에 둔다(MemberProgress, 12/14) */}
+            <Suspense fallback={null}>
+              <MemberPointsLead userId={userId} />
+            </Suspense>
+            <Suspense fallback={<CardSkeleton className="h-[22rem]" />}>
+              <MemberTodayPick userId={userId} name={name} />
+            </Suspense>
+          </>
         )}
         <Suspense fallback={<CardSkeleton className="h-[26rem]" />}>
           <MemberProgress userId={userId} b={b} />
@@ -479,7 +481,7 @@ const getMember = cache((userId: string, withPoints: boolean) => loadAppHomeMemb
 const getBadge = cache((userId: string) => getPointsBadge(userId));
 
 /**
- * 홈 맨 위 교육포인트 강조 카드가 무엇을 보여 줄지(한 요청 안에서 한 번만 정한다).
+ * 홈 교육포인트 강조 카드가 무엇을 보여 줄지(한 요청 안에서 한 번만 정한다).
  * verify = 휴대폰 인증 전, profile = 첫 포인트를 받았고 희망 조건을 아직 안 적음, support = 희망 조건은 적었고 지원금 찾기를 아직 안 함.
  */
 type PointsLeadKind =
@@ -630,6 +632,9 @@ async function MemberProgress({ userId, b }: { userId: string; b: boolean }) {
       {/* B안(12/14): 매일 보는 오늘의 추천 · 출석을 한 카드 두 줄로. 가운데 줄은 두 줄이 다 있을 때만 생긴다 */}
       {b ? (
         <>
+          <Suspense fallback={null}>
+            <MemberPointsLead userId={userId} />
+          </Suspense>
           <div className="overflow-hidden rounded-card bg-white empty:hidden [&>*+*]:relative [&>*+*]:before:absolute [&>*+*]:before:inset-x-5 [&>*+*]:before:top-0 [&>*+*]:before:h-px [&>*+*]:before:bg-border">
             <Suspense fallback={<div aria-hidden className="h-20" />}>
               <MemberTodayRow userId={userId} />
