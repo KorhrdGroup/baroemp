@@ -157,9 +157,6 @@ export function AppJobInsight({
             <h3 className="text-body-1 font-bold break-keep text-slate-900">
               더 있으면 좋은 자격증
             </h3>
-            <p className="mt-0.5 text-body-3 break-keep text-slate-600">
-              한평생직업훈련 과정이에요
-            </p>
             <ul className="mt-2 divide-y divide-slate-100">
               {certs.map((c) => (
                 <li key={c.href}>
