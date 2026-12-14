@@ -10,6 +10,7 @@ export const KNOWN_ACTIVITY_EVENT_TYPES = [
   "assessment_section_completed",
   "assessment_answered",
   "assessment_completed",
+  "assessment_result_kakao",
   "assessment_result_viewed",
   "occupation_result_clicked",
   "content_recommendation_clicked",

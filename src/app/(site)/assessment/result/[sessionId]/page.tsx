@@ -14,6 +14,7 @@ import { getOccupationRepository } from "@/lib/repositories";
 import { listContents } from "@/services/content.service";
 import { countJobsForOccupation } from "@/services/job-search.service";
 import type { CareerProfile } from "@/types";
+import { assessmentKakaoPhoneTail } from "@/services/assessment-kakao.service";
 
 export const metadata: Metadata = {
   title: "직업진단 결과 | 한평생 바로취업",
@@ -65,7 +66,9 @@ export default async function AssessmentResultPage({
   const inApp = await isAppRequest();
   // 앱(웹뷰)은 확정안 결과(features/app-ui/app-assessment-result.tsx). 두 갈래 · 점수 · 공고 수는 웹과 같은 값. 앱은 직업 목록 · 콘텐츠를 쓰지 않아 그 조회 전에 돌려준다. 웹 · 모바일웹은 아래 그대로
   if (inApp) {
-    return <AppAssessmentResult sessionId={sessionId} result={result} jobCounts={jobCounts} userName={user.name} />;
+    // 카카오톡으로 결과 받기(12-14): 회원 본인 결과이고 번호가 있을 때만
+    const kakaoPhoneTail = result.userId === user.id ? await assessmentKakaoPhoneTail(user.id).catch(() => null) : null;
+    return <AppAssessmentResult sessionId={sessionId} result={result} jobCounts={jobCounts} userName={user.name} kakaoPhoneTail={kakaoPhoneTail} />;
   }
 
   const [occupations, contentRecs, publishedContents] = await Promise.all([

@@ -5,6 +5,9 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { hashClientIp } from "@/lib/security/client-ip";
 import { logActivityEvent } from "@/lib/activity/event-logger";
 import { recalculateLeadScore } from "@/services/lead-score.service";
+import { after } from "next/server";
+import { sendTemplateAlimtalk } from "@/lib/alimtalk";
+import { buildConsultReceipt, isMobilePhone, safeRecipientName } from "@/lib/alimtalk/templates";
 
 export interface ConsultingRequestInput {
   name: string;
@@ -19,6 +22,8 @@ export interface ConsultingRequestInput {
 export type ConsultingRequestResult = { ok: true } | { ok: false; error: string };
 
 const CHANNELS = new Set(["phone", "video", "in_person", "chat"]);
+/** 비회원 상담 접수 알림톡: 최근 1시간 전체 상한 */
+const GUEST_RECEIPT_PER_HOUR = 30;
 // 비회원 ID 형식(src/lib/anonymous/anonymous-id.ts, /api/track 과 같은 규칙).
 const ANON_ID = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|anon-\d{10,16}-[a-z0-9]{1,16})$/i;
 
@@ -79,6 +84,28 @@ export async function submitConsultingRequestAction(input: ConsultingRequestInpu
       metadata: { channel },
     }).catch((e) => console.error("[consulting] activity log failed", e));
     if (userId) await recalculateLeadScore(userId).catch(() => {});
+    // 접수 안내 알림톡(UP_0019, 12-14): 신청서에 적은 번호로. 응답을 늦추지 않게 응답 뒤에 보내고, 실패해도 신청은 접수된 것이다.
+    // 새로 접수된 것만(중복 · 한도 초과는 안 보낸다 — 남의 번호로 여러 번 보내는 데 쓰이지 않게 DB 함수의 한도를 그대로 탄다).
+    // 본문에는 신청자가 쓴 글을 넣지 않는다: 상담 주제 자리는 상담 방식 이름, 이름은 이름처럼 보일 때만(templates.ts, Opus 리뷰). 휴대폰 번호일 때만
+    const receivedAt = new Date();
+    if (isMobilePhone(phone)) after(async () => {
+      // 비회원 접수는 최근 1시간 전체 30건까지만 알림톡(번호 · IP 를 바꿔 가며 쓰여도 요금 · 채널 신고가 끝없이 늘지 않게, Opus 재리뷰). 접수는 그대로 받는다
+      if (!userId) {
+        const { count } = await admin
+          .from("consultation_requests")
+          .select("id", { count: "exact", head: true })
+          .is("user_id", null)
+          .gte("created_at", new Date(Date.now() - 3_600_000).toISOString());
+        if ((count ?? 0) > GUEST_RECEIPT_PER_HOUR) {
+          console.warn("[consulting] 비회원 접수 알림톡 한도로 건너뜀", { request: row.out_id });
+          return;
+        }
+      }
+      const sent = await sendTemplateAlimtalk({ phone, name: safeRecipientName(name), message: buildConsultReceipt({ name, channel, receivedAt }) }).catch(
+        (e: unknown) => ({ ok: false, error: e instanceof Error ? e.message : String(e) }),
+      );
+      if (!sent.ok) console.error("[consulting] 접수 알림톡 실패", { request: row.out_id, error: "error" in sent ? sent.error : undefined });
+    });
   }
   return { ok: true };
 }
