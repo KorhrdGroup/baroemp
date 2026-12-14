@@ -1,5 +1,6 @@
 import "server-only";
 import { classifyAligoFetchError, classifyAligoResponse } from "./send-outcome";
+import type { AlimtalkTemplateMessage } from "./templates";
 
 /**
  * 알림톡 발송 채널.
@@ -187,6 +188,51 @@ class AligoAlimtalkProvider implements AlimtalkProvider {
     const c = classifyAligoResponse(res.status, json);
     return c.ok ? { ...base, ok: true } : { ...base, ok: false, uncertain: c.uncertain || undefined, error: c.error };
   }
+}
+
+/**
+ * 승인된 정보성 템플릿 하나를 한 사람에게 보낸다(상담 접수 · 진단 결과, lib/alimtalk/templates). 던지지 않는다.
+ * 키가 없으면(로컬 · 미리보기) 콘솔에 남기고 보낸 것으로 친다 — 공고 알림 콘솔 채널과 같다.
+ */
+export async function sendTemplateAlimtalk(input: { phone: string; name: string; message: AlimtalkTemplateMessage }): Promise<AlimtalkSendResult> {
+  const apiKey = process.env.ALIGO_API_KEY?.trim();
+  const userId = process.env.ALIGO_USER_ID?.trim();
+  const senderKey = process.env.ALIGO_SENDER_KEY?.trim();
+  const sender = process.env.ALIGO_SENDER_PHONE?.trim();
+  const m = input.message;
+  if (!apiKey || !userId || !senderKey || !sender) {
+    // 운영에서 키가 빠졌으면 보낸 척하지 않는다(회원에게 "보냈어요"가 보이지 않게, Opus 리뷰)
+    if (process.env.VERCEL_ENV === "production") return { channel: "aligo_alimtalk", templateCode: m.templateCode, ok: false, error: "알리고 키 없음" };
+    console.info("[alimtalk:console]", m.templateCode, { to: input.phone.slice(-4), subject: m.subject });
+    return { channel: "console", templateCode: m.templateCode, ok: true };
+  }
+  const form = new URLSearchParams({
+    apikey: apiKey,
+    userid: userId,
+    senderkey: senderKey,
+    tpl_code: m.templateCode,
+    sender,
+    receiver_1: input.phone,
+    recvname_1: input.name,
+    subject_1: m.subject,
+    message_1: m.message,
+    failover: "Y",
+    fsubject_1: m.fallbackSubject,
+    fmessage_1: m.fallbackMessage,
+    button_1: JSON.stringify({ button: m.buttons }),
+  });
+  const { url, headers } = aligoEndpoint("/akv10/alimtalk/send/");
+  const base = { channel: "aligo_alimtalk" as const, templateCode: m.templateCode };
+  let res: Response;
+  try {
+    res = await fetch(url, { method: "POST", body: form, headers, signal: AbortSignal.timeout(ALIGO_TIMEOUT_MS) });
+  } catch (error) {
+    const c = classifyAligoFetchError(error);
+    return c.ok ? { ...base, ok: true } : { ...base, ok: false, uncertain: c.uncertain || undefined, error: c.error };
+  }
+  const json = (await res.json().catch(() => null)) as { code?: number; message?: string } | null;
+  const c = classifyAligoResponse(res.status, json);
+  return c.ok ? { ...base, ok: true } : { ...base, ok: false, uncertain: c.uncertain || undefined, error: c.error };
 }
 
 function isTimeout(error: unknown): boolean {
