@@ -29,7 +29,7 @@ const SECTION_LABELS: Record<string, string> = {
   EXPERIENCE: "경력",
   EDUCATION: "학력",
   QUALIFICATION: "보유 자격",
-  SKILLS: "보유 스킬",
+  SKILLS: "할 수 있는 일",
   TRAINING: "교육/훈련",
   PROJECT: "프로젝트",
   ACTIVITY: "봉사·수상 등 추가 경력",

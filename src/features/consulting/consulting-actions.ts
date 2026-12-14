@@ -39,7 +39,7 @@ export async function submitConsultingRequestAction(input: ConsultingRequestInpu
 
   if (!name || name.length > 50) return { ok: false, error: "이름을 확인해 주세요." };
   if (!/^0[0-9]{8,10}$/.test(phone)) return { ok: false, error: "연락처를 다시 확인해 주세요. 예: 010-1234-5678" };
-  if (!CHANNELS.has(channel)) return { ok: false, error: "상담 채널을 골라 주세요." };
+  if (!CHANNELS.has(channel)) return { ok: false, error: "상담 방법을 골라 주세요." };
   if (!topic || topic.length > 2000) return { ok: false, error: "상담 희망 내용을 2,000자 안으로 적어 주세요." };
 
   const admin = createAdminSupabaseClient();

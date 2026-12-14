@@ -105,7 +105,7 @@ const questions: AssessmentQuestion[] = [
     options: [
       { id: "aq-5-o1", optionText: "정규직", value: "full_time", profileValue: "full_time", sortOrder: 1 },
       { id: "aq-5-o2", optionText: "계약직", value: "contract", profileValue: "contract", sortOrder: 2 },
-      { id: "aq-5-o3", optionText: "파트타임", value: "part_time", profileValue: "part_time", sortOrder: 3 },
+      { id: "aq-5-o3", optionText: "시간제", value: "part_time", profileValue: "part_time", sortOrder: 3 },
       { id: "aq-5-o4", optionText: "상관없음", value: "any", profileValue: null, sortOrder: 4 },
     ],
   }),

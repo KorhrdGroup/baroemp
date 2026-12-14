@@ -135,7 +135,7 @@ const SECTION_RAIL_TITLES: Record<string, string> = {
   EDUCATION: "학력 채우기",
   QUALIFICATION: "자격증 채우기",
   TRAINING: "교육·훈련 채우기",
-  SKILLS: "보유 스킬 채우기",
+  SKILLS: "할 수 있는 일 채우기",
 };
 
 const ITEM_SECTION_LABELS: Record<ResumeItemSectionType, string> = {
@@ -946,7 +946,7 @@ export function ResumeEditor({
                 {/* 버튼이 왜 잠겨 있는지 버튼 옆에서 바로 알 수 있어야 한다. */}
                 {!hasSummaryMaterial && (
                   <p className="mt-2 text-body-3 text-slate-600">
-                    아래 경력·자격·스킬을 하나라도 채우시면, 그 내용으로 이 문장을 만들어드려요.
+                    아래 경력·자격·할 수 있는 일을 하나라도 채우시면, 그 내용으로 이 문장을 만들어드려요.
                   </p>
                 )}
                 {summarySuggestion && (
@@ -1315,7 +1315,7 @@ export function ResumeEditor({
     SKILLS: (
             <Card className="rounded-card border-0 ring-0">
               <CardHeader>
-                <CardTitle className="text-title-3 font-bold text-slate-900">보유 스킬</CardTitle>
+                <CardTitle className="text-title-3 font-bold text-slate-900">할 수 있는 일</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="flex gap-2">

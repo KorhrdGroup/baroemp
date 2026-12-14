@@ -173,8 +173,8 @@ export function AppConsulting({
           </div>
 
           <div>
-            <p className={label}>상담 채널</p>
-            <div role="radiogroup" aria-label="상담 채널" className="mt-3 grid grid-cols-2 gap-2">
+            <p className={label}>상담 방법</p>
+            <div role="radiogroup" aria-label="상담 방법" className="mt-3 grid grid-cols-2 gap-2">
               {CONSULT_CHANNELS.map(({ id, label: l }) => {
                 const on = channel === id;
                 const Icon = CHANNEL_ICON[id];

@@ -57,7 +57,7 @@ export function labelEmploymentStatus(value?: EmploymentStatus): string {
 
 export const WORK_TYPE_LABELS: Record<WorkType, string> = {
   full_time: "정규직",
-  part_time: "파트타임",
+  part_time: "시간제",
   contract: "계약직",
   daily: "일용직",
   freelance: "프리랜서",

@@ -157,7 +157,7 @@ export function ResumeWizard({
       label: `보유 자격 ${prefill.qualifications.length}개`,
       detail: prefill.qualifications.slice(0, 5).join(" · "),
     },
-    { key: "skills", label: `보유 스킬 ${prefill.skills.length}개`, detail: prefill.skills.slice(0, 5).join(" · ") },
+    { key: "skills", label: `할 수 있는 일 ${prefill.skills.length}개`, detail: prefill.skills.slice(0, 5).join(" · ") },
   ] satisfies { key: PrefillPartKey; label: string; detail: string }[]).filter((part) => part.detail.length > 0);
 
   const [excludedParts, setExcludedParts] = useState<PrefillPartKey[]>([]);

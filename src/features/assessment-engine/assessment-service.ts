@@ -119,7 +119,7 @@ export interface SubmitAnswerParams extends RawAnswerInput {
 export async function submitAssessmentAnswer(params: SubmitAnswerParams): Promise<AssessmentSession> {
   const sessionRepo = getAssessmentSessionRepository();
   const session = await sessionRepo.findById(params.sessionId);
-  if (!session) throw new Error("검사 세션을 찾을 수 없습니다.");
+  if (!session) throw new Error("진단 기록을 찾을 수 없어요.");
 
   const loaded = await loadAssessment(session.assessmentId);
   if (!loaded) throw new Error("검사 정보를 불러올 수 없습니다.");
@@ -184,7 +184,7 @@ export async function loadOccupationContext(): Promise<{
 export async function completeAssessmentSession(sessionId: string): Promise<AssessmentResult> {
   const sessionRepo = getAssessmentSessionRepository();
   const session = await sessionRepo.findById(sessionId);
-  if (!session) throw new Error("검사 세션을 찾을 수 없습니다.");
+  if (!session) throw new Error("진단 기록을 찾을 수 없어요.");
 
   /*
    * 완료 요청이 두 번 들어와도 결과는 세션당 하나여야 한다.

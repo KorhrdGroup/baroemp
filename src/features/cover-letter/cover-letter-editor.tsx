@@ -628,7 +628,7 @@ export function CoverLetterEditor({
                   href="/resume#experience-bank"
                   className="relative tap-44 flex items-center gap-0.5 text-body-3 font-medium text-brand-blue-600"
                 >
-                  경험뱅크 관리
+                  내 경험 모음 관리
                   <ChevronRight aria-hidden className="size-4" />
                 </Link>
               </div>

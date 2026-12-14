@@ -52,7 +52,7 @@ export async function startAssessmentSessionAction(params: { anonymousId?: strin
 /** 화면이 넘긴 세션 번호가 지금 사람의 검사인지 확인한다. 남의 검사에 답을 넣거나 완료시키지 못하게. */
 async function assertOwnAssessmentSession(sessionId: string): Promise<void> {
   const session = await getAssessmentSessionRepository().findById(sessionId);
-  if (!session || !(await isSessionOwner(session))) throw new Error("검사 세션을 찾을 수 없습니다.");
+  if (!session || !(await isSessionOwner(session))) throw new Error("진단 기록을 찾을 수 없어요.");
 }
 
 export async function submitAssessmentAnswerAction(params: {

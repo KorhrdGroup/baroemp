@@ -109,7 +109,7 @@ export function ConsultingRequestForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="channel" className="text-body-3">상담 채널</Label>
+        <Label htmlFor="channel" className="text-body-3">상담 방법</Label>
         <NativeSelect id="channel" className="h-12 rounded-xl border-slate-300 bg-white text-body-2 font-medium md:text-body-2" value={channel} onChange={(e) => setChannel(e.target.value)}>
           <option value="phone">전화 상담</option>
           <option value="video">화상 상담</option>

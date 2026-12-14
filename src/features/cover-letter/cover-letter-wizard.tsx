@@ -440,7 +440,7 @@ export function CoverLetterWizard({
         <div className="mt-10">
           <div className="mb-2 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <Label className="text-body-2 font-semibold text-slate-900">내 경험뱅크</Label>
+              <Label className="text-body-2 font-semibold text-slate-900">내 경험 모음</Label>
               <p className="mt-1 text-body-3 font-medium text-slate-600">
                 {experiences.length > 0
                   ? `${experiences.length}개 중 ${selectedExperienceIds.length}개를 골랐어요.`

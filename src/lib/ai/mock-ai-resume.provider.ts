@@ -106,7 +106,7 @@ export function createMockAIResumeProvider(): AIResumeProvider {
         improvements.push({
           section: "SKILLS",
           severity: "info",
-          comment: "활용 가능한 스킬(엑셀, 상담, 운전 등)을 추가하면 직무 적합성을 더 잘 보여줄 수 있습니다.",
+          comment: "할 수 있는 일(엑셀, 상담, 운전 등)을 추가하면 직무 적합성을 더 잘 보여줄 수 있습니다.",
         });
       }
 
@@ -182,7 +182,7 @@ export function createMockAIResumeProvider(): AIResumeProvider {
 
       if (input.skills.length > 0) {
         parts.push(`${input.skills.slice(0, 3).join(", ")} 역량 보유`);
-        basedOn.push("스킬");
+        basedOn.push("할 수 있는 일");
       }
 
       if (input.qualifications.length > 0) {
@@ -266,14 +266,14 @@ export function createMockAIResumeProvider(): AIResumeProvider {
     async tailorToJob(input: AITailorToJobInput): Promise<AITailorToJobResult> {
       const jobText = `${input.jobDescription ?? ""} ${input.jobRequirements ?? ""}`.toLowerCase();
       const matchedSkills = input.skills.filter((skill) => jobText.includes(skill.toLowerCase()));
-      const gapAreas = input.skills.length === 0 ? ["보유 스킬이 등록되어 있지 않습니다."] : [];
+      const gapAreas = input.skills.length === 0 ? ["할 수 있는 일이 등록되어 있지 않습니다."] : [];
 
       const matchScore = input.skills.length === 0 ? 0 : Math.round((matchedSkills.length / input.skills.length) * 100);
 
       const suggestion =
         matchedSkills.length > 0
           ? `보유한 ${matchedSkills.join(", ")} 역량을 "${input.jobTitle}" 공고 요건과 연결해 강조해보세요.`
-          : `현재 등록된 스킬과 "${input.jobTitle}" 공고 요건의 직접적인 키워드 일치는 적습니다. 실제 경험 중 관련 있는 부분을 다시 확인해보세요.`;
+          : `현재 등록된 할 수 있는 일과 "${input.jobTitle}" 공고 요건의 직접적인 키워드 일치는 적습니다. 실제 경험 중 관련 있는 부분을 다시 확인해보세요.`;
 
       return { matchScore, matchedSkills, gapAreas, suggestion };
     },

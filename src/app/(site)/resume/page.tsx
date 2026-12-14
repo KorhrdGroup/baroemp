@@ -152,13 +152,13 @@ export default async function ResumeListPage() {
             <SectionHeader
               title="내 자기소개서"
               count={coverLetters.length}
-              description="아래 경험뱅크에 정리해둔 경험을 문항마다 골라 넣어 작성할 수 있어요."
+              description="아래 내 경험 모음에 정리해둔 경험을 문항마다 골라 넣어 작성할 수 있어요."
             />
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <NewCard
                 href="/cover-letter/new"
                 label="새 자기소개서 만들기"
-                hint="경험뱅크에서 경험을 골라 문항을 채워요"
+                hint="적어 둔 내 경험에서 골라 채워요"
                 locked={coverLetterAtLimit}
                 lockedMessage={COVER_LETTER_LIMIT_MESSAGE}
               />
@@ -189,7 +189,7 @@ export default async function ResumeListPage() {
             {coverLetters.length === 0 && (
               <p className="mt-3 flex items-center gap-1.5 text-body-3 font-medium text-slate-600">
                 <FileText className="size-4" />
-                경험뱅크를 먼저 채워두면 문항 작성이 훨씬 빨라요.
+                내 경험 모음을 먼저 채워두면 문항 작성이 훨씬 빨라요.
               </p>
             )}
             <ExperienceBankSection initialItems={experiences} nested />

@@ -78,7 +78,7 @@ test("고칠 곳: 필수 먼저, 점수 영향 순, 점수 · 제목 기본값",
     [
       ["경력 내용 보완", true, 12, "EXPERIENCE"],
       ["한 줄 소개 정돈", true, 10, "SUMMARY"],
-      ["보유 스킬 채우기", false, 4, "SKILLS"],
+      ["할 수 있는 일 채우기", false, 4, "SKILLS"],
       ["내용 보완", false, 1, "BASIC_INFO"],
     ],
   );
