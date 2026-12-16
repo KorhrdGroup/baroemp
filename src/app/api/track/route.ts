@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { eventSourceFromUserAgent } from "@/lib/activity/ui-event-source";
+import { readAcquisitionCookiesServer } from "@/lib/acquisition/acquisition-cookies";
+import { isLinkBot } from "@/lib/acquisition/store-links";
 import { HOME_AB_VARIANT_PATTERN } from "@/lib/experiments/home-ab";
 
 /**
@@ -74,6 +76,8 @@ export async function POST(request: NextRequest) {
   const done = new NextResponse(null, { status: 204 });
   try {
     if (!isSameSite(request)) return done;
+    // 검색 로봇 · 자동 점검은 방문자로 세지 않는다.
+    if (isLinkBot(request.headers.get("user-agent"))) return done;
     const body = JSON.parse(await request.text()) as Record<string, unknown>;
     const eventType = typeof body.eventType === "string" ? body.eventType : "";
     if (!TYPES.has(eventType)) return done;
@@ -104,12 +108,21 @@ export async function POST(request: NextRequest) {
     const campaignId =
       eventType === "push_opened" && typeof body.campaignId === "string" && CAMPAIGN_ID.test(body.campaignId) ? body.campaignId : null;
     const variant = typeof body.variant === "string" && HOME_AB_VARIANT_PATTERN.test(body.variant) ? body.variant : null;
+    // 유입 경로(광고 꼬리표 · 앞 사이트). 둘러보고만 간 방문자도 "어디서 왔나"에 잡히게.
+    const { firstTouch, lastTouch } = readAcquisitionCookiesServer((n) => request.cookies.get(n)?.value);
+    const utmSource = (lastTouch ?? firstTouch)?.utmSource;
     const extra: { push_campaign_id?: string; variant?: string } = {};
     if (campaignId) extra.push_campaign_id = campaignId;
     if (variant) extra.variant = variant;
-    const { error } = await admin.from("ui_events").insert({ ...row, ...extra });
-    // 열(push_campaign_id 0108, variant 0127)이 아직 없으면 그것 없이라도 기록은 남긴다.
-    if (error && (campaignId || variant)) await admin.from("ui_events").insert(row);
+    // 열(push_campaign_id 0108, variant 0127, utm_source 0130)이 아직 없으면 그것 없이라도 기록은 남긴다.
+    const attempts: Record<string, unknown>[] = [];
+    if (utmSource) attempts.push({ ...row, ...extra, utm_source: utmSource });
+    if (campaignId || variant) attempts.push({ ...row, ...extra });
+    attempts.push(row);
+    for (const attempt of attempts) {
+      const { error } = await admin.from("ui_events").insert(attempt);
+      if (!error) break;
+    }
   } catch {
     /* 기록 실패는 무시한다 */
   }

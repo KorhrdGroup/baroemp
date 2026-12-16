@@ -34,7 +34,7 @@ export async function PatternsTab({ days, source }: { days: number; source: Usag
   const sourceTag =
     source === "all"
       ? ""
-      : ` · ${USAGE_SOURCE_LABELS[source]}${source === "app" && APP_PRELAUNCH_NOTE ? ` (${APP_PRELAUNCH_NOTE})` : ""}`;
+      : ` · ${USAGE_SOURCE_LABELS[source]}${source.startsWith("app") && APP_PRELAUNCH_NOTE ? ` (${APP_PRELAUNCH_NOTE})` : ""}`;
 
   const cards: Record<CardKey<typeof PATTERNS_CARDS>, React.ReactNode> = {
     summary: <SummaryBox title={`최근 ${days}일 이용 패턴 요약${sourceTag}`} items={pickSummary(data.summary)} />,
@@ -135,7 +135,7 @@ export async function PatternsTab({ days, source }: { days: number; source: Usag
           {source === "all"
             ? // 안내 문구 안에도 "·"가 있어 이어 붙이면 항목이 셋으로 끊겨 보이므로 괄호로 묶는다.
               `둘 다 쓴 사람은 웹과 앱 양쪽에 다 셉니다${APP_PRELAUNCH_NOTE ? ` (앱 기록: ${APP_PRELAUNCH_NOTE})` : ""}`
-            : `${USAGE_SOURCE_LABELS[source]}에서 남은 기록만 셉니다${source === "app" && APP_PRELAUNCH_NOTE ? ` (${APP_PRELAUNCH_NOTE})` : ""}`}
+            : `${USAGE_SOURCE_LABELS[source]}에서 남은 기록만 셉니다${source.startsWith("app") && APP_PRELAUNCH_NOTE ? ` (${APP_PRELAUNCH_NOTE})` : ""}`}
         </p>
       </div>
       <CardRows order={PATTERNS_CARDS} cards={cards} />

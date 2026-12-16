@@ -1,7 +1,8 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { isProductionEnv } from "@/lib/data/mode";
-import type { AcquisitionTouch } from "@/lib/acquisition/acquisition-cookies";
+import { readAcquisitionCookiesServer, type AcquisitionTouch } from "@/lib/acquisition/acquisition-cookies";
 
 export interface EnsureUserProfileInput {
   userId: string;
@@ -75,7 +76,7 @@ export async function applyAcquisitionTouch(input: ApplyAcquisitionTouchInput): 
   const touch = input.lastTouch ?? input.firstTouch!;
   const first = input.firstTouch ?? input.lastTouch!;
 
-  await client
+  const { error } = await client
     .from("user_acquisition")
     .update({
       utm_source: touch.utmSource ?? null,
@@ -89,4 +90,20 @@ export async function applyAcquisitionTouch(input: ApplyAcquisitionTouchInput): 
       last_touch_at: touch.capturedAt,
     })
     .eq("user_id", input.userId);
+  if (error) console.error("[acquisition] 유입 경로 저장 실패", error.message);
+}
+
+/**
+ * 방금 가입한 회원의 유입 경로를 지금 요청의 쿠키에서 읽어 저장한다. 이메일 가입 · 소셜 가입이 함께 쓴다
+ * (소셜 가입에서는 빠져 있어 카카오 · 네이버 · 애플 회원의 경로가 남지 않았다).
+ * 보조 기능이라 실패해도 가입은 계속한다.
+ */
+export async function recordSignupAcquisition(userId: string): Promise<void> {
+  try {
+    const store = await cookies();
+    const { firstTouch, lastTouch } = readAcquisitionCookiesServer((n) => store.get(n)?.value);
+    await applyAcquisitionTouch({ userId, firstTouch, lastTouch });
+  } catch (error) {
+    console.error("[acquisition] 유입 경로 저장 실패", error instanceof Error ? error.message : String(error));
+  }
 }

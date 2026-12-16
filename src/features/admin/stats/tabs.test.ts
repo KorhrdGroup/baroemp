@@ -14,6 +14,7 @@ test("옛 주소(?tab=assessment)는 서비스별 > 직업진단으로", () => {
 test("웹/앱 버튼: 모르는 값은 전체, 주소에는 이용 패턴 탭에서만 붙는다", () => {
   assert.equal(resolveUsageSource("app"), "app");
   assert.equal(resolveUsageSource("web"), "web");
+  assert.equal(resolveUsageSource("app_ios"), "app_ios");
   assert.equal(resolveUsageSource("ios"), "all");
   assert.equal(resolveUsageSource(undefined), "all");
   assert.equal(statsHref("patterns", 30, undefined, "app"), "/admin/stats?tab=patterns&src=app&period=30");

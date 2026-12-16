@@ -11,7 +11,7 @@ import {
 } from "@/lib/stats/metrics";
 import { percentOf } from "@/lib/stats/judge";
 import type { SummaryCandidate } from "@/lib/stats/sentences";
-import { channelLabel, FILL_RATE_LABELS } from "@/lib/stats/labels";
+import { FILL_RATE_LABELS } from "@/lib/stats/labels";
 import { STATS_THRESHOLDS } from "@/lib/stats/thresholds";
 import { getSalesLeads } from "@/services/sales-leads.service";
 import { getCertDemand } from "./cert-demand.service";
@@ -31,29 +31,14 @@ export interface SalesStats {
   demandNote: string | null;
   speed: MetricResult<KpiMetric[]>;
   grades: MetricResult<DistributionMetric>;
-  channels: MetricResult<RankTableMetric>;
   fill: MetricResult<FillRateMetric>;
 }
 
 type SpeedRow = { handled: number; median_hours: number | null; waiting_over: number };
-type ChannelRow = { channel: string; visitors: number; signups: number; completed: number; consultations: number };
 type FillRow = { item: string; filled: number; total: number };
 
 const GRADE_LABELS: Record<string, string> = { A: "A 높음", B: "B 보통", C: "C 낮음", D: "D 아주 낮음" };
 const GRADES = ["A", "B", "C", "D"] as const;
-
-const CHANNEL_COLUMNS: RankTableMetric["columns"] = [
-  { key: "channel", label: "들어온 경로" },
-  { key: "visitors", label: "방문", align: "right" },
-  { key: "signups", label: "가입", align: "right" },
-  { key: "completed", label: "진단 끝", align: "right" },
-  { key: "consultations", label: "상담", align: "right", emphasis: true },
-];
-
-/** 11, 18 → "11명 · 61%" */
-function withShare(n: number, base: number): string {
-  return base > 0 ? `${n}명 · ${percentOf(n, base)}%` : `${n}명`;
-}
 
 export async function getSalesStats(days: number): Promise<SalesStats> {
   const client = createAdminSupabaseClient();
@@ -65,14 +50,13 @@ export async function getSalesStats(days: number): Promise<SalesStats> {
       demandNote: null,
       speed: fail(msg),
       grades: fail(msg),
-      channels: fail(msg),
       fill: fail(msg),
     };
   }
   const period = statsPeriod(days);
   const waitHours = STATS_THRESHOLDS.consultationWaitHours;
 
-  const [leads, demand, speedCur, speedPrev, channelRes, fillRes, gradeRes] = await Promise.all([
+  const [leads, demand, speedCur, speedPrev, fillRes, gradeRes] = await Promise.all([
     getSalesLeads().then(
       (rows) => ({ rows, error: null as string | null }),
       (e: unknown) => ({ rows: [], error: e instanceof Error ? e.message : String(e) }),
@@ -80,7 +64,6 @@ export async function getSalesStats(days: number): Promise<SalesStats> {
     getCertDemand(),
     client.rpc("admin_stats_consultation_speed", { ...rpcRange(period.since, period.until), p_wait_hours: waitHours }),
     client.rpc("admin_stats_consultation_speed", { ...rpcRange(period.prevSince, period.prevUntil), p_wait_hours: waitHours }),
-    client.rpc("admin_stats_channel_funnel", rpcRange(period.since, period.until)),
     client.rpc("admin_stats_fill_rates", rpcRange(period.since, period.until)),
     client.rpc("admin_stats_lead_grades", rpcRange(period.since, period.until)),
   ]);
@@ -191,24 +174,6 @@ export async function getSalesStats(days: number): Promise<SalesStats> {
     }
   }
 
-  // 어디서 왔나
-  let channels: MetricResult<RankTableMetric>;
-  if (channelRes.error) {
-    channels = fail(channelRes.error.message);
-  } else {
-    const rows = ((channelRes.data ?? []) as ChannelRow[]).map((r) => {
-      const visitors = Number(r.visitors);
-      return {
-        channel: channelLabel(r.channel),
-        visitors: `${visitors}명`,
-        signups: withShare(Number(r.signups), visitors),
-        completed: withShare(Number(r.completed), visitors),
-        consultations: withShare(Number(r.consultations), visitors),
-      };
-    });
-    channels = ok({ columns: CHANNEL_COLUMNS, rows });
-  }
-
   // 영업 정보 채움률
   let fill: MetricResult<FillRateMetric>;
   if (fillRes.error) {
@@ -236,5 +201,5 @@ export async function getSalesStats(days: number): Promise<SalesStats> {
     }
   }
 
-  return { summary, opportunities, demandNote, speed, grades, channels, fill };
+  return { summary, opportunities, demandNote, speed, grades, fill };
 }

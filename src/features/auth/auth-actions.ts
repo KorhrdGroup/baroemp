@@ -14,11 +14,10 @@ import { getProfileRepository } from "@/lib/repositories/profile-repository";
 import { TERMS_VERSION, consentRedirectPath, needsTermsConsent } from "@/lib/consent/consent-gate";
 import { normalizePhone, phoneMatchCandidates } from "@/lib/utils/phone";
 import { logActivityEvent } from "@/lib/activity/event-logger";
-import { ensureUserProfile, applyAcquisitionTouch } from "@/services/auth-identity.service";
+import { ensureUserProfile, recordSignupAcquisition } from "@/services/auth-identity.service";
 import { linkAnonymousCareraDataToUserSafe } from "./anonymous-merge";
 import { isFreshTestEmail } from "@/lib/auth/fresh-test-account";
 import { recreateFreshTestAccount } from "@/services/fresh-test-account.service";
-import { readAcquisitionCookiesServer } from "@/lib/acquisition/acquisition-cookies";
 
 /** 로그인 뒤 가는 곳(앱은 홈, 웹은 마이페이지) */
 async function landingPath(): Promise<string> {
@@ -246,9 +245,7 @@ export async function signUpAction(_prev: SignUpFormState, formData: FormData): 
     await registerPointPhone(user.id, phone, { note: true }).catch(() => undefined);
   }
 
-  const cookieStore = await cookies();
-  const { firstTouch, lastTouch } = readAcquisitionCookiesServer((n) => cookieStore.get(n)?.value);
-  await applyAcquisitionTouch({ userId: user.id, firstTouch, lastTouch });
+  await recordSignupAcquisition(user.id);
 
   await logActivityEvent({
     userId: user.id,

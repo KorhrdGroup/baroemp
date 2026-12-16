@@ -20,7 +20,7 @@ import { HOME_AB_COOKIE, HOME_AB_MAX_AGE, homeAbShareOfB, nextHomeAbCookie } fro
  *   각 페이지의 Server Component(requireAdmin())에서 DB를 조회해 수행한다
  *   (Next.js 공식 가이드: Proxy에서 DB 조회를 하지 않는다).
  * - 로그인 상태로 /login, /signup 접근 시 next 파라미터 또는 기본 페이지로 되돌린다.
- * - UTM 유입 정보를 first/last-touch 쿠키에 캡처한다 (회원가입 시 user_acquisition에 반영).
+ * - 유입 정보(광고 꼬리표 · 앞에 보던 사이트)를 first/last-touch 쿠키에 캡처한다 (회원가입 시 user_acquisition에 반영).
  * - 앱으로 홈(/)을 열면 홈 A/B 그룹을 정해 쿠키에 남긴다 (lib/experiments/home-ab.ts).
  */
 export async function proxy(request: NextRequest) {
@@ -29,6 +29,13 @@ export async function proxy(request: NextRequest) {
   request.headers.set(REQUEST_PATH_HEADER, `${pathname}${request.nextUrl.search}`);
   // 홈 A/B: 응답을 만들기 전에 요청 쿠키부터 바꿔, 처음 연 그 화면부터 뽑힌 홈이 보이게 한다.
   const homeAb = applyHomeAb(request);
+  // 유입 경로도 같은 방식: 같은 요청의 활동 기록부터 이 값을 읽고, 로그인 화면 등으로 넘기는 응답에도 쿠키를 붙인다.
+  const acquisition = captureAcquisitionTouch(request);
+  const redirectTo = (url: URL) => {
+    const redirect = NextResponse.redirect(url);
+    acquisition?.(redirect);
+    return redirect;
+  };
   let response = NextResponse.next({ request });
 
   const legacy = legacySupportRedirect(request);
@@ -39,7 +46,7 @@ export async function proxy(request: NextRequest) {
 
   if (!hasPublicSupabaseConfig()) {
     // Supabase 환경변수가 없는 개발 초기 상태 - Auth 검사를 건너뛴다 (Mock Mode 호환).
-    captureAcquisitionTouch(request, response);
+    acquisition?.(response);
     homeAb?.(response);
     return response;
   }
@@ -68,11 +75,11 @@ export async function proxy(request: NextRequest) {
 
   const app = (request.headers.get("user-agent") ?? "").includes("BaroJobApp");
   if (isProtectedPath(pathname, { app }) && !user) {
-    return NextResponse.redirect(buildLoginRedirectUrl(pathname, request.nextUrl.search, request.url));
+    return redirectTo(buildLoginRedirectUrl(pathname, request.nextUrl.search, request.url));
   }
 
   if (isAdminPath(pathname) && !user) {
-    return NextResponse.redirect(buildLoginRedirectUrl(pathname, request.nextUrl.search, request.url));
+    return redirectTo(buildLoginRedirectUrl(pathname, request.nextUrl.search, request.url));
   }
 
   /*
@@ -82,7 +89,7 @@ export async function proxy(request: NextRequest) {
     getUser() 가 실패하면 쿠키도 지워진다(setAll).
   */
   if (isAuthPath(pathname) && user && !(await supabase.auth.getUser()).data.user) {
-    captureAcquisitionTouch(request, response);
+    acquisition?.(response);
     homeAb?.(response);
     return response;
   }
@@ -90,10 +97,10 @@ export async function proxy(request: NextRequest) {
   if (isAuthPath(pathname) && user) {
     // 화면 쪽과 같은 검사를 쓴다. "/\\evil.com" · "/%09/evil.com" 처럼 브라우저가 바깥 주소로 읽는 값을 막는다.
     const target = sanitizeNextPath(request.nextUrl.searchParams.get("next"), loginLandingPath(request.headers.get("user-agent")));
-    return NextResponse.redirect(new URL(target, request.url));
+    return redirectTo(new URL(target, request.url));
   }
 
-  captureAcquisitionTouch(request, response);
+  acquisition?.(response);
   homeAb?.(response);
   return response;
 }

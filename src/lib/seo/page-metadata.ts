@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { APP_STORE_URL, PLAY_STORE_URL } from "@/lib/acquisition/store-links";
 import { SITE_ORIGIN, customerCenter } from "@/lib/site-config";
 
 /*
@@ -45,7 +46,7 @@ export function pageMetadata({ title, description, path }: { title: string; desc
  * 같은 운영자의 공식 채널. 검색엔진이 사이트와 채널을 한 곳으로 묶어 읽는다.
  * 실제로 열리는 공식 주소만 넣는다. 구글 플레이는 게시된 뒤에, 블로그 · 인스타그램 · 유튜브는 공식 계정이 정해지면 넣는다.
  */
-const OFFICIAL_CHANNELS = ["https://apps.apple.com/kr/app/id6840857974"];
+const OFFICIAL_CHANNELS = [APP_STORE_URL, ...(PLAY_STORE_URL ? [PLAY_STORE_URL] : [])];
 
 /** 홈에 싣는 사이트 · 운영자 정보(schema.org JSON-LD). 화면에는 보이지 않는다. 연락처는 고객센터(site-config)와 같은 값을 쓴다. */
 export const siteJsonLd = {

@@ -250,7 +250,10 @@ export default async function AdminUsersPage({
                     <TableCell>{user.region}</TableCell>
                     <TableCell>{user.employmentStatus}</TableCell>
                     <TableCell>{user.primaryInterest ? labelInterest(user.primaryInterest) : "-"}</TableCell>
-                    <TableCell>{user.signupChannel}</TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {user.signupChannel}
+                      {user.signupPlatform && <span className="block text-label-2 text-slate-400">{user.signupPlatform}</span>}
+                    </TableCell>
                     <TableCell className="text-slate-500">{user.joinedAt}</TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">

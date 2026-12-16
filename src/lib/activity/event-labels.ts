@@ -8,6 +8,7 @@ export const ACTIVITY_EVENT_LABELS: Record<string, string> = {
   login_completed: "로그인",
   logout: "로그아웃",
   account_withdrawn: "탈퇴",
+  app_install_link_opened: "앱 설치 링크 누름",
   profile_updated: "내 정보 · 희망 조건 수정",
   marketing_consent_changed: "마케팅 수신 동의 변경",
   ai_consent_changed: "AI 기능 사용 동의 변경",

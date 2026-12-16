@@ -1,10 +1,11 @@
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { ActivityEvent, ActivityEventInput } from "@/types";
 import { eventSourceFromUserAgent, type EventSource } from "./ui-event-source";
 import type { ActivityEventLogger } from "./event-logger";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { throwDataSourceError } from "@/lib/data/errors";
 import { fetchAllPages } from "@/lib/data/postgrest-paging";
+import { readAcquisitionCookiesServer } from "@/lib/acquisition/acquisition-cookies";
 import { applyActivityEventQuery, type ActivityEventQuery, type EventQueryBuilder } from "./event-query";
 
 /** 직원 · 테스트 계정 목록은 자주 바뀌지 않는다. 대시보드 한 번에 여러 번 세므로 잠깐 들고 있는다. */
@@ -43,6 +44,22 @@ async function resolveEventSource(): Promise<EventSource | "server"> {
     return eventSourceFromUserAgent((await headers()).get("user-agent"));
   } catch {
     return "server";
+  }
+}
+
+/**
+ * 이 브라우저의 유입 경로(proxy.ts 가 쿠키에 남긴 광고 꼬리표 · 앞 사이트). 통계 "어디서 왔나"가 이 칸으로 나눈다.
+ * 요청 밖(크론 · 스크립트)이거나 기록이 없으면 빈 값.
+ */
+async function resolveEventAcquisition(): Promise<{ utm_source?: string; utm_medium?: string; utm_campaign?: string }> {
+  try {
+    const store = await cookies();
+    const { firstTouch, lastTouch } = readAcquisitionCookiesServer((n) => store.get(n)?.value);
+    const touch = lastTouch ?? firstTouch;
+    if (!touch) return {};
+    return { utm_source: touch.utmSource, utm_medium: touch.utmMedium, utm_campaign: touch.utmCampaign };
+  } catch {
+    return {};
   }
 }
 
@@ -87,6 +104,7 @@ export function createSupabaseActivityEventLogger(): ActivityEventLogger | null 
           entity_id: input.entityId ?? null,
           metadata: input.metadata ?? {},
           source: await resolveEventSource(),
+          ...(await resolveEventAcquisition()),
           occurred_at: occurredAt,
         })
         .select("*")
