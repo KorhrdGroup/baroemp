@@ -253,7 +253,7 @@ export async function AppMyHome({ user }: { user: CurrentUser }) {
                 })}
               </ul>
             ) : (
-              <p className="mt-3 px-5 pb-1 text-body-2 break-keep text-slate-600">아직 신청한 상담이 없어요. 혼자 찾기 어렵다면 상담사가 같이 찾아 드려요.</p>
+              <p className="mt-3 px-5 pb-1 text-body-2 break-keep text-slate-600">아직 신청한 상담이 없어요. 혼자 찾기 어렵다면 담당자가 같이 찾아 드려요.</p>
             )}
             <Link href="/consulting" className="mx-2 mb-1 flex h-13 items-center justify-center gap-1.5 rounded-xl text-body-1 font-semibold text-slate-900">
               <Plus className="size-5" aria-hidden />새 상담 신청하기

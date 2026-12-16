@@ -78,7 +78,7 @@ export function Draft3ConsultBand() {
         <div className="relative flex-1 text-center lg:text-left">
           <p className="text-body-2 font-semibold text-baro-blue-100">1:1 취업 상담</p>
           <h2 className="mt-2 text-title-1 leading-[1.35] font-extrabold tracking-[-0.02em] break-keep text-white">
-            혼자 찾기 어렵다면, 상담사가 같이 찾아드려요
+            혼자 찾기 어렵다면, 담당자가 같이 찾아드려요
           </h2>
           <p className="mt-2 text-body-1 font-medium break-keep text-white/85">
             경력 정리부터 이력서, 지원할 곳 고르기까지 한 번에 도와드려요.

@@ -968,7 +968,7 @@ function ConsultCard() {
         <span className="min-w-0 flex-1">
           <span className="block text-body-3 font-semibold text-baro-blue-600">무료 1:1 취업 상담</span>
           <span className="mt-0.5 block text-body-1 font-semibold break-keep text-slate-900">
-            <span className="whitespace-nowrap">혼자 찾기 어렵다면</span> 상담사가 같이 찾아 드려요
+            <span className="whitespace-nowrap">혼자 찾기 어렵다면</span> 담당자가 같이 찾아 드려요
           </span>
         </span>
         <ChevronRight className="size-5 shrink-0 text-slate-600" aria-hidden />
