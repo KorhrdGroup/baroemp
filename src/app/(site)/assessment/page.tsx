@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { AssessmentIntro } from "@/features/assessment/assessment-intro";
 import { AssessmentAutoStart } from "@/features/assessment/assessment-auto-start";
 import { getCurrentUser, requireUser } from "@/lib/auth/session";
@@ -8,9 +9,11 @@ import { redirect } from "next/navigation";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 import { AppAssessmentIntro } from "@/features/app-ui/app-assessment-intro";
 
-export const metadata: Metadata = {
-  title: "내게 맞는 직업 찾기 | 한평생 바로취업",
-};
+export const metadata: Metadata = pageMetadata({
+  title: "무료 직업진단 · 내게 맞는 직업 찾기 | 한평생 바로취업",
+  description: "나에게 맞는 일, 약 3~5분이면 찾을 수 있어요. 무료 직업진단으로 어울리는 직업과 관련 채용공고를 바로 확인하세요.",
+  path: "/assessment",
+});
 
 export default async function AssessmentPage({
   searchParams,

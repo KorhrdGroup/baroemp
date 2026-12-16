@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { getCurrentUser } from "@/lib/auth/session";
 import { REGION_LABELS } from "@/lib/labels";
 import { JOB_CATEGORY_GROUPS, parseJobCategories } from "@/lib/jobs/job-category-groups";
@@ -16,9 +17,11 @@ import { AppJobMap } from "@/features/app-ui/app-job-map";
 import { loadAppJobsViewer, loadCategoryCodeName } from "@/features/app-ui/app-jobs-data";
 import { getUserJobBookmarkIdsAction } from "@/features/jobs/job-actions";
 
-export const metadata: Metadata = {
-  title: "일자리 지도 | 한평생 바로취업",
-};
+export const metadata: Metadata = pageMetadata({
+  title: "내 주변 일자리 지도 | 한평생 바로취업",
+  description: "우리 동네에서 가까운 채용공고를 지도에서 바로 확인하세요. 집에서 가까운 일자리를 위치로 찾아볼 수 있어요.",
+  path: "/jobs/map",
+});
 
 /** 주소 값. 같은 이름이 두 번 오면 배열로 오므로 첫 값만 쓴다. */
 type Param = string | string[] | undefined;

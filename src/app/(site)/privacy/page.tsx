@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { PolicyArticle } from "@/components/common/policy-article";
 import { PrivacyPolicyBody } from "@/components/common/privacy-policy-body";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "개인정보처리방침 | 한평생 바로취업",
-};
+  description: "한평생 바로취업이 수집하는 개인정보 항목과 이용 목적, 보관 기간을 안내하는 개인정보처리방침입니다.",
+  path: "/privacy",
+});
 
 /**
  * 한평생그룹 개인정보처리방침 (hanyouhak.com 시행문서 기반).

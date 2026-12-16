@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { Briefcase, KeyRound, Map as MapIcon } from "lucide-react";
@@ -26,9 +27,11 @@ import { listHiddenEmployerJobs } from "@/services/employer/employer-job.service
 import { isAppRequest } from "@/lib/app-shell/is-app";
 import { AppJobs } from "@/features/app-ui/app-jobs";
 
-export const metadata: Metadata = {
-  title: "일자리 찾기 | 한평생 바로취업",
-};
+export const metadata: Metadata = pageMetadata({
+  title: "중장년 일자리 찾기 · 채용공고 | 한평생 바로취업",
+  description: "중장년을 위한 일자리 찾기. 전국 채용공고를 지역 · 직종 · 급여별로 찾아보고, 신입도 지원할 수 있는 공고와 마감이 가까운 공고를 골라보세요.",
+  path: "/jobs",
+});
 
 /** 넓은 화면 3장 · 중간 2장 줄이 마지막 줄까지 꽉 차게 2와 3의 배수로 둔다. */
 const PAGE_SIZE = 24;

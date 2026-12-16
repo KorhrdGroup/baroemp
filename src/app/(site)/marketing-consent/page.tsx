@@ -4,6 +4,8 @@ import { MarketingConsentBody } from "@/components/common/marketing-consent-body
 
 export const metadata: Metadata = {
   title: "마케팅 정보·알림톡 수신 동의 | 한평생 바로취업",
+  // 가입 · 내 정보에서 여는 동의 내용이라 검색에 보일 필요가 없다.
+  robots: { index: false },
 };
 
 /**

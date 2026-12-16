@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SupportFlow } from "@/features/support/support-flow";
 import { getCurrentUser, requireUser } from "@/lib/auth/session";
 import { getSupportAssessmentSessionRepository } from "@/lib/repositories";
@@ -7,9 +8,11 @@ import { isAppRequest } from "@/lib/app-shell/is-app";
 import { loadAppSupport } from "@/services/app-support.service";
 import { AppSupport } from "@/features/app-ui/app-support";
 
-export const metadata: Metadata = {
-  title: "지원금 찾기 | 한평생 바로취업",
-};
+export const metadata: Metadata = pageMetadata({
+  title: "중장년 취업 · 교육 지원금 찾기 | 한평생 바로취업",
+  description: "놓치고 있는 취업 · 교육 지원금을 찾아보세요. 나이와 지역, 지금 상황에 맞는 정부 · 지자체 지원제도를 한 번에 확인할 수 있어요.",
+  path: "/benefits",
+});
 
 export default async function SupportPage({
   searchParams,
