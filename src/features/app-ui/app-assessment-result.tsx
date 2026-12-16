@@ -249,7 +249,7 @@ export function AppAssessmentResult({
               </li>
               <li>
                 <Link href="/consulting" className="flex items-center gap-3 py-4">
-                  <NextRowBody icon={<AppFlatArt name="headset" className="size-9" />} title="1:1 취업 상담 받기" sub="상담사가 같이 준비해 드려요" />
+                  <NextRowBody icon={<AppFlatArt name="headset" className="size-9" />} title="1:1 취업 상담 받기" sub="담당자가 같이 준비해 드려요" />
                 </Link>
               </li>
             </ul>

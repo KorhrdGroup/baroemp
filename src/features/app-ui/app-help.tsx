@@ -146,7 +146,7 @@ function faqGroups(showPoints: boolean): Group[] {
               <Link href="/consulting" className={inlineLink}>
                 상담 신청
               </Link>
-              을 남기시면 상담사가 연락드려요.
+              을 남기시면 담당자가 연락드려요.
             </>
           ),
         },
