@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { ChevronDown, Mail, Phone } from "lucide-react";
 import { PageHead } from "@/components/layout/page-head";
@@ -8,9 +9,11 @@ import { isAppRequest } from "@/lib/app-shell/is-app";
 import { pointsVisible } from "@/lib/app-shell/points-visible";
 import { AppHelp } from "@/features/app-ui/app-help";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "고객센터 | 한평생 바로취업",
-};
+  description: "한평생 바로취업 이용 방법과 자주 묻는 질문, 문의 전화 · 이메일 · 운영 시간을 안내합니다.",
+  path: "/support",
+});
 
 type Faq = { q: string; a: React.ReactNode };
 

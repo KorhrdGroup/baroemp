@@ -1,8 +1,12 @@
+import type { Metadata } from "next";
 import { AppHome } from "@/features/app-ui/app-home";
 import { AppHomeB } from "@/features/app-ui/app-home-b";
 import { Draft3Home } from "@/features/home-draft3/draft3-home";
 import { isAppRequest } from "@/lib/app-shell/is-app";
 import { appHomeVariant } from "@/lib/experiments/home-ab-server";
+import { SITE_DESCRIPTION, SITE_TITLE, pageMetadata, siteJsonLd } from "@/lib/seo/page-metadata";
+
+export const metadata: Metadata = pageMetadata({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: "/" });
 
 /*
   홈은 디자인 리뉴얼 셋째 시안(/draft3)으로 바꿨다. 본문은 Draft3Home 한 곳에 두고 /draft3 과 같이 쓴다.
@@ -12,5 +16,13 @@ import { appHomeVariant } from "@/lib/experiments/home-ab-server";
 */
 export default async function HomePage() {
   if (await isAppRequest()) return (await appHomeVariant()) === "b" ? <AppHomeB /> : <AppHome />;
-  return <Draft3Home />;
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd).replace(/</g, "\\u003c") }}
+      />
+      <Draft3Home />
+    </>
+  );
 }
