@@ -5,6 +5,7 @@ import { mockAdminUsers } from "@/mocks/users.mock";
 import { labelAgeGroup, labelEmploymentStatus, labelRegion, EMPLOYMENT_STATUS_LABELS, REGION_LABELS } from "@/lib/labels";
 import type { AdminUserListItem, AgeGroup, EmploymentStatus, LeadGrade, Region } from "@/types";
 import { NOT_AI_TEST_RESULT } from "@/lib/assessment/ai-test";
+import { channelLabel, platformLabel } from "@/lib/stats/labels";
 import { kstDate } from "@/lib/utils/kst-time";
 import { fetchAllPages, ilikeAnyFilter, readPageWithTotal } from "@/lib/data/postgrest-paging";
 
@@ -256,7 +257,7 @@ export async function listAdminUsersPaged(filter: AdminUserListFilter = {}): Pro
   const rows = data;
   const ids = rows.map((r) => String(r.id));
 
-  const [careerResult, leadsResult, acquisitionResult] = await Promise.all([
+  const [careerResult, leadsResult, acquisitionResult, signupResult] = await Promise.all([
     ids.length > 0
       ? client
           .from("career_profiles")
@@ -267,12 +268,17 @@ export async function listAdminUsersPaged(filter: AdminUserListFilter = {}): Pro
       ? client.from("leads").select("user_id,grade,score,primary_interest").in("user_id", ids)
       : Promise.resolve({ data: [], error: null }),
     ids.length > 0
-      ? client.from("user_acquisition").select("user_id,utm_source").in("user_id", ids)
+      ? client.from("user_acquisition").select("*").in("user_id", ids)
+      : Promise.resolve({ data: [], error: null }),
+    // 어디서 가입했는지(웹 · 앱). 오래된 것부터 읽어 회원마다 첫 가입 기록을 쓴다.
+    ids.length > 0
+      ? client.from("activity_events").select("user_id,source").eq("event_type", "signup_completed").in("user_id", ids).order("occurred_at")
       : Promise.resolve({ data: [], error: null }),
   ]);
   if (careerResult.error) throwDataSourceError("listAdminUsersPaged.career", careerResult.error);
   if (leadsResult.error) throwDataSourceError("listAdminUsersPaged.leads", leadsResult.error);
   if (acquisitionResult.error) throwDataSourceError("listAdminUsersPaged.acquisition", acquisitionResult.error);
+  if (signupResult.error) throwDataSourceError("listAdminUsersPaged.signup", signupResult.error);
 
   const careerByUser = new Map((careerResult.data ?? []).map((r) => [String((r as { user_id: string }).user_id), r]));
   const leadByUser = new Map((leadsResult.data ?? []).map((r) => [String((r as { user_id: string }).user_id), r]));
@@ -280,13 +286,19 @@ export async function listAdminUsersPaged(filter: AdminUserListFilter = {}): Pro
     (acquisitionResult.data ?? []).map((r) => [String((r as { user_id: string }).user_id), r]),
   );
 
+  const platformByUser = new Map<string, string>();
+  for (const r of (signupResult.data ?? []) as { user_id: string; source: string | null }[]) {
+    if (!platformByUser.has(r.user_id)) platformByUser.set(r.user_id, platformLabel(r.source));
+  }
+
   const items: AdminUserListItem[] = rows.map((row) => {
     const id = String(row.id);
     const career = careerByUser.get(id) as
       | { age_group?: AgeGroup; preferred_region?: Region; employment_status?: EmploymentStatus }
       | undefined;
     const lead = leadByUser.get(id) as { grade?: LeadGrade; score?: number; primary_interest?: string } | undefined;
-    const acquisition = acquisitionByUser.get(id) as { utm_source?: string } | undefined;
+    const acquisition = acquisitionByUser.get(id) as { utm_source?: string | null; self_source?: string | null } | undefined;
+    const channel = acquisition?.utm_source || acquisition?.self_source;
 
     return {
       id,
@@ -296,7 +308,8 @@ export async function listAdminUsersPaged(filter: AdminUserListFilter = {}): Pro
       ageGroup: labelAgeGroup(career?.age_group),
       region: labelRegion(career?.preferred_region),
       employmentStatus: labelEmploymentStatus(career?.employment_status),
-      signupChannel: acquisition?.utm_source ?? "-",
+      signupChannel: channel ? channelLabel(channel) : "-",
+      signupPlatform: platformByUser.get(id),
       joinedAt: kstDate(String(row.created_at)),
       leadGrade: lead?.grade ?? "D",
       leadScore: lead?.score,

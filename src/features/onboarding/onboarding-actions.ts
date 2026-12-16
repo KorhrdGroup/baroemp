@@ -12,6 +12,8 @@ import { promoteAssessmentQualifications } from "@/services/career-profile-merge
 import { loginLandingPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { normalizePhone, isValidKoreanPhone } from "@/lib/utils/phone";
 import type { DesiredStartTiming, EmploymentStatus, Region, WorkType } from "@/types";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { isSignupSource } from "@/lib/acquisition/channels";
 import { syncOneTimePoints } from "@/services/points.service";
 
 export interface OnboardingProfileInput {
@@ -114,6 +116,20 @@ export async function saveOnboardingProfileAction(
   revalidatePath("/mypage");
   // 끝낸(건너뛴) 내 정보 입력 화면은 방문 기록에 남기지 않는다. 남기면 뒤로 가기(앱은 화면 밀기)로 질문이 다시 뜬다.
   redirect(next, RedirectType.replace);
+}
+
+/** 가입 직후 "어떻게 알고 오셨어요?" 답. 건너뛰면 null(시각만 남겨 다시 묻지 않는다). 처음 것만 남긴다. 보조 기록이라 실패해도 던지지 않는다. */
+export async function saveSignupSourceAction(source: string | null): Promise<void> {
+  const user = await requireSessionUser();
+  if (source !== null && !isSignupSource(source)) return;
+  const admin = createAdminSupabaseClient();
+  if (!admin) return;
+  const { error } = await admin
+    .from("user_acquisition")
+    .update({ self_source: source, self_source_at: new Date().toISOString() })
+    .eq("user_id", user.id)
+    .is("self_source_at", null);
+  if (error) console.error("[acquisition] 가입 경로 답 저장 실패", error.message);
 }
 
 /** 건너뛰기. 나중에 다시 권할 수 있도록 건너뛴 사실만 남긴다. */

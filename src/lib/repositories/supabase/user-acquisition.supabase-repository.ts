@@ -12,6 +12,8 @@ function mapRow(row: Record<string, unknown>): UserAcquisition {
     utmCampaign: (row.utm_campaign as string | null) ?? undefined,
     utmContent: (row.utm_content as string | null) ?? undefined,
     utmTerm: (row.utm_term as string | null) ?? undefined,
+    selfSource: (row.self_source as string | null) ?? undefined,
+    selfSourceAt: (row.self_source_at as string | null) ?? undefined,
     landingPage: (row.landing_page as string | null) ?? undefined,
     referrer: (row.referrer as string | null) ?? undefined,
     firstTouchAt: String(row.first_touch_at),

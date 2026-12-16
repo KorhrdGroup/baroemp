@@ -45,6 +45,10 @@ export interface UserAcquisition {
   utmCampaign?: string;
   utmContent?: string;
   utmTerm?: string;
+  /** 가입 직후 회원이 고른 "어떻게 알고 오셨어요?" 답(lib/acquisition/channels.ts) */
+  selfSource?: string;
+  /** 답하거나 건너뛴 시각. 있으면 다시 묻지 않는다 */
+  selfSourceAt?: ISODateString;
   landingPage?: string;
   referrer?: string;
   firstTouchAt: ISODateString;
@@ -59,7 +63,10 @@ export interface AdminUserListItem {
   ageGroup: string;
   region: string;
   employmentStatus: string;
+  /** 유입 경로 이름(기록된 경로, 없으면 회원 답). 둘 다 없으면 "-" */
   signupChannel: string;
+  /** 어디서 가입했는지: 웹 · 아이폰 앱 · 안드로이드 앱 */
+  signupPlatform?: string;
   joinedAt: string;
   leadGrade: "A" | "B" | "C" | "D";
   leadScore?: number;

@@ -29,6 +29,7 @@ import { formatPhone } from "@/lib/utils/phone";
 import { UserActivityTimeline } from "./user-activity-timeline";
 import { kstDate, kstDateTime } from "@/lib/utils/kst-time";
 import { crmEligibleJobText } from "@/lib/career-gap/eligible-sample-text";
+import { channelLabel } from "@/lib/stats/labels";
 import { labelActivityEvent } from "@/lib/activity/event-labels";
 import { MemberNotes } from "./member-notes";
 import type { MemberAssessmentAnswers, MemberNote } from "@/services/member-extras.service";
@@ -318,7 +319,12 @@ export function UserCrmDetailView({
             <div className="col-span-2">
               <dt className="text-slate-400">유입</dt>
               <dd className="font-semibold">
-                {acquisition?.utmSource} / {acquisition?.utmCampaign}
+                {acquisition?.utmSource
+                  ? [channelLabel(acquisition.utmSource), acquisition.utmCampaign].filter(Boolean).join(" / ")
+                  : "기록 없음"}
+                {acquisition?.selfSource && (
+                  <span className="font-medium text-slate-500"> · 회원 답: {channelLabel(acquisition.selfSource)}</span>
+                )}
               </dd>
             </div>
           </dl>

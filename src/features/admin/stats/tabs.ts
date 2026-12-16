@@ -7,12 +7,13 @@
 
 import { USAGE_SOURCE_LABELS, type UsageSource } from "@/lib/stats/labels";
 
-export type StatsTabKey = "members" | "sales" | "patterns" | "services" | "export";
+export type StatsTabKey = "members" | "sales" | "channels" | "patterns" | "services" | "export";
 export type ServiceSubKey = "assessment" | "jobs" | "support" | "resume";
 
 export const STATS_TABS: readonly { key: StatsTabKey; label: string; subtitle: string; usesPeriod: boolean }[] = [
   { key: "members", label: "회원 구성", subtitle: "회사가 크고 있나 - 가입 · 진단 · 상담 흐름", usesPeriod: true },
   { key: "sales", label: "영업", subtitle: "누구에게 무엇을 팔 수 있나", usesPeriod: true },
+  { key: "channels", label: "유입 경로", subtitle: "어디서 알고 들어와 가입하나 - 웹 · 앱", usesPeriod: true },
   { key: "patterns", label: "이용 패턴", subtitle: "언제 · 어떻게 쓰고 어디서 떠나나", usesPeriod: true },
   { key: "services", label: "서비스별", subtitle: "서비스 하나씩 자세히", usesPeriod: true },
   { key: "export", label: "엑셀 받기", subtitle: "목록 시트와 요약 시트를 한 파일로", usesPeriod: true },
@@ -31,20 +32,21 @@ export const SERVICE_SUBTABS: readonly { key: ServiceSubKey; label: string; subt
  * [a, b] 처럼 묶으면 넓은 화면에서 두 카드가 나란히 놓인다.
  */
 export const MEMBERS_CARDS = ["summary", "kpis", ["funnel", "retention"], "details"] as const;
-export const SALES_CARDS = ["summary", ["grades", "speed"], "opportunities", ["channels", "fill"]] as const;
+export const SALES_CARDS = ["summary", ["grades", "speed"], "opportunities", "fill"] as const;
+export const CHANNEL_CARDS = ["signups", "visits", ["installs", "stores"], "links"] as const;
 export const PATTERNS_CARDS = ["summary", "heatmap", "visits", "paths", ["converters", "exits"], "details"] as const;
 
 /** 카드 순서 목록의 카드 이름들 */
 export type CardKey<T extends readonly unknown[]> = T[number] extends infer U ? (U extends readonly (infer K)[] ? K : U) : never;
 
-/** 이용 패턴 탭의 [전체 · 웹 · 앱] 버튼 순서 */
-export const USAGE_SOURCES: readonly { key: UsageSource; label: string }[] = (["all", "web", "app"] as const).map((key) => ({
+/** 이용 패턴 탭의 [전체 · 웹 · 앱 전체 · 아이폰 앱 · 안드로이드 앱] 버튼 순서 */
+export const USAGE_SOURCES: readonly { key: UsageSource; label: string }[] = (["all", "web", "app", "app_ios", "app_android"] as const).map((key) => ({
   key,
   label: USAGE_SOURCE_LABELS[key],
 }));
 
 export function resolveUsageSource(src?: string): UsageSource {
-  return src === "web" || src === "app" ? src : "all";
+  return USAGE_SOURCES.find((s) => s.key === src)?.key ?? "all";
 }
 
 const SERVICE_KEYS = SERVICE_SUBTABS.map((s) => s.key) as string[];

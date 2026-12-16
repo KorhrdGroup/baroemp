@@ -3,7 +3,7 @@ import { sign as cryptoSign } from "node:crypto";
 import { cookies } from "next/headers";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { ensureUserProfile } from "@/services/auth-identity.service";
+import { ensureUserProfile, recordSignupAcquisition } from "@/services/auth-identity.service";
 import { logActivityEvent } from "@/lib/activity/event-logger";
 import { normalizePhone } from "@/lib/utils/phone";
 import { relinkPushToken } from "@/lib/push/link";
@@ -626,6 +626,8 @@ export async function signInWithSocialProfile(
   */
   const anonymousId = (await cookies()).get("baro_anonymous_id")?.value;
   if (anonymousId) await linkAnonymousCareraDataToUserSafe(anonymousId, userId);
+
+  if (isNewUser) await recordSignupAcquisition(userId);
 
   await logActivityEvent({
     userId,

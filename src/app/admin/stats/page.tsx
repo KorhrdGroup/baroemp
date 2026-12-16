@@ -5,6 +5,7 @@ import { assertAdminPage } from "@/lib/auth/admin-page-guard";
 import { SERVICE_SUBTABS, STATS_TABS, resolveStatsTab, resolveUsageSource, statsHref } from "@/features/admin/stats/tabs";
 import { MembersTab } from "@/features/admin/stats/members-tab";
 import { SalesTab } from "@/features/admin/stats/sales-tab";
+import { ChannelsTab } from "@/features/admin/stats/channels-tab";
 import { PatternsTab } from "@/features/admin/stats/patterns-tab";
 import { ServicesTab } from "@/features/admin/stats/services-tab";
 import { ExportTab } from "@/features/admin/stats/export-tab";
@@ -90,6 +91,7 @@ export default async function AdminStatsPage({
       <div>
         {active.tab === "members" && <MembersTab days={days} />}
         {active.tab === "sales" && <SalesTab days={days} />}
+        {active.tab === "channels" && <ChannelsTab days={days} />}
         {active.tab === "patterns" && <PatternsTab days={days} source={source} />}
         {active.tab === "services" && <ServicesTab sub={active.sub} days={days} />}
         {active.tab === "export" && <ExportTab days={days} />}

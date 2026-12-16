@@ -16,6 +16,7 @@ import {
 } from "@/lib/labels";
 import { JOB_CATEGORY_OPTIONS, QUALIFICATION_OPTIONS } from "@/features/profile/profile-form-fields";
 import { CustomQualificationInput } from "@/features/profile/custom-qualification-input";
+import { SignupSourceStep } from "./signup-source-step";
 import { saveOnboardingProfileAction, skipOnboardingProfileAction } from "./onboarding-actions";
 import type { CareerProfile, WorkType } from "@/types";
 
@@ -208,12 +209,15 @@ export function OnboardingWizard({
   needsMarketingConsent,
   heldQualificationNames = [],
   justSignedUp = false,
+  askSource = false,
   inApp = false,
 }: {
   careerProfile: CareerProfile | null;
   next: string;
   /** 가입 직후 진입인지. 그때만 질문 앞에 환영 화면을 보여준다. 마이페이지에서 이어서 할 때는 바로 질문으로 간다. */
   justSignedUp?: boolean;
+  /** 환영 화면 앞에서 "어떻게 알고 오셨어요?"를 물을지(가입 직후 · 아직 답이 없을 때만) */
+  askSource?: boolean;
   /** 앱이면 위쪽 줄이 없어(상태 표시줄 자리만) 환영 화면을 화면 높이 전체로 잡는다 */
   inApp?: boolean;
   /** 가입 때 연락처를 비워둔 사용자에게만 묻는다. */
@@ -235,6 +239,7 @@ export function OnboardingWizard({
     마이페이지에서 이어 할 때는 이미 회원이라 바로 질문으로 들어간다.
   */
   const router = useRouter();
+  const [showSource, setShowSource] = useState(askSource);
   const [showWelcome, setShowWelcome] = useState(justSignedUp);
   const destination = WELCOME_DESTINATIONS.find(([re]) => re.test(next))?.[1];
   const [stepIndex, setStepIndex] = useState(0);
@@ -350,6 +355,18 @@ export function OnboardingWizard({
       unstable_rethrow(err);
       setSubmitting(false);
     }
+  }
+
+  if (showSource) {
+    return (
+      <SignupSourceStep
+        inApp={inApp}
+        onDone={() => {
+          setShowSource(false);
+          window.scrollTo({ top: 0 });
+        }}
+      />
+    );
   }
 
   if (showWelcome) {
