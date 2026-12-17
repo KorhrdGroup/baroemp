@@ -71,3 +71,8 @@ test("끄기 단계 표시: 끝까지 마침 · 상한에서 멈춤 구분, 부�
   assert.equal(deactivationFailureMessage("boom", 0), "boom");
   assert.equal(deactivationFailureMessage("boom", 12), "boom (끄기 도중 실패: 앞 묶음에서 12건은 껐음)");
 });
+
+test("지원금 내리기 보류는 따로 가른다(문구 속 건수를 HTTP 코드로 읽지 않는다)", () => {
+  assert.equal(classifySyncFailure("내리기 보류: 내릴 제도가 너무 많음(503건, 상한 500)").kind, "hold");
+  assert.equal(classifySyncFailure("저장 실패: 503건").kind, "save");
+});

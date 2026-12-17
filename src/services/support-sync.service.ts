@@ -5,6 +5,7 @@ import { applySupportEnrichment } from "@/features/support/providers/apply-enric
 import { getSupportProgramRepository, getSupportProgramRuleRepository, getSupportSyncRunRepository } from "@/lib/repositories";
 import { CAREER_RELEVANCE_THRESHOLD, computeCareerRelevance, deriveSupportCategory } from "@/lib/support/career-relevance";
 import { invalidateSupportMatchCatalog } from "./support-match-catalog.service";
+import { saveErrorReason, staleBlockReason, staleCutoff, SUPPORT_SYNC_PAGE_LIMIT, type SupportSyncCarry } from "@/lib/sync/support-sync-chain";
 import type { SupportSyncRunStatus, SupportSyncSummary } from "@/types";
 
 export interface SyncSupportProgramsOptions {
@@ -12,6 +13,10 @@ export interface SyncSupportProgramsOptions {
   maxPages?: number;
   pageSize?: number;
   triggeredBy?: string;
+  /** 크론에서 나눠 달릴 때: 이 쪽부터, 앞에서 넘겨받은 값으로, 이 시각(ms)이 지나면 다음 쪽을 시작하지 않고 summary.next 로 넘긴다 */
+  startPage?: number;
+  carry?: SupportSyncCarry;
+  deadlineAt?: number;
 }
 
 /**
@@ -24,6 +29,9 @@ function hasChangedSinceLastSync(existingRawPayload: Record<string, unknown> | u
   if (prevModified === undefined && nextModified === undefined) return false;
   return prevModified !== nextModified;
 }
+
+/** 시간 상한(deadlineAt) 뒤에도 하던 쪽을 이만큼은 더 본다. 그 뒤 제도 한 건이 최악 40초 남짓 더 걸려도 300초 안이다 */
+const PAGE_OVERTIME_MS = 40_000;
 
 /** 이전 Sync에서 저장해둔 serviceDetail/supportConditions 원본 스냅샷 마커만 골라 이어붙인다. */
 function pickEnrichmentMarkers(rawPayload: Record<string, unknown> | undefined): Record<string, unknown> {
@@ -56,12 +64,11 @@ export async function syncSupportProgramsFromProvider(options: SyncSupportProgra
   const startedAt = new Date().toISOString();
 
   const syncRunRepo = getSupportSyncRunRepository();
-  const run = await syncRunRepo.create({
-    provider: providerName,
-    startedAt,
-    status: "running",
-    triggeredBy: options.triggeredBy,
-  });
+  const carry = options.carry;
+  // 이어 달리는 중이면 첫 묶음이 만든 기록 한 줄을 계속 쓴다(끝까지 가야 success)
+  const run = carry
+    ? { id: carry.runId }
+    : await syncRunRepo.create({ provider: providerName, startedAt, status: "running", triggeredBy: options.triggeredBy });
 
   const programRepo = getSupportProgramRepository();
   const ruleRepo = getSupportProgramRuleRepository();
@@ -72,22 +79,75 @@ export async function syncSupportProgramsFromProvider(options: SyncSupportProgra
   const pageSize = Math.min(100, Math.max(1, options.pageSize ?? defaultPageSize));
   const canEnrich = provider instanceof PublicServiceSupportProvider;
 
-  let fetchedCount = 0;
-  let newCount = 0;
-  let updatedCount = 0;
+  let fetchedCount = carry?.fetched ?? 0;
+  let newCount = carry?.added ?? 0;
+  let updatedCount = carry?.updated ?? 0;
   const duplicateCount = 0;
-  let errorCount = 0;
+  let errorCount = carry?.errors ?? 0;
   let relevantCount = 0;
   let enrichedCount = 0;
-  const fetchStartedAt = new Date().toISOString();
+  const fetchStartedAt = carry?.staleBefore ?? new Date().toISOString();
+  const startPage = Math.max(1, options.startPage ?? 1);
+  let totalCount = carry?.total ?? 0;
+  let reachedEnd = false;
+
+  /** 시간이 다 돼 이 쪽부터 다음 묶음에 넘긴다. 센 값은 기록에도 남긴다(중간에 끊겨도 어디까지 갔는지 보이게) */
+  const handOver = async (
+    page: number,
+    counts: { fetchedCount: number; newCount: number; updatedCount: number; errorCount: number },
+  ): Promise<SupportSyncSummary> => {
+    if (page > SUPPORT_SYNC_PAGE_LIMIT) throw new Error(`쪽 수 상한(${SUPPORT_SYNC_PAGE_LIMIT})을 넘어 멈춤`);
+    await syncRunRepo.update(run.id, counts);
+    return {
+      provider: providerName,
+      ...counts,
+      duplicateCount,
+      deactivatedCount: 0,
+      isMock,
+      startedAt,
+      completedAt: new Date().toISOString(),
+      relevantCount,
+      enrichedCount,
+      next: {
+        page,
+        carry: {
+          runId: run.id,
+          staleBefore: fetchStartedAt,
+          fetched: counts.fetchedCount,
+          added: counts.newCount,
+          updated: counts.updatedCount,
+          errors: counts.errorCount,
+          total: totalCount,
+        },
+      },
+    };
+  };
 
   try {
-    for (let page = 1; page <= maxPages; page++) {
+    for (let page = startPage; page < startPage + maxPages; page++) {
+      if (page > startPage && options.deadlineAt !== undefined && Date.now() >= options.deadlineAt) {
+        return await handOver(page, { fetchedCount, newCount, updatedCount, errorCount });
+      }
+      const atPageStart = { fetchedCount, newCount, updatedCount, errorCount };
       const result = await provider.searchPrograms({ page, pageSize });
-      if (result.programs.length === 0) break;
+      // 다음 쪽이 있다고 해서 불렀는데 빈 응답이면 정부24 쪽 문제다. 예전에는 끝으로 보고 나머지를 다 내렸다
+      if (result.programs.length === 0) {
+        // 도는 사이 전체가 줄어 마지막 쪽이 없어진 것은 정상 끝
+        if (page > 1 && !result.hasMore && (page - 1) * pageSize >= (result.totalCount ?? Infinity)) {
+          reachedEnd = true;
+          break;
+        }
+        throw new Error(`${page}쪽이 비어 있음(정부24 응답 이상)`);
+      }
+      totalCount = Math.max(totalCount, result.totalCount ?? 0);
       fetchedCount += result.programs.length;
 
       for (const listNormalized of result.programs) {
+        // 정부24 가 느려 한 쪽이 길어지면 300초에 잘리기 전에 이 쪽을 통째로 다음 묶음에 넘긴다(저장한 것은 다시 해도 같다)
+        if (options.deadlineAt !== undefined && Date.now() >= options.deadlineAt + PAGE_OVERTIME_MS) {
+          if (page === startPage) throw new Error(`${page}쪽을 시간 안에 못 끝냄(정부24 응답 지연)`);
+          return await handOver(page, atPageStart);
+        }
         try {
           const relevance = computeCareerRelevance({
             title: listNormalized.title,
@@ -110,7 +170,12 @@ export async function syncSupportProgramsFromProvider(options: SyncSupportProgra
           if (canEnrich && relevance.score >= CAREER_RELEVANCE_THRESHOLD) {
             const existing = await programRepo.findByExternalId(providerName, normalized.externalId);
             const isNewRecord = !existing;
-            const changed = existing ? hasChangedSinceLastSync(existing.rawPayload, normalized.rawPayload) : true;
+            // 바뀌었거나, 지난번에 상세 · 신청 조건을 못 받은 제도면 다시 부른다
+            const changed = existing
+              ? hasChangedSinceLastSync(existing.rawPayload, normalized.rawPayload) ||
+                existing.rawPayload?.__serviceDetail === undefined ||
+                existing.rawPayload?.__supportConditions === undefined
+              : true;
 
             if (isNewRecord || changed) {
               const publicProvider = provider as PublicServiceSupportProvider;
@@ -118,7 +183,17 @@ export async function syncSupportProgramsFromProvider(options: SyncSupportProgra
                 publicProvider.getProgramDetail(normalized.externalId),
                 publicProvider.getProgramConditions(normalized.externalId),
               ]);
-              if (detail) {
+              const gotDetail = detail?.rawPayload?.__serviceDetail !== undefined;
+              if (!gotDetail && existing) {
+                // 상세 호출이 안 됐으면 있던 값을 지킨다. 상세 표시는 남기지 않아 다음 실행이 다시 부른다
+                normalized = {
+                  ...normalized,
+                  sourceUrl: existing.sourceUrl ?? normalized.sourceUrl,
+                  requiredDocuments: existing.requiredDocuments ?? normalized.requiredDocuments,
+                  applicationMethod: existing.applicationMethod ?? normalized.applicationMethod,
+                  contact: existing.contact ?? normalized.contact,
+                };
+              } else if (detail) {
                 normalized = {
                   ...normalized,
                   sourceUrl: detail.sourceUrl ?? normalized.sourceUrl,
@@ -134,6 +209,15 @@ export async function syncSupportProgramsFromProvider(options: SyncSupportProgra
                   targetAgeMin: conditions.ageMin ?? normalized.targetAgeMin,
                   targetAgeMax: conditions.ageMax ?? normalized.targetAgeMax,
                   rawPayload: { ...normalized.rawPayload, __supportConditions: conditions.raw as unknown as Record<string, unknown> },
+                };
+              } else if (existing) {
+                normalized = {
+                  ...normalized,
+                  targetAgeMin: existing.targetAgeMin ?? normalized.targetAgeMin,
+                  targetAgeMax: existing.targetAgeMax ?? normalized.targetAgeMax,
+                  ...(existing.rawPayload?.__supportConditions !== undefined
+                    ? { rawPayload: { ...normalized.rawPayload, __supportConditions: existing.rawPayload.__supportConditions } }
+                    : {}),
                 };
               }
               enrichedCount++;
@@ -178,24 +262,38 @@ export async function syncSupportProgramsFromProvider(options: SyncSupportProgra
           }
         } catch (err) {
           // 개별 지원제도 매핑/저장 실패는 전체 Sync를 중단시키지 않고 계속 진행한다.
-          if (process.env.NODE_ENV !== "production") {
-            console.error("[SupportSyncService] upsertExternal 실패:", err instanceof Error ? err.message : err);
-          }
           errorCount++;
+          if (errorCount <= 20) console.error("[SupportSyncService] 저장 실패", listNormalized.externalId, err instanceof Error ? err.message : err);
+          // 목록에는 있었으니 "사라진 제도"로 내려가지 않게 표시해 둔다. 이것도 안 되면 DB 문제이므로 멈춘다
+          await programRepo.markSeen(providerName, listNormalized.externalId);
         }
       }
 
-      if (!result.hasMore) break;
+      if (!result.hasMore) {
+        reachedEnd = true;
+        break;
+      }
     }
 
-    const deactivatedCount = await programRepo.deactivateStale(providerName, fetchStartedAt);
+    const cutoff = staleCutoff(fetchStartedAt);
+    // 사라진 제도 내리기는 목록 끝까지 제대로 받았을 때만(일부만 돌리는 시험 · 수동 실행은 건드리지 않는다)
+    const blocked = reachedEnd
+      ? staleBlockReason({
+          fresh: await programRepo.countFresh(providerName, fetchStartedAt),
+          total: totalCount,
+          stale: await programRepo.countStale(providerName, cutoff),
+        })
+      : "내리기 보류: 목록 일부만 받음";
+    const deactivatedCount = blocked ? 0 : await programRepo.deactivateStale(providerName, cutoff);
     /*
       결과 계산에 쓰는 가벼운 지원금 목록(10분 캐시)을 비운다. 서버 액션 · 크론 라우트에서 부를 때만 실제로 비워지고,
-      지금처럼 로컬 스크립트(run-support-full-sync)로 돌리면 Next 밖이라 못 비워 최대 10분 뒤에 반영된다.
+      로컬 스크립트(run-support-full-sync)로 돌리면 Next 밖이라 못 비워 최대 10분 뒤에 반영된다.
     */
     invalidateSupportMatchCatalog();
     const completedAt = new Date().toISOString();
-    const status: SupportSyncRunStatus = errorCount > 0 ? "partial" : "success";
+    // 내리기를 막을 일(blocked)과 성공으로 남기지 않을 일은 따로 본다. 저장이 무더기로 실패했으면 그 이유가 먼저다
+    const problem = saveErrorReason(errorCount) ?? blocked;
+    const status: SupportSyncRunStatus = problem ? "partial" : "success";
 
     await syncRunRepo.update(run.id, {
       completedAt,
@@ -206,6 +304,7 @@ export async function syncSupportProgramsFromProvider(options: SyncSupportProgra
       duplicateCount,
       deactivatedCount,
       errorCount,
+      ...(problem ? { errorMessage: problem } : {}),
     });
 
     return {
@@ -219,6 +318,7 @@ export async function syncSupportProgramsFromProvider(options: SyncSupportProgra
       isMock,
       startedAt,
       completedAt,
+      ...(problem ? { errorMessage: problem } : {}),
       relevantCount,
       enrichedCount,
     };

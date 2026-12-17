@@ -17,6 +17,7 @@ import {
 import { formatTelUrl } from "@/lib/utils/phone";
 import { trackJobApplyClickAction } from "@/features/jobs/job-actions";
 import { clearJobApplicationAction, reportJobApplicationAction } from "@/features/jobs/job-application-actions";
+import { JobNoticeCard } from "@/features/jobs/job-notice-card";
 import { JobViewTracker } from "@/features/jobs/job-view-tracker";
 import { CancelApplyButton } from "@/features/employer/cancel-apply-button";
 import { BlockEmployerButton, UnblockEmployerButton } from "@/features/employer/block-employer-button";
@@ -28,6 +29,7 @@ import { AppJobWorkMap } from "./app-job-work-map";
 import { AppAppliedSheet } from "./app-applied-sheet";
 import { AppApplyRecordedSheet, canAskJobAlert } from "./app-job-alert-offer";
 import type { JobAlertOffer } from "@/services/job-alert.service";
+import type { JobNoticeState } from "@/services/kakao-notice.service";
 import { AppJobInsight } from "./app-job-insight";
 import type { JobInsight } from "@/lib/jobs/job-insight";
 
@@ -49,7 +51,15 @@ export function AppJobDetail({
   directApply,
   insight = null,
   alertOffer = null,
+  notice = null,
+  noticeVerifyHref = null,
+  hired = false,
 }: {
+  /** 이 공고를 "합격했어요"로 표시했는지(진행 상황 알림을 묻지 않는다) */
+  hired?: boolean;
+  /** 카카오톡 알림 신청 상태(마감 전 · 진행 상황, 12-17) */
+  notice?: JobNoticeState | null;
+  noticeVerifyHref?: string | null;
   job: AppJobDetailData;
   /** 지원한 뒤 권할 카카오톡 공고 알림(이미 켰거나 받을 수 없으면 null) */
   alertOffer?: JobAlertOffer | null;
@@ -158,6 +168,8 @@ export function AppJobDetail({
           </dl>
         </section>
 
+        <JobNoticeCard jobId={job.id} state={notice} applied={initialApplied && !hired} verifyHref={noticeVerifyHref} />
+
         {(job.description || job.qualificationRequirements || job.requirements) && (
           <section id="job-description" className={cn(card, "scroll-mt-16")}>
             <h2 className="text-title-3 font-semibold text-slate-900">상세 설명</h2>
@@ -264,6 +276,8 @@ function ApplyBar({
       try {
         const { pointsGranted } = await reportJobApplicationAction({ jobId: job.id, status: "applied" });
         setApplied(true);
+        // "진행 상황 알림 받기"가 바로 보이게(카카오톡으로 받기 카드)
+        router.refresh();
         // 공고 알림을 물을 때는 포인트를 시트 안에 적는다(알림과 시트가 겹치지 않게). 묻지 않으면 늘 하던 알림
         if (canAskJobAlert(alertOffer)) setRecorded({ points: pointsGranted ?? 0, offer: alertOffer });
         else if (pointsGranted) announcePoints(pointsGranted, "지원 기록");
@@ -281,6 +295,7 @@ function ApplyBar({
       try {
         await clearJobApplicationAction({ jobId: job.id });
         setApplied(false);
+        router.refresh();
       } catch {
         setError("기록을 지우지 못했어요. 잠시 뒤 다시 눌러 주세요.");
       }

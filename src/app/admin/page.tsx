@@ -163,7 +163,7 @@ export default async function AdminDashboardPage() {
                     </dl>
                     {s.kind === "support" && (
                       <p className="mt-1 pl-4 text-label-2 text-slate-500">
-                        지원금은 자동으로 동기화되지 않습니다(전량 1.1만 건이 서버 시간 제한 안에 안 끝남). 개발 PC 저장소 폴더에서{" "}
+                        매주 화 · 금요일 새벽 2시에 자동으로 갱신합니다. 급할 때는 개발 PC 저장소 폴더에서{" "}
                         <code className="rounded bg-slate-100 px-1 py-0.5 text-slate-700">{syncHealth.supportCommand}</code> 를
                         돌려 주세요(약 10분, .env.local 필요, 운영 DB 에 바로 반영).
                       </p>

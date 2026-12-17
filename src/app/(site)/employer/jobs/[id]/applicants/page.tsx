@@ -167,7 +167,7 @@ export default async function ApplicantsPage({
             {/* 12/11: 연한 동그라미 칸 속 아이콘 → 바탕 없는 3색 그림 */}
             <AppFlatArt name="person" className="mx-auto size-14" />
             <p className="mt-4 text-title-3 font-bold text-slate-900">아직 지원자가 없어요</p>
-            <p className="mt-1.5 text-body-2 font-medium break-keep text-slate-600">새 지원자가 오면 문자로 알려 드려요.</p>
+            <p className="mt-1.5 text-body-2 font-medium break-keep text-slate-600">새 지원자가 오면 카카오톡으로 알려 드려요.</p>
           </div>
         ) : (
           <div className="grid items-start gap-6 lg:grid-cols-[300px_1fr]">

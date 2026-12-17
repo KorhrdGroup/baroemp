@@ -8,6 +8,8 @@ import { labelCareerRequirement, labelQualification, labelRegion, labelWorkType 
 import { JobApplyButton } from "./job-apply-button";
 import { JobApplicationStatusControl } from "./job-application-status-control";
 import { JobBookmarkButton } from "./job-bookmark-button";
+import { JobNoticeCard } from "./job-notice-card";
+import type { JobNoticeState } from "@/services/kakao-notice.service";
 import { JobViewTracker } from "./job-view-tracker";
 import { CancelApplyButton } from "@/features/employer/cancel-apply-button";
 import { BlockEmployerButton, UnblockEmployerButton } from "@/features/employer/block-employer-button";
@@ -149,6 +151,8 @@ export function JobDetailView({
   applicationStatus = null,
   inApp = false,
   directApply = null,
+  notice = null,
+  noticeVerifyHref = null,
 }: {
   job: Job;
   match: JobMatchDetail | null;
@@ -163,6 +167,9 @@ export function JobDetailView({
   inApp?: boolean;
   /** 사장님이 직접 올린 공고면 채운다(바로 지원 · 신고). 고용24 등 외부 공고는 null. */
   directApply?: DirectApplyState | null;
+  /** 카카오톡 알림 신청 상태(마감 전 · 진행 상황). 없으면 카드를 그리지 않는다 */
+  notice?: JobNoticeState | null;
+  noticeVerifyHref?: string | null;
 }) {
   const showRequirements = Boolean(isAuthenticated && requirementComparison && requirementComparison.length > 0);
 
@@ -402,6 +409,14 @@ export function JobDetailView({
           <JobApplicationStatusControl jobId={job.id} status={applicationStatus} />
         </section>
       )}
+
+      <JobNoticeCard
+        jobId={job.id}
+        state={notice}
+        applied={!directApply && applicationStatus !== null && applicationStatus !== "hired"}
+        verifyHref={noticeVerifyHref}
+        className="mt-4"
+      />
 
       {job.sourceUrl && (
         <p className="mt-6 text-center text-body-3 font-medium text-slate-600">

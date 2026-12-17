@@ -1,16 +1,16 @@
 // src/services/employer/employer-notify.service.ts
 import "server-only";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { sendTemplateAlimtalk } from "@/lib/alimtalk";
 import { getSmsProvider } from "@/lib/sms";
+import { buildNewApplicant, isMobilePhone } from "@/lib/alimtalk/templates";
+import { normalizePhone } from "@/lib/utils/phone";
 import { NOTIFY_THROTTLE_MINUTES } from "@/lib/employer/constants";
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "https://www.job24.co.kr";
-
 /**
- * 사장님에게 "새 지원자" 문자. 같은 공고는 10분에 한 번(jobs.last_applicant_notified_at).
+ * 사장님에게 "새 지원자" 알림톡(UP_0085, 안 되면 문자로 대신 간다). 같은 공고는 10분에 한 번(jobs.last_applicant_notified_at).
  * 사장님이 알림 설정에서 새 지원자 알림을 껐으면(employer_businesses.notify_new_applicant=false) 보내지 않는다.
  * 실패해도 지원은 이미 접수됐으므로 던지지 않고 기록만 남긴다.
- * 알림톡 ⑩ 이 승인되면 이 함수 안에서 알림톡으로 바꾼다.
  */
 export async function notifyEmployerOfApplicant(jobId: string): Promise<void> {
   try {
@@ -25,11 +25,9 @@ export async function notifyEmployerOfApplicant(jobId: string): Promise<void> {
     if (bizError) console.error("[employer] notify setting read failed (켜짐으로 봄)", { jobId, error: bizError.message });
     if ((biz as { notify_new_applicant?: unknown } | null)?.notify_new_applicant === false) return;
     const { data: phone } = await db.from("point_phones").select("phone").eq("user_id", j.owner_user_id).maybeSingle();
-    const to = (phone as { phone?: string } | null)?.phone;
-    if (!to) return;
-    const sms = getSmsProvider();
-    if (!sms) return;
-    // 시각을 조건부로 갱신해 한 건만 통과시킨다(동시에 들어온 지원이 문자를 두 번 보내지 않게).
+    const to = normalizePhone((phone as { phone?: string } | null)?.phone);
+    if (!to || !isMobilePhone(to)) return;
+    // 시각을 조건부로 갱신해 한 건만 통과시킨다(동시에 들어온 지원이 알림을 두 번 보내지 않게).
     const now = new Date();
     const cutoff = new Date(now.getTime() - NOTIFY_THROTTLE_MINUTES * 60_000).toISOString();
     const { data: won } = await db
@@ -39,9 +37,15 @@ export async function notifyEmployerOfApplicant(jobId: string): Promise<void> {
       .or(`last_applicant_notified_at.is.null,last_applicant_notified_at.lt.${cutoff}`)
       .select("id");
     if (!won || won.length === 0) return;
-    const chars = Array.from(j.title);
-    const title = chars.length > 20 ? `${chars.slice(0, 20).join("")}…` : j.title;
-    await sms.sendText(to, `[한평생 바로취업] "${title}" 공고에 새 지원자가 있어요.\n${SITE}/employer/jobs/${j.id}/applicants`);
+    const { count } = await db.from("direct_applications").select("id", { count: "exact", head: true }).eq("job_id", j.id).neq("status", "cancelled");
+    const name = String((biz as { representative_name?: unknown } | null)?.representative_name ?? "");
+    const message = buildNewApplicant({ name, jobId: j.id, jobTitle: j.title, appliedAt: now, applicants: count ?? 1 });
+    const r = await sendTemplateAlimtalk({ phone: to, name: name || "사장님", message });
+    if (r.ok) return;
+    console.error("[employer] notify send failed", { jobId, uncertain: r.uncertain, error: r.error });
+    // 알리고 · 중계기가 아예 받지 않으면 알리고의 문자 대체도 없다 → 예전처럼 문자로 바로 보낸다.
+    // 받았는지 모르는 경우(uncertain)는 두 번 갈 수 있어 보내지 않는다(Opus 리뷰)
+    if (!r.uncertain) await getSmsProvider()?.sendText(to, `${message.fallbackSubject}\n${message.fallbackMessage}`);
   } catch (e) {
     console.error("[employer] notify failed", { jobId, error: (e as Error).message });
   }

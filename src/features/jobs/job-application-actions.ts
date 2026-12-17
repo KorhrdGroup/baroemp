@@ -6,6 +6,7 @@ import { getJobApplicationRepository } from "@/lib/repositories";
 import { logActivityEvent } from "@/lib/activity/event-logger";
 import { JOB_APPLICATION_STATUS_ORDER, type JobApplicationStatus } from "@/types";
 import { grantApplyPoints } from "@/services/points.service";
+import { setJobNotice } from "@/services/kakao-notice.service";
 
 /**
  * 회원이 공고에 대해 "지원했어요 / 면접 봤어요 / 취업했어요"를 직접 표시한다.
@@ -33,6 +34,8 @@ export async function reportJobApplicationAction(input: { jobId: string; status:
 export async function clearJobApplicationAction(input: { jobId: string }) {
   const user = await requireSessionUser();
   await getJobApplicationRepository().remove(user.id, input.jobId);
+  // 신청해 둔 "진행 상황 알림"도 함께 거둔다(나중에 다시 지원하면 새로 신청)
+  await setJobNotice(user.id, input.jobId, "progress", false).catch(() => {});
   revalidatePath("/mypage");
   return { cleared: true };
 }

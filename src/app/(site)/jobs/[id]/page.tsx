@@ -22,6 +22,8 @@ import { daysLeft, deadlineLabel, shortLocation } from "@/features/jobs/job-card
 import { AppJobDetail } from "@/features/app-ui/app-job-detail";
 import { buildJobInsight } from "@/services/job-insight.service";
 import { getJobAlertOffer } from "@/services/job-alert.service";
+import { getJobNoticeState } from "@/services/kakao-notice.service";
+import { pointsVisible } from "@/lib/app-shell/points-visible";
 import { readWorkDays } from "@/features/app-ui/app-home-rows";
 import { appJobCardTags } from "@/lib/app-shell/app-jobs-view";
 import { appJobCoords, appJobDeadlineText, appJobHoursText, appJobSourceLabel, blankDash, type AppJobDetailData } from "@/lib/app-shell/job-detail-view";
@@ -78,12 +80,17 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   const profileSignal =
     memberProfile && hasMatchSignal(toJobMatchSignal(memberProfile)) ? memberProfile : anonymousSignal;
   const match = evaluateJobFit(profileSignal, job);
-  const [isBookmarked, requirementComparison, applications] = await Promise.all([
+  const [isBookmarked, requirementComparison, applications, notice, canVerify] = await Promise.all([
     currentUser ? isJobBookmarkedAction(job.id) : Promise.resolve(false),
     currentUser ? compareUserToJobRequirements(currentUser.id, job) : Promise.resolve([]),
     // 회원이 이 공고에 "지원했어요"를 표시했는지. 마이페이지 5단계의 근거가 된다.
     currentUser ? getJobApplicationRepository().findAllByUser(currentUser.id).catch(() => []) : Promise.resolve([]),
+    currentUser && !isOwner && !job.hiddenReason ? getJobNoticeState(currentUser.id, job.id, job.isActive ? job.applyDeadline : null) : Promise.resolve(null),
+    // 휴대폰 인증 카드는 내 교육포인트 화면에 있다(웹에서는 닫혀 있어 안내하지 않는다)
+    pointsVisible(),
   ]);
+  // 차단한 사장님 공고는 알림을 보내지 않으므로 신청 카드도 그리지 않는다
+  const noticeBlocked = isEmployerPost && isBlockedJob(job, await getBlockedBusinessIds(currentUser?.id));
   const applicationStatus = applications.find((a) => a.jobId === job.id)?.status ?? null;
 
   const heldQualifications = new Set(profileSignal?.heldQualifications ?? []);
@@ -107,6 +114,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       isBookmarked={isBookmarked}
       requirementComparison={requirementComparison}
       applicationStatus={applicationStatus}
+      notice={noticeBlocked ? null : notice}
+      noticeVerifyHref={canVerify ? "/mypage/points" : null}
       inApp={await isAppRequest()}
       directApply={
         isEmployerPost
@@ -145,7 +154,7 @@ async function AppDetail({ id }: { id: string }) {
   if (job.hiddenReason && !(await canSeeHidden(user, isOwner))) notFound();
   const isEmployerPost = job.externalSource === EMPLOYER_SOURCE;
 
-  const [isBookmarked, applications, myDirect, blocked, insight, alertOffer] = await Promise.all([
+  const [isBookmarked, applications, myDirect, blocked, insight, alertOffer, notice, canVerify] = await Promise.all([
     user ? isJobBookmarkedAction(job.id) : Promise.resolve(false),
     user && !isEmployerPost ? getJobApplicationRepository().findAllByUser(user.id).catch(() => []) : Promise.resolve([]),
     user && isEmployerPost ? getMyDirectApplication(user.id, job.id).catch(() => null) : Promise.resolve(null),
@@ -155,6 +164,8 @@ async function AppDetail({ id }: { id: string }) {
     // 12-14: 지원한 뒤 권할 카카오톡 공고 알림(이미 켰거나 번호가 없으면 null). 실패해도 상세는 그대로
     // 공고 지역은 실제 위치가 적힌 공고일 때만 대신 쓴다(지역 없는 공고는 저장소가 "seoul"로 채워 구분이 안 된다, Opus 리뷰)
     user ? getJobAlertOffer(user.id, job.regionSigungu || job.address ? job.region : null).catch(() => null) : Promise.resolve(null),
+    user && !isOwner && !job.hiddenReason ? getJobNoticeState(user.id, job.id, job.isActive ? job.applyDeadline : null) : Promise.resolve(null),
+    pointsVisible(),
   ]);
 
   const salary = splitSalary(job);
@@ -201,9 +212,12 @@ async function AppDetail({ id }: { id: string }) {
       job={data}
       insight={insight}
       alertOffer={alertOffer}
+      notice={isEmployerPost && isBlockedJob(job, blocked) ? null : notice}
+      noticeVerifyHref={canVerify ? "/mypage/points" : null}
       viewerId={user?.id ?? null}
       isBookmarked={isBookmarked}
       applied={applications.some((a) => a.jobId === job.id)}
+      hired={applications.some((a) => a.jobId === job.id && a.status === "hired")}
       directApply={
         isEmployerPost
           ? {

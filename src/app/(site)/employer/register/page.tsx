@@ -22,7 +22,7 @@ const STEPS = ["휴대폰 인증", "사업자 확인", "공고 올리기"];
 const BENEFITS = [
   { icon: FileText, title: "구인 공고를 직접 올려요", body: "일자리 찾기 목록에 ‘사장님 직접’ 공고로 보여요." },
   { icon: Users, title: "지원자 이력서를 바로 봐요", body: "구직자가 바로취업에서 쓴 이력서로 지원해요." },
-  { icon: MessageSquareText, title: "새 지원은 문자로 알려 드려요", body: "인증한 휴대폰으로 보내 드려요." },
+  { icon: MessageSquareText, title: "새 지원은 카카오톡으로 알려 드려요", body: "인증한 휴대폰으로 보내 드려요." },
 ];
 
 /** 인증 전이면 회원 정보의 번호를 미리 채워 둔다(교육포인트 화면과 같은 방식). */

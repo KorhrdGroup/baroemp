@@ -20,6 +20,12 @@ export interface SupportProgramRepository extends CrudRepository<SupportProgram,
   upsertExternal(
     input: SupportProgramInput & { externalSource: string; externalId: string },
   ): Promise<{ program: SupportProgram; isNew: boolean }>;
+  /** deactivateStale 이 내릴 건수(내리기 전에 이상 여부를 본다) */
+  countStale(externalSource: string, fetchedBefore: string): Promise<number>;
+  /** 이 시각 뒤에 새로 받은 제도 수 */
+  countFresh(externalSource: string, fetchedFrom: string): Promise<number>;
+  /** 저장에 실패한 제도를 "이번에 보였음"으로만 표시(내리기에서 빼려고) */
+  markSeen(externalSource: string, externalId: string): Promise<void>;
   deactivateStale(externalSource: string, fetchedBefore: string): Promise<number>;
   /**
    * 회원 상세 "맞는 지원금" 후보. 전체(1만여 건)를 읽지 않고 DB 에서 좁혀 가져온다:
@@ -165,6 +171,16 @@ function createMockSupportProgramRepository(): SupportProgramRepository {
     async findMatchCandidates(criteria) {
       const now = new Date().toISOString();
       return items.filter((item) => isOpenForProfile(item, criteria, now) && canScoreForProfile(item, criteria));
+    },
+    async countStale(externalSource, fetchedBefore) {
+      return items.filter((i) => i.externalSource === externalSource && i.isActive && (!i.fetchedAt || i.fetchedAt < fetchedBefore)).length;
+    },
+    async countFresh(externalSource, fetchedFrom) {
+      return items.filter((i) => i.externalSource === externalSource && Boolean(i.fetchedAt) && i.fetchedAt! >= fetchedFrom).length;
+    },
+    async markSeen(externalSource, externalId) {
+      const now = new Date().toISOString();
+      items = items.map((i) => (i.externalSource === externalSource && i.externalId === externalId ? { ...i, fetchedAt: now } : i));
     },
     async deactivateStale(externalSource, fetchedBefore) {
       let count = 0;
