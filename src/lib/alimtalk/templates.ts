@@ -130,3 +130,126 @@ export function buildAssessmentResult(input: { name: string; occupation: string;
     fallbackMessage: `${name}님의 직업진단 결과: 잘 맞는 직업 ${occupation}(적합도 ${score}점)\n${SITE}/assessment/result/${resultId}`,
   };
 }
+
+/*
+  12-17 연결: 12-15 에 다시 승인된 템플릿. 등록본의 줄바꿈이 \r\n 이라(알리고 API 로 확인) 그대로 맞춘다.
+*/
+const appLink = (name: string, link: string): AlimtalkButton => ({ name, linkType: "AL", linkTypeName: "앱링크", linkIos: link, linkAnd: link });
+const crlf = (lines: string[]) => lines.join("\r\n");
+
+/** 한국 날짜 · 시각 "2026년 12월 17일 14:05" */
+export function kstDateTimeText(at: Date): string {
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(at);
+  return `${kstDateText(at)} ${time}`;
+}
+
+/** UP_0085 새 지원자 안내(사장님) */
+export function buildNewApplicant(input: { name: string; jobId: string; jobTitle: string; appliedAt: Date; applicants: number }): AlimtalkTemplateMessage {
+  // 이름을 쓸 수 없으면 "사장님"이 되게(뒤에 "님"이 붙는다)
+  const safe = safeRecipientName(input.name);
+  const name = safe === "회원" ? "사장" : safe;
+  const title = templateVar(input.jobTitle, 40);
+  const jobId = encodeURIComponent(input.jobId);
+  return {
+    templateCode: "UP_0085",
+    subject: "새 지원자 안내",
+    message: crlf([
+      "[한평생 바로취업] 새 지원자 안내",
+      "",
+      `${name}님, 등록하신 채용공고에 새 지원자가 있어 안내드립니다.`,
+      "",
+      `▶ 공고명 : ${title}`,
+      `▶ 지원일시 : ${kstDateTimeText(input.appliedAt)}`,
+      `▶ 현재 지원자 : ${Math.max(1, Math.round(input.applicants))}명`,
+      "",
+      "아래 버튼을 눌러 지원자의 이력서를 확인하실 수 있습니다.",
+      "",
+      "※ 이 메시지는 사장님께서 공고 등록 시 신청하신 새 지원자 알림에 따라, 등록하신 공고에 지원자가 있을 때마다 발송됩니다.",
+    ]),
+    buttons: [CHANNEL_ADD, appLink("지원자 보기", `barojob://employer/jobs/${jobId}/applicants`)],
+    fallbackSubject: "[한평생 바로취업] 새 지원자",
+    fallbackMessage: `"${templateVar(input.jobTitle, 20)}" 공고에 새 지원자가 있어요.\n${SITE}/employer/jobs/${jobId}/applicants`,
+  };
+}
+
+/** UP_0022 공고 마감 알림(회원이 마감 알림을 신청한 공고) */
+export function buildJobDeadline(input: { name: string; jobId: string; jobTitle: string; companyName: string; deadline: Date }): AlimtalkTemplateMessage {
+  const name = safeRecipientName(input.name);
+  const title = templateVar(input.jobTitle, 40);
+  const jobId = encodeURIComponent(input.jobId);
+  const date = kstDateText(input.deadline);
+  return {
+    templateCode: "UP_0022",
+    subject: "공고 마감 알림",
+    message: crlf([
+      "[한평생 바로취업] 공고 마감 알림",
+      "",
+      `${name}님이 마감 알림을 신청하신 채용공고의 마감일이 다가와 안내드립니다.`,
+      "",
+      `▶ 공고명 : ${title}`,
+      `▶ 기관명 : ${templateVar(input.companyName, 30)}`,
+      `▶ 마감일 : ${date}`,
+      "",
+      "아래 버튼을 눌러 공고 내용을 확인하실 수 있습니다.",
+      "",
+      "※ 이 메시지는 회원님이 공고에 마감 알림을 신청하신 경우에만 발송됩니다.",
+    ]),
+    buttons: [CHANNEL_ADD, appLink("공고 바로가기", `barojob://jobs/${jobId}`)],
+    fallbackSubject: "[한평생 바로취업] 공고 마감 알림",
+    fallbackMessage: `마감 알림을 신청하신 "${templateVar(input.jobTitle, 20)}" 공고가 ${date}에 마감돼요.\n${SITE}/jobs/${jobId}`,
+  };
+}
+
+/** UP_0032 지원 현황 확인(지원한 뒤 진행 상황 알림을 신청한 공고). 등록된 버튼 링크는 마이페이지다 */
+export function buildApplyProgress(input: { name: string; jobTitle: string; companyName: string; appliedAt: Date }): AlimtalkTemplateMessage {
+  const name = safeRecipientName(input.name);
+  return {
+    templateCode: "UP_0032",
+    subject: "지원 현황 확인 안내",
+    message: crlf([
+      "[한평생 바로취업] 지원 현황 확인 안내",
+      "",
+      `${name}님, 지원 진행 상황 알림을 신청하신 공고의 현황을 안내드립니다.`,
+      "",
+      `▶ 공고명 : ${templateVar(input.jobTitle, 40)}`,
+      `▶ 기관명 : ${templateVar(input.companyName, 30)}`,
+      `▶ 지원일 : ${kstDateText(input.appliedAt)}`,
+      "",
+      "면접이나 합격 소식이 있으면 아래 버튼에서 진행 상황을 기록해 주세요.",
+      "",
+      "※ 이 메시지는 회원님이 공고에 지원하신 뒤 진행 상황 알림을 신청하신 경우에만 발송됩니다.",
+    ]),
+    buttons: [CHANNEL_ADD, appLink("지원 현황 보기", "barojob://mypage")],
+    fallbackSubject: "[한평생 바로취업] 지원 현황 확인",
+    fallbackMessage: `지원하신 "${templateVar(input.jobTitle, 20)}" 소식이 있으신가요? 진행 상황을 기록해 주세요.\n${SITE}/mypage`,
+  };
+}
+
+/** UP_0017 교육포인트 소멸 예정 안내. lastAt 이 다른 날이면 "~ 까지" 로 적는다 */
+export function buildPointExpiry(input: { name: string; expiring: number; firstAt: Date; lastAt: Date; balance: number }): AlimtalkTemplateMessage {
+  const name = safeRecipientName(input.name);
+  const p = (n: number) => Math.max(0, Math.round(n)).toLocaleString("ko-KR");
+  const first = kstDateText(input.firstAt);
+  const last = kstDateText(input.lastAt);
+  const date = first === last ? first : `${first} ~ ${last}`;
+  return {
+    templateCode: "UP_0017",
+    subject: "교육포인트 소멸 예정 안내",
+    message: crlf([
+      "[한평생 바로취업] 교육포인트 소멸 예정 안내",
+      "",
+      `${name}님, 보유하신 교육포인트 중 일부의 사용 기한이 다가와 안내드립니다.`,
+      "",
+      `▶ 소멸 예정 포인트 : ${p(input.expiring)}P`,
+      `▶ 소멸 예정일 : ${date}`,
+      `▶ 현재 보유 포인트 : ${p(input.balance)}P`,
+      "",
+      "아래 버튼을 눌러 포인트 내역을 확인하실 수 있습니다.",
+      "",
+      "※ 이 메시지는 고객님이 참여한 바로취업 회원 활동 이벤트(가입·희망조건 입력·직업진단 등)로 지급된 교육포인트 안내 메시지입니다.",
+    ]),
+    buttons: [CHANNEL_ADD, appLink("포인트 확인하기", "barojob://mypage/points")],
+    fallbackSubject: "[한평생 바로취업] 교육포인트 소멸 예정",
+    fallbackMessage: `교육포인트 ${p(input.expiring)}P가 곧 사라져요(${date}). 바로취업 앱 마이 › 교육포인트에서 확인해 주세요.`,
+  };
+}

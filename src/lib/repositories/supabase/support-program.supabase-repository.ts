@@ -244,7 +244,13 @@ export function createSupabaseSupportProgramRepository(): SupportProgramReposito
       if (existingRow) {
         const result = await client
           .from("support_programs")
-          .update({ ...toRow(input), updated_at: now })
+          .update({
+            ...toRow(input),
+            // 신청기한이 날짜에서 "상시신청"으로 바뀌면 옛 마감일을 비운다(toRow 는 빈 값을 건너뛰어 지난 마감일이 남았다, 12-17)
+            application_start_at: input.applicationStartAt ?? null,
+            application_end_at: input.applicationEndAt ?? null,
+            updated_at: now,
+          })
           .eq("id", existingRow.id as string)
           .select("*")
           .single();
@@ -288,6 +294,33 @@ export function createSupabaseSupportProgramRepository(): SupportProgramReposito
         { maxRows: MATCH_CANDIDATE_MAX_ROWS },
       );
       return rows.map(mapRow);
+    },
+    async countStale(externalSource, fetchedBefore) {
+      const { count, error } = await client
+        .from("support_programs")
+        .select("id", { count: "exact", head: true })
+        .eq("external_source", externalSource)
+        .eq("is_active", true)
+        .lt("fetched_at", fetchedBefore);
+      if (error) throwDataSourceError("SupportProgramRepository.countStale", error);
+      return count ?? 0;
+    },
+    async countFresh(externalSource, fetchedFrom) {
+      const { count, error } = await client
+        .from("support_programs")
+        .select("id", { count: "exact", head: true })
+        .eq("external_source", externalSource)
+        .gte("fetched_at", fetchedFrom);
+      if (error) throwDataSourceError("SupportProgramRepository.countFresh", error);
+      return count ?? 0;
+    },
+    async markSeen(externalSource, externalId) {
+      const { error } = await client
+        .from("support_programs")
+        .update({ fetched_at: new Date().toISOString() })
+        .eq("external_source", externalSource)
+        .eq("external_id", externalId);
+      if (error) throwDataSourceError("SupportProgramRepository.markSeen", error);
     },
     async deactivateStale(externalSource, fetchedBefore) {
       const { data, error } = await client

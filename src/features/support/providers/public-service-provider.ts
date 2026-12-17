@@ -263,7 +263,15 @@ export interface SupportConditionsResult {
   raw: SupportConditionsRow;
 }
 
-async function fetchWithRetry(url: string, apiKey: string, retries = 2): Promise<Response> {
+/** 응답이 없을 때 기다리는 시간 · 다시 해 보기까지 쉬는 시간(시간 제한이 없으면 크론이 멎은 채 잘린다) */
+const LIST_TIMEOUT_MS = 15_000;
+const LIST_WAITS_MS = [1_000, 4_000, 10_000];
+/** 제도 한 건의 상세 · 조건은 짧게만 다시 해 본다(안 되면 있던 값을 지키고 다음 실행이 다시 부른다) */
+const ITEM_TIMEOUT_MS = 10_000;
+const ITEM_WAITS_MS = [1_000];
+
+async function fetchWithRetry(url: string, apiKey: string, waits = ITEM_WAITS_MS, timeoutMs = ITEM_TIMEOUT_MS): Promise<Response> {
+  const retries = waits.length;
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
@@ -271,10 +279,11 @@ async function fetchWithRetry(url: string, apiKey: string, retries = 2): Promise
         method: "GET",
         headers: { Authorization: `Infuser ${apiKey}`, Accept: "application/json" },
         cache: "no-store",
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (res.status === 429 || res.status >= 500) {
         if (attempt < retries) {
-          await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+          await new Promise((r) => setTimeout(r, waits[attempt]));
           continue;
         }
       }
@@ -282,7 +291,7 @@ async function fetchWithRetry(url: string, apiKey: string, retries = 2): Promise
     } catch (err) {
       lastError = err;
       if (attempt < retries) {
-        await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+        await new Promise((r) => setTimeout(r, waits[attempt]));
         continue;
       }
     }
@@ -310,13 +319,15 @@ export class PublicServiceSupportProvider extends BaseSupportProvider {
     url.searchParams.set("perPage", String(params.pageSize));
     if (params.keyword) url.searchParams.set("cond[서비스명::LIKE]", params.keyword);
 
-    const res = await fetchWithRetry(url.toString(), this.apiKey);
+    const res = await fetchWithRetry(url.toString(), this.apiKey, LIST_WAITS_MS, LIST_TIMEOUT_MS);
     if (!res.ok) {
       throw new Error(`[PublicServiceSupportProvider] serviceList 호출 실패: ${res.status} ${res.statusText}`);
     }
     const json = (await res.json()) as ODCloudListResponse<ServiceListRow>;
     const rows = json.data ?? [];
-    const totalCount = json.matchCount ?? json.totalCount ?? rows.length;
+    // 전체 건수가 없으면 어디가 끝인지 알 수 없다(이 쪽 건수로 대신하면 끝으로 잘못 보고 나머지를 내린다)
+    const totalCount = json.matchCount ?? json.totalCount;
+    if (typeof totalCount !== "number") throw new Error("[PublicServiceSupportProvider] serviceList 응답에 전체 건수가 없음");
 
     return {
       programs: rows.map(adaptListRow),

@@ -33,7 +33,7 @@ export function BusinessRegisterForm() {
         <BadgeCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-baro-blue" />
         <p className="text-body-3 font-medium break-keep text-slate-700">
           국세청에서 지금 영업 중인 사업자인지 확인해요. 상호와 담당자 이름은 공고에 함께 보여요.
-          새 지원자가 생기면 휴대폰 인증한 번호로 알림 문자를 보내 드려요.
+          새 지원자가 생기면 휴대폰 인증한 번호의 카카오톡으로 알려 드려요.
         </p>
       </div>
       <div className="mt-4">

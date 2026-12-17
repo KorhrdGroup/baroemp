@@ -21,7 +21,7 @@ export const SUPPORT_STALE_DAYS = 14;
 /** 이보다 오래 "running" 인 실행은 크론 시간 제한(300초)에 잘려 기록을 못 마친 것으로 본다. */
 const STUCK_RUNNING_MS = 30 * 60 * 1000;
 
-/** 지원금은 크론이 없다(서버리스 시간 제한 안에 1.1만 건을 못 끝냄). 이 스크립트를 개발 PC 에서 돌린다. */
+/** 지원금은 매주 화 · 금 02:00 크론(sync-support)이 나눠 달린다. 급할 때 · 크론이 막혔을 때는 이 스크립트를 개발 PC 에서 돌린다. */
 export const SUPPORT_SYNC_COMMAND = "npx tsx scripts/run-support-full-sync.ts";
 
 export interface SyncRunLite {
@@ -164,7 +164,7 @@ async function latest(
   admin: AdminClient,
   table: "job_sync_runs" | "support_sync_runs",
   source: string | null,
-  filter: "any" | "ok" | "complete" | "failed",
+  filter: "any" | "ok" | "complete" | "failed" | "success" | "problem",
 ): Promise<SyncRunLite | null> {
   let query = admin.from(table).select(RUN_COLUMNS);
   if (source) query = query.eq("provider", source);
@@ -174,6 +174,9 @@ async function latest(
   // 표시가 생기기 전 옛 기록은 끈 건수가 있는 성공으로 본다. 표시 덕에 사회복지시설처럼 하루 끈 건수가 0인 날도 끝까지 마친 것으로 잡힌다.
   if (filter === "complete") query = query.or(COMPLETE_RUN_FILTER);
   if (filter === "failed") query = query.eq("status", "failed");
+  // 지원금은 한 사이클에 한 줄이라 success 만 "제대로 끝남". 내리기를 보류한 partial 은 문제로 보고 이유를 보여 준다
+  if (filter === "success") query = query.eq("status", "success");
+  if (filter === "problem") query = query.in("status", ["failed", "partial"]);
   const { data, error } = await query.order("started_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(`${table} 조회 실패: ${error.message}`);
   return toLite(data as Record<string, unknown> | null);
@@ -196,11 +199,11 @@ export async function getDataSyncHealth(nowMs: number = Date.now()): Promise<Dat
     }),
   );
 
-  // 지원금 출처는 하나(public_service)지만 이름에 매이지 않게 표 전체에서 가장 최근 것을 본다.
+  // 예시(mock) 실행이 정상으로 잡히지 않게 출처를 가린다
   const [supportRun, supportOk, supportFailed] = await Promise.all([
-    latest(admin, "support_sync_runs", null, "any"),
-    latest(admin, "support_sync_runs", null, "ok"),
-    latest(admin, "support_sync_runs", null, "failed"),
+    latest(admin, "support_sync_runs", "public_service", "any"),
+    latest(admin, "support_sync_runs", "public_service", "success"),
+    latest(admin, "support_sync_runs", "public_service", "problem"),
   ]);
   const supportRaw: SyncSourceRaw = {
     source: "public_service",

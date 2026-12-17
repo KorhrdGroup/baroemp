@@ -4,9 +4,11 @@
   kind 는 경보 중복 막기 열쇠에도 들어간다 — 같은 이유로 매일 실패해도 문자는 며칠에 한 번만 가게.
 */
 
-export type SyncFailureKind = "db_timeout" | "network" | "http" | "config" | "chain" | "other";
+export type SyncFailureKind = "hold" | "save" | "db_timeout" | "network" | "http" | "config" | "chain" | "other";
 
 const LABELS: Record<SyncFailureKind, string> = {
+  hold: "갱신은 됐지만 사라진 제도 내리기 보류",
+  save: "DB 저장 실패가 많음",
   db_timeout: "DB 시간 초과",
   network: "외부 API 연결 실패",
   http: "외부 API 응답 오류",
@@ -31,8 +33,11 @@ export function syncSourceLabel(source: string): string {
 export function classifySyncFailure(message: string | null | undefined): { kind: SyncFailureKind; label: string } {
   const m = message ?? "";
   let kind: SyncFailureKind = "other";
+  // 문구 속 건수(503건 …)를 HTTP 코드로 잘못 읽지 않게 가장 먼저 본다
+  if (/^내리기 보류/.test(m)) kind = "hold";
+  else if (/^저장 실패/.test(m)) kind = "save";
   // DB 쪽 시간 초과: statement_timeout(57014) · lock_timeout(55P03, 다른 쓰기가 행을 잡고 있음)
-  if (/statement timeout|lock timeout|\b57014\b|\b55P03\b/i.test(m)) kind = "db_timeout";
+  else if (/statement timeout|lock timeout|\b57014\b|\b55P03\b/i.test(m)) kind = "db_timeout";
   else if (/다음 (청크|묶음|배치)/.test(m)) kind = "chain";
   else if (/API_KEY|미설정|unauthori[sz]ed|forbidden|\b40[13]\b/i.test(m)) kind = "config";
   // 연결 시간 초과는 따로 선 낱말 "timeout" · "timed out" 만 본다. 예전 /timed? ?out/ 은 낱말 경계가 없어 "lock timeout"(DB)까지

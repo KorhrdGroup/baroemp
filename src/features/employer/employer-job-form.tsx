@@ -177,7 +177,7 @@ export function EmployerJobFormView({
         />
       </Section>
 
-      <Section n={4} title="지원은 이렇게 받아요" hint="지원이 오면 사장님 인증 휴대폰으로 문자가 가요." delay={200}>
+      <Section n={4} title="지원은 이렇게 받아요" hint="공고를 올리면 새 지원자 알림이 함께 신청돼요. 사장님 인증 휴대폰의 카카오톡으로 가고, 카카오톡이 안 되면 문자로 가요." delay={200}>
         <div><p className="text-body-2 font-semibold text-slate-900">이런 분도 환영해요</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Toggle name="midlifeWelcome" label="중장년 환영" defaultChecked={v.midlifeWelcome} />

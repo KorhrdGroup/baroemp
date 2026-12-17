@@ -34,7 +34,7 @@ function categoryLabel(job: Job): string {
 /** 처음 온 사장님께 흐름을 세 걸음으로 보여 준다(공고가 하나도 없을 때만). */
 const HOW_IT_WORKS: { icon: AppFlatArtName; title: string; body: string }[] = [
   { icon: "docPen", title: "공고 올리기", body: "하는 일 · 급여 · 근무 시간을 적으면 일자리 찾기에 \"사장님 직접\"으로 바로 올라가요." },
-  { icon: "plane", title: "이력서로 지원 받기", body: "구직자가 이력서를 골라 바로 지원해요. 새 지원자가 오면 문자로 알려 드려요." },
+  { icon: "plane", title: "이력서로 지원 받기", body: "구직자가 이력서를 골라 바로 지원해요. 새 지원자가 오면 카카오톡으로 알려 드려요." },
   { icon: "phoneSignal", title: "연락하고 결과 알리기", body: "이력서를 보고 전화한 뒤 연락함 · 합격 · 불합격을 눌러 주면 지원자에게도 보여요." },
 ];
 
@@ -84,7 +84,7 @@ export default async function EmployerBoardPage({ searchParams }: { searchParams
             title: open.length > 0 ? `게시 중인 공고 ${open.length}건` : "게시 중인 공고가 없어요",
             message:
               open.length > 0
-                ? `지금까지 지원자 ${applicantTotal}명. 새 지원이 오면 문자로 알려 드려요.`
+                ? `지금까지 지원자 ${applicantTotal}명. 새 지원이 오면 카카오톡으로 알려 드려요.`
                 : "마감한 공고를 다시 올리거나 새 공고를 올려 보세요.",
             href: "/employer/jobs/new",
             action: "새 공고 올리기",

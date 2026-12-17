@@ -1,5 +1,6 @@
 import type { ISODateString } from "./common";
 import type { SupportProviderName } from "./support-program";
+import type { SupportSyncCarry } from "@/lib/sync/support-sync-chain";
 
 export type SupportSyncRunStatus = "running" | "success" | "partial" | "failed";
 
@@ -47,4 +48,6 @@ export interface SupportSyncSummary {
    */
   relevantCount?: number;
   enrichedCount?: number;
+  /** 시간 상한에서 멈췄을 때(크론) 이어서 달릴 쪽과 값. 없으면 끝난 것 */
+  next?: { page: number; carry: SupportSyncCarry };
 }
