@@ -33,7 +33,8 @@ import { AppFlatArt, type AppFlatArtName } from "./app-template-art";
 import { HERO_TITLE, HeroBox, HomeHero } from "./app-home-hero";
 import { countAppJobs } from "./app-jobs-data";
 import { AppLoginLink } from "./app-login-sheet";
-import { GradeBadge, OrgMark } from "./app-support-parts";
+import { GOV24_BENEFITS_URL } from "@/lib/app-shell/support-view";
+import { GradeBadge, OrgMark, SupportSourceNote } from "./app-support-parts";
 import { getHomeSupportCards } from "@/services/app-support.service";
 import { APP_STEPS, APP_STEPS_ALL_DONE, appProfileHref, appStepHref } from "./app-steps";
 import { MyCoin } from "./app-my-parts";
@@ -920,6 +921,8 @@ function SupportShell({ title, footer, children }: { title: string; footer?: Rea
       </div>
       <ul className="scrollbar-hidden mt-2 flex gap-3 overflow-x-auto px-5">{children}</ul>
       {footer}
+      {/* 기관 로고가 나오는 첫 화면이라 여기에도 출처 · 정부 기관이 아님을 적는다(구글 플레이 12-17 반려) */}
+      <SupportSourceNote url={GOV24_BENEFITS_URL} label="출처: 정부24 (www.gov.kr)" className="mt-4 px-5" />
     </section>
   );
 }

@@ -181,5 +181,15 @@ export function kstMonthDay(now: Date): string {
  * 손님에게도 열리므로 원본 응답(rawPayload) · 내부 점수 등은 싣지 않는다(12/9 리뷰).
  * "use client" 파일에 두면 서버에서 배열이 아니라 클라이언트 참조로 읽혀 .map 이 터진다(12/9 시뮬레이터) — 그래서 여기 둔다.
  */
-export const APP_SUPPORT_DETAIL_FIELDS = ["id", "title", "audience", "category", "description", "benefitDescription", "supportAmountText", "targetDescription", "targetAgeMin", "targetAgeMax", "employmentStatusTargets", "applicationPeriod", "applicationMethod", "contact", "requiredDocuments", "departmentName", "sourceUrl", "applyUrl"] as const;
+export const APP_SUPPORT_DETAIL_FIELDS = ["id", "title", "audience", "category", "description", "benefitDescription", "supportAmountText", "targetDescription", "targetAgeMin", "targetAgeMax", "employmentStatusTargets", "applicationPeriod", "applicationMethod", "contact", "requiredDocuments", "departmentName", "sourceUrl", "applyUrl", "externalSource", "externalId"] as const;
 export type AppSupportDetailProgram = Pick<SupportProgram, (typeof APP_SUPPORT_DETAIL_FIELDS)[number]>;
+
+/** 지원금 정보의 원본 출처(구글 플레이 "정부 정보" 정책: 출처로 가는 링크가 화면과 앱 설명에 있어야 한다, 12-17 반려) */
+export const GOV24_BENEFITS_URL = "https://www.gov.kr/portal/rcvfvrSvc/main";
+
+/** 이 제도의 정부24 공식 화면. 정부24 에서 온 제도가 아니면 혜택 첫 화면 */
+export function gov24ProgramUrl(externalSource: string | null | undefined, externalId: string | null | undefined): string {
+  return externalSource === "public_service" && externalId
+    ? `https://www.gov.kr/portal/rcvfvrSvc/dtlEx/${encodeURIComponent(externalId)}`
+    : GOV24_BENEFITS_URL;
+}
