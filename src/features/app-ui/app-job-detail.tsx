@@ -11,6 +11,7 @@ import { openExternalUrl } from "@/lib/app-shell/open-external";
 import {
   appJobFinishWhere,
   appJobGoSourceText,
+  WELFARE_JOB_DATA_URL,
   type AppDirectApply,
   type AppJobDetailData,
 } from "@/lib/app-shell/job-detail-view";
@@ -24,6 +25,7 @@ import { BlockEmployerButton, UnblockEmployerButton } from "@/features/employer/
 import { announcePoints } from "@/features/points/points-toast";
 import { AppScreenHeader } from "./app-screen-header";
 import { askLogin } from "./app-login-ask";
+import { OfficialSourceLink } from "./app-support-parts";
 import { useSavedJobs } from "./app-home-parts";
 import { AppJobWorkMap } from "./app-job-work-map";
 import { AppAppliedSheet } from "./app-applied-sheet";
@@ -89,6 +91,7 @@ export function AppJobDetail({
   const card = "rounded-card bg-white p-6";
   const isPhone = Boolean(job.sourceUrl?.startsWith("tel:"));
   const tel = isPhone ? formatTelUrl(job.sourceUrl ?? "") : "";
+  const isWelfare = job.externalSource === "ssis_welfare";
 
   return (
     // ah-detail: 앱 포인트 알림을 아래 단추 줄 위로 올리는 표시(globals.css). ah-tight: 큰 글씨일 때 여백을 줄인다(확정안 detail-views.tsx 12/10)
@@ -212,11 +215,18 @@ export function AppJobDetail({
             )}
           </div>
         ) : (
-          job.sourceUrl && (
-            <p className="pt-2 text-center text-body-3 break-keep text-slate-600">
-              이 공고는 {job.sourceLabel || "외부"}에서 제공한 정보예요.{" "}
-              {isPhone ? `지원은 시설${tel ? `(${tel})` : ""}에 전화로 문의해 주세요.` : "지원은 원본 공고에서 마무리해요."}
-            </p>
+          (job.sourceUrl || isWelfare) && (
+            <div className="pt-2 text-center text-body-3 break-keep text-slate-600">
+              <p>
+                이 공고는 {job.sourceLabel || "외부"}에서 제공한 정보예요.{" "}
+                {isPhone ? `지원은 시설${tel ? `(${tel})` : ""}에 전화로 문의해 주세요.` : job.sourceUrl ? "지원은 원본 공고에서 마무리해요." : ""}
+              </p>
+              <p className="mt-1 text-slate-500">바로취업은 정부·공공기관이 아니에요.</p>
+              {/* 원본 출처로 가는 링크(구글 플레이 "정부 정보" 정책). 사회복지시설 공고는 공고마다 원문 화면이 없어 자료를 내주는 곳으로 */}
+              <OfficialSourceLink url={isWelfare || !job.sourceUrl ? WELFARE_JOB_DATA_URL : job.sourceUrl}>
+                {isWelfare ? "출처: 공공데이터포털 (www.data.go.kr)" : `출처: ${job.sourceLabel || "외부"} 원본 공고 보기`}
+              </OfficialSourceLink>
+            </div>
           )
         )}
       </div>

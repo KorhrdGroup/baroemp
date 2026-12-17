@@ -4,8 +4,9 @@ import { useEffect, useState, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Star } from "lucide-react";
+import { Check, ExternalLink, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { openExternalUrl } from "@/lib/app-shell/open-external";
 import { splitAmountKey } from "@/lib/app-shell/support-view";
 import { SUPPORT_ELIGIBILITY_GRADE_LABELS, type SupportEligibilityGrade } from "@/types";
 import type { AppSupportCard } from "@/services/app-support.service";
@@ -26,14 +27,41 @@ const GRADE: Record<SupportEligibilityGrade, string> = {
   LOW: "bg-baro-field text-slate-500",
 };
 
-/** 기관 로고(중앙부처만), 없으면 글자. */
 /**
  * 정부 · 공공기관이 아님을 밝히는 말(구글 플레이 "정부 정보" 정책 · 애플 2.3.1, 12/11 스토어 검수).
  * 지원금 탭 맨 아래와 지원제도 상세의 출처 문구 아래에 같은 말로 둔다.
  */
-export const SUPPORT_NOT_GOV_NOTE =
+const SUPPORT_NOT_GOV_NOTE =
   "바로취업은 정부·공공기관이 아니에요. 지원제도 정보는 각 운영기관이 공개한 자료를 모아 안내하고, 신청과 지급은 운영기관이 직접 해요.";
 
+/** 원본 출처로 가는 글자 링크. 앱에서는 휴대폰 브라우저로 열린다 */
+export function OfficialSourceLink({ url, children }: { url: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={url}
+      onClick={(e) => {
+        e.preventDefault();
+        openExternalUrl(url);
+      }}
+      className="inline-flex min-h-11 items-center gap-1 text-body-3 font-semibold text-baro-blue-600 underline underline-offset-4"
+    >
+      {children}
+      <ExternalLink className="size-4 shrink-0" aria-hidden />
+    </a>
+  );
+}
+
+/** "정부 · 공공기관이 아님" + 원본 출처 링크. 지원금을 보여 주는 화면 아래에 둔다(홈은 서버 쪽이라 문구가 아니라 이 조각을 쓴다) */
+export function SupportSourceNote({ url, label, className }: { url: string; label: string; className?: string }) {
+  return (
+    <div className={className}>
+      <p className="text-body-3 break-keep text-slate-500">{SUPPORT_NOT_GOV_NOTE}</p>
+      <OfficialSourceLink url={url}>{label}</OfficialSourceLink>
+    </div>
+  );
+}
+
+/** 기관 로고(중앙부처만), 없으면 글자. */
 export function OrgMark({ name, logo, className }: { name: string; logo?: string; className?: string }) {
   return logo ? (
     <Image src={logo} alt={name} width={96} height={24} className={cn("h-6 w-auto self-start", className)} />

@@ -116,3 +116,6 @@ export interface AppDirectApply {
   /** 보는 회원이 이 사장님을 "공고 안 보기"로 차단함(설계 4-2) */
   blocked?: boolean;
 }
+
+/** 사회복지시설 공고 자료를 내주는 곳(한국사회보장정보원, 공공데이터포털 15001848). 공고마다 원문 화면은 없다 */
+export const WELFARE_JOB_DATA_URL = "https://www.data.go.kr/data/15001848/openapi.do";

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Check, ExternalLink, Phone, X } from "lucide-react";
 import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
 import { openExternalUrl } from "@/lib/app-shell/open-external";
-import { supportBenefitText, supportTargetText, tidySourceText, type AppSupportDetailProgram } from "@/lib/app-shell/support-view";
+import { gov24ProgramUrl, supportBenefitText, supportTargetText, tidySourceText, type AppSupportDetailProgram } from "@/lib/app-shell/support-view";
 import { supportApplyMethod, supportContactLines, supportDocumentGroups } from "@/lib/app-shell/support-format";
 import { labelEmploymentStatus } from "@/lib/labels";
 import { cn } from "@/lib/utils";
@@ -15,7 +15,7 @@ import { SupportViewTracker } from "@/features/support/support-view-tracker";
 import { SupportLongText } from "@/features/support/support-long-text";
 import { AppScreenHeader } from "./app-screen-header";
 import { askLogin } from "./app-login-ask";
-import { AmountText, GradeBadge, OrgMark, SaveSupport, SUPPORT_NOT_GOV_NOTE } from "./app-support-parts";
+import { AmountText, GradeBadge, OrgMark, SaveSupport, SupportSourceNote } from "./app-support-parts";
 
 /*
   앱 지원제도 상세(확정안 support.tsx SupportDetail, 12/9 8차). 웹 상세(features/support/support-detail-view.tsx)는 그대로.
@@ -237,7 +237,7 @@ export function AppSupportDetail({
           <p className="mt-5 text-body-3 break-keep text-slate-500">
             이 정보는 {orgName}에서 제공한 내용이에요.{applyUrl ? " 신청하면 공식 페이지로 이동해요." : ""}
           </p>
-          <p className="mt-2 text-body-3 break-keep text-slate-500">{SUPPORT_NOT_GOV_NOTE}</p>
+          <SupportSourceNote url={gov24ProgramUrl(program.externalSource, program.externalId)} label="출처: 정부24에서 원문 보기 (www.gov.kr)" className="mt-2" />
         </section>
       </div>
 

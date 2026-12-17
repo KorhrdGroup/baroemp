@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { filterGroupsByGrade, supportResultHeadline, visibleSupportCount, type GradeCounts } from "@/lib/app-shell/support-view";
+import { filterGroupsByGrade, GOV24_BENEFITS_URL, supportResultHeadline, visibleSupportCount, type GradeCounts } from "@/lib/app-shell/support-view";
 import { SUPPORT_ELIGIBILITY_GRADE_LABELS, type SupportAssessmentAnswers, type SupportEligibilityGrade } from "@/types";
 import type { AppSupportCard } from "@/services/app-support.service";
 import type { SupportMatchViewItem } from "@/features/support/support-match-view-tracker";
@@ -12,7 +12,7 @@ import { getOrCreateAnonymousId } from "@/lib/anonymous/anonymous-id";
 import { trackSupportMatchViewedAction } from "@/features/support/support-actions";
 import { AppArt } from "./app-art";
 import { askLogin } from "./app-login-ask";
-import { ProgramCard, SUPPORT_NOT_GOV_NOTE, SupportHeader } from "./app-support-parts";
+import { ProgramCard, SupportHeader, SupportSourceNote } from "./app-support-parts";
 import { AppSupportQuiz } from "./app-support-quiz";
 
 /*
@@ -144,7 +144,7 @@ export function AppSupport({
         <SupportIntro totalCount={totalCount} examples={examples} saved={saved} onStart={openQuiz} />
       )}
       {/* 정부 · 공공기관이 아님(스토어 정책). 결과 · 소개 어느 쪽이든 맨 아래 */}
-      <p className="px-6 pb-8 text-body-3 break-keep text-slate-500">{SUPPORT_NOT_GOV_NOTE}</p>
+      <SupportSourceNote url={GOV24_BENEFITS_URL} label="출처: 정부24 (www.gov.kr)" className="px-6 pb-8" />
       {quizShown && <AppSupportQuiz initialAnswers={lastAnswers} stalled={stalled} onClose={closeQuiz} onDone={onDone} />}
     </div>
   );

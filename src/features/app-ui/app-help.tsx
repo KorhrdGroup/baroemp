@@ -2,10 +2,13 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronDown, Mail, Phone } from "lucide-react";
 import { POINT_NAME, POINT_NAME_TOPIC } from "@/lib/points/labels";
+import { WELFARE_JOB_DATA_URL } from "@/lib/app-shell/job-detail-view";
+import { GOV24_BENEFITS_URL } from "@/lib/app-shell/support-view";
 import { customerCenter } from "@/lib/site-config";
 import { isCreditUseOff } from "@/services/point-use.service";
 import { AppArt, type AppArtName } from "./app-art";
 import { AppScreenHeader } from "./app-screen-header";
+import { OfficialSourceLink } from "./app-support-parts";
 
 /*
   앱 고객센터(확정안 help.tsx HelpScreen, 12/8 3차). (site)/support/page.tsx 가 앱 요청일 때만 그린다. 웹 고객센터는 그대로.
@@ -66,6 +69,19 @@ function faqGroups(showPoints: boolean): Group[] {
         {
           q: "일자리 공고는 어디서 가져오나요?",
           a: "고용24 등 공공 채용 정보를 모아 보여 드려요. 공고마다 출처가 적혀 있고, 지원 방법은 공고 상세에서 볼 수 있어요.",
+        },
+        {
+          q: "바로취업은 정부 기관인가요?",
+          a: (
+            <>
+              아니에요. 바로취업은 민간 회사가 운영하고, 정부 · 공공기관을 대표하지 않아요. 공고와 지원금 정보는 공식 자료에서 가져와요. 아래에서 원본을 볼 수 있어요.
+              <span className="mt-1 flex flex-col items-start">
+                <OfficialSourceLink url={GOV24_BENEFITS_URL}>지원금: 정부24 (www.gov.kr)</OfficialSourceLink>
+                <OfficialSourceLink url="https://www.work24.go.kr">공고: 고용24 (www.work24.go.kr)</OfficialSourceLink>
+                <OfficialSourceLink url={WELFARE_JOB_DATA_URL}>사회복지시설 공고: 공공데이터포털 (www.data.go.kr)</OfficialSourceLink>
+              </span>
+            </>
+          ),
         },
         {
           q: "지원금은 앱에서 바로 신청하나요?",
