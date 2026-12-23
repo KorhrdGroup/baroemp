@@ -8,6 +8,7 @@ import {
   splitRegionSigungu,
 } from "./base-provider";
 import { parseWork24DetailXml, parseWork24ListXml } from "./work24-xml-parser";
+import { fetchWithRetry } from "@/lib/sync/fetch-with-retry";
 import type {
   JobDetailPatch,
   JobProviderName,
@@ -274,9 +275,9 @@ export class Work24JobProvider extends BaseJobProvider {
 
   async searchJobs(params: JobProviderSearchParams): Promise<JobProviderSearchResult> {
     const qs = buildQueryParams(this.authKey, params);
-    const response = await fetch(`${WORK24_LIST_ENDPOINT}?${qs.toString()}`, {
+    // 연결이 한 번 끊겼다고 그날 수집이 통째로 멈추지 않게 몇 번 다시 시도한다(lib/sync/fetch-with-retry.ts).
+    const response = await fetchWithRetry(`${WORK24_LIST_ENDPOINT}?${qs.toString()}`, {
       method: "GET",
-      // 고용24 API는 수 초가 걸릴 수 있어 넉넉한 타임아웃을 서버 fetch 기본값에 맡긴다.
       cache: "no-store",
     });
     if (!response.ok) {

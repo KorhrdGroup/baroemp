@@ -52,6 +52,12 @@ export interface SyncJobsOptions {
    * 시간 제한이 없는 로컬 전량 스크립트(scripts/sync-jobs.ts)는 Infinity 로 다 끈다.
    */
   deactivateDeadlineAt?: number;
+  /**
+   * 목록 받기를 멈출 시각(ms). 지나면 다음 회차를 시작하지 않고 멈춘 쪽 번호(nextStartPage)를 돌려준다 —
+   * 크론은 그 쪽부터 다음 묶음을 부른다. 고용24가 느린 밤에 재시도가 쌓여 300초 한도에 잘리면
+   * 실패 기록 · 운영자 문자 · 다음 묶음 호출이 모두 빠지기 때문이다. 없으면 제한 없음(로컬 스크립트).
+   */
+  fetchDeadlineAt?: number;
   triggeredBy?: string;
 }
 
@@ -99,6 +105,8 @@ export async function syncJobsFromProvider(options: SyncJobsOptions = {}): Promi
   // Provider의 공고 목록 끝까지 도달했는지 여부. 페이지 제한(maxPages)에 걸려 일부만
   // 가져온 부분 동기화에서는 false로 남는다.
   let reachedEnd = false;
+  // 목록 받기 시간 예산(fetchDeadlineAt)에 걸려 멈췄으면, 다음 묶음이 이어 받을 쪽 번호.
+  let nextStartPage: number | undefined;
   // 끝난 공고 끄기 단계에서 난 실패인지(그때만 오류에 실린 부분 끈 건수를 기록한다).
   let deactivating = false;
 
@@ -108,6 +116,11 @@ export async function syncJobsFromProvider(options: SyncJobsOptions = {}): Promi
 
   try {
     outer: for (let windowStart = startPage; windowStart <= lastPage; windowStart += fetchConcurrency) {
+      // 첫 회차는 늘 돈다(멈춘 쪽에서 다시 시작해도 한 걸음은 나아가게).
+      if (options.fetchDeadlineAt !== undefined && windowStart > startPage && Date.now() >= options.fetchDeadlineAt) {
+        nextStartPage = windowStart;
+        break outer;
+      }
       const pages: number[] = [];
       for (let p = windowStart; p <= Math.min(lastPage, windowStart + fetchConcurrency - 1); p++) pages.push(p);
       const results = await Promise.all(pages.map((p) => provider.searchJobs({ page: p, pageSize })));
@@ -154,6 +167,8 @@ export async function syncJobsFromProvider(options: SyncJobsOptions = {}): Promi
       deactivatedCount = result.deactivated;
       // 끝까지 간 실행 표시(끈 건수 0이어도) · 시간 상한에서 멈췄는지 — 대시보드 카드가 읽는다(data-sync-health.service).
       stageNote = deactivateStageNote(result.finished);
+    } else if (nextStartPage !== undefined) {
+      stageNote = `시간 예산에서 멈춤: ${nextStartPage}쪽부터 다음 묶음이 이어 받음`;
     }
     const completedAt = new Date().toISOString();
     const status: JobSyncRunStatus = errorCount > 0 ? "partial" : "success";
@@ -180,6 +195,7 @@ export async function syncJobsFromProvider(options: SyncJobsOptions = {}): Promi
       errorCount,
       isMock,
       reachedEnd,
+      ...(nextStartPage !== undefined ? { nextStartPage } : {}),
       startedAt,
       completedAt,
     };

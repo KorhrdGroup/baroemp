@@ -51,6 +51,8 @@ test("lock timeout(55P03)은 DB 시간 초과, 연결 시간 초과(timeout · t
   assert.equal(classifySyncFailure("Connect Timeout Error").kind, "network");
   assert.equal(classifySyncFailure("request timed out after 30000ms").kind, "network");
   assert.equal(classifySyncFailure("The operation was aborted due to timeout").kind, "network");
+  // 헤더를 받은 뒤 본문을 받다 끊기면 undici 가 "terminated" 를 던진다(재시도도 다 실패했을 때 기록된다)
+  assert.equal(classifySyncFailure("terminated").kind, "network");
   // 낱말 속 글자는 잡지 않는다
   assert.equal(classifySyncFailure("checkout timedout_flag").kind, "other");
 });

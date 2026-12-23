@@ -40,6 +40,8 @@ export interface JobSyncSummary {
   isMock: boolean;
   /** Provider 목록 끝까지 순회했는지 여부 - false면 페이지 제한에 걸린 부분 동기화 (청크 체인의 계속 신호). */
   reachedEnd: boolean;
+  /** 목록 받기 시간 예산에 걸려 멈췄을 때만: 다음 묶음이 이어 받을 쪽 번호. */
+  nextStartPage?: number;
   startedAt: ISODateString;
   completedAt: ISODateString;
   errorMessage?: string;

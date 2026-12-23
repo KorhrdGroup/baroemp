@@ -123,3 +123,25 @@ test("deactivateDeadlineAt 를 주면(로컬 전량 스크립트: Infinity) 그�
   const deadlineAt = cron.calls[0][2]?.deadlineAt ?? NaN;
   assert.ok(deadlineAt >= before + 20_000 && deadlineAt <= Date.now() + DEACTIVATE_HARD_LIMIT_MS);
 });
+
+test("목록 받기 시간 예산이 지나면 첫 회차만 받고 멈춘 쪽 번호를 돌려준다(끄기는 하지 않는다)", async () => {
+  const { summary, run, calls } = await runWith(async () => ({ deactivated: 0, finished: true }), {
+    pageSize: 1,
+    fetchDeadlineAt: Date.now() - 1,
+  });
+  // 동시 5쪽이 한 회차 — 1~5쪽을 받고 6쪽에서 멈춘다
+  assert.equal(summary.fetchedCount, 5);
+  assert.equal(summary.nextStartPage, 6);
+  assert.equal(summary.reachedEnd, false);
+  assert.equal(calls.length, 0);
+  assert.equal(run.status, "success");
+  assert.match(run.errorMessage ?? "", /6쪽부터/);
+});
+
+test("시간 예산이 남아 있으면 끝까지 받고 nextStartPage 는 없다", async () => {
+  const { summary } = await runWith(async () => ({ deactivated: 0, finished: true }), {
+    fetchDeadlineAt: Date.now() + 60_000,
+  });
+  assert.equal(summary.reachedEnd, true);
+  assert.equal(summary.nextStartPage, undefined);
+});
