@@ -2,8 +2,8 @@ import type { AcquisitionTouch } from "./acquisition-cookies";
 
 /** 앱 내려받기 주소. 화면 · 검색엔진 정보(lib/seo/page-metadata.ts) · 앱 설치 링크(/app)가 함께 쓴다. */
 export const APP_STORE_URL = "https://apps.apple.com/kr/app/id6840857974";
-/** 구글 플레이는 아직 게시 전이라 주소가 열리지 않는다(404). 게시되면 "https://play.google.com/store/apps/details?id=kr.co.job24.baro" 로 바꾼다. */
-export const PLAY_STORE_URL: string | null = null;
+/** 2026-12-21 구글 플레이 게시. */
+export const PLAY_STORE_URL: string | null = "https://play.google.com/store/apps/details?id=kr.co.job24.baro";
 
 export type InstallStore = "ios" | "android" | "web";
 

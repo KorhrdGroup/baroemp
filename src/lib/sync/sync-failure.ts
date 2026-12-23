@@ -42,7 +42,7 @@ export function classifySyncFailure(message: string | null | undefined): { kind:
   else if (/API_KEY|미설정|unauthori[sz]ed|forbidden|\b40[13]\b/i.test(m)) kind = "config";
   // 연결 시간 초과는 따로 선 낱말 "timeout" · "timed out" 만 본다. 예전 /timed? ?out/ 은 낱말 경계가 없어 "lock timeout"(DB)까지
   // 외부 API 연결 실패로 보냈다 — DB 시간 초과는 위에서 먼저 갈린다.
-  else if (/fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|UND_ERR_\w*TIMEOUT|socket hang up|network|aborted|\btimeout\b|\btimed out\b/i.test(m))
+  else if (/fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|UND_ERR_\w*TIMEOUT|socket hang up|network|aborted|^terminated\b|\btimeout\b|\btimed out\b/i.test(m))
     kind = "network";
   else if (/HTTP \d{3}|status:? ?\d{3}|\b5\d{2}\b/i.test(m)) kind = "http";
   return { kind, label: LABELS[kind] };
