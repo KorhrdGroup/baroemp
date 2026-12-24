@@ -16,6 +16,7 @@ export const CHANNEL_LABELS: Record<string, string> = {
   facebook: "페이스북",
   referral: "지인 소개",
   offline: "오프라인",
+  homepage: "홈페이지 (앱 다운로드 QR)",
   naver_cafe: "네이버 카페 · 블로그",
   daum: "다음",
   bing: "빙",
