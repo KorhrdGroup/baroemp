@@ -5,6 +5,7 @@ import { buildLoginRedirectUrl, isAdminPath, isAuthPath, isProtectedPath, loginL
 import { getSupabaseAnonKey, getSupabaseUrl, hasPublicSupabaseConfig } from "@/lib/supabase/env";
 import { PRINT_LINK_HOST } from "@/lib/print-link/print-origin";
 import { SITE_ORIGIN } from "@/lib/site-config";
+import { crawlerJobsRoute } from "@/lib/seo/crawler-jobs";
 import { REQUEST_PATH_HEADER } from "@/lib/consent/request-path";
 import { HOME_AB_COOKIE, HOME_AB_MAX_AGE, homeAbShareOfB, nextHomeAbCookie } from "@/lib/experiments/home-ab";
 
@@ -43,6 +44,9 @@ export async function proxy(request: NextRequest) {
 
   const printHost = printHostRedirect(request);
   if (printHost) return printHost;
+
+  const crawler = crawlerJobsResponse(request);
+  if (crawler) return crawler;
 
   if (!hasPublicSupabaseConfig()) {
     // Supabase 환경변수가 없는 개발 초기 상태 - Auth 검사를 건너뛴다 (Mock Mode 호환).
@@ -136,6 +140,20 @@ function legacySupportRedirect(request: NextRequest) {
   const url = request.nextUrl.clone();
   url.pathname = `/benefits${pathname.slice("/support".length)}`;
   return NextResponse.redirect(url, 308);
+}
+
+/**
+ * 검색 로봇이 일자리 목록(/jobs)을 열면 자리표시 화면(jobs/loading.tsx)이 없는 같은 화면(/jobs-crawler)을 준다.
+ * loading.tsx 가 있으면 공고 목록이 <div hidden> 에 담겨 뒤따라 나가고 스크립트가 끼워 넣는다 — 스크립트를 안 돌리는 로봇에게는
+ * 회색 자리표시만 보였다(12-24 점검). 내용은 사람 화면과 같고(같은 컴포넌트) 보내는 방식만 다르다. 사람 화면은 그대로다.
+ * 안쪽 주소를 직접 열면 /jobs 로 넘긴다(같은 내용이 두 주소로 잡히지 않게).
+ */
+function crawlerJobsResponse(request: NextRequest) {
+  const route = crawlerJobsRoute(request.nextUrl.pathname, request.headers.get("user-agent"));
+  if (!route) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = route.pathname;
+  return route.type === "redirect" ? NextResponse.redirect(url, 308) : NextResponse.rewrite(url, { request });
 }
 
 /**

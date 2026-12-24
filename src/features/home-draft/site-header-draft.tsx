@@ -8,6 +8,7 @@ import { ChevronRight, Menu, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { mainNavItems, siteConfig } from "@/lib/site-config";
 import { Logo } from "@/components/layout/logo";
+import { AppDownloadMenuLink, AppDownloadPopover } from "./app-download";
 import { ScreenScaleControl } from "./screen-scale-control";
 import { cn } from "@/lib/utils";
 import { signOutAction } from "@/features/auth/auth-actions";
@@ -67,10 +68,10 @@ export function SiteHeaderDraft({ user, look }: { user: SiteHeaderUser | null; l
     */}
     {/*
       화면 크기를 키워도(zoom) 미디어 쿼리는 창 폭 그대로라 넓은 화면용 한 줄 머리글이 좁아진 자리에 그대로 그려진다.
-      창이 아주 넓지 않으면(1400px 미만) 메뉴와 단추가 오른쪽으로 넘쳐 잘리므로, 그 구간에서는 머리글만 확대를 되돌려 원래 크기로 둔다.
+      창이 아주 넓지 않으면(1536px 미만, "앱 다운로드" 단추가 늘어 1400px 에서 넓힘) 메뉴와 단추가 오른쪽으로 넘쳐 잘리므로, 그 구간에서는 머리글만 확대를 되돌려 원래 크기로 둔다.
       휴대폰도 같다 - 로고와 로그인 단추가 한 줄에 빠듯해 키우면 넘친다. 덕분에 "가 가" 단추가 누른 자리에 그대로 있다.
     */}
-    <header className="z-50 w-full border-b border-border/70 bg-white pt-[env(safe-area-inset-top)] lg:sticky lg:top-0 max-[1399px]:[zoom:calc(1/var(--screen-scale,1))]">
+    <header className="z-50 w-full border-b border-border/70 bg-white pt-[env(safe-area-inset-top)] lg:sticky lg:top-0 max-[1535px]:[zoom:calc(1/var(--screen-scale,1))]">
       <div className={cn("mx-auto flex h-16 max-w-7xl items-center gap-6 px-4.5 lg:gap-4 lg:px-6 xl:gap-8 xl:px-8", d3 ? "lg:h-20" : "lg:h-[72px]")}>
         <Link href="/" aria-label={siteConfig.name} className="flex shrink-0 items-center">
           {/* 같은 그림 한 장이라 두 번 그려도 요청은 하나다. 좁은 화면에서는 한 단계 작게. */}
@@ -142,6 +143,7 @@ export function SiteHeaderDraft({ user, look }: { user: SiteHeaderUser | null; l
               <ScreenScaleControl compact />
             </div>
           )}
+          {d3 && <AppDownloadPopover signedIn={Boolean(user)} />}
           {user ? (
             <>
               {/* 관리자 화면은 머리글에 두지 않는다. 관리자는 /admin 주소로 바로 들어간다. */}
@@ -367,7 +369,7 @@ function MenuPanel({
         aria-modal="true"
         aria-label="메뉴"
         className={cn(
-          "absolute inset-x-0 top-0 bg-white pt-[env(safe-area-inset-top)] shadow-[0_8px_24px_rgba(15,23,42,0.12)] transition-transform duration-300 ease-out motion-reduce:transition-none",
+          "absolute inset-x-0 top-0 max-h-[calc(100dvh/var(--screen-scale,1))] overflow-y-auto overscroll-contain bg-white pt-[env(safe-area-inset-top)] shadow-[0_8px_24px_rgba(15,23,42,0.12)] transition-transform duration-300 ease-out motion-reduce:transition-none",
           open ? "translate-y-0" : "-translate-y-full",
         )}
       >
@@ -401,6 +403,7 @@ function MenuPanel({
               })}
             </ul>
           </nav>
+          <AppDownloadMenuLink onClick={onClose} />
           {user && (
             <form action={signOutAction} className="mt-3 border-t border-slate-100 pt-3">
               <button type="submit" className="flex h-12 w-full cursor-pointer items-center text-body-2 font-medium text-slate-600">
