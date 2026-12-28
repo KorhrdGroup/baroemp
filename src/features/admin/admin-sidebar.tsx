@@ -15,8 +15,8 @@ export function AdminSidebar({ admin }: { admin?: AdminHeaderUser }) {
       <div className="flex h-14 items-center gap-2 border-b border-slate-200 px-4">
         <Logo variant="mark" height={28} />
         <div>
-          <p className="text-label-1 font-bold text-slate-900">한평생 오피스</p>
-          <p className="text-label-2 text-slate-400">바로취업 Admin</p>
+          <p className="text-label-1 font-bold text-slate-900">한평생 바로취업</p>
+          <p className="text-label-2 text-slate-400">관리자</p>
         </div>
       </div>
 

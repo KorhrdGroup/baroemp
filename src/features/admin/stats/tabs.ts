@@ -33,7 +33,7 @@ export const SERVICE_SUBTABS: readonly { key: ServiceSubKey; label: string; subt
  */
 export const MEMBERS_CARDS = ["summary", "kpis", ["funnel", "retention"], "details"] as const;
 export const SALES_CARDS = ["summary", ["grades", "speed"], "opportunities", "fill"] as const;
-export const CHANNEL_CARDS = ["signups", "visits", ["installs", "stores"], "links"] as const;
+export const CHANNEL_CARDS = ["platforms", "signups", "visits", ["installs", "stores"], "links"] as const;
 export const PATTERNS_CARDS = ["summary", "heatmap", "visits", "paths", ["converters", "exits"], "details"] as const;
 
 /** 카드 순서 목록의 카드 이름들 */
