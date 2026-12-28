@@ -31,7 +31,7 @@ export function AdminHeader({ admin }: { admin?: AdminHeaderUser }) {
         </SheetTrigger>
         <SheetContent side="left" className="flex w-72 flex-col p-0">
           <SheetHeader className="border-b border-slate-200 px-4 py-3">
-            <SheetTitle className="text-left">한평생 오피스</SheetTitle>
+            <SheetTitle className="text-left">한평생 바로취업</SheetTitle>
           </SheetHeader>
           <nav className="flex-1 space-y-1 overflow-y-auto p-3">
             {adminNavItems.map((item) => {
@@ -52,7 +52,7 @@ export function AdminHeader({ admin }: { admin?: AdminHeaderUser }) {
           <AdminAccount admin={admin} />
         </SheetContent>
       </Sheet>
-      <span className="text-label-1 font-bold text-slate-900">한평생 오피스</span>
+      <span className="text-label-1 font-bold text-slate-900">한평생 바로취업</span>
       <span className="w-9" />
     </header>
   );

@@ -28,6 +28,10 @@ export const CHANNEL_LABELS: Record<string, string> = {
   "chatgpt.com": "챗GPT",
   etc: "기타",
   "(unknown)": "모름 (기록 · 답 없음)",
+  // 화면에서만 쓰는 이름(DB 에는 없다)
+  "(app)": "앱을 바로 열음",
+  "(site)": "우리 사이트를 보던 사람 (버튼 등)",
+  "(no-visit)": "경로 없음 (처음 온 사람 · 로봇)",
   // 광고 도구가 줄여 쓰는 이름
   ig: "인스타그램",
   fb: "페이스북",
@@ -73,6 +77,13 @@ export const USAGE_SOURCE_LABELS: Record<UsageSource, string> = {
   app_ios: "아이폰 앱",
   app_android: "안드로이드 앱",
 };
+
+/** 유입 경로 탭의 "들어온 곳". 앱은 스토어에서만 받을 수 있어, 기기 종류로 어느 스토어 앱인지 안다. */
+export const ENTRY_LABELS = {
+  web: "웹",
+  app_ios: "앱 · 앱스토어 (아이폰)",
+  app_android: "앱 · 플레이스토어 (안드로이드)",
+} as const;
 
 /** 기록의 source → 이름. 앱이 아니면 웹으로 본다(DB stats_source_match 와 같은 기준). */
 export function platformLabel(source: string | null | undefined): string {
